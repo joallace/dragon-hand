@@ -3,6 +3,8 @@ extends Node
 ## listen to a song or to the synth without running the game:
 ##   godot --headless res://tools/music_render.tscn -- \
 ##       song=res://data/music/demo.strudel seconds=30 out=/tmp/demo.wav [rate=44100]
+## `state=danger:1,intensity:0.8` renders it as the game would have it sound
+## in that state (the names songs read: docs/music_hooks.md).
 ## Prints MUSIC_RENDER lines (peak, RMS, voices, render speed); exit 1 on error.
 ## `live=1` plays the song through the Music autoload instead (the real-time
 ## path the game uses; run without --headless to hear it) for `seconds`.
@@ -46,6 +48,10 @@ func _ready() -> void:
 		else:
 			_error = message)
 	engine.start(false)
+	var state := {}
+	for pair: String in String(args.get("state", "")).split(",", false):
+		state[pair.get_slice(":", 0)] = float(pair.get_slice(":", 1))
+	engine.set_state(state)
 	engine.load_song(FileAccess.get_file_as_string(song))
 	engine.pump()
 	await get_tree().process_frame

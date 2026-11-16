@@ -34,7 +34,10 @@ var _pending_song := ""
 var _has_pending := false
 var _restart := false
 var _playing := false
+var _state: Dictionary = {}
+var _state_dirty := false
 # Worker-only state.
+var _state_to_send: Variant = null  # for the next query, or null
 var _cps := 1.0
 var _cycle := 0.0  # scheduled through this cycle (a dyadic fraction, so sums stay exact)
 var _scheduled_until := 0.0  # synth seconds
@@ -97,6 +100,14 @@ func halt() -> void:
 	_lock.unlock()
 
 
+func set_state(values: Dictionary) -> void:
+	var copy := values.duplicate()
+	_lock.lock()
+	_state = copy
+	_state_dirty = true
+	_lock.unlock()
+
+
 ## Stereo frames at the sample rate given to _init (silence when unavailable).
 func render(frames: int) -> PackedVector2Array:
 	if _synth == null:
@@ -126,6 +137,9 @@ func pump() -> void:
 	_has_pending = false
 	_pending_song = ""
 	_restart = false
+	if _state_dirty:
+		_state_to_send = _state
+		_state_dirty = false
 	_lock.unlock()
 
 	if rewind:
@@ -194,6 +208,11 @@ func _load(code: String) -> void:
 		_cps = clampf(cps, Tuning.music.min_cps, Tuning.music.max_cps)
 	_js = js
 	_playing = true
+	# A new runtime knows nothing yet.
+	_lock.lock()
+	_state_to_send = _state
+	_state_dirty = false
+	_lock.unlock()
 	var warnings := PackedStringArray()
 	for warning: Variant in info.get("warnings", []):
 		warnings.append(str(warning))
@@ -216,7 +235,9 @@ func _schedule_ahead() -> void:
 	# Bounded: a fast tempo takes several pumps to catch up instead of
 	# holding the thread (and stop() waiting on it).
 	while _scheduled_until < target and passes < Tuning.music.max_steps_per_pump and _is_running():
-		var records: Variant = _js.call_global("music_query", [_cycle, _cycle + slice, _scheduled_until, _cps])
+		var records: Variant = _js.call_global("music_query",
+				[_cycle, _cycle + slice, _scheduled_until, _cps, _state_to_send])
+		_state_to_send = null
 		if not _js.has_error() and records is Array and (records as Array).size() % _fields == 0 \
 				and not (records as Array).is_empty():
 			_synth.schedule(PackedFloat64Array(records as Array))

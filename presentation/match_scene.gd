@@ -11,6 +11,7 @@ extends Node
 ##   ├─ MatchEventHub             sim events for presentation: immediate
 ##   │                            (cosmetic) and confirmed (match flow) streams
 ##   ├─ MatchSfx                  sound effects (via the Sfx autoload)
+##   ├─ MatchMusic                match state for the song (via Music)
 ##   ├─ RunStats                  co-op only: results-screen stats from events
 ##   ├─ ViewLayout (Control)      split screen / single view SubViewports,
 ##   │                            each with a FighterCamera sharing World3D
@@ -40,6 +41,7 @@ var hud: MatchHud
 var pause_menu: PauseMenu
 var vfx: VfxManager
 var sfx: MatchSfx
+var music: MatchMusic
 var coop_huds: Dictionary = {}  # view slot -> CoopViewHud (co-op only)
 var run_stats: RunStats  # co-op only
 var driver: RollbackDriver  # online only
@@ -89,6 +91,10 @@ func _ready() -> void:
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
 	pause_menu.setup(director)
+
+	music = MatchMusic.new()
+	add_child(music)
+	music.setup(director, hub, pause_menu)
 
 	if config.mode == MatchConfig.Mode.COOP:
 		run_stats = RunStats.new()

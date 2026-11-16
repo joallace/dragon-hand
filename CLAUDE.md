@@ -194,6 +194,13 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
     (`scene_tracks`; never headless, `Music.auto_play`); a file
     `user://music/<name>.strudel` replaces a track without a rebuild and
     falls back to the built-in one if it fails to load.
+    Songs follow the game (docs/music_hooks.md): `Music.set_signal` / `fire`
+    feed a `MusicState` (signals, event counters, `MusicCue` conditions from
+    `Tuning.music.cues`), handed to the engine as a flat name -> number map
+    (`MusicEngine.set_state`, sent with the next event query) and read in
+    songs with `game()` / `cue()` / `on()` / `since()` (`host.mjs`).
+    `audio/match_music.gd` (`MatchMusic`, in the match scene) publishes the
+    match's; a new hook is a signal, an event or a cue line, not engine code.
 - `native/strudel/` — GDExtension (C/C++, `build.sh` fetches pinned
   godot-cpp + quickjs-ng; the built library in `bin/` is committed):
   `JsRuntime` (sandboxed quickjs-ng: scripts get `print` and registered
@@ -291,7 +298,8 @@ gl_compatibility` for the web renderer): `godot res://tools/arena_preview.tscn
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/
 voices), or plays it through the `Music` autoload with `live=1` (no
-`--headless` to hear it). The tests check signals, not how it sounds.
+`--headless` to hear it); `state=danger:1,intensity:0.8` renders it in a game
+state. The tests check signals, not how it sounds.
 
 `tools/replay_hash.tscn`: `-- replay=<file>` plays a replay headless, prints
 `<tick> <hash>` per checkpoint, exits 1 on a mismatch (cross-OS determinism
@@ -350,7 +358,8 @@ there). Web song workers lose network/storage APIs but are not a true
 sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesized drums
 only (sample names warn; editor widgets like `slider()` aren't there);
 the synth approximates Strudel's sound, it is not its audio engine.
-The menu and match tracks were written without being listened to.
+The menu and match tracks, and the match track's reactions to the game,
+were written without being listened to.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested

@@ -89,6 +89,19 @@ func _ready() -> void:
 	stats = await _play(2.0)
 	_check(stats.finite and stats.rms > AUDIBLE_RMS, "and sounds (rms %.3f)" % stats.rms)
 
+	# Game state (docs/music_hooks.md): the song is silent until told otherwise.
+	_engine.set_state({"level": 0.0, "go": 0.0})
+	loaded = await _load("setcpm(120)\n$: s(\"bd*2\").gain(game(\"level\"))\n$: s(\"hh*8\").mask(cue(\"go\"))")
+	_check(loaded[0] and loaded[1] == "", "a song reading the game state loads %s" % [loaded.slice(0, 2)])
+	await _play(1.5)  # the song before it rings out
+	stats = await _play(1.0)
+	_check(stats.frames > 0 and stats.peak < REPLACED_PEAK, "and is silent with its signals at 0 (peak %.5f)" % stats.peak)
+	_engine.set_state({"level": 1.0, "go": 1.0})
+	await _play(1.0)
+	stats = await _play(1.0)
+	_check(stats.rms > AUDIBLE_RMS, "and plays once they are set (rms %.3f)" % stats.rms)
+	_engine.set_state({})
+
 	_engine.halt()
 	await _play(0.5)
 	stats = await _play(0.5)

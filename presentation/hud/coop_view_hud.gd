@@ -176,6 +176,7 @@ func _refresh_partners() -> void:
 		add_child(nl)
 		var hb := HudHealthBar.new()
 		hb.name = "PartnerHealth%d" % (m.slot + 1)
+		hb.bars = HudHealthBar.bar_count(m.tuning.max_health)
 		hb.set_ratio(m.health_ratio(), true)
 		add_child(hb)
 		var kg := HudKiGauge.new()
@@ -255,7 +256,8 @@ func _draw() -> void:
 				_draw_revive_ring(_to_view(pos), m)
 
 
-## HP bar with a ki strip under it, bottom edge at `at`. The ki strip fills
+## HP bar (health layers like HudHealthBar, a gold frame on this view's
+## target) with a ki strip under it, bottom edge at `at`. The ki strip fills
 ## like the HUD gauge: full bars bright, the bar being charged dim, a tick
 ## between bars.
 func _draw_pip(at: Vector2, e: Fighter) -> void:
@@ -264,11 +266,18 @@ func _draw_pip(at: Vector2, e: Fighter) -> void:
 	var total_h := t.enemy_pip_height + t.enemy_pip_ki_gap + t.enemy_pip_ki_height
 	var box := Rect2(at - Vector2(w * 0.5, total_h), Vector2(w, total_h))
 	draw_rect(box.grow(1.0), t.outline_color)
+	if e == fighter.target:
+		draw_rect(box.grow(2.0), t.enemy_pip_target_color, false, 2.0)
+	# Health layers as on the HUD bars: the current layer over the next one.
 	var hp := Rect2(box.position, Vector2(w, t.enemy_pip_height))
-	draw_rect(hp, t.enemy_pip_bg_color)
+	var hp_bars := HudHealthBar.bar_count(e.tuning.max_health)
+	var r := clampf(e.health_ratio(), 0.0, 1.0)
+	var layer := HudHealthBar.layer_at(r, hp_bars)
+	draw_rect(hp, t.enemy_pip_bg_color if layer == 0 else HudHealthBar.under_color(layer))
 	var fill := hp
-	fill.size.x *= clampf(e.health_ratio(), 0.0, 1.0)
-	draw_rect(fill, t.enemy_pip_target_color if e == fighter.aim_target() else t.enemy_pip_color)
+	fill.size.x *= HudHealthBar.layer_fill(r, hp_bars) if r > 0.0 else 0.0
+	if fill.size.x > 0.0:
+		draw_rect(fill, HudHealthBar.layer_color(layer))
 
 	var ki := Rect2(box.position + Vector2(0.0, t.enemy_pip_height + t.enemy_pip_ki_gap), Vector2(w, t.enemy_pip_ki_height))
 	draw_rect(ki, t.ki_empty_color)

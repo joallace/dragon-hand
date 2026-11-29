@@ -48,7 +48,8 @@ extends Resource
 @export var bar_bg_color: Color = Color(0.043, 0.078, 0.071, 0.9)
 @export var bar_border_color: Color = Color(0.914, 0.725, 0.286)
 @export var health_high_color: Color = Color(0.247, 0.831, 0.62)
-## Health blends low -> mid -> high (through gold, not a muddy mix).
+## One-bar health (health_per_bar = 0) blends low -> mid -> high (through
+## gold, not a muddy mix).
 @export var health_mid_color: Color = Color(0.914, 0.725, 0.286)
 @export var health_low_color: Color = Color(0.878, 0.392, 0.294)
 @export var health_trail_color: Color = Color(0.929, 0.902, 0.839, 0.85)
@@ -69,6 +70,27 @@ extends Resource
 @export var guard_crash_color: Color = Color(0.878, 0.392, 0.294)
 @export var throw_break_color: Color = Color(0.85, 0.95, 1.0)
 @export var counter_color: Color = Color(0.961, 0.847, 0.541)
+
+@export_group("Health layers")
+## BT3-style stacked health: one bar per this much max health (rounded;
+## Brawler 1000 = 4 bars, Sprite 850 = 3, Bulk 1170 = 5). 0 = one bar
+## shading health_low -> mid -> high.
+@export var health_per_bar: float = 250.0
+@export var health_max_bars: int = 8
+## Layer colours, the LAST layer first (cycled past the end): ember, gold,
+## jade, then cooler tones for the extra bars of tougher fighters.
+@export var health_layer_colors: PackedColorArray = PackedColorArray([
+	Color(0.878, 0.392, 0.294), Color(0.914, 0.725, 0.286), Color(0.247, 0.831, 0.62),
+	Color(0.267, 0.639, 0.851), Color(0.663, 0.486, 0.906), Color(0.929, 0.902, 0.839)])
+## The next layer shows under the current one at this brightness.
+@export_range(0.0, 1.0) var health_under_dim: float = 0.5
+## Flash over the bar when a layer breaks (s, colour at its start).
+@export var health_break_flash: float = 0.22
+@export var health_break_flash_color: Color = Color(1.0, 1.0, 1.0, 0.75)
+## Stock squares (layers left under the current one): side as a fraction
+## of the bar height, gap in px.
+@export_range(0.0, 1.0) var health_stock_ratio: float = 0.32
+@export var health_stock_gap: float = 3.0
 
 @export_group("Timings (seconds)")
 @export var health_trail_delay: float = 0.5
@@ -123,8 +145,8 @@ extends Resource
 @export var enemy_pip_ki_height: float = 3.0
 @export var enemy_pip_ki_gap: float = 1.0
 @export var enemy_pip_bg_color: Color = Color(0.043, 0.078, 0.071, 0.85)
-@export var enemy_pip_color: Color = Color(0.878, 0.392, 0.294)
-## The pip of this view's current target.
+## HP fills use the health layers (health_layer_colors); the pip of this
+## view's current target gets a frame in this colour instead.
 @export var enemy_pip_target_color: Color = Color(0.914, 0.725, 0.286)
 ## Screen-edge arrows for off-screen enemies.
 @export var edge_arrow_size: float = 16.0

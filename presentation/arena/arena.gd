@@ -76,6 +76,8 @@ static func create(id: StringName) -> Arena:
 			return TimesSquareArena.new()
 		ArenaCatalog.GREAT_WALL:
 			return GreatWallArena.new()
+		ArenaCatalog.CRISTO_REDENTOR:
+			return CristoRedentorArena.new()
 	return Arena.new()
 
 

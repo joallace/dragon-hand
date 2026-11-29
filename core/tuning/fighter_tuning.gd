@@ -183,7 +183,9 @@ extends Resource
 
 @export_group("Taunt")
 ## Taunt length; the ki reward is paid on its last frame (if not hit first).
-@export var taunt_frames: int = 50
+## 100: long enough for the per-character taunt animations (StateTracks) to
+## read at full speed.
+@export var taunt_frames: int = 100
 @export var taunt_ki_gain: float = 100.0
 ## Damage multiplier on a fighter hit while taunting.
 @export var taunt_counter_damage_mult: float = 1.25

@@ -4,7 +4,8 @@ extends Node
 ## (FighterVisual.drive_pose), on that character's own body and frame data.
 ##   godot res://tools/anim_viewer.tscn --resolution 1280x720 -- [char=sprite anim=taunt]
 ## `anim`: "taunt", a state track ("charge"), "move:<id without the
-## character prefix>" ("move:jab1") or "pose:<name>". `frame=<n>` starts
+## character prefix>" ("move:jab1") or "pose:<name>". `view=front|side|
+## back|above|3/4` picks the camera preset. `frame=<n>` starts
 ## paused on that frame; `shot=<file.png>` saves a screenshot and quits.
 ## Lists, per character: its taunt and the other state tracks (StateTracks,
 ## lengths from its tuning), its moves that have a MoveTracks track (its own
@@ -83,7 +84,7 @@ func _ready() -> void:
 	_char_i = maxi(_chars.find(StringName(args.get("char", ""))), 0)
 	_build_world()
 	_build_ui()
-	_set_view(0)
+	_set_view(maxi(VIEW_NAMES.find(String(args.get("view", ""))), 0))
 	_load_character(_chars[_char_i], String(args.get("anim", "taunt")))
 	if args.has("frame"):
 		_playing = false

@@ -571,7 +571,7 @@ timed; motion ids are raw addresses (Gene's punch 1 `DC2560`, punch 2
 | Hitstop freeze | ✅ 4 / 8 global (GH length still a runtime value) |
 | Tension gauge → God Hand mode (one bar = 10 s, invulnerable) | merged into ki by design; no mode |
 | Tension (ki) from taking damage, scaled by damage | ✗ flat +3 |
-| Taunts | ✅ TAUNT (RT): 50f, +1 ki bar when finished, ×1.25 damage taken meanwhile |
+| Taunts | ✅ TAUNT (RT): 100f (a per-character animation), +1 ki bar when finished, ×1.25 damage taken meanwhile |
 | Roulette moves with opponent slow-mo | partial (ultimate freeze; no slow-mo) |
 | Floaty asymmetric launch gravity | ✅ since 2026-11-23: knocked-down fighters fall at 14.4 m/s² (0.6 of our 24, GH's ratio); juggle hits pop them to ≥4.5 m/s with 0.35 of the horizontal push, cap 4 juggle hits (GH's consecutive-hit cap) |
 | Upper hook juggle starter | ✅ forward + Y (neutral or mid-string) launches; X follows up in the air |

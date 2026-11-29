@@ -41,39 +41,51 @@ const TRACKS := {
 	&"charge": {"frames": &"charge_windup_frames", "keys": [
 		[0.0, &"charge_gather", E_OUT], [0.6, &"charge_gather", LIN], [1.0, &"charge", E_IN],
 	]},
-	# Taunts, one per character, over the taunt's length (the ki is paid on its
-	# last frame, so each ends on its flourish and only then eases to stance).
+	# Taunts, one per character, over the taunt's length (~1.7 s). Readable at
+	# full speed: every change takes >= 6 frames and each pose holds; strikes
+	# (slaps, pounds, the knuckle push, the slit) arrive accelerating (E_IN)
+	# and hold on the hit, so they land with weight. The ki is paid on the last
+	# frame: each ends held on its flourish, then the springs ease to stance.
 	# Brawler, and any character without its own: "come on" twice, a knuckle
 	# crack, a neck roll.
 	&"taunt": {"frames": &"taunt_frames", "keys": [
-		[0.0, &"taunt", E_OUT], [0.12, &"taunt_beckon", E_IN_OUT], [0.24, &"taunt", E_IN_OUT],
-		[0.36, &"taunt_beckon", E_IN_OUT], [0.48, &"taunt", E_IN_OUT], [0.62, &"taunt_crack", E_IN_OUT],
-		[0.72, &"taunt_crack_push", E_OUT], [0.8, &"taunt_crack", E_IN_OUT],
-		[0.92, &"taunt_neck_roll", E_IN_OUT], [1.0, &"idle", E_IN_OUT],
+		[0.0, &"idle", LIN], [0.1, &"taunt", E_OUT], [0.16, &"taunt", LIN],
+		[0.24, &"taunt_beckon", E_IN_OUT], [0.28, &"taunt_beckon", LIN],
+		[0.35, &"taunt", E_IN_OUT], [0.38, &"taunt", LIN],
+		[0.46, &"taunt_beckon", E_IN_OUT], [0.5, &"taunt_beckon", LIN], [0.57, &"taunt", E_IN_OUT],
+		[0.66, &"taunt_crack", E_IN_OUT], [0.71, &"taunt_crack", LIN],
+		[0.75, &"taunt_crack_push", E_IN], [0.8, &"taunt_crack_push", LIN], [0.86, &"taunt_crack", E_OUT],
+		[0.94, &"taunt_neck_roll", E_IN_OUT], [1.0, &"taunt_neck_roll", LIN],
 	]},
-	# Titan: arms folded, looking down at the opponent; a scoff away, then a
-	# slow thumb across the throat.
+	# Titan: slow and heavy. Arms folded, looking down at the opponent; a
+	# scoff away, then a thumb drawn across the throat.
 	&"taunt_titan": {"frames": &"taunt_frames", "keys": [
-		[0.0, &"idle", LIN], [0.18, &"taunt_titan_cross", E_IN_OUT], [0.34, &"taunt_titan_cross", LIN],
-		[0.46, &"taunt_titan_scoff", E_IN_OUT], [0.58, &"taunt_titan_scoff", LIN],
-		[0.7, &"taunt_titan_slit_load", E_IN_OUT], [0.82, &"taunt_titan_slit", E_IN],
-		[0.94, &"taunt_titan_slit", LIN], [1.0, &"idle", E_IN_OUT],
+		[0.0, &"idle", LIN], [0.16, &"taunt_titan_cross", E_IN_OUT], [0.34, &"taunt_titan_cross", LIN],
+		[0.44, &"taunt_titan_scoff", E_IN_OUT], [0.58, &"taunt_titan_scoff", LIN],
+		[0.7, &"taunt_titan_slit_load", E_IN_OUT], [0.76, &"taunt_titan_slit_load", LIN],
+		[0.81, &"taunt_titan_slit", E_IN], [1.0, &"taunt_titan_slit", LIN],
 	]},
 	# Bulk: two belly slaps, four chest pounds, a double-biceps roar.
 	&"taunt_bulk": {"frames": &"taunt_frames", "keys": [
-		[0.0, &"taunt_bulk_wide", E_OUT], [0.12, &"taunt_bulk_slap", E_IN], [0.22, &"taunt_bulk_wide", E_OUT],
-		[0.32, &"taunt_bulk_slap", E_IN], [0.42, &"taunt_bulk_wide", E_OUT],
-		[0.52, &"taunt_bulk_pound_l", E_IN], [0.6, &"taunt_bulk_pound_r", E_IN],
-		[0.68, &"taunt_bulk_pound_l", E_IN], [0.76, &"taunt_bulk_pound_r", E_IN],
-		[0.86, &"taunt_bulk_roar", E_OUT], [0.95, &"taunt_bulk_roar", LIN], [1.0, &"idle", E_IN_OUT],
+		[0.0, &"idle", LIN], [0.08, &"taunt_bulk_wide", E_OUT], [0.12, &"taunt_bulk_wide", LIN],
+		[0.17, &"taunt_bulk_slap", E_IN], [0.21, &"taunt_bulk_slap", LIN],
+		[0.28, &"taunt_bulk_wide", E_OUT], [0.31, &"taunt_bulk_wide", LIN],
+		[0.36, &"taunt_bulk_slap", E_IN], [0.4, &"taunt_bulk_slap", LIN], [0.47, &"taunt_bulk_wide", E_OUT],
+		[0.53, &"taunt_bulk_pound_l", E_IN], [0.57, &"taunt_bulk_pound_l", LIN],
+		[0.62, &"taunt_bulk_pound_r", E_IN], [0.66, &"taunt_bulk_pound_r", LIN],
+		[0.71, &"taunt_bulk_pound_l", E_IN], [0.74, &"taunt_bulk_pound_l", LIN],
+		[0.79, &"taunt_bulk_pound_r", E_IN], [0.82, &"taunt_bulk_pound_r", LIN],
+		[0.89, &"taunt_bulk_roar", E_OUT], [1.0, &"taunt_bulk_roar", LIN],
 	]},
 	# Sprite: two bunny hops, a hands-behind-the-head sway, a point.
 	&"taunt_sprite": {"frames": &"taunt_frames", "keys": [
-		[0.0, &"taunt_sprite_load", E_OUT], [0.1, &"taunt_sprite_hop", E_OUT],
-		[0.2, &"taunt_sprite_load", E_IN], [0.3, &"taunt_sprite_hop", E_OUT],
-		[0.4, &"taunt_sprite_load", E_IN], [0.52, &"taunt_sprite_lounge_l", E_IN_OUT],
-		[0.63, &"taunt_sprite_lounge_r", E_IN_OUT], [0.73, &"taunt_sprite_lounge_l", E_IN_OUT],
-		[0.84, &"taunt_sprite_point", E_OUT], [0.94, &"taunt_sprite_point", LIN], [1.0, &"idle", E_IN_OUT],
+		[0.0, &"idle", LIN], [0.06, &"taunt_sprite_load", E_OUT], [0.09, &"taunt_sprite_load", LIN],
+		[0.15, &"taunt_sprite_hop", E_OUT], [0.21, &"taunt_sprite_load", E_IN], [0.25, &"taunt_sprite_load", LIN],
+		[0.31, &"taunt_sprite_hop", E_OUT], [0.37, &"taunt_sprite_load", E_IN], [0.41, &"taunt_sprite_load", LIN],
+		[0.5, &"taunt_sprite_lounge_l", E_IN_OUT], [0.57, &"taunt_sprite_lounge_l", LIN],
+		[0.66, &"taunt_sprite_lounge_r", E_IN_OUT], [0.72, &"taunt_sprite_lounge_r", LIN],
+		[0.8, &"taunt_sprite_lounge_l", E_IN_OUT], [0.83, &"taunt_sprite_lounge_l", LIN],
+		[0.88, &"taunt_sprite_point", E_OUT], [1.0, &"taunt_sprite_point", LIN],
 	]},
 }
 

@@ -5,6 +5,9 @@ extends Node
 ##   godot res://tools/pose_sheet.tscn --resolution 320x240 -- out=<dir> [only=jab] [view=side|front34]
 ## `poses=guard,duck,...` instead draws those static poses in one strip;
 ## `char=bulk` draws that character's body (model, colour, body_scale).
+## `walk=right|left|forward|back` draws one walk cycle instead (idle stance +
+## FighterVisual.walk_overlay, WALK_CELLS samples; view=front shows a side
+## step best).
 ## Cells: u = 0 (load) .. 1 (contact, first active frame) .. 2 (recovery) .. 3.
 
 const US: Array[float] = [0.0, 0.5, 0.8, 1.0, 1.35, 2.0, 2.35, 2.7, 3.0]
@@ -12,7 +15,12 @@ const CELL := Vector2i(200, 260)
 const VIEWS := {
 	"side": Vector3(3.6, 1.1, -0.35),
 	"front34": Vector3(2.2, 1.6, -3.0),
+	"front": Vector3(0.0, 1.2, -3.8),
 }
+const WALK_DIRS := {
+	"right": Vector2(1, 0), "left": Vector2(-1, 0), "forward": Vector2(0, 1), "back": Vector2(0, -1),
+}
+const WALK_CELLS := 8
 const LOOK_AT := Vector3(0, 0.95, -0.35)
 const BACKGROUND := Color(0.75, 0.8, 0.85)
 const FLOOR_COLOR := Color(0.45, 0.5, 0.45)
@@ -41,6 +49,9 @@ func _ready() -> void:
 	for view: String in VIEWS:
 		if args.has("view") and args["view"] != view:
 			continue
+		if args.has("walk"):
+			await _walk_strip(args["walk"], view, out)
+			continue
 		if args.has("poses"):
 			await _static_strip(args["poses"].split(","), view, out)
 			continue
@@ -68,6 +79,26 @@ func _static_strip(names: PackedStringArray, view: String, out: String) -> void:
 		_apply(MoveTracks.pose_of(StringName(names[i])))
 		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
 	var path := "%s/poses_%s.png" % [out, view]
+	strip.save_png(path)
+	print("POSE_SHEET ", ProjectSettings.globalize_path(path))
+
+
+## One walk cycle going `dir_name` (WALK_DIRS), WALK_CELLS samples.
+func _walk_strip(dir_name: String, view: String, out: String) -> void:
+	if not WALK_DIRS.has(dir_name):
+		printerr("pose_sheet: unknown walk=%s (have %s)" % [dir_name, WALK_DIRS.keys()])
+		return
+	_cam.position = VIEWS[view]
+	_cam.look_at(LOOK_AT)
+	var strip := Image.create(CELL.x * WALK_CELLS, CELL.y, false, Image.FORMAT_RGBA8)
+	for i in WALK_CELLS:
+		var pose := FighterVisual.rest_pose()
+		var over := FighterVisual.walk_overlay(i / float(WALK_CELLS), WALK_DIRS[dir_name])
+		for j: StringName in over:
+			pose[j] = (pose[j] as Vector3) + (over[j] as Vector3)
+		_apply(pose)
+		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
+	var path := "%s/walk_%s_%s.png" % [out, dir_name, view]
 	strip.save_png(path)
 	print("POSE_SHEET ", ProjectSettings.globalize_path(path))
 

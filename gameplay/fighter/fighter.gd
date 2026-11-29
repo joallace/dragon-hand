@@ -38,7 +38,7 @@ extends CombatEntity
 ##            can_dash() -> bool, dash_cooldown_left() -> int, dash_phase() -> int,
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
-##            is_free_roaming() -> bool
+##            is_free_roaming() -> bool, walk_direction() -> Vector2
 ##
 ## `event` kinds (payload keys; every payload also has "slot" = emitter slot):
 ##   &"hit"            {attacker_slot, damage, position, heavy, blocked, combo,
@@ -701,6 +701,12 @@ func is_target_locked() -> bool:
 ## True while free roam is toggled on (see the header).
 func is_free_roaming() -> bool:
 	return _free_roam
+
+
+## Horizontal velocity in fighter space, m/s (x = strafe right, y = forward
+## along the facing): which way a walk is going (FighterVisual's stride).
+func walk_direction() -> Vector2:
+	return Vector2(_vel.dot(_right()), _vel.dot(_fwd()))
 
 
 ## The enemy Targeting.pick_auto would choose from scratch (null if none).

@@ -39,6 +39,28 @@ extends Resource
 @export var walk_arm_swing_deg: float = 16.0
 @export var walk_torso_twist_deg: float = 6.0
 @export var walk_bob: float = 0.025
+## Forward/back stride (hip swing) and cycles per second.
+@export var walk_stride_deg: float = 25.0
+@export var walk_cycle_hz: float = 2.2
+## How fast the stride follows a change of walk direction and fades in/out
+## when a walk starts/stops (1/s; higher = snappier).
+@export var walk_blend_rate: float = 10.0
+## Side step (strafing, stance kept toward the target): the leading leg
+## steps out lifting its knee, the trailing leg closes in lifting its own;
+## both hips spread at most side_step_spread_deg. Cycles per second.
+@export var side_step_hz: float = 2.0
+@export var side_step_spread_deg: float = 16.0
+## Thigh raise of the stepping leg (the knee bends twice that).
+@export var side_step_lift_deg: float = 28.0
+## Lean into the step (the head stays level by side_step_head_keep of it),
+## chest turned slightly toward the travel side.
+@export var side_step_lean_deg: float = 7.0
+@export var side_step_head_keep: float = 0.7
+@export var side_step_twist_deg: float = 8.0
+## Guard hands bob against the steps.
+@export var side_step_arm_deg: float = 5.0
+## The body dips while the feet are apart.
+@export var side_step_bob: float = 0.03
 
 @export_group("Rig")
 ## Share of a pose's torso twist (Y) given to the chest joint (the rest stays

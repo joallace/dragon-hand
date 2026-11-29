@@ -14,7 +14,9 @@ extends SmoothedVisual
 ## carry momentum, overshoot and settle instead of easing to a dead stop.
 ## Targets: a keyframed track on the move's own timeline for attacks that
 ## have one (MoveTracks), else the named POSES; idle breathing / weight
-## shift are added to the target, walk swing and head follow-through on top.
+## shift are added to the target, the walk (walk_overlay: a stride forward /
+## back, a side step strafing, blended by direction) and head follow-through
+## on top.
 ## Hits taken kick the springs (hit reactions).
 ##
 ## Rotation convention: limbs hang along -Y; +X rotation swings a limb
@@ -48,7 +50,6 @@ const HITSTUN_POSES: Array[StringName] = [&"hitstun", &"hitstun_body", &"hitstun
 ## States that breathe and shift their weight (Tuning.anim idle).
 const IDLE_STATES: Array[StringName] = [&"idle", &"walk", &"guard"]
 const FLASH_TIME := 0.12
-const WALK_CYCLE_HZ := 2.2
 ## Charge strike glow: emission grows (and whitens) with the charge.
 const CHARGE_GLOW_COLOR := Color(1.0, 0.7, 0.2)
 const CHARGE_GLOW_FULL_COLOR := Color(1.0, 1.0, 0.85)
@@ -274,6 +275,12 @@ var _time: float = 0.0
 ## Seconds this fighter has been KO'd (co-op enemy fade-out).
 var _ko_time: float = 0.0
 var _fade: float = 0.0
+## Walk overlay: stride phase (cycles), smoothed fighter-space direction
+## (unit, x = right, y = forward) and fade (0..1, in at a walk's start, out
+## when it stops in IDLE).
+var _walk_cycles: float = 0.0
+var _walk_dir: Vector2 = Vector2(0, 1)
+var _walk_amount: float = 0.0
 
 
 func _ready() -> void:
@@ -308,6 +315,7 @@ func _process(delta: float) -> void:
 	_body.position = _springs.value(ROOT) * _body.scale.y
 	_apply_head_lag()
 	_apply_wrist_lag()
+	_update_walk(delta)
 	_apply_procedural()
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
@@ -516,24 +524,112 @@ func fade_amount() -> float:
 	return _fade
 
 
-## Overlays that aren't static poses: walk cycle, backflip spin/arc.
+## Walk direction, fade and stride phase this frame (from the fighter's
+## velocity), then the walk overlay on the joints. A direction change turns
+## the stride over walk_blend_rate rather than snapping; a stop fades it out.
+func _update_walk(delta: float) -> void:
+	var a := Tuning.anim
+	var st := _fighter.current_state_name()
+	var k := 1.0 - exp(-a.walk_blend_rate * delta)
+	if st == &"walk":
+		var v := _fighter.walk_direction()
+		if v.length_squared() > 1e-6:
+			var d := v.normalized()
+			_walk_dir = blend_walk_dir(d, d, 1.0) if _walk_amount <= 0.0 else blend_walk_dir(_walk_dir, d, k)
+		_walk_amount = lerpf(_walk_amount, 1.0, k)
+	elif st == &"idle":
+		_walk_amount = lerpf(_walk_amount, 0.0, k)
+		if _walk_amount < 0.01:
+			_walk_amount = 0.0
+	else:
+		_walk_amount = 0.0
+	if _walk_amount <= 0.0:
+		return
+	var hz := lerpf(a.walk_cycle_hz, a.side_step_hz, side_step_weight(_walk_dir))
+	_walk_cycles = fmod(_walk_cycles + delta * hz, 1.0)
+	var over := walk_overlay(_walk_cycles, _walk_dir, _walk_amount)
+	for j: StringName in over:
+		if j == ROOT:
+			_body.position += (over[j] as Vector3) * _body.scale.y
+		else:
+			(_joints[j] as Node3D).rotation_degrees += over[j] as Vector3
+
+
+## Smoothed walk direction: `cur` turned toward `want` by `k` (0..1). Folded
+## onto y >= 0 (the overlay only uses |y|), so reversing forward <-> back
+## doesn't swing through a sideways heading (a stray side step).
+static func blend_walk_dir(cur: Vector2, want: Vector2, k: float) -> Vector2:
+	var c := Vector2(cur.x, absf(cur.y))
+	var w := Vector2(want.x, absf(want.y))
+	return Vector2.from_angle(lerp_angle(c.angle(), w.angle(), k))
+
+
+## Share (0..1) of a walk going `dir` (fighter space) played as a side step;
+## the rest is the forward/back stride.
+static func side_step_weight(dir: Vector2) -> float:
+	var ax := absf(dir.x)
+	var sum := ax + absf(dir.y)
+	return ax / sum if sum > 1e-6 else 0.0
+
+
+## The walk at stride phase `cycles` (fractions of a cycle) going `dir`
+## (fighter space: x = strafe right, y = forward), times `amount`: joint ->
+## rotation delta (deg) and ROOT -> body offset (m, before body scale), added
+## on top of the sprung pose. Forward/back: legs swing, arms against them, the
+## chest counter-twists, the body dips at each footfall. Sideways: the stance
+## stays square to the target; over the first half of a cycle the leading
+## leg steps out (thigh and knee lift) as the hips spread, over the second
+## the trailing leg closes in, the body leaning into the step. Diagonals
+## blend the two by side_step_weight.
+static func walk_overlay(cycles: float, dir: Vector2, amount := 1.0) -> Dictionary:
+	var a := Tuning.anim
+	var out := {}
+	var ws := side_step_weight(dir) * amount
+	var wf := amount - ws
+	var ph := cycles * TAU
+	var sn := sin(ph)
+	if wf > 0.0:
+		var sw := sn * a.walk_stride_deg
+		_add(out, &"hip_l", Vector3(sw, 0, 0) * wf)
+		_add(out, &"hip_r", Vector3(-sw, 0, 0) * wf)
+		_add(out, &"kn_l", Vector3(-maxf(-sw, 0.0), 0, 0) * wf)
+		_add(out, &"kn_r", Vector3(-maxf(sw, 0.0), 0, 0) * wf)
+		_add(out, &"sh_l", Vector3(-sn * a.walk_arm_swing_deg, 0, 0) * wf)
+		_add(out, &"sh_r", Vector3(sn * a.walk_arm_swing_deg, 0, 0) * wf)
+		_add(out, &"torso", Vector3(0, sn * a.walk_torso_twist_deg, 0) * wf)
+		_add(out, ROOT, Vector3(0, -absf(sn) * a.walk_bob, 0) * wf)
+	if ws > 0.0:
+		var side := 1.0 if dir.x >= 0.0 else -1.0
+		var spread := 0.5 - 0.5 * cos(ph)
+		var lead := &"_r" if side > 0.0 else &"_l"
+		for sfx: StringName in [&"_l", &"_r"]:
+			# Hip roll outward: -Z on the left leg, +Z on the right.
+			var outward := -1.0 if sfx == &"_l" else 1.0
+			var lift := maxf(sn, 0.0) if sfx == lead else maxf(-sn, 0.0)
+			lift *= a.side_step_lift_deg
+			var hip := Vector3(lift, 0, outward * spread * a.side_step_spread_deg)
+			var knee := Vector3(-2.0 * lift, 0, 0)
+			_add(out, StringName("hip" + sfx), hip * ws)
+			_add(out, StringName("kn" + sfx), knee * ws)
+			# Boot kept flat as the knee lifts (as complete_pose does).
+			_add(out, StringName("an" + sfx), Vector3(lift, 0, 0) * ws)
+		_add(out, &"torso", Vector3(0, -side * a.side_step_twist_deg, -side * a.side_step_lean_deg) * ws)
+		_add(out, &"head", Vector3(0, 0, side * a.side_step_lean_deg * a.side_step_head_keep) * ws)
+		_add(out, &"sh_l", Vector3(sn * a.side_step_arm_deg, 0, 0) * ws)
+		_add(out, &"sh_r", Vector3(-sn * a.side_step_arm_deg, 0, 0) * ws)
+		_add(out, ROOT, Vector3(0, -spread * a.side_step_bob, 0) * ws)
+	return out
+
+
+static func _add(d: Dictionary, key: StringName, v: Vector3) -> void:
+	d[key] = (d.get(key, Vector3.ZERO) as Vector3) + v
+
+
+## Overlays that aren't static poses: backflip spin/arc, charge shake, taunt
+## wave, thrown sway (the walk is _update_walk).
 func _apply_procedural() -> void:
 	var f := _fighter
 	match f.current_state_name():
-		&"walk":
-			var a := Tuning.anim
-			var c := sin(_time * TAU * WALK_CYCLE_HZ)
-			var s := c * 25.0
-			_add_rot(&"hip_l", s)
-			_add_rot(&"hip_r", -s)
-			_add_rot(&"kn_l", -maxf(-s, 0.0))
-			_add_rot(&"kn_r", -maxf(s, 0.0))
-			# Arms swing against the legs, the chest counter-twists, the body
-			# dips at each footfall (twice per stride).
-			_add_rot(&"sh_l", -c * a.walk_arm_swing_deg)
-			_add_rot(&"sh_r", c * a.walk_arm_swing_deg)
-			(_joints[&"torso"] as Node3D).rotation_degrees.y += c * a.walk_torso_twist_deg
-			_body.position.y -= absf(c) * a.walk_bob * _body.scale.y
 		&"dodge":
 			if f.dodge_direction() == InputFrame.Dodge.BACK:
 				var p := clampf(f.state_frame() / float(maxi(f.tuning.backflip_move_frames, 1)), 0.0, 1.0)

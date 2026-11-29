@@ -23,7 +23,7 @@ func _ready() -> void:
 		_test_guard_vanish_first_hit, _test_guard_vanish_window_hp, _test_attack_tracking,
 		_test_combo_scaling, _test_anti_loop_repeat, _test_anti_loop_relaunch, _test_air_tech,
 		_test_quick_rise, _test_getup_attack, _test_getup_attack_radial, _test_wakeup_roll, _test_stay_down, _test_dodge_chain, _test_duck_variants, _test_dodge_lengths, _test_dodge_queued_attack,
-		_test_determinism, _test_determinism_bt3, _test_determinism_air,
+		_test_walk_direction, _test_determinism, _test_determinism_bt3, _test_determinism_air,
 	]
 	for t in tests:
 		t.call()
@@ -67,6 +67,22 @@ func _new_match(distance: float = 1.4) -> MatchDirector:
 			_events.append([i, kind, data]))
 		(d.sources[i] as ScriptedInput).start_tick = d.tick + 1
 	return d
+
+
+## walk_direction() (what FighterVisual picks stride vs side step from):
+## strafing reads sideways, walking in / back reads along the facing.
+func _test_walk_direction() -> void:
+	for c: Array in [[Vector2(1, 0), "strafe right"], [Vector2(-1, 0), "strafe left"],
+			[Vector2(0, 1), "walk forward"], [Vector2(0, -1), "walk back"]]:
+		var d := _new_match(4.0)
+		var f := d.fighters[0]
+		_src(d, 0).stick(0, 20, c[0])
+		for i in 12:
+			d.step()
+		var v := f.walk_direction()
+		var want := (c[0] as Vector2) * f.tuning.walk_speed
+		_check(f.current_state_name() == &"walk" and v.distance_to(want) < f.tuning.walk_speed * 0.2,
+			"%s: walk_direction %s (want ~%s)" % [c[1], v, want])
 
 
 func _src(d: MatchDirector, slot: int) -> ScriptedInput:

@@ -30,17 +30,19 @@ extends Resource
 
 @export_group("Free roam")
 ## Free roam (Fighter.is_free_roaming, toggled by holding TARGET): God Hand
-## follow camera (docs/god_hand_reference.md "Camera": ~4 m behind, a few
-## degrees of pitch, looking at the chest just ahead of the fighter, who
-## sits slightly off-centre). Behind the facing; position/look smoothing are
+## follow camera (docs/god_hand_reference.md "Camera": ~4 m behind, looking
+## just ahead of the fighter, who sits off-centre). Higher than God Hand's
+## and further to the side, so an enemy as tall as the fighter, standing
+## right in front, shows over and beside them instead of behind them. Behind the facing; position/look smoothing are
 ## shared with the lock-on framing.
 @export var free_roam_distance: float = 4.0
-@export var free_roam_height: float = 1.5
+@export var free_roam_height: float = 2.8
 ## Look point: this far ahead of the fighter, at this height.
-@export var free_roam_look_ahead: float = 1.5
-@export var free_roam_look_height: float = 1.1
-## Sideways (right) offset, smaller than shoulder_offset (GH: ~0.2 m).
-@export var free_roam_shoulder_offset: float = 0.3
+@export var free_roam_look_ahead: float = 2.5
+@export var free_roam_look_height: float = 1.2
+## Sideways (right) offset: over the shoulder, a little less than the
+## lock-on shoulder_offset.
+@export var free_roam_shoulder_offset: float = 1.0
 ## Yaw damping while free roaming: the view swings round after a turning
 ## fighter (steady lag = turn speed / this; GH's camera trails the turn).
 @export var free_roam_yaw_damping: float = 9.0

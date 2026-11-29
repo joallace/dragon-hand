@@ -1,10 +1,12 @@
 extends Node
 ## Stages (ArenaCatalog / Arena.create): the factory, and the beach bar's,
-## Times Square's and the Great Wall's layouts against the play circle and
-## the camera at every arena size: nothing stands inside the rope /
-## barricades / cord, nothing tall where the camera can go, the sea stays
-## clear of the sand's props, the plaza's props stay on the plaza, the wall
-## stands on its ridge. Plus each build and a real match on each.
+## Times Square's, the Great Wall's and the Eiffel Tower's layouts against
+## the play circle and the camera at every arena size: nothing stands inside
+## the rope / barricades / cord / chain, nothing tall where the camera can go
+## (the tower's legs at every camera height), the sea stays clear of the
+## sand's props, the plaza's props stay on the plaza, the wall stands on its
+## ridge, Paris's blocks stay off its river and parks and stand on its hills.
+## Plus each build and a real match on each.
 ## Run as a scene:  godot --headless res://tests/arena_stage_test.tscn
 
 ## Footprints around a spot: chairs around a table, an umbrella's canopy.
@@ -15,6 +17,10 @@ const MATCH_FRAMES := 30
 ## ridge the wall may stand.
 const MAX_WALK_SLOPE := 0.9
 const RIDGE_TOLERANCE := 0.5
+## Eiffel Tower: how far above its highest framing the camera may go (shake,
+## a fighter knocked up), and where to look for the horizon's rooftops.
+const CAMERA_HEADROOM := 1.5
+const HORIZON_SAMPLES := 16
 
 var _fails := 0
 
@@ -29,13 +35,18 @@ func _ready() -> void:
 	_test_times_square_layout(biggest)
 	_test_great_wall_layout(Tuning.match_rules.arena_radius)
 	_test_great_wall_layout(biggest)
+	_test_eiffel_layout(Tuning.match_rules.arena_radius)
+	_test_eiffel_layout(biggest)
 	await _test_build()
 	await _test_times_square_build()
 	await _test_great_wall_build()
+	await _test_eiffel_build(Tuning.match_rules.arena_radius)
+	await _test_eiffel_build(biggest)
 	var stages := {
 		ArenaCatalog.BEACH_BAR: BeachArena,
 		ArenaCatalog.TIMES_SQUARE: TimesSquareArena,
 		ArenaCatalog.GREAT_WALL: GreatWallArena,
+		ArenaCatalog.EIFFEL_TOWER: EiffelTowerArena,
 	}
 	for id: StringName in stages:
 		await _test_match_scene(id, stages[id])
@@ -54,16 +65,19 @@ func _test_catalog() -> void:
 	var beach := Arena.create(ArenaCatalog.BEACH_BAR)
 	var square := Arena.create(ArenaCatalog.TIMES_SQUARE)
 	var wall := Arena.create(ArenaCatalog.GREAT_WALL)
+	var eiffel := Arena.create(ArenaCatalog.EIFFEL_TOWER)
 	var unknown := Arena.create(&"from_a_newer_build")
 	check(stone.get_script() == Arena, "default id builds the stone ring")
 	check(beach is BeachArena, "beach_bar id builds the beach")
 	check(square is TimesSquareArena, "times_square id builds Times Square")
 	check(wall is GreatWallArena, "great_wall id builds the Great Wall")
+	check(eiffel is EiffelTowerArena, "eiffel_tower id builds the Eiffel Tower")
 	check(unknown.get_script() == Arena, "an unknown id falls back to the default")
 	square.free()
 	stone.free()
 	beach.free()
 	wall.free()
+	eiffel.free()
 	unknown.free()
 	for id in ArenaCatalog.IDS:
 		check(ArenaCatalog.NAMES.has(id), "%s has a display name" % id)
@@ -328,4 +342,152 @@ func _test_great_wall_build() -> void:
 	check(worst_high < -1.0, "the drawn terrain stays under the walkway (%.1f m)" % worst_high)
 	check(worst_low < 0.0, "the wall's foot is buried in the drawn terrain (%.1f m)" % worst_low)
 	check(props.get_child_count() < 40, "few nodes: repeated props are batched (%d)" % props.get_child_count())
+	arena.queue_free()
+
+
+func _test_eiffel_layout(r: float) -> void:
+	var e := Tuning.arena_eiffel_tower
+	var cam := r + Tuning.camera.radius_margin
+	var cam_top := Tuning.camera.max_height + CAMERA_HEADROOM
+	var dh := EiffelTowerArena.deck_half(r)
+	check(dh > cam, "eiffel r=%.1f: the railings are beyond the camera's limit (%.1f m)" % [r, cam])
+	check(EiffelTowerArena.glass_radius(r) < r - 1.0, "eiffel r=%.1f: the glass floor is inside the ring" % r)
+	# The legs' inner corners at every height the camera can reach.
+	var legs_clear := true
+	var y := 0.0
+	while y <= cam_top:
+		if EiffelTowerArena.leg_inner(y, r) * sqrt(2.0) <= cam:
+			legs_clear = false
+		y += 0.25
+	check(legs_clear, "eiffel r=%.1f: the legs stand beyond the camera's limit up to %.1f m" % [r, cam_top])
+	check(EiffelTowerArena.leg_inner(0.0, r) < dh and EiffelTowerArena.leg_outer(0.0, r) > dh,
+			"eiffel r=%.1f: the legs pass through the deck's corners" % r)
+	check(EiffelTowerArena.pavilion_front(r) > cam, "eiffel r=%.1f: the pavilions are beyond the camera's limit" % r)
+	check(EiffelTowerArena.pavilion_half_length(r) < EiffelTowerArena.leg_inner(0.0, r) - 1.0,
+			"eiffel r=%.1f: the pavilions fit between the legs" % r)
+
+	var low := EiffelTowerArena.low_prop_spots(r)
+	check(low.size() >= 8, "eiffel r=%.1f: %d low prop spots" % [r, low.size()])
+	var low_ok := true
+	for p in low:
+		if p.length() - EiffelTowerArena.LOW_PROP_REACH <= r + 0.3 \
+				or maxf(absf(p.x), absf(p.y)) + EiffelTowerArena.LOW_PROP_REACH >= EiffelTowerArena.pavilion_front(r):
+			low_ok = false
+	check(low_ok, "eiffel r=%.1f: benches and planters between the chain and the pavilions" % r)
+	var tall := EiffelTowerArena.telescope_spots(r)
+	var lamps := EiffelTowerArena.lamp_spots(r)
+	check(tall.size() >= 6 and lamps.size() >= 6, "eiffel r=%.1f: %d telescopes, %d lamps" % [r, tall.size(), lamps.size()])
+	tall.append_array(lamps)
+	var tall_ok := true
+	var inner := EiffelTowerArena.leg_inner(0.0, r)
+	for p in tall:
+		if p.length() <= cam or maxf(absf(p.x), absf(p.y)) >= dh:
+			tall_ok = false
+		if absf(p.x) >= inner and absf(p.y) >= inner:
+			tall_ok = false  # inside a leg
+		if absf(p.x) > EiffelTowerArena.pavilion_front(r) and absf(p.y) < EiffelTowerArena.pavilion_half_length(r) + 0.5:
+			tall_ok = false  # inside a pavilion
+	check(tall_ok, "eiffel r=%.1f: telescopes and lamps beyond the camera's limit, on the deck, clear of legs and pavilions" % r)
+	var far := EiffelTowerArena.top_y(r) + (e.cabin_size.y + e.lantern_height + e.antenna_height) * EiffelTowerArena.tower_scale(r)
+	check(far < Tuning.camera.far, "eiffel r=%.1f: the spire ends inside the far plane (%.0f m)" % [r, far])
+
+	# The city below.
+	var ph := EiffelTowerArena.plaza_half(r)
+	var yg := EiffelTowerArena.ground_y(r)
+	var river_clear := true
+	for x in range(int(-ph) - 40, int(ph) + 41, 5):
+		if EiffelTowerArena.river_near(x, r) - e.quay_width < ph:
+			river_clear = false
+	for x in range(int(-e.garden_half_width), int(e.garden_half_width) + 1, 5):
+		if EiffelTowerArena.river_far(x, r) + e.quay_width > EiffelTowerArena.garden_z(r) + 0.01:
+			river_clear = false
+	check(river_clear, "eiffel r=%.1f: the river's bend keeps off the plaza and the gardens, past their quays" % r)
+	var lots := EiffelTowerArena.city_lots(r)
+	check(lots.size() > 200, "eiffel r=%.1f: %d city lots" % [r, lots.size()])
+	var lots_ok := true
+	for lot in lots:
+		if lot.get_center().length() > Tuning.camera.far - 10.0:
+			lots_ok = false
+		if lot.intersects(Rect2(-ph, -ph, ph * 2.0, ph * 2.0)) or lot.intersects(EiffelTowerArena.park_rect(r)) \
+				or lot.intersects(EiffelTowerArena.gardens_rect(r)):
+			lots_ok = false
+		for k in 5:
+			var x := lerpf(lot.position.x, lot.end.x, k / 4.0)
+			if lot.end.y > EiffelTowerArena.river_near(x, r) and lot.position.y < EiffelTowerArena.river_far(x, r):
+				lots_ok = false
+	check(lots_ok, "eiffel r=%.1f: city blocks off the plaza, the river, the park and the gardens, inside the far plane" % r)
+	var flat := true
+	for x in range(-400, 401, 40):
+		for z: float in [EiffelTowerArena.river_near(x, r), EiffelTowerArena.river_far(x, r)]:
+			if not is_equal_approx(EiffelTowerArena.ground_height(x, z, r), yg):
+				flat = false
+	for p: Vector2 in [Vector2(ph, ph), Vector2(0.0, -e.academy_distance), Vector2(0.0, EiffelTowerArena.garden_z(r) + e.garden_depth)]:
+		if not is_equal_approx(EiffelTowerArena.ground_height(p.x, p.y, r), yg):
+			flat = false
+	check(flat, "eiffel r=%.1f: the river banks, the plaza, the park and the gardens are flat" % r)
+	# From the middle of the deck, rooftops show over its edge in most
+	# directions (the flat park and gardens are the exceptions).
+	var edge := dh + EiffelTowerArena.DECK_LEDGE
+	var eye := Tuning.camera.base_height
+	var seen := 0
+	for i in HORIZON_SAMPLES:
+		var dir := Vector2(cos(TAU * i / HORIZON_SAMPLES), sin(TAU * i / HORIZON_SAMPLES))
+		var to_edge := edge / maxf(absf(dir.x), absf(dir.y))
+		var d := e.hills_start
+		while d < e.city_reach:
+			var top := EiffelTowerArena.ground_height(dir.x * d, dir.y * d, r) + e.building_min_height
+			if top > eye - eye * d / to_edge:
+				seen += 1
+				break
+			d += 10.0
+	check(seen >= HORIZON_SAMPLES / 2, "eiffel r=%.1f: rooftops show over the deck's edge in %d/%d directions" % [r, seen, HORIZON_SAMPLES])
+
+
+func _test_eiffel_build(r: float) -> void:
+	var arena := Arena.create(ArenaCatalog.EIFFEL_TOWER)
+	arena.radius = r
+	add_child(arena)
+	await get_tree().process_frame
+	var props := arena.get_node("Props")
+	for node_name: String in ["Posts", "Chain", "Tower", "Railings", "Joists", "Footings", "Telescopes", "Lamps", "Pavilions",
+			"Ground", "River", "Fountains", "Buildings", "Roofs", "Bridges", "Monuments", "Domes", "Trees", "People", "Boats"]:
+		check(props.has_node(node_name), "eiffel r=%.1f has its %s" % [r, node_name])
+	for node_name: String in ["Deck", "Glass", "FloorBody", "Sun", "WorldEnvironment"]:
+		check(arena.has_node(node_name), "eiffel r=%.1f has its %s" % [r, node_name])
+	check(props.get_child_count() < 40, "eiffel: few nodes, repeated props are batched (%d)" % props.get_child_count())
+	var cam := r + Tuning.camera.radius_margin
+	var cam_top := Tuning.camera.max_height + CAMERA_HEADROOM
+	# Nothing of the tower's iron where the camera goes.
+	var iron_clear := true
+	for node_name: String in ["Tower", "Railings", "Pavilions"]:
+		var verts: PackedVector3Array = (props.get_node(node_name) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v in verts:
+			if v.y > -0.5 and v.y < cam_top and Vector2(v.x, v.z).length() <= cam:
+				iron_clear = false
+	check(iron_clear, "eiffel r=%.1f: no iron, railing or pavilion within the camera's reach" % r)
+	var eiffel := arena as EiffelTowerArena
+	var low_ok := true
+	for batch: String in ["Benches", "Planters"]:
+		for xf: Transform3D in eiffel.placements.get(batch, []):
+			if Vector2(xf.origin.x, xf.origin.z).length() - EiffelTowerArena.LOW_PROP_REACH <= r:
+				low_ok = false
+	check(low_ok, "eiffel r=%.1f: benches and planters outside the ring" % r)
+	# Buildings stand on the hills: walls reaching BUILDING_SINK under every
+	# corner (the margin for the coarser drawn ground), none buried.
+	var buildings: Array = eiffel.placements["Buildings"]
+	check(buildings.size() > 300, "eiffel r=%.1f: %d buildings" % [r, buildings.size()])
+	var grounded := true
+	var placed := true
+	for xf: Transform3D in buildings:
+		var size := xf.basis.get_scale()
+		var rect := Rect2(xf.origin.x - size.x * 0.5, xf.origin.z - size.z * 0.5, size.x, size.z)
+		if not EiffelTowerArena.is_buildable(rect.grow(-0.05), r):
+			placed = false
+		for corner: Vector2 in [rect.position, rect.end, Vector2(rect.position.x, rect.end.y), Vector2(rect.end.x, rect.position.y)]:
+			var h := EiffelTowerArena.ground_height(corner.x, corner.y, r)
+			if xf.origin.y > h - EiffelTowerArena.BUILDING_SINK + 0.01 \
+					or xf.origin.y + size.y < h + Tuning.arena_eiffel_tower.building_min_height - 0.01:
+				grounded = false
+	check(placed, "eiffel r=%.1f: every building on a buildable lot" % r)
+	check(grounded, "eiffel r=%.1f: every building stands on the ground at all its corners" % r)
 	arena.queue_free()

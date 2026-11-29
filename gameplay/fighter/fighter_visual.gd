@@ -539,6 +539,24 @@ func snap_to_pose(pose: Dictionary) -> void:
 		FighterModel.sync_pose(_skeleton, _rig)
 
 
+## Spring toward `pose` for `delta` seconds and show it, as _process does for
+## a fighter (head and wrist lag included; no state overlays such as spins):
+## tools without a Fighter (tools/anim_viewer) play tracks through this.
+## `tracked` = the stiffer track springs (attacks, state tracks).
+func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
+	var a := Tuning.anim
+	var hz := a.track_spring_hz if tracked else a.spring_hz
+	var zeta := a.track_spring_damping if tracked else a.spring_damping
+	_springs.step(complete_pose(pose), _rest, delta, hz, zeta, a.max_substep, a.max_substeps)
+	for j in JOINTS:
+		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
+	_body.position = _springs.value(ROOT) * _body.scale.y
+	_apply_head_lag()
+	_apply_wrist_lag()
+	if _skeleton != null:
+		FighterModel.sync_pose(_skeleton, _rig)
+
+
 ## Wrists trail the forearm's swing, then catch up (a snap at the end).
 func _apply_wrist_lag() -> void:
 	var a := Tuning.anim

@@ -340,7 +340,10 @@ sprung (`Tuning.anim`). On this rig torso/head +X tilts BACK. Author with
 `tools/pose_fit.tscn` (headless: floor offset + hitbox contact per pose;
 `mode=fit` solves a limb onto a move's hitbox) and `tools/pose_sheet.tscn`
 (needs a window: pose strips as PNG); `tests/move_tracks_test` holds contacts
-and planted feet.
+and planted feet. Check by eye with `tools/anim_viewer.tscn` (needs a window:
+pick a character and play its taunt / state tracks / moves on its own body
+and frame data through the match springs, hitbox shown; keys listed on
+screen; `-- char= anim= frame= shot=<png>` for a screenshot).
 
 `tools/arena_preview.tscn`: screenshots a stage from fixed spots, or a CPU
 match on it with `match=1` (needs a window; add `--rendering-method

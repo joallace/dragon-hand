@@ -12,7 +12,7 @@ const FOOT_TOLERANCE := 0.12
 const GROUNDED: Array[StringName] = [&"knockdown", &"wakeup"]
 const STANDING: Array[StringName] = [
 	&"idle", &"guard", &"guard_high", &"guard_low", &"counter_guard", &"recoil",
-	&"throw_hold", &"throw_toss", &"taunt", &"dash_start", &"dash_stop",
+	&"throw_hold", &"throw_toss", &"dash_start", &"dash_stop",
 	&"charge_end", &"getup_kick", &"sway_l_dip", &"sway_r_dip", &"backflip_load",
 	&"backflip_land", &"charge_gather", &"hitstun", &"hitstun_body", &"hitstun_low",
 ]
@@ -65,7 +65,7 @@ func _test_floor(id: StringName, d: CharacterDef, v: FighterVisual) -> void:
 		_apply(v, pose)
 		var low := _lowest(v)
 		_check(absf(low) <= GROUND_TOLERANCE * d.body_scale.y, "%s %s rests on the floor (lowest y %.3f)" % [id, pose, low])
-	for pose in STANDING:
+	for pose in STANDING + StateTracks.taunt_poses(true):
 		_apply(v, pose)
 		var low := _lowest(v)
 		_check(absf(low) <= FOOT_TOLERANCE * d.body_scale.y, "%s %s feet on the floor (lowest y %.3f)" % [id, pose, low])

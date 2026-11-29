@@ -22,6 +22,8 @@ const SLOW_SECONDS := 3.0
 const SLOW_PLAYED_MIN := 0.9
 ## How long the autoload's stream is watched for the audio output pulling it.
 const OUTPUT_WAIT_SEC := 2.0
+## A stall this much longer than the song load limit.
+const STALL_EXTRA_MSEC := 1000
 
 var _engine: MusicEngine
 var _rate := 44100.0
@@ -58,6 +60,16 @@ func _ready() -> void:
 		stats = await _play(SLOW_SECONDS, SLOW_FRAME_MSEC)
 		_check(_engine.output_running() and stats.rms > AUDIBLE_RMS and stats.played > SLOW_PLAYED_MIN,
 				"it plays through %d ms frames: rms %.3f, %.2f s of music per second" % [SLOW_FRAME_MSEC, stats.rms, stats.played])
+
+	# A scene change: the track restarts, then the new scene's load (and,
+	# in a browser, its shader compiles) blocks the main thread for longer
+	# than a song may take to load. The song was quick; the page was not.
+	var stall := Tuning.music.load_time_limit_msec + STALL_EXTRA_MSEC
+	_engine.restart()
+	loaded = await _load(match_song, stall)
+	_check(loaded[0] and loaded[1] == "", "a song loads through a %d ms main-thread stall %s" % [stall, loaded.slice(0, 2)])
+	stats = await _play(seconds * 0.5)
+	_check(stats.finite and stats.rms > AUDIBLE_RMS, "and sounds after it (rms %.3f)" % stats.rms)
 
 	loaded = await _load("note(\"c3\"")
 	_check(not loaded[0], "a song with a syntax error is refused (%.0f ms): %s" % [loaded[2], loaded[1]])
@@ -127,10 +139,13 @@ func _done(ok: bool) -> void:
 
 
 ## [ok, message, msec]: renders frame by frame until song_loaded arrives.
-func _load(code: String) -> Array:
+## `stall_msec` blocks the main thread that long right after asking.
+func _load(code: String, stall_msec: int = 0) -> Array:
 	_results.clear()
 	var start := Time.get_ticks_msec()
 	_engine.load_song(code)
+	while Time.get_ticks_msec() - start < stall_msec:
+		pass
 	while _results.is_empty() and Time.get_ticks_msec() - start < LOAD_TIMEOUT_SEC * 1000.0:
 		if not _engine.plays_itself():
 			_engine.render(int(_rate / FRAME_RATE))

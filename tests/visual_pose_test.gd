@@ -14,7 +14,7 @@ const GROUNDED: Array[StringName] = [&"knockdown", &"wakeup"]
 ## are checked by tests/move_tracks_test.
 const STANDING: Array[StringName] = [
 	&"guard", &"guard_high", &"guard_low", &"counter_guard", &"recoil",
-	&"throw_hold", &"throw_toss", &"taunt", &"dash_start", &"dash_stop",
+	&"throw_hold", &"throw_toss", &"dash_start", &"dash_stop",
 	&"charge_end", &"duck", &"duck_curl", &"duck_wide", &"getup_kick", &"getup_kick_windup",
 	&"sway_l_dip", &"sway_r_dip", &"backflip_load", &"backflip_land", &"charge_gather",
 	&"hitstun", &"hitstun_body", &"hitstun_low",
@@ -72,7 +72,7 @@ func _ready() -> void:
 	_test_move_poses()
 	_test_duck_variants()
 	_test_walk()
-	for id in STANDING:
+	for id in STANDING + StateTracks.taunt_poses(true):
 		_apply(id)
 		var low := _lowest(_visual._body)
 		print("%s lowest point y = %.3f" % [id, low])

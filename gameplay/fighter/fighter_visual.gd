@@ -215,19 +215,108 @@ const POSES := {
 		&"sh_r": Vector3(10, 0, 25), &"el_r": Vector3(15, 0, 0),
 		&"hip_l": Vector3(10, 0, 0), &"kn_l": Vector3(-30, 0, 0),
 		&"hip_r": Vector3(-5, 0, 0), &"kn_r": Vector3(-10, 0, 0), &"root": Vector3(0, 0.15, 0)},
-	# Taunt: leaning back, hand on hip, beckoning (the wave is procedural).
+	# --- taunts (StateTracks: one track per character) --------------------------
+	# Brawler (also any character without a taunt of its own): leaning back,
+	# hand on hip, beckoning twice, then a knuckle crack and a neck roll.
 	&"taunt": {&"torso": Vector3(10, -20, 0), &"head": Vector3(-10, 15, 0),
 		&"sh_l": Vector3(15, 0, -40), &"el_l": Vector3(100, 0, 0),
-		&"sh_r": Vector3(85, 0, 10), &"el_r": Vector3(70, 0, 0),
+		&"sh_r": Vector3(85, 0, 10), &"el_r": Vector3(35, 0, 0),
 		&"hip_l": Vector3(5, 0, -10), &"hip_r": Vector3(-5, 0, 10)},
+	&"taunt_beckon": {&"torso": Vector3(13, -20, 0), &"head": Vector3(-4, 15, 0),
+		&"sh_l": Vector3(15, 0, -40), &"el_l": Vector3(100, 0, 0),
+		&"sh_r": Vector3(75, 0, 5), &"el_r": Vector3(115, 0, 0),
+		&"hip_l": Vector3(5, 0, -10), &"hip_r": Vector3(-5, 0, 10)},
+	&"taunt_crack": {&"torso": Vector3(-8, 0, 0), &"head": Vector3(-12, 0, 0),
+		&"sh_l": Vector3(65, 0, 25), &"el_l": Vector3(120, 0, 0),
+		&"sh_r": Vector3(65, 0, -25), &"el_r": Vector3(120, 0, 0),
+		&"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"taunt_crack_push": {&"torso": Vector3(-4, 0, 0), &"head": Vector3(-4, 0, 0),
+		&"sh_l": Vector3(88, 0, 14), &"el_l": Vector3(35, 0, 0),
+		&"sh_r": Vector3(88, 0, -14), &"el_r": Vector3(35, 0, 0),
+		&"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"taunt_neck_roll": {&"torso": Vector3(-4, -10, -6), &"head": Vector3(6, 10, 28),
+		&"sh_l": Vector3(40, 0, -15), &"el_l": Vector3(105, 0, 0),
+		&"sh_r": Vector3(30, 0, 15), &"el_r": Vector3(110, 0, 0)},
+	# Titan: arms crossed, chest out, looking down its nose; scoffs aside,
+	# then draws a thumb across its throat.
+	&"taunt_titan_cross": {&"torso": Vector3(10, 0, 0), &"head": Vector3(14, 0, 0),
+		&"sh_l": Vector3(40, -70, 0), &"el_l": Vector3(65, 0, 0),
+		&"sh_r": Vector3(45, 70, 0), &"el_r": Vector3(60, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_titan_scoff": {&"torso": Vector3(12, 15, 0), &"head": Vector3(18, -40, 6),
+		&"sh_l": Vector3(40, -70, 0), &"el_l": Vector3(65, 0, 0),
+		&"sh_r": Vector3(45, 70, 0), &"el_r": Vector3(60, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_titan_slit_load": {&"torso": Vector3(6, 15, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(20, 0, -25), &"el_l": Vector3(60, 0, 0),
+		&"sh_r": Vector3(75, 70, 0), &"el_r": Vector3(95, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_titan_slit": {&"torso": Vector3(6, -25, 0), &"head": Vector3(16, 0, 0),
+		&"sh_l": Vector3(20, 0, -25), &"el_l": Vector3(60, 0, 0),
+		&"sh_r": Vector3(85, 0, 50), &"el_r": Vector3(15, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	# Bulk: belly slaps on a wide stance, chest pounding, a double-biceps roar.
+	&"taunt_bulk_wide": {&"torso": Vector3(18, 0, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(25, 0, -65), &"el_l": Vector3(55, 0, 0),
+		&"sh_r": Vector3(25, 0, 65), &"el_r": Vector3(55, 0, 0),
+		&"hip_l": Vector3(8, 0, -14), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(8, 0, 14), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.052, 0)},
+	&"taunt_bulk_slap": {&"torso": Vector3(10, 0, 0), &"head": Vector3(-6, 0, 0),
+		&"sh_l": Vector3(35, 0, 8), &"el_l": Vector3(65, 0, 0),
+		&"sh_r": Vector3(35, 0, -8), &"el_r": Vector3(65, 0, 0),
+		&"hip_l": Vector3(14, 0, -14), &"kn_l": Vector3(-38, 0, 0),
+		&"hip_r": Vector3(14, 0, 14), &"kn_r": Vector3(-38, 0, 0), &"root": Vector3(0, -0.078, 0)},
+	&"taunt_bulk_pound_l": {&"torso": Vector3(14, 10, 0), &"head": Vector3(22, 0, 0),
+		&"sh_l": Vector3(45, -55, 0), &"el_l": Vector3(120, 0, 0),
+		&"sh_r": Vector3(-15, 0, 30), &"el_r": Vector3(100, 0, 0),
+		&"hip_l": Vector3(8, 0, -14), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(8, 0, 14), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.052, 0)},
+	&"taunt_bulk_pound_r": {&"torso": Vector3(14, -10, 0), &"head": Vector3(22, 0, 0),
+		&"sh_l": Vector3(-15, 0, -30), &"el_l": Vector3(100, 0, 0),
+		&"sh_r": Vector3(45, 55, 0), &"el_r": Vector3(120, 0, 0),
+		&"hip_l": Vector3(8, 0, -14), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(8, 0, 14), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.052, 0)},
+	&"taunt_bulk_roar": {&"torso": Vector3(22, 0, 0), &"head": Vector3(32, 0, 0),
+		&"sh_l": Vector3(60, 0, -75), &"el_l": Vector3(105, 0, 0),
+		&"sh_r": Vector3(60, 0, 75), &"el_r": Vector3(105, 0, 0),
+		&"hip_l": Vector3(8, 0, -16), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(8, 0, 16), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.057, 0)},
+	# Sprite: two quick hops, a hands-behind-the-head sway, a cheeky point.
+	&"taunt_sprite_load": {&"torso": Vector3(-10, 0, 0), &"head": Vector3(6, 0, 0),
+		&"sh_l": Vector3(-25, 0, -15), &"el_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(-25, 0, 15), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(35, 0, -5), &"kn_l": Vector3(-60, 0, 0),
+		&"hip_r": Vector3(30, 0, 5), &"kn_r": Vector3(-55, 0, 0), &"root": Vector3(0, -0.124, 0)},
+	# Off the floor (TAUNT_AIRBORNE: no floor check).
+	&"taunt_sprite_hop": {&"torso": Vector3(-4, 0, 0), &"head": Vector3(8, 0, 0),
+		&"sh_l": Vector3(40, 0, -35), &"el_l": Vector3(70, 0, 0),
+		&"sh_r": Vector3(40, 0, 35), &"el_r": Vector3(70, 0, 0),
+		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-45, 0, 0),
+		&"hip_r": Vector3(10, 0, 5), &"kn_r": Vector3(-40, 0, 0), &"root": Vector3(0, 0.14, 0)},
+	&"taunt_sprite_lounge_l": {&"torso": Vector3(12, 0, 12), &"head": Vector3(6, 0, -10),
+		&"sh_l": Vector3(160, 0, -35), &"el_l": Vector3(130, 0, 0),
+		&"sh_r": Vector3(160, 0, 35), &"el_r": Vector3(130, 0, 0),
+		&"hip_l": Vector3(0, 0, -6), &"kn_l": Vector3(0, 0, 0),
+		&"hip_r": Vector3(25, 0, 10), &"kn_r": Vector3(-50, 0, 0), &"root": Vector3(0, -0.023, 0)},
+	&"taunt_sprite_lounge_r": {&"torso": Vector3(12, 0, -12), &"head": Vector3(6, 0, 10),
+		&"sh_l": Vector3(160, 0, -35), &"el_l": Vector3(130, 0, 0),
+		&"sh_r": Vector3(160, 0, 35), &"el_r": Vector3(130, 0, 0),
+		&"hip_l": Vector3(25, 0, -10), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(0, 0, 6), &"kn_r": Vector3(0, 0, 0), &"root": Vector3(0, -0.023, 0)},
+	&"taunt_sprite_point": {&"torso": Vector3(2, 25, 0), &"head": Vector3(8, -20, 12),
+		&"sh_l": Vector3(15, 0, -40), &"el_l": Vector3(100, 0, 0),
+		&"sh_r": Vector3(90, 0, 0), &"el_r": Vector3(0, 0, 0)},
 }
+## Taunt key poses off the floor (floor tests skip them).
+const TAUNT_AIRBORNE: Array[StringName] = [&"taunt_sprite_hop"]
 ## Duck low pose per Fighter.duck_variant() (Fighter.DUCK_VARIANTS long).
 const DUCK_POSES: Array[StringName] = [&"duck", &"duck_curl", &"duck_wide"]
-## Taunt overlay: beckoning forearm wave and a cocky bob.
-const TAUNT_WAVE_HZ := 2.5
-const TAUNT_WAVE_DEG := 35.0
-const TAUNT_BOB_HZ := 1.5
-const TAUNT_BOB_HEIGHT := 0.03
 ## Get-up strike (pose &"getup_kick"): body turns this much over the
 ## move's active frames, so the extended leg sweeps all around.
 const GETUP_SPIN_DEG := -360.0
@@ -334,7 +423,8 @@ func _target_pose() -> Dictionary:
 		return _track_pose(m0)
 	_anim_serial = -1
 	var id := f.current_pose()
-	var skey := StateTracks.key_for(f.current_state_name(), id, f.dodge_kind())
+	var skey := StateTracks.key_for(f.current_state_name(), id, f.dodge_kind(),
+		f.def.id if f.def != null else &"")
 	if skey != &"":
 		_tracked = true
 		return _state_track_pose(skey)
@@ -644,9 +734,6 @@ func _apply_procedural() -> void:
 				spin.rotation_degrees.y = GETUP_SPIN_DEG * p
 		&"charge":
 			_body.position.x += sin(_time * 60.0) * 0.01
-		&"taunt":
-			_add_rot(&"el_r", sin(_time * TAU * TAUNT_WAVE_HZ) * TAUNT_WAVE_DEG)
-			_body.position.y += absf(sin(_time * TAU * TAUNT_BOB_HZ)) * TAUNT_BOB_HEIGHT
 		&"thrown":
 			var s := sin(_time * TAU * THROWN_SWAY_HZ) * THROWN_SWAY_DEG
 			_add_rot(&"hip_l", s)

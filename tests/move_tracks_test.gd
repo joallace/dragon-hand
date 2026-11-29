@@ -35,10 +35,12 @@ func _ready() -> void:
 	_test_track_shape()
 	_test_all_moves_tracked()
 	_test_state_tracks()
+	_test_taunts()
 	_test_timeline()
 	_test_springs()
 	_visual.queue_free()
 	_test_live_jab()
+	_test_live_taunts()
 	print("MOVE TRACKS TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -142,6 +144,79 @@ func _test_state_tracks() -> void:
 		"an air tech keeps the static backflip tuck")
 	_check(StateTracks.key_for(&"charge", &"charge") == &"charge", "the ki charge plays its track")
 	_check(StateTracks.key_for(&"idle", &"idle") == &"", "idle has no state track")
+
+
+## Taunts: every roster character plays a taunt of its own (no two share a
+## track), unknown characters the plain one, and no frame of any taunt sinks
+## the body into the floor (grounded keys stay planted like idle).
+func _test_taunts() -> void:
+	var seen := {}  # keys array -> character
+	for id in CharacterRegistry.ids():
+		var key := StateTracks.key_for(&"taunt", &"taunt", Fighter.DodgeKind.DODGE, id)
+		if not _check(key != &"" and StateTracks.TRACKS.has(key), "%s has a taunt track (%s)" % [id, key]):
+			continue
+		var keys: Array = StateTracks.TRACKS[key]["keys"]
+		var s := str(keys)
+		_check(not seen.has(s), "%s's taunt is its own (not %s's)" % [id, seen.get(s, "")])
+		seen[s] = id
+	_check(StateTracks.key_for(&"taunt", &"taunt", Fighter.DodgeKind.DODGE, &"nobody") == &"taunt",
+		"a character without its own taunt plays the plain one")
+	_check(StateTracks.key_for(&"taunt", &"taunt") == &"taunt", "no character: the plain taunt")
+	_apply(FighterVisual.POSES[&"idle"])
+	var ref := _lowest()
+	for key in StateTracks.taunt_tracks():
+		_check(StateTracks.TRACKS[key]["frames"] == &"taunt_frames", "%s lasts the taunt" % key)
+		var lowest := INF
+		var n := 50
+		for i in n + 1:
+			_apply(StateTracks.sample(key, float(i) / n * Tuning.fighter.taunt_frames, Tuning.fighter,
+				FighterVisual.POSES[&"idle"]))
+			lowest = minf(lowest, _lowest())
+		_check(lowest >= ref - FLOOR_TOLERANCE, "%s never sinks into the floor (lowest %.3f, idle %.3f)"
+			% [key, lowest, ref])
+		for k: Array in StateTracks.TRACKS[key]["keys"]:
+			if k[1] in FighterVisual.TAUNT_AIRBORNE:
+				continue
+			_apply(FighterVisual.POSES[k[1]])
+			var low := _lowest()
+			_check(absf(low - ref) <= FLOOR_TOLERANCE, "%s key %s feet planted (lowest %.3f)" % [key, k[1], low])
+
+
+## Real match: each fighter's visual plays its own character's taunt.
+func _test_live_taunts() -> void:
+	var chars: Array[StringName] = [&"sprite", &"bulk"]
+	var cfg := MatchConfig.from_defaults()
+	cfg.round_time_seconds = 0
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.input_kind = PlayerSlotConfig.InputKind.CPU
+		p.character_id = chars[i]
+		cfg.players.append(p)
+	var d := MatchDirector.new()
+	d.auto_step = false
+	add_child(d)
+	d.setup(cfg)
+	for i in 2:
+		d.sources[i] = ScriptedInput.new()
+	while d.phase != MatchDirector.Phase.FIGHT:
+		d.step()
+	for i in 2:
+		(d.sources[i] as ScriptedInput).start_tick = d.tick + 1
+		(d.sources[i] as ScriptedInput).press(0, B.TAUNT)
+	var played := [&"", &""]
+	for t in 20:
+		d.step()
+		for i in 2:
+			var v := _visual_of(d.fighters[i])
+			v.record()
+			v._process(1.0 / 60.0)
+			if d.fighters[i].current_state_name() == &"taunt":
+				played[i] = v._state_key
+	for i in 2:
+		_check(played[i] == StringName("taunt_" + String(chars[i])),
+			"%s's visual plays its own taunt (%s)" % [chars[i], played[i]])
+	d.queue_free()
 
 
 ## Every attack pose any move uses has a track (no static fallbacks left).

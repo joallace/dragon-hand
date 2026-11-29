@@ -8,7 +8,16 @@ const SCENE_SETTINGS := "res://scenes/menus/settings_screen.tscn"
 const SCENE_CONTROLS := "res://scenes/menus/controls_screen.tscn"
 const SCENE_MATCH := "res://scenes/match/match.tscn"
 const SCENE_RESULTS := "res://scenes/menus/results_screen.tscn"
+## Loaded on the first match start (not at boot with this autoload).
+const LOADING_CURTAIN_PATH := "res://scenes/menus/loading_curtain.gd"
 
+## The loading screen while a match loads (null otherwise): a child of this
+## autoload so it outlives the scene change. MatchScene holds an offline
+## director until `match_revealed`.
+signal match_revealed
+
+## A LoadingCurtain (untyped: see LOADING_CURTAIN_PATH).
+var curtain: CanvasLayer
 ## Config for the match about to start / in progress.
 var current_config: MatchConfig
 ## Filled when a match ends: {"winner_slot": int, "wins": PackedInt32Array, "config": MatchConfig}
@@ -19,7 +28,18 @@ var last_result: Dictionary = {}
 
 func start_match(config: MatchConfig) -> void:
 	current_config = config
-	goto(SCENE_MATCH)
+	_drop_curtain()
+	get_tree().paused = false
+	var c: CanvasLayer = (load(LOADING_CURTAIN_PATH) as Script).new(config, SCENE_MATCH)
+	curtain = c
+	c.connect(&"revealed", _on_curtain_revealed.bind(c))
+	c.tree_exiting.connect(_on_curtain_gone.bind(c))
+	add_child(c)
+
+
+## True while the loading curtain hides a match that isn't revealed yet.
+func is_loading() -> bool:
+	return curtain != null and not curtain.get(&"is_revealed")
 
 
 ## Start the current match/run over with the same config (pause menu
@@ -38,5 +58,22 @@ func finish_match(winner_slot: int, wins: PackedInt32Array, extra: Dictionary = 
 
 
 func goto(path: String) -> void:
+	_drop_curtain()
 	get_tree().paused = false
 	get_tree().change_scene_to_file.call_deferred(path)
+
+
+func _drop_curtain() -> void:
+	if curtain != null and not curtain.get(&"is_revealed"):
+		curtain.call(&"cancel")
+	curtain = null
+
+
+func _on_curtain_revealed(c: CanvasLayer) -> void:
+	if c == curtain:
+		match_revealed.emit()
+
+
+func _on_curtain_gone(c: CanvasLayer) -> void:
+	if c == curtain:
+		curtain = null

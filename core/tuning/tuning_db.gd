@@ -29,6 +29,7 @@ const REGISTRY := {
 	"video": preload("res://core/tuning/video_tuning.gd"),
 	"music": preload("res://core/tuning/music_tuning.gd"),
 	"anim": preload("res://core/tuning/anim_tuning.gd"),
+	"loading": preload("res://core/tuning/loading_tuning.gd"),
 }
 
 var input: InputTuning
@@ -51,6 +52,7 @@ var net: NetTuning
 var video: VideoTuning
 var music: MusicTuning
 var anim: AnimTuning
+var loading: LoadingTuning
 
 
 func _init() -> void:

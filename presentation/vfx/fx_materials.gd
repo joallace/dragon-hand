@@ -105,6 +105,15 @@ static func sprite(shape: Shape, color: Color, facing: Facing = Facing.CAMERA) -
 	return mi
 
 
+## Build every template and shared material (loads their shaders) ahead
+## of the match (the loading curtain); warm_up() still draws them.
+static func prepare() -> void:
+	for kind: Kind in Kind.values():
+		template(kind)
+	for fx: Fx in Fx.values():
+		shared(fx)
+
+
 ## Draw every template and shared material once under `parent` (a tiny,
 ## never-culled mesh each, at its origin) for Tuning.vfx.material_warmup_frames
 ## frames, so shaders and pipelines compile while the match loads instead of

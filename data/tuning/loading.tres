@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="LoadingTuning" format=3]
+
+[ext_resource type="Script" path="res://core/tuning/loading_tuning.gd" id="1_rld1j"]
+
+[resource]
+script = ExtResource("1_rld1j")
+flavor_fighter = PackedStringArray("taping fists", "cracking knuckles", "stretching hamstrings", "rehearsing the stare-down", "tying the belt twice", "shadowboxing", "skipping leg day", "bowing to nobody")
+flavor_horde = PackedStringArray("rounding up the horde", "handing out bandanas", "teaching them to queue", "counting heads", "sharpening the grudges")
+flavor_stage = PackedStringArray("sweeping the ring", "chasing off the pigeons", "chalking the circle", "tuning the crowd noise", "checking the floor is a floor")
+flavor_effects = PackedStringArray("bottling ki", "aiming the beams", "sharpening the sparks", "polishing the auras")
+flavor_build = PackedStringArray("bringing in the fighters", "hanging the health bars", "setting up the cameras")
+flavor_warmup = PackedStringArray("lighting the lanterns", "inking the outlines", "warming up the graphics card")

@@ -62,6 +62,43 @@ extends Resource
 ## The body dips while the feet are apart.
 @export var side_step_bob: float = 0.03
 
+@export_group("Turn in place")
+## Turning without walking (free roam stick turns, a quick turn, locked-on
+## facing catching up): small pivot steps instead of the walk stride. The
+## step cycle advances with the angle turned (feet keep up with the body,
+## no sliding), at most turn_step_max_hz cycles per second (two steps per
+## cycle: the inside foot first).
+@export var turn_step_cycle_deg: float = 120.0
+@export var turn_step_max_hz: float = 3.2
+## Yaw rate (deg/s) that plays the full turn; slower turns scale it down.
+## Jumps above turn_snap_deg in one frame (round reset, teleport) are
+## ignored. turn_rate_smoothing (1/s) filters the measured rate.
+@export var turn_full_rate_deg: float = 160.0
+@export var turn_snap_deg: float = 60.0
+@export var turn_rate_smoothing: float = 14.0
+## Stepping foot: thigh raise (the knee bends twice that, the boot kept
+## flat) and how far it opens toward the new heading while lifted.
+@export var turn_step_lift_deg: float = 22.0
+@export var turn_step_yaw_deg: float = 22.0
+## The body leads the turn: waist/chest and head turn toward it (on top of
+## any walk), the body dips while a foot is up, the guard hands sway.
+@export var turn_torso_lead_deg: float = 14.0
+@export var turn_head_lead_deg: float = 16.0
+@export var turn_bob: float = 0.02
+@export var turn_arm_deg: float = 6.0
+## A walk slower than this share of the character's walk speed shrinks its
+## stride (and gives the rest to the turn steps), so creeping while
+## turning doesn't play a full stride.
+@export_range(0.05, 1.0) var walk_full_stride_speed_ratio: float = 0.5
+
+@export_group("Feet")
+## After every overlay, each leg's boot is held out of the floor by bending
+## the knee and re-aiming the thigh (two-bone IK; the boot keeps its angle),
+## whatever the pose, springs and reactions did (FighterVisual.ground_feet).
+## Standing still (idle, guard, charge) a boot floating less than this (m,
+## rig scale) is also pulled down onto the floor, so both feet plant.
+@export var foot_plant_height: float = 0.05
+
 @export_group("Rig")
 ## Share of a pose's torso twist (Y) given to the chest joint (the rest stays
 ## on the waist) when the pose doesn't set the chest: the two spring apart,

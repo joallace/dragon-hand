@@ -13,8 +13,9 @@ extends Camera3D
 ## camera behind the fighter makes "stick up" = "screen forward".
 ##
 ## Free roam (Fighter.is_free_roaming, toggled by holding TARGET): God Hand
-## camera, behind the fighter's own facing and looking ahead of it, whatever
-## the target.
+## follow camera, low and close behind the fighter's own facing, looking at
+## the chest just ahead of it, whatever the target; leaning a little toward
+## the soft target (Fighter.soft_target) when there is one.
 ## The same yaw smoothing blends between the two framings.
 ##
 ## Effects API: add_trauma(), fov_punch(), play_ultimate_cinematic().
@@ -150,9 +151,16 @@ func _desired(delta: float) -> Array:
 	var sep := flat.length()
 	var free := fighter.is_free_roaming()
 	if free:
-		# "Behind me" = behind the facing; frame a point ahead of it.
-		flat = Vector3(mt.basis.z.x, 0.0, mt.basis.z.z)
-		opp = me - flat.normalized() * t.free_roam_look_ahead
+		# "Behind me" = behind the facing (leaning toward the soft target);
+		# frame a point just ahead.
+		var behind := atan2(mt.basis.z.x, mt.basis.z.z)
+		var soft := fighter.soft_target()
+		if soft != null and is_instance_valid(soft):
+			var away := me - SmoothedVisual.render_transform_of(soft).origin
+			if not Vector2(away.x, away.z).is_zero_approx():
+				behind += angle_difference(behind, atan2(away.x, away.z)) * t.free_roam_soft_target_yaw_weight
+		flat = Vector3(sin(behind), 0.0, cos(behind))
+		opp = me - flat * t.free_roam_look_ahead
 
 	# Yaw of the "behind me" direction (target -> me, or the facing).
 	if free or sep > 0.05:
@@ -171,13 +179,17 @@ func _desired(delta: float) -> Array:
 
 	var dist := clampf(t.base_distance + sep * t.distance_per_meter, t.min_distance, t.max_distance)
 	var height := minf(t.base_height + sep * t.height_per_meter, t.max_height)
+	var shoulder := t.shoulder_offset
+	var look_h := t.look_height
 	if free:
 		dist = t.free_roam_distance
 		height = t.free_roam_height
+		shoulder = t.free_roam_shoulder_offset
+		look_h = t.free_roam_look_height
 	var yaw := _yaw
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var right := Vector3.UP.cross(back)  # screen-right when looking along -back
-	var pos := me + back * dist + Vector3.UP * height + right * t.shoulder_offset
+	var pos := me + back * dist + Vector3.UP * height + right * shoulder
 
 	# Keep inside a reasonable radius around the arena.
 	var max_r := fighter.director.arena_radius + t.radius_margin
@@ -189,7 +201,7 @@ func _desired(delta: float) -> Array:
 	pos.y = maxf(pos.y, t.min_camera_height)
 
 	var ahead := opp - me if free else ((opp - me) * t.look_bias).limit_length(t.max_look_ahead)
-	var look := me + ahead + Vector3.UP * t.look_height
+	var look := me + ahead + Vector3.UP * look_h
 
 	if _ult_t >= 0.0 and _ult_user != null and is_instance_valid(_ult_user):
 		var p := clampf(_ult_t / t.ultimate_duration, 0.0, 1.0)

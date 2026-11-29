@@ -38,7 +38,8 @@ extends CombatEntity
 ##            can_dash() -> bool, dash_cooldown_left() -> int, dash_phase() -> int,
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
-##            is_free_roaming() -> bool
+##            is_free_roaming() -> bool, soft_target() -> Fighter,
+##            aim_target() -> Fighter
 ##
 ## `event` kinds (payload keys; every payload also has "slot" = emitter slot):
 ##   &"hit"            {attacker_slot, damage, position, heavy, blocked, combo,
@@ -167,11 +168,14 @@ extends CombatEntity
 ##
 ## Targeting (SPEC §3.3, selection math in Targeting): each tick, before the
 ## state acts, a TARGET tap (released before targeting.free_roam_hold_frames;
-## the cycle direction is read from the stick when it went down; in free
-## roam a tap turns around instead) cycles to the next enemy by angle (stick left =
-## counter-clockwise) and locks it; the lock holds until that target is KO'd
-## (or changes team), or TARGET is tapped again. Unlocked, the target is
-## re-picked by Targeting.pick_auto when lost and every
+## the stick is read when it went down; in free roam a tap turns around
+## instead) locks a new enemy: with the stick tilted, the one nearest the
+## stick's direction (Targeting.pick_directional), else the next one by angle
+## among the nearby ones (Targeting.cycle_near; stick left =
+## counter-clockwise); the lock holds until that target is KO'd (or changes
+## team), or TARGET is tapped again. Unlocked, the target is re-picked by
+## Targeting.pick_auto (the tilted stick counts as intent; enemies close
+## by, attacking us or just hit by us score higher) when lost and every
 ## targeting.retarget_check_frames (not mid-attack, and not while the target
 ## is vanished: it's coming back). No change happens mid dodge (or with a
 ## dodge flick buffered), with a HEAVY buffered/charging (its stick is
@@ -198,8 +202,8 @@ extends CombatEntity
 ## Free roam (God Hand controls): a toggle. TARGET held for
 ## free_roam_hold_frames turns it on (once per hold); holding it that long
 ## again turns it off (the fighter turns back to its target). Nothing
-## auto-faces the target (attacks don't track either: they go where the
-## fighter points); in IDLE/WALK stick x turns at free_roam_turn_speed_deg
+## auto-faces the target (attacks track only the soft target, below: they
+## go where the fighter points); in IDLE/WALK stick x turns at free_roam_turn_speed_deg
 ## and stick y walks along the facing (backward at
 ## free_roam_back_speed_ratio), a jump only carries the stick y. A TARGET
 ## tap is a quick turn instead of a target cycle: 180 degrees clockwise over
@@ -207,6 +211,14 @@ extends CombatEntity
 ## next IDLE/WALK tick; any action started mid-turn finishes it at once (so
 ## it comes out facing behind). Targeting keeps running (auto picks favor
 ## what the fighter faces), and the camera follows the facing (FighterCamera).
+## Soft lock (God Hand): the best enemy within targeting.soft_lock_range and
+## soft_lock_cone_deg of the facing is the soft target (soft_target(); kept
+## through an attack and while inside the wider keep range / cone). An
+## attack starting with one turns up to soft_lock_snap_deg toward it at once,
+## then tracks it like a lock-on attack tracks `target`; lunges stop at it,
+## ki blasts and air beams aim at it. With none, everything goes straight
+## where the fighter faces (aim_target() = null). HEAVY counts as "close"
+## (no ki blast) when any enemy is within close_combat_range.
 ##
 ## Facing convention: the fighter's -Z (Godot forward) points at the target
 ## while locked on. InputFrame.move +Y = toward target, +X = strafe right.
@@ -336,6 +348,12 @@ var _target_locked: bool = false
 var _retarget_timer: int = 0
 var _target_press_pending: bool = false
 var _target_press_dir: int = 1
+## World direction (x, z) of the stick when that TARGET press went down
+## (zero = under Targeting's intent_stick_threshold): aims the tap.
+var _target_press_aim: Vector2 = Vector2.ZERO
+## Free roam soft lock (Targeting.pick_soft): the enemy in front that attacks
+## track and shots aim at, -1 = none (they go where the fighter faces).
+var _soft_target_slot: int = -1
 ## Consecutive frames TARGET has been held, capped at free_roam_hold_frames
 ## (reaching it toggles free roam).
 var _target_hold: int = 0
@@ -430,6 +448,8 @@ func feed_input(frame: InputFrame) -> void:
 	if frame.is_held(InputFrame.Btn.TARGET):
 		if frame.just_pressed(InputFrame.Btn.TARGET):
 			_target_press_dir = Targeting.cycle_dir(frame.move_x)
+			var aim := _stick_intent(frame.move())
+			_target_press_aim = Vector2(aim.x, aim.z)
 		var need := Tuning.targeting.free_roam_hold_frames
 		if _target_hold < need:
 			_target_hold += 1
@@ -539,6 +559,8 @@ func reset_for_round(xform: Transform3D) -> void:
 	_retarget_timer = 0
 	_target_press_pending = false
 	_target_press_dir = 1
+	_target_press_aim = Vector2.ZERO
+	_soft_target_slot = -1
 	_target_hold = 0
 	_quick_turn_buf = 0
 	_quick_turn_left = 0
@@ -703,11 +725,23 @@ func is_free_roaming() -> bool:
 	return _free_roam
 
 
+## Free roam soft target (null when none, or not free roaming).
+func soft_target() -> Fighter:
+	return _fighter(_soft_target_slot) if _free_roam else null
+
+
+## Who attacks track and shots aim at: the soft target while free roaming
+## (null = straight ahead), else `target`.
+func aim_target() -> Fighter:
+	return soft_target() if _free_roam else target
+
+
 ## The enemy Targeting.pick_auto would choose from scratch (null if none).
 func best_target() -> Fighter:
 	if director == null:
 		return null
-	return _fighter(Targeting.pick_auto(global_position, _fwd(), _target_candidates(), -1))
+	return _fighter(Targeting.pick_auto(global_position, _fwd(), _target_candidates(), -1, null,
+		_stick_intent(_input.move())))
 
 
 ## Auto re-pick now (drops a manual lock, restarts the check timer). Keeps
@@ -718,7 +752,8 @@ func retarget_auto() -> void:
 	if director == null:
 		return
 	var keep := -1 if _target_lost() else target.slot
-	var pick := _fighter(Targeting.pick_auto(global_position, _fwd(), _target_candidates(), keep))
+	var intent := _stick_intent(_input.move())
+	var pick := _fighter(Targeting.pick_auto(global_position, _fwd(), _target_candidates(), keep, null, intent))
 	if pick != null:
 		target = pick
 
@@ -1190,10 +1225,10 @@ func _tick_attack() -> void:
 	var f := _state_frame
 	var track := m.startup - tuning.attack_track_lock_frames if m.track_frames < 0 else m.track_frames
 	if f <= track:
-		_face_target(_attack_turn_step())
+		_face_aim(_attack_turn_step())
 	var lunging := f >= m.lunge_start and f < m.lunge_start + m.lunge_frames
 	if lunging and is_airborne():
-		_vel = _dive_velocity(m.lunge_speed)
+		_vel = _dive_velocity(m)
 		_driven = true
 		_floating = true
 	elif lunging:
@@ -1223,11 +1258,14 @@ func _tick_attack() -> void:
 
 
 ## Air lunge: along the facing, descending so it touches down at the
-## target's feet (never rising: fighters don't fly).
-func _dive_velocity(speed: float) -> Vector3:
-	var reach := 0.0
-	if target != null:
-		var d := target.global_position - global_position
+## target's feet (never rising: fighters don't fly). With no aim target
+## (free roam, nobody in front) it touches down the lunge's own distance ahead.
+func _dive_velocity(m: MoveData) -> Vector3:
+	var speed := m.lunge_speed
+	var reach := speed * m.lunge_frames / Tuning.match_rules.tick_rate
+	var at := aim_target()
+	if at != null:
+		var d := at.global_position - global_position
 		d.y = 0.0
 		reach = d.length()
 	var dir := _fwd() * reach + Vector3.DOWN * global_position.y
@@ -1249,7 +1287,7 @@ func _tick_hold_gate(m: MoveData) -> bool:
 			return true
 		_state_frame = m.startup  # can't charge (no ki): fire the tapped move
 		return false
-	_face_target(_attack_turn_step())
+	_face_aim(_attack_turn_step())
 	_set_ground_velocity(Vector3.ZERO)
 	_hang_if_airborne(m)
 	return true
@@ -1292,7 +1330,7 @@ func _try_charge_strike(m: MoveData) -> bool:
 func _tick_charge_hold(m: MoveData) -> bool:
 	if _state_frame < m.charge_frame:
 		return false
-	_face_target(_attack_turn_step())
+	_face_aim(_attack_turn_step())
 	_set_ground_velocity(Vector3.ZERO)
 	_hang_if_airborne(m)
 	if _try_dodge():
@@ -1394,6 +1432,7 @@ func _start_move(m: MoveData) -> void:
 		_counter_frames = 0
 	elif state == State.ATTACK:
 		mult = _damage_mult  # keep a counter bonus through auto chains
+	var prev_attack := state == State.ATTACK
 	_move_opens_string = not (state == State.ATTACK and _move_connected)
 	_move = m
 	_move_serial += 1
@@ -1406,6 +1445,12 @@ func _start_move(m: MoveData) -> void:
 	_armor_left = m.armor_hits
 	_enter(State.ATTACK)
 	_damage_mult = mult
+	if _free_roam:
+		if not prev_attack:
+			# Fresh attack: pick from the facing it starts with (a quick turn
+			# may have just finished in _enter), not the one before.
+			_soft_target_slot = Targeting.pick_soft(global_position, _fwd(), _target_candidates(), -1)
+		_face_aim(DetMath.deg_to_rad(Tuning.targeting.soft_lock_snap_deg))
 
 
 func _dodge_buffered() -> bool:
@@ -2109,8 +2154,11 @@ func _spawn_from(m: MoveData) -> void:
 		&"ki_blast":
 			var blast := KiBlast.new()
 			director.spawn_entity(blast)
-			var aim_at := target.global_position + Vector3.UP * m.spawn_move.hitbox_offset.y if target else Vector3.ZERO
-			blast.launch(self, m.spawn_move, global_position + _to_world3(m.spawn_move.hitbox_offset), aim_at)
+			var from := global_position + _to_world3(m.spawn_move.hitbox_offset)
+			var at := aim_target()
+			# Nobody to aim at (free roam with no one in front): straight ahead.
+			var aim_at := at.global_position + Vector3.UP * m.spawn_move.hitbox_offset.y if at else from + _fwd()
+			blast.launch(self, m.spawn_move, from, aim_at)
 			event.emit(&"ki_blast", {"slot": slot, "position": blast.global_position})
 		&"beam":
 			var beam := Beam.new()
@@ -2123,10 +2171,11 @@ func _spawn_from(m: MoveData) -> void:
 ## target (beam height above their feet).
 func _beam_aim(shot: MoveData) -> Vector3:
 	var dir := _fwd()
-	if target == null or not is_airborne():
+	var at := aim_target()
+	if at == null or not is_airborne():
 		return dir
 	var from := global_position + Vector3.UP * shot.hitbox_offset.y
-	var to := target.global_position + Vector3.UP * shot.hitbox_offset.y
+	var to := at.global_position + Vector3.UP * shot.hitbox_offset.y
 	return (to - from).normalized() if (to - from).length_squared() > 0.0001 else dir
 
 
@@ -2562,11 +2611,12 @@ func _set_ground_velocity(v: Vector3) -> void:
 func _lunge_arrived(m: MoveData) -> bool:
 	if _move_connected:
 		return true
-	if target == null or m.radial or target.is_vanished():
+	var at := aim_target()
+	if at == null or m.radial or at.is_vanished():
 		return false
-	var d := target.global_position - (global_position + _to_world3(m.hitbox_offset))
+	var d := at.global_position - (global_position + _to_world3(m.hitbox_offset))
 	d.y = 0.0
-	return d.length() <= target.tuning.body_radius + tuning.lunge_stop_reach
+	return d.length() <= at.tuning.body_radius + tuning.lunge_stop_reach
 
 
 func _turn_step() -> float:
@@ -2580,6 +2630,11 @@ func _attack_turn_step() -> float:
 func _face_target(max_step: float) -> void:
 	if not is_free_roaming():
 		_face_toward(target, max_step)
+
+
+## Attack tracking: toward aim_target() (the soft target while free roaming).
+func _face_aim(max_step: float) -> void:
+	_face_toward(aim_target(), max_step)
 
 
 func _face_toward(f: Fighter, max_step: float) -> void:
@@ -2599,8 +2654,13 @@ func _face_toward(f: Fighter, max_step: float) -> void:
 func _tick_targeting() -> void:
 	if _retarget_timer > 0:
 		_retarget_timer -= 1
-	if director == null or is_ko() or not _can_retarget():
+	if director == null or is_ko():
 		return
+	if not _free_roam:
+		_soft_target_slot = -1
+	if not _can_retarget():
+		return
+	_tick_soft_target()
 	if _target_request >= 0:
 		var want := _fighter(_target_request)
 		_target_request = -1
@@ -2611,7 +2671,14 @@ func _tick_targeting() -> void:
 	if _target_press_pending:
 		_target_press_pending = false
 		var cur := target.slot if target != null else -1
-		var pick := _fighter(Targeting.cycle(global_position, _fwd(), _target_candidates(), cur, _target_press_dir))
+		var cands := _target_candidates()
+		var slot_pick := -1
+		if _target_press_aim != Vector2.ZERO:
+			var aim := Vector3(_target_press_aim.x, 0.0, _target_press_aim.y)
+			slot_pick = Targeting.pick_directional(global_position, aim, cands, cur)
+		if slot_pick == -1:
+			slot_pick = Targeting.cycle_near(global_position, _fwd(), cands, cur, _target_press_dir)
+		var pick := _fighter(slot_pick)
 		if pick != null:
 			target = pick
 			_target_locked = true
@@ -2620,6 +2687,31 @@ func _tick_targeting() -> void:
 		retarget_auto()
 	elif not _target_locked and _retarget_timer == 0 and state != State.ATTACK and not target.is_vanished():
 		retarget_auto()
+
+
+## Free roam: re-pick the soft target (kept through an attack, which tracks
+## it, and while it is only vanished: it's coming back). Like `target`, it
+## doesn't change mid dodge / throw / teleport (_can_retarget).
+func _tick_soft_target() -> void:
+	if not _free_roam:
+		return
+	var cur := _fighter(_soft_target_slot)
+	if cur != null and not cur.is_ko() and cur.team != team \
+			and (state == State.ATTACK or cur.is_vanished()):
+		return
+	_soft_target_slot = Targeting.pick_soft(global_position, _fwd(), _target_candidates(), _soft_target_slot)
+
+
+## World direction of a fighter-space stick tilted past
+## Targeting.intent_stick_threshold (zero under it).
+## Free roaming, stick x turns the fighter: only stick y (along the facing)
+## is intent.
+func _stick_intent(m: Vector2) -> Vector3:
+	if _free_roam:
+		m.x = 0.0
+	if m.length() < Tuning.targeting.intent_stick_threshold:
+		return Vector3.ZERO
+	return _to_world2(m.normalized())
 
 
 func _target_lost() -> bool:
@@ -2643,7 +2735,8 @@ func _target_candidates() -> Array[Dictionary]:
 		if f.team == team:
 			continue
 		out.append({"slot": f.slot, "pos": f.global_position, "targetable": f.is_targetable(),
-			"attacking_me": f.target == self and f.attack_phase() >= 0})
+			"attacking_me": f.target == self and f.attack_phase() >= 0,
+			"engaged": f.slot == _last_victim_slot and _since_hit_landed <= Tuning.targeting.engaged_frames})
 	return out
 
 
@@ -2739,13 +2832,24 @@ func _consume_teleport() -> bool:
 
 
 ## Within close_combat_range of the target (ground plane): HEAVY strikes
-## instead of firing a ki blast.
+## instead of firing a ki blast. Free roaming, any targetable enemy that
+## close counts (a HEAVY in a brawl is a heavy; with nobody near, it is a
+## ki blast straight ahead).
 func _in_close_range() -> bool:
+	if _free_roam and director != null:
+		for f in director.fighters:
+			if f.team != team and f.is_targetable() and _flat_dist(f) <= tuning.close_combat_range:
+				return true
+		return false
 	if target == null:
 		return true
-	var d := target.global_position - global_position
+	return _flat_dist(target) <= tuning.close_combat_range
+
+
+func _flat_dist(f: Fighter) -> float:
+	var d := f.global_position - global_position
 	d.y = 0.0
-	return d.length() <= tuning.close_combat_range
+	return d.length()
 
 
 func _age_buffer() -> void:
@@ -2802,6 +2906,7 @@ func save_state() -> Dictionary:
 		"grab_partner": _grab_partner_slot, "tp_anchor": _tp_anchor_slot,
 		"target_locked": _target_locked, "retarget_timer": _retarget_timer,
 		"target_press_pending": _target_press_pending, "target_press_dir": _target_press_dir,
+		"target_press_aim": _target_press_aim, "soft_target": _soft_target_slot,
 		"target_hold": _target_hold, "free_roam": _free_roam,
 		"quick_turn_buf": _quick_turn_buf, "quick_turn_left": _quick_turn_left,
 		"down_frames": _down_frames, "reviver": _reviver_slot, "revive_done": _revive_done,
@@ -2894,6 +2999,8 @@ func load_state(s: Dictionary) -> void:
 	_target_press_pending = s["target_press_pending"]
 	_target_request = s["target_request"]
 	_target_press_dir = s["target_press_dir"]
+	_target_press_aim = s["target_press_aim"]
+	_soft_target_slot = s["soft_target"]
 	_target_hold = s["target_hold"]
 	_free_roam = s["free_roam"]
 	_quick_turn_buf = s["quick_turn_buf"]

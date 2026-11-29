@@ -20,6 +20,9 @@ func _ready() -> void:
 		_test_auto_prefers_front_and_attacker, _test_no_switch_mid_dodge,
 		_test_targeting_vars_save_load, _test_free_roam, _test_heavy_cleaves, _test_cleave_skips_ally,
 		_test_ki_blast_single_target, _test_beam_pierces, _test_throw_grabs_one,
+		_test_auto_skips_far_enemy, _test_tap_cycles_near_first, _test_tap_aims_with_stick,
+		_test_soft_lock_attack, _test_free_roam_blast_goes_ahead, _test_free_roam_blast_aims_soft,
+		_test_quick_turn_then_attack, _test_free_roam_dive_goes_ahead,
 	]
 	for t in tests:
 		t.call()
@@ -298,7 +301,10 @@ func _test_targeting_vars_save_load() -> void:
 	d.load_state(s)
 	var after: Dictionary = f[0].save_state()
 	var ok := true
-	for k in ["target_locked", "retarget_timer", "target_press_pending", "target_press_dir", "target"]:
+	f[0]._target_press_aim = Vector2(0.5, 0.5)
+	f[0]._soft_target_slot = 2
+	for k in ["target_locked", "retarget_timer", "target_press_pending", "target_press_dir", "target",
+			"target_press_aim", "soft_target"]:
 		ok = ok and before[k] == after[k]
 	_check(ok, "targeting vars round-trip through save/load")
 
@@ -452,3 +458,157 @@ func _test_throw_grabs_one() -> void:
 		if thrown > 0:
 			break
 	_check(thrown == 1, "a throw grabs one of two enemies in reach (%d grabbed)" % thrown)
+
+
+# --- target choice in a crowd, free roam soft lock ----------------------------
+
+## Fighter at the origin facing -Z, free roam on (as if TARGET was held).
+func _free_roam_on(f: Fighter) -> void:
+	f._free_roam = true
+
+
+## First KiBlast in the director after stepping up to `ticks`.
+func _await_blast(d: MatchDirector, ticks: int) -> KiBlast:
+	for i in ticks:
+		d.step()
+		for e in d.entities:
+			if e is KiBlast:
+				return e
+	return null
+
+
+func _test_auto_skips_far_enemy() -> void:
+	var d := _new_match([0, 1, 1, 1])
+	var f := d.fighters
+	_place(d, [Vector3.ZERO, Vector3(0, 0, -2), Vector3(2, 0, 0), Vector3(0, 0, -12)])
+	f[0].target = f[1]
+	_ko(f[1])
+	_run(d, 2)
+	_check(f[0].target == f[2], "target KO'd: auto re-pick takes the near enemy beside us, not the far one ahead (got slot %d)"
+		% (f[0].target.slot if f[0].target else -1))
+
+
+func _test_tap_cycles_near_first() -> void:
+	var d := _new_match([0, 1, 1, 1])
+	var f := d.fighters
+	_place(d, [Vector3.ZERO, Vector3(0, 0, -2), Vector3(6, 0, -12), Vector3(-2, 0, 2)])
+	f[0].target = f[1]
+	_src(d, 0).press(0, B.TARGET)
+	_run(d, 2)
+	_check(f[0].target == f[3] and f[0].is_target_locked(),
+		"neutral TARGET tap goes to the near enemy, skipping a far one (got slot %d)" % f[0].target.slot)
+
+
+func _test_tap_aims_with_stick() -> void:
+	var d := _new_match([0, 1, 1, 1])
+	var f := d.fighters
+	_place(d, [Vector3.ZERO, Vector3(0, 0, -3), Vector3(3, 0, 0), Vector3(0, 0, 3)])
+	f[0].target = f[1]
+	_run(d, 1)
+	# Stick back (away from the target) on the press: the one behind.
+	_src(d, 0).press(1, B.TARGET).stick(1, 2, Vector2(0, -1))
+	_run(d, 3)
+	_check(f[0].target == f[3] and f[0].is_target_locked(),
+		"TARGET tap with the stick held back locks the enemy behind (got slot %d)" % f[0].target.slot)
+
+
+func _test_soft_lock_attack() -> void:
+	var d := _new_match([0, 1, 1])
+	var f := d.fighters
+	# Soft target 35 degrees right, 2.2 m; another enemy right beside us.
+	var a := deg_to_rad(35.0)
+	_place(d, [Vector3.ZERO, Vector3(sin(a), 0, -cos(a)) * 2.2, Vector3(-2.5, 0, 0.5)])
+	_free_roam_on(f[0])
+	_run(d, 1)
+	_check(f[0].soft_target() == f[1] and f[0].aim_target() == f[1], "free roam soft-locks the enemy in front")
+	var s0: Dictionary = f[0].save_state()
+	_check(s0["soft_target"] == 1, "soft target is in save_state")
+	_src(d, 0).press(1, B.LIGHT)
+	_run(d, 2)
+	_check(f[0].state == Fighter.State.ATTACK, "the jab started")
+	var to := f[1].global_position - f[0].global_position
+	to.y = 0.0
+	var off := f[0]._fwd().angle_to(to)
+	_check(off < deg_to_rad(8.0), "a free roam attack turns onto the soft target (%.1f deg off)" % rad_to_deg(off))
+	var hit := false
+	for i in 30:
+		d.step()
+		hit = hit or _hurt(f[1])
+	_check(hit and not _hurt(f[2]), "the jab lands on the soft target")
+	# Turn away from everyone: no soft target, attacks go straight.
+	_place(d, [Vector3.ZERO, Vector3(0, 0, 3), Vector3(3, 0, 0)])
+	_free_roam_on(f[0])
+	_run(d, 2)
+	var yaw: float = f[0]._yaw
+	_check(f[0].soft_target() == null, "nobody in front: no soft target")
+	_src(d, 0).press(d.tick + 1 - _src(d, 0).start_tick, B.LIGHT)
+	_run(d, 4)
+	_check(f[0].state == Fighter.State.ATTACK and absf(wrapf(f[0]._yaw - yaw, -PI, PI)) < 0.001,
+		"with no soft target a free roam attack doesn't turn")
+
+
+func _test_free_roam_blast_goes_ahead() -> void:
+	var d := _new_match([0, 1])
+	var f := d.fighters
+	_place(d, [Vector3.ZERO, Vector3(0, 0, 6)])  # the only enemy is behind us
+	_free_roam_on(f[0])
+	f[0].ki = f[0].ki_max()
+	_src(d, 0).press(1, B.BLAST)
+	var blast := _await_blast(d, 40)
+	if not _check(blast != null, "free roam ki blast spawned"):
+		return
+	var dir := blast.velocity().normalized()
+	_check(dir.dot(f[0]._fwd()) > 0.99, "free roam ki blast flies straight ahead, not at the enemy behind (dot %.2f)"
+		% dir.dot(f[0]._fwd()))
+
+
+func _test_free_roam_blast_aims_soft() -> void:
+	var d := _new_match([0, 1, 1])
+	var f := d.fighters
+	var a := deg_to_rad(25.0)
+	var soft := Vector3(sin(a), 0, -cos(a)) * 4.5
+	_place(d, [Vector3.ZERO, Vector3(0, 0, 5), soft])
+	_free_roam_on(f[0])
+	f[0].ki = f[0].ki_max()
+	_run(d, 1)
+	_check(f[0].soft_target() == f[2], "fixture: the enemy in front is soft-locked")
+	_src(d, 0).press(1, B.BLAST)
+	var blast := _await_blast(d, 40)
+	if not _check(blast != null, "soft-locked ki blast spawned"):
+		return
+	var to := f[2].global_position - blast.global_position
+	to.y = 0.0
+	var v := blast.velocity()
+	v.y = 0.0
+	_check(v.normalized().dot(to.normalized()) > 0.99, "free roam ki blast aims at the soft target")
+
+
+func _test_quick_turn_then_attack() -> void:
+	var d := _new_match([0, 1, 1])
+	var f := d.fighters
+	_place(d, [Vector3.ZERO, Vector3(0, 0, -2), Vector3(0.6, 0, 2)])
+	_free_roam_on(f[0])
+	_run(d, 1)
+	_check(f[0].soft_target() == f[1], "fixture: the enemy ahead is soft-locked")
+	# Tap TARGET (quick turn, on release), jab right after: it goes at the one behind.
+	_src(d, 0).press(1, B.TARGET).press(3, B.LIGHT)
+	_run(d, 6)
+	var to := f[2].global_position - f[0].global_position
+	to.y = 0.0
+	var off := f[0]._fwd().angle_to(to)
+	_check(f[0].state == Fighter.State.ATTACK and f[0].soft_target() == f[2] and off < deg_to_rad(8.0),
+		"quick turn + attack tracks the enemy turned to, not the old soft target (%.1f deg off)" % rad_to_deg(off))
+
+
+func _test_free_roam_dive_goes_ahead() -> void:
+	var d := _new_match([0, 1])
+	var f := d.fighters
+	_place(d, [Vector3.ZERO, Vector3(0, 0, 8)])  # nobody in front
+	_free_roam_on(f[0])
+	var m := MoveData.new()
+	m.lunge_speed = 6.0
+	m.lunge_frames = 10
+	f[0].global_position.y = 1.0
+	var v: Vector3 = f[0]._dive_velocity(m)
+	_check(v.dot(f[0]._fwd()) > 0.5 * v.length() and v.y < 0.0,
+		"free roam air lunge with no soft target dives forward, not straight down (%s)" % v)

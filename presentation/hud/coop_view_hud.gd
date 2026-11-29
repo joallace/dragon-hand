@@ -243,7 +243,7 @@ func _draw() -> void:
 				_draw_pip(p, e)
 				_pip_slots.append(e.slot)
 				_pip_points[e.slot] = p
-				if e == fighter.target:
+				if e == fighter.aim_target():
 					_target_pip_slot = e.slot
 				continue
 		_draw_edge_arrow(pos)
@@ -268,7 +268,7 @@ func _draw_pip(at: Vector2, e: Fighter) -> void:
 	draw_rect(hp, t.enemy_pip_bg_color)
 	var fill := hp
 	fill.size.x *= clampf(e.health_ratio(), 0.0, 1.0)
-	draw_rect(fill, t.enemy_pip_target_color if e == fighter.target else t.enemy_pip_color)
+	draw_rect(fill, t.enemy_pip_target_color if e == fighter.aim_target() else t.enemy_pip_color)
 
 	var ki := Rect2(box.position + Vector2(0.0, t.enemy_pip_height + t.enemy_pip_ki_gap), Vector2(w, t.enemy_pip_ki_height))
 	draw_rect(ki, t.ki_empty_color)

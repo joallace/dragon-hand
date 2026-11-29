@@ -1007,10 +1007,12 @@ func confirm_stage() -> void:
 		_host_picks()
 		return
 	Sfx.play(&"ui_confirm")
-	_stage_final = true
 	if is_online():
+		# The host applies its own request at once: started or refused.
 		Net.room.request({"op": OnlineRoom.OP_STAGE, "go": true})
+		_stage_final = Net.room.phase != OnlineRoom.Phase.LOBBY
 	else:
+		_stage_final = true
 		_start()
 	_refresh()
 

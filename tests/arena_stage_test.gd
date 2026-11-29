@@ -1,6 +1,6 @@
 extends Node
 ## Stages (ArenaCatalog / Arena.create): the factory, and the beach bar's,
-## Times Square's and the Great Wall's layouts against the play circle and
+## Times Square's, the Great Wall's and the Taj Mahal's layouts against the play circle and
 ## the camera at every arena size: nothing stands inside the rope /
 ## barricades / cord, nothing tall where the camera can go, the sea stays
 ## clear of the sand's props, the plaza's props stay on the plaza, the wall
@@ -29,13 +29,18 @@ func _ready() -> void:
 	_test_times_square_layout(biggest)
 	_test_great_wall_layout(Tuning.match_rules.arena_radius)
 	_test_great_wall_layout(biggest)
+	_test_taj_mahal_layout(Tuning.match_rules.arena_radius)
+	_test_taj_mahal_layout(biggest)
 	await _test_build()
 	await _test_times_square_build()
 	await _test_great_wall_build()
+	await _test_taj_mahal_build(Tuning.match_rules.arena_radius)
+	await _test_taj_mahal_build(biggest)
 	var stages := {
 		ArenaCatalog.BEACH_BAR: BeachArena,
 		ArenaCatalog.TIMES_SQUARE: TimesSquareArena,
 		ArenaCatalog.GREAT_WALL: GreatWallArena,
+		ArenaCatalog.TAJ_MAHAL: TajMahalArena,
 	}
 	for id: StringName in stages:
 		await _test_match_scene(id, stages[id])
@@ -54,16 +59,19 @@ func _test_catalog() -> void:
 	var beach := Arena.create(ArenaCatalog.BEACH_BAR)
 	var square := Arena.create(ArenaCatalog.TIMES_SQUARE)
 	var wall := Arena.create(ArenaCatalog.GREAT_WALL)
+	var taj := Arena.create(ArenaCatalog.TAJ_MAHAL)
 	var unknown := Arena.create(&"from_a_newer_build")
 	check(stone.get_script() == Arena, "default id builds the stone ring")
 	check(beach is BeachArena, "beach_bar id builds the beach")
 	check(square is TimesSquareArena, "times_square id builds Times Square")
 	check(wall is GreatWallArena, "great_wall id builds the Great Wall")
+	check(taj is TajMahalArena, "taj_mahal id builds the Taj Mahal")
 	check(unknown.get_script() == Arena, "an unknown id falls back to the default")
 	square.free()
 	stone.free()
 	beach.free()
 	wall.free()
+	taj.free()
 	unknown.free()
 	for id in ArenaCatalog.IDS:
 		check(ArenaCatalog.NAMES.has(id), "%s has a display name" % id)
@@ -327,5 +335,101 @@ func _test_great_wall_build() -> void:
 			worst_low = maxf(worst_low, (p.y - g.terrace_height - g.wall_footing) - h)
 	check(worst_high < -1.0, "the drawn terrain stays under the walkway (%.1f m)" % worst_high)
 	check(worst_low < 0.0, "the wall's foot is buried in the drawn terrain (%.1f m)" % worst_low)
+	check(props.get_child_count() < 40, "few nodes: repeated props are batched (%d)" % props.get_child_count())
+	arena.queue_free()
+
+
+func _test_taj_mahal_layout(r: float) -> void:
+	var t := Tuning.arena_taj_mahal
+	var cam := r + Tuning.camera.radius_margin
+	var ph := TajMahalArena.platform_half(r)
+	check(ph - 0.4 > cam, "taj r=%.1f: the balustrade is beyond the camera's limit (%.1f m)" % [r, cam])
+	var low := TajMahalArena.low_prop_spots(r)
+	check(low.size() >= 8, "taj r=%.1f: %d low prop spots" % [r, low.size()])
+	var low_ok := true
+	for p in low:
+		if p.length() - TajMahalArena.LOW_PROP_REACH <= r + 0.3 \
+				or maxf(absf(p.x), absf(p.y)) + TajMahalArena.LOW_PROP_REACH >= ph - 0.4:
+			low_ok = false
+	check(low_ok, "taj r=%.1f: urns and oil lamps between the chain and the balustrade" % r)
+	var lamps := TajMahalArena.lamp_spots(r)
+	check(lamps.size() >= 8, "taj r=%.1f: %d lamp posts" % [r, lamps.size()])
+	var lamps_ok := true
+	for p in lamps:
+		if p.length() <= cam or maxf(absf(p.x), absf(p.y)) >= ph:
+			lamps_ok = false
+		if minf(absf(p.x), absf(p.y)) < t.opening_width * 0.5:
+			lamps_ok = false
+	check(lamps_ok, "taj r=%.1f: lamp posts beyond the camera's limit, on the dais, out of the steps' way" % r)
+	var kiosks_ok := true
+	for p in TajMahalArena.kiosk_spots(r):
+		if p.length() - t.kiosk_radius * 1.1 <= cam or maxf(absf(p.x), absf(p.y)) + t.kiosk_radius * 1.1 > ph:
+			kiosks_ok = false
+		for l in lamps:
+			if l.distance_to(p) < t.kiosk_radius * 1.1 + 0.4:
+				kiosks_ok = false
+	check(kiosks_ok, "taj r=%.1f: corner kiosks beyond the camera's limit, on the dais, clear of the lamps" % r)
+	var start := TajMahalArena.canal_start(r)
+	check(start > ph + t.step_count * t.step_run, "taj r=%.1f: the canals start past the steps" % r)
+	var jets := TajMahalArena.fountain_spots(r)
+	var jets_ok := jets.size() >= 10
+	for p in jets:
+		if absf(p.x) > t.canal_width * 0.5 or absf(p.y) < start or absf(p.y) > t.garden_half - t.walk_width:
+			jets_ok = false
+	check(jets_ok, "taj r=%.1f: %d fountains, all in the Z canal's water" % [r, jets.size()])
+	var trees_ok := true
+	var cypresses := TajMahalArena.cypress_spots(r)
+	for p in cypresses:
+		if minf(absf(p.x), absf(p.y)) <= TajMahalArena.canal_band(r) or p.length() <= cam:
+			trees_ok = false
+		if maxf(absf(p.x), absf(p.y)) >= t.garden_half - t.walk_width:
+			trees_ok = false
+	check(trees_ok and cypresses.size() >= 16, "taj r=%.1f: %d cypresses off the canals and walks, inside the garden" % [r, cypresses.size()])
+	check(TajMahalArena.gate_front() >= t.garden_half - t.walk_width, "taj r=%.1f: the gate stands past the canal's end" % r)
+	check(-TajMahalArena.plinth_front() > t.garden_half, "taj r=%.1f: the plinth stands on the terrace, past the garden" % r)
+	var back := TajMahalArena.plinth_center_z() - t.plinth_size * 0.5
+	check(-back < Tuning.camera.far and t.gate_size.z + TajMahalArena.gate_front() < Tuning.camera.far,
+			"taj r=%.1f: the mausoleum and the gate stand inside the far plane" % r)
+	check(TajMahalArena.mausoleum_top() > 60.0, "taj: the dome towers over the garden (%.0f m)" % TajMahalArena.mausoleum_top())
+
+
+func _test_taj_mahal_build(play_radius: float) -> void:
+	var arena := Arena.create(ArenaCatalog.TAJ_MAHAL)
+	arena.radius = play_radius
+	add_child(arena)
+	await get_tree().process_frame
+	var props := arena.get_node("Props")
+	for node_name: String in ["Posts", "Chain", "DaisBody", "Kiosks", "Urns", "Diyas", "Lamps", "Fountains",
+			"Cypresses", "Trees", "Walls", "Gate", "Terrace", "Mausoleum", "Mosques"]:
+		check(props.has_node(node_name), "Taj Mahal has its %s" % node_name)
+	for node_name: String in ["Dais", "Garden", "FloorBody", "Sun", "WorldEnvironment"]:
+		check(arena.has_node(node_name), "Taj Mahal has its %s" % node_name)
+	var taj := arena as TajMahalArena
+	var r := arena.radius
+	var posts: Array = taj.placements["Posts"]
+	var ring_ok := posts.size() > 20
+	for xf: Transform3D in posts:
+		if Vector2(xf.origin.x, xf.origin.z).length() <= r:
+			ring_ok = false
+	check(ring_ok, "%d chain posts ring the play circle" % posts.size())
+	var trees: Array = taj.placements["Trees"]
+	check(trees.size() > Tuning.arena_taj_mahal.garden_tree_count, "the garden and its surroundings are wooded (%d trees)" % trees.size())
+	var trees_ok := true
+	var cam := r + Tuning.camera.radius_margin
+	# The camera can stand at the far side of its reach.
+	var reach := Tuning.camera.far - cam
+	var dais := TajMahalArena.canal_start(r)
+	for xf: Transform3D in trees:
+		var o := xf.origin
+		if Vector2(o.x, o.z).length() > reach:
+			trees_ok = false
+		if maxf(absf(o.x), absf(o.z)) < dais:
+			trees_ok = false  # on the dais, its steps or its landings
+		var in_garden := maxf(absf(o.x), absf(o.z)) < Tuning.arena_taj_mahal.garden_half
+		if in_garden and minf(absf(o.x), absf(o.z)) < TajMahalArena.canal_band(r):
+			trees_ok = false  # on a canal or its walks
+		if TajMahalArena.gate_covers(o.x, o.z, 0.0):
+			trees_ok = false
+	check(trees_ok, "r=%.1f: trees inside the far plane, none on the dais, the canals, their walks or the gate" % r)
 	check(props.get_child_count() < 40, "few nodes: repeated props are batched (%d)" % props.get_child_count())
 	arena.queue_free()

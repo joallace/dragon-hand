@@ -9,14 +9,16 @@ const DEFAULT: StringName = &"default"
 const BEACH_BAR: StringName = &"beach_bar"
 const TIMES_SQUARE: StringName = &"times_square"
 const GREAT_WALL: StringName = &"great_wall"
+const GIZA: StringName = &"giza"
 
 ## Lobby order.
-const IDS: Array[StringName] = [DEFAULT, BEACH_BAR, TIMES_SQUARE, GREAT_WALL]
+const IDS: Array[StringName] = [DEFAULT, BEACH_BAR, TIMES_SQUARE, GREAT_WALL, GIZA]
 const NAMES: Dictionary = {
 	DEFAULT: "Stone Ring",
 	BEACH_BAR: "Beach Bar",
 	TIMES_SQUARE: "Times Square",
 	GREAT_WALL: "Great Wall",
+	GIZA: "Pyramids of Giza",
 }
 
 

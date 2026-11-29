@@ -72,9 +72,10 @@ extends Resource
 @export var counter_color: Color = Color(0.961, 0.847, 0.541)
 
 @export_group("Health layers")
-## BT3-style stacked health: one bar per this much max health (rounded;
-## Brawler 1000 = 4 bars, Sprite 850 = 3, Bulk 1170 = 5). 0 = one bar
-## shading health_low -> mid -> high.
+## BT3-style stacked health. A character's bar count is its
+## CharacterDef.health_bars (Sprite 2, Brawler / Titan 3, Bulk 4, 5 kept
+## for bosses); one without a count gets one bar per this much max health
+## (rounded). 0 = one bar shading health_low -> mid -> high.
 @export var health_per_bar: float = 250.0
 @export var health_max_bars: int = 8
 ## Layer colours, the LAST layer first (cycled past the end): ember, gold,

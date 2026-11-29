@@ -413,6 +413,7 @@ func _brawler() -> Resource:
 	var d := CharacterDefScript.new()
 	d.id = &"brawler"
 	d.display_name = "Brawler"
+	d.health_bars = 3
 	d.color = Color(0.85, 0.35, 0.15)
 	var typed: Array[MoveData] = []
 	for m: Resource in moves:
@@ -450,7 +451,7 @@ func _profiles() -> Array[Dictionary]:
 			# hardest, but every swing and step is slow and it's a big target.
 			"id": &"titan", "name": "Titan", "color": Color(0.55, 0.3, 0.75),
 			"body_scale": Vector3(1.12, 1.25, 1.12),
-			"model": "res://assets/models/fighter_titan.glb",
+			"model": "res://assets/models/fighter_titan.glb", "health_bars": 3,
 			"damage": 1.3, "frames": 1.3, "reach": 1.22, "height": 1.1, "guard_ki": 1.15,
 			"stats": {
 				"max_health": 1050.0, "walk_speed": 4.8, "dash_speed": 13.5, "jump_velocity": 6.8,
@@ -465,7 +466,7 @@ func _profiles() -> Array[Dictionary]:
 			# heavies beat the armor.
 			"id": &"bulk", "name": "Bulk", "color": Color(0.3, 0.6, 0.35),
 			"body_scale": Vector3(1.45, 1.02, 1.4), "belly_radius": 0.3,
-			"model": "res://assets/models/fighter_bulk.glb",
+			"model": "res://assets/models/fighter_bulk.glb", "health_bars": 4,
 			"damage": 1.0, "frames": 1.18, "reach": 1.05, "height": 1.0, "guard_ki": 1.1,
 			"armor_heavies": 1,
 			"stats": {
@@ -482,7 +483,7 @@ func _profiles() -> Array[Dictionary]:
 			# but short reach, weak hits, little health and flies far when hit.
 			"id": &"sprite", "name": "Sprite", "color": Color(0.9, 0.75, 0.2),
 			"body_scale": Vector3(0.78, 0.8, 0.78),
-			"model": "res://assets/models/fighter_sprite.glb",
+			"model": "res://assets/models/fighter_sprite.glb", "health_bars": 2,
 			"damage": 0.84, "frames": 0.8, "reach": 0.9, "height": 0.92, "guard_ki": 0.85,
 			"stats": {
 				"max_health": 850.0, "walk_speed": 7.6, "dash_speed": 19.0, "jump_velocity": 8.6,
@@ -514,6 +515,7 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.body_scale = p["body_scale"]
 	d.belly_radius = p.get("belly_radius", 0.0)
 	d.model_path = p.get("model", "")
+	d.health_bars = p.get("health_bars", 0)
 	d.moves = moves
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)

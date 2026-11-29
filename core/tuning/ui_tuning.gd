@@ -213,8 +213,11 @@ extends Resource
 @export var stage_card_size: Vector2 = Vector2(192, 108)
 @export var stage_card_separation: int = 14
 @export var stage_card_font: int = 18
-## Unfocused cards are drawn this opaque.
+## Unfocused cards are drawn this opaque, their gold border this opaque.
 @export var stage_card_dim_alpha: float = 0.62
+@export var stage_card_border_alpha: float = 0.35
+## Gap between the big preview and the name / blurb column.
+@export var stage_body_separation: int = 28
 ## The focused stage: name / blurb font sizes, the info column's width, and
 ## the preview's aspect ratio.
 @export var stage_name_font: int = 46
@@ -226,7 +229,7 @@ extends Resource
 @export var stage_random_glyph_font: int = 72
 @export var stage_random_preview_glyph_font: int = 160
 @export var stage_random_preview_alpha: float = 0.45
-## Random's preview flips through the stages this often.
+## Random's preview flips through the stages this often (0 = it doesn't).
 @export var stage_random_cycle_seconds: float = 0.5
 ## A stage without a thumbnail yet (tools/stage_thumbnails): its card's fill.
 @export var stage_missing_color: Color = Color("14231f")

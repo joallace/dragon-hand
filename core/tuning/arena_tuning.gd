@@ -46,3 +46,9 @@ extends Resource
 @export var tonemap_exposure: float = 1.0
 @export var shadow_max_distance: float = 60.0
 @export var glow_enabled: bool = true
+
+@export_group("Picker thumbnail")
+## Arena.preview_shot (tools/stage_thumbnails): the camera's position and
+## where it looks, in multiples of the arena radius.
+@export var preview_camera_factor: Vector3 = Vector3(0.5, 0.26, 1.1)
+@export var preview_look_factor: Vector3 = Vector3(0.0, 0.14, -0.7)

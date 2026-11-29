@@ -72,7 +72,7 @@ func show_choice(c: int, editable: bool = true, status: String = "") -> void:
 		var card: Dictionary = _cards[i]
 		var on := i == choice
 		var sb: LacquerBox = card["style"]
-		sb.border_color = u.color_focus if on else Color(u.color_gold, 0.35)
+		sb.border_color = u.color_focus if on else Color(u.color_gold, u.stage_card_border_alpha)
 		sb.glow_color = Color(u.color_jade, u.focus_glow_alpha) if on else Color.TRANSPARENT
 		sb.glow_size = u.focus_glow_size if on else 0.0
 		(card["panel"] as Control).modulate.a = 1.0 if on else u.stage_card_dim_alpha
@@ -101,10 +101,10 @@ func previewed_stage() -> StringName:
 
 
 func _process(delta: float) -> void:
-	if not visible or not ArenaCatalog.is_random(choice):
+	var every := UiTheme.tuning().stage_random_cycle_seconds
+	if not visible or not ArenaCatalog.is_random(choice) or every <= 0.0:
 		return
 	_cycle += delta
-	var every := maxf(UiTheme.tuning().stage_random_cycle_seconds, 0.05)
 	if _cycle >= every:
 		_cycle -= every
 		_cycle_at += 1
@@ -144,7 +144,7 @@ func _build() -> void:
 	# The focused stage: preview on the left, name and blurb on the right.
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", u.stage_card_separation * 2)
+	body.add_theme_constant_override("separation", u.stage_body_separation)
 	root.add_child(body)
 	var aspect := AspectRatioContainer.new()
 	aspect.ratio = u.stage_preview_aspect

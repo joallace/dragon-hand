@@ -81,7 +81,10 @@ func _test_model_stage() -> void:
 	m.open_stage_pick()
 	m.join(Bindings.Kind.PAD, 2)
 	check(not m.stage_pick_open() and not m.picking_stage, "a join closes it")
+	m.command(2, LobbyModel.Cmd.CONFIRM)
+	check(m.open_stage_pick(), "three ready: the picker again")
 	m.leave(2)
+	check(m.all_ready() and not m.stage_pick_open(), "a player leaving closes it too (the rest stay ready)")
 	m.open_stage_pick()
 	m.leave_stage_pick()
 	check(not m.picking_stage and m.slots[a].state == LobbyModel.SlotState.JOINED

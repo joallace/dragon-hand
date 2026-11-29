@@ -70,7 +70,8 @@ static func clamp_choice(choice: int) -> int:
 
 ## The stage a choice plays on; Random draws one from `seed_value` (the
 ## match's seed: online only the host builds the config, so every peer
-## gets the same stage).
+## gets the same stage). The config keeps the drawn stage, so a rematch /
+## retry replays it; a new draw needs a trip through the picker.
 static func resolve(choice: int, seed_value: int) -> StringName:
 	if is_random(choice):
 		return IDS[posmod(seed_value, IDS.size())]

@@ -13,6 +13,7 @@ func _ready() -> void:
 	_test_step()
 	await _test_picker()
 	await _test_lobby_flow()
+	await _test_guest_without_players_leaves()
 	await seconds(1.0)  # let the last menu sound finish (no leaked playback at exit)
 	print("STAGE_PICKER %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
@@ -169,4 +170,50 @@ func _test_lobby_flow() -> void:
 	j.model.set_stage(0)
 	j.model.remember()  # static memory: leave the default stage for other tests
 	j.queue_free()
+	await frames(2)
+
+
+## An online guest with no ready player of its own (watching the room) can
+## still leave while the host's stage picker is up: B / ESC leaves the room.
+func _test_guest_without_players_leaves() -> void:
+	var net := LoopbackNetwork.new(5)
+	Net.auto_pump = false
+	var ht := net.create_host()
+	var hs := Session.create_host(ht, "Host", {"content_hash": ContentHash.compute()})
+	hs.clock = net.now_ms
+	var host := OnlineRoom.new(hs)
+	var gt := net.create_client()
+	Net.start_guest(gt)
+	Net.session.clock = net.now_ms
+	net.connect_client(gt, ht)
+	var j := (load(Game.SCENE_LOBBY) as PackedScene).instantiate() as Lobby
+	j.auto_start = false
+	j.auto_exit = false
+	add_child(j)
+	var pump := func(n: int) -> void:
+		for i in n:
+			net.advance_frame()
+			hs.update()
+			host.tick()
+			Net.update()
+	for i in 200:
+		pump.call(1)
+		if Net.session.state == Session.State.CONNECTED:
+			break
+	pump.call(5)
+	check(j.is_online() and not j.can_manage() and j.local_slots().is_empty(), "a guest watching the room, no slot")
+	host.join_local(Bindings.Kind.PAD, 0)
+	host.join_local(Bindings.Kind.PAD, 1)
+	for slot in host.my_slots():
+		host.request({"op": OnlineRoom.OP_CMD, "slot": slot, "cmd": LobbyModel.Cmd.CONFIRM})
+	pump.call(Tuning.net.lobby_countdown_frames + 10)
+	await frames(2)
+	check(j.picking_stage() and j._stage_picker.visible, "the host's stage picker shows on the guest")
+	await key_tap(KEY_ESCAPE)
+	check(not Net.is_online(), "ESC leaves the room (nothing of its own to un-ready)")
+	j.queue_free()
+	host.detach()
+	hs.close()
+	Net.leave()
+	Net.auto_pump = true
 	await frames(2)

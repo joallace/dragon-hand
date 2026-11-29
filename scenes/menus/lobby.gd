@@ -45,19 +45,21 @@ extends Control
 ##   the room actions are gone.
 ##
 ## Local: `model` is this screen's own; the tabs switch Versus / Co-op (see
-##   LobbyModel; CPUs are seated in empty versus slots). The match starts
-##   after UiTheme join_start_delay seconds of everyone ready.
+##   LobbyModel; CPUs are seated in empty versus slots). After UiTheme
+##   join_start_delay seconds of everyone ready the stage picker opens (see
+##   Stage select); picking a stage starts the match.
 ## Online: `model` is Net.room.model. The host applies commands directly; a
 ##   guest's commands go to the host (OnlineRoom.request) and the screen
 ##   redraws on every state broadcast. The host's countdown
-##   (Tuning.net.lobby_countdown_frames) starts the match on every peer.
+##   (Tuning.net.lobby_countdown_frames) opens the stage picker on every
+##   peer; the host's pick starts the match.
 ## Stage select: once everyone is ready and the countdown ran out (online:
 ##   the host's), the StagePicker covers the lobby (LobbyModel.picking_stage).
 ##   Like the options screen every device of the lobby's owner steers it
 ##   (direction = cursor, A / ENTER / a click on the focused card = fight);
 ##   guests watch the host's cursor. B / ESC from anyone goes back to
 ##   character select: the owner un-readies everyone, a guest its own
-##   players. No joining while it is up.
+##   players (a guest with none leaves the room). No joining while it is up.
 ## More than two slots (team versus, co-op) use compact cards. In co-op the
 ##   CPU ally is shown in the last empty slot (model.ally_place()).
 ## Couch + online: every local device joins its own slot (up to
@@ -93,6 +95,9 @@ static var pending_mode: MatchConfig.Mode = MatchConfig.Mode.LOCAL_VERSUS
 var model: LobbyModel
 ## Tests set this false to inspect match_requested without changing scene.
 var auto_start: bool = true
+## Tests set this false: leaving for the main menu (`_back_to_menu`) leaves
+## the room but doesn't change scene.
+var auto_exit: bool = true
 ## The cards' slot list (model.slots).
 var slots: Array[LobbyModel.Slot]:
 	get:
@@ -1021,12 +1026,20 @@ func confirm_stage() -> void:
 func leave_stage_pick() -> void:
 	if not picking_stage() or _started:
 		return
-	Sfx.play(&"ui_back")
 	if not can_manage():
-		for i in local_slots():
-			if slots[i].state == SlotState.READY:
-				_send(i, Cmd.BACK)
-	elif is_online():
+		var mine := local_slots().filter(func(i: int) -> bool: return slots[i].state == SlotState.READY)
+		if mine.is_empty():
+			# Nothing of ours to un-ready (watching the room): leave it.
+			_back_to_menu()
+			return
+		Sfx.play(&"ui_back")
+		for i: int in mine:
+			_send(i, Cmd.BACK)
+		_countdown = UiTheme.tuning().join_start_delay
+		_refresh()
+		return
+	Sfx.play(&"ui_back")
+	if is_online():
 		Net.room.request({"op": OnlineRoom.OP_STAGE, "back": true})
 	else:
 		model.leave_stage_pick()
@@ -1074,7 +1087,8 @@ func _back_to_menu() -> void:
 		Net.leave()
 	else:
 		model.remember()
-	Game.goto(Game.SCENE_MAIN_MENU)
+	if auto_exit:
+		Game.goto(Game.SCENE_MAIN_MENU)
 
 
 # --- UI ----------------------------------------------------------------------

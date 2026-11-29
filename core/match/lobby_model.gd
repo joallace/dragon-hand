@@ -319,6 +319,8 @@ func leave(idx: int) -> void:
 	if idx < 0 or idx >= slots.size() or slots[idx].type != SlotType.HUMAN:
 		return
 	var s := slots[idx]
+	if s.state != SlotState.EMPTY:
+		picking_stage = false  # back to character select
 	s.state = SlotState.EMPTY
 	s.device_id = -1
 	s.owner_peer = 0

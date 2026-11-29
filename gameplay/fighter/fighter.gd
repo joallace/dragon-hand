@@ -39,7 +39,8 @@ extends CombatEntity
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
 ##            is_free_roaming() -> bool, soft_target() -> Fighter,
-##            aim_target() -> Fighter, walk_direction() -> Vector2
+##            aim_target() -> Fighter, walk_direction() -> Vector2,
+##            target_hold_frames() -> int
 ##
 ## `event` kinds (payload keys; every payload also has "slot" = emitter slot):
 ##   &"hit"            {attacker_slot, damage, position, heavy, blocked, combo,
@@ -726,10 +727,17 @@ func is_free_roaming() -> bool:
 
 
 
+
 ## Horizontal velocity in fighter space, m/s (x = strafe right, y = forward
 ## along the facing): which way a walk is going (FighterVisual's stride).
 func walk_direction() -> Vector2:
 	return Vector2(_vel.dot(_right()), _vel.dot(_fwd()))
+
+
+## Frames TARGET has been held in a row (0 = not held), capped at
+## targeting.free_roam_hold_frames, where free roam toggles (HUD hold ring).
+func target_hold_frames() -> int:
+	return _target_hold
 
 
 ## Free roam soft target (null when none, or not free roaming).

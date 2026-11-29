@@ -147,6 +147,30 @@ extends Resource
 @export var banner_color: Color = Color(0.961, 0.847, 0.541)
 @export var enemies_left_font_size: int = 24
 
+@export_group("Camera mode badge (per view)")
+## Icon in each view's bottom-right corner: a reticle while locked on (centre
+## dot filled for a manual lock), a forward arrow while free roaming; a ring
+## round it fills while TARGET is held toward the free roam toggle.
+@export var mode_badge_radius: float = 24.0
+## Distance from the view's bottom-right corner to the badge centre's edge.
+@export var mode_badge_margin: float = 22.0
+@export var mode_badge_line_width: float = 3.0
+@export var mode_badge_bg_color: Color = Color(0.043, 0.078, 0.071, 0.8)
+@export var mode_badge_border_color: Color = Color(0.914, 0.725, 0.286)
+@export var mode_badge_lock_color: Color = Color(0.247, 0.831, 0.62)
+@export var mode_badge_free_color: Color = Color(0.961, 0.847, 0.541)
+## Hold ring: width, gap outside the badge, track colour (the fill takes
+## the colour of the mode it switches to); hidden for the first delay
+## frames of a hold (a tap never shows it).
+@export var mode_hold_ring_width: float = 6.0
+@export var mode_hold_ring_gap: float = 4.0
+@export var mode_hold_ring_bg_color: Color = Color(0.02, 0.039, 0.035, 0.85)
+@export var mode_hold_ring_delay_frames: int = 10
+@export var mode_badge_arc_points: int = 40
+## Pop when the mode flips: scale peak and duration (s).
+@export var mode_badge_pop_scale: float = 1.45
+@export var mode_badge_pop_time: float = 0.3
+
 @export_group("Co-op texts")
 @export var text_downed: String = "DOWNED"
 @export var text_out: String = "OUT"

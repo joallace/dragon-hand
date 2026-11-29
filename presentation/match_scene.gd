@@ -14,7 +14,8 @@ extends Node
 ##   ├─ RunStats                  co-op only: results-screen stats from events
 ##   ├─ ViewLayout (Control)      split screen / single view SubViewports,
 ##   │                            each with a FighterCamera sharing World3D
-##   │                            (+ a CoopViewHud per view in co-op)
+##   │                            (+ a CameraModeBadge per view, and a
+##   │                            CoopViewHud per view in co-op)
 ##   ├─ MatchHud (CanvasLayer 10) global top bar + announcer
 ##   ├─ PauseMenu (CanvasLayer 50)
 ##   ├─ RollbackDriver            online only: steps the director (§7)
@@ -41,6 +42,7 @@ var pause_menu: PauseMenu
 var vfx: VfxManager
 var sfx: MatchSfx
 var coop_huds: Dictionary = {}  # view slot -> CoopViewHud (co-op only)
+var mode_badges: Dictionary = {}  # view slot -> CameraModeBadge (every mode)
 var run_stats: RunStats  # co-op only
 var driver: RollbackDriver  # online only
 var net_overlay: NetOverlay  # online only
@@ -198,6 +200,12 @@ static func build_default_config() -> MatchConfig:
 func _on_fighters_spawned(fighters: Array[Fighter]) -> void:
 	hub.watch(fighters)
 	views.build(config, fighters, get_viewport().find_world_3d(), hub)
+	for slot: int in views.panels:
+		var badge := CameraModeBadge.new()
+		(views.panels[slot] as Control).add_child(badge)
+		badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		badge.setup(director.fighter_for_slot(slot))
+		mode_badges[slot] = badge
 	if config.mode == MatchConfig.Mode.COOP:
 		for slot: int in views.panels:
 			var ch := CoopViewHud.new()

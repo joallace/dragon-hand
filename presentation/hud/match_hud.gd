@@ -233,6 +233,7 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 	var hb := HudHealthBar.new()
 	hb.name = "Health%d" % (f.slot + 1)
 	hb.mirrored = right_side
+	hb.bars = HudHealthBar.bar_count(f.tuning.max_health)
 	hb.set_ratio(f.health_ratio(), true)
 	root.add_child(hb)
 	p["health"] = hb
@@ -417,6 +418,7 @@ func _layout() -> void:
 func _on_health_changed(value: float, max_value: float, slot: int) -> void:
 	var hb: HudHealthBar = panels[slot]["health"]
 	var r := value / max_value if max_value > 0.0 else 0.0
+	hb.bars = HudHealthBar.bar_count(max_value)
 	hb.set_ratio(r, director.phase == MatchDirector.Phase.INTRO or r >= hb.ratio)
 
 

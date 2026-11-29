@@ -563,9 +563,126 @@ def build_titan():
     return parts
 
 
-BUILDERS = {"brawler": build_brawler, "bulk": build_bulk, "sprite": build_sprite, "titan": build_titan}
+# --- the Dragon (boss) ---------------------------------------------------------------
+# A hulking dragonkin (raw monster x D&D dragonborn x Chinese dragon), drawn at
+# rig size; the game makes it large (not giant) with a uniform
+# CharacterDef.body_scale, mirrored here for previews only. Keep DRAGON_SCALE
+# equal to that body_scale once the character exists. The rig has no tail
+# bone, so the tail rides the pelvis rigidly.
+DRAGON_SCALE = (1.3, 1.3, 1.3)
+DRAGON_HEAD_GROW = 1.35
+DRAGON_HEAD_LIFT = 0.04
+
+
+def build_dragon():
+    parts = {name: Part(name) for name in JOINTS if name != "belly"}
+
+    p = parts["pelvis"]
+    p.frustum(-0.16, 0.06, (0.38, 0.27), (0.40, 0.28), CLOTH)          # baggy war pants top
+    p.frustum(0.04, 0.12, (0.41, 0.29), (0.40, 0.28), PRIMARY_DARK)     # sash
+    p.frustum(-0.26, 0.06, (0.13, 0.02), (0.11, 0.02), PRIMARY_DARK, (0.08, 0.0, -0.145))  # sash tail
+    p.box((0.0, 0.08, -0.15), (0.09, 0.07, 0.025), GOLD)                 # sash clasp
+    # Tail: out the back and down, resting just above the floor.
+    pts = [(0.0, -0.02, 0.12), (0.0, -0.16, 0.36), (0.0, -0.38, 0.56), (0.0, -0.62, 0.70),
+           (0.0, -0.80, 0.86), (0.0, -0.84, 1.08)]
+    rads = [0.15, 0.13, 0.105, 0.08, 0.055, 0.03]
+    for i in range(len(pts) - 1):
+        p.prism(pts[i], pts[i + 1], rads[i], rads[i + 1], PRIMARY, sides=7)
+        mid = [(pts[i][k] + pts[i + 1][k]) / 2 for k in range(3)]
+        p.cone((0.0, mid[1] + rads[i] * 0.7, mid[2]), (0.0, mid[1] + rads[i] + 0.09, mid[2] + 0.06),
+               0.035, PRIMARY_DARK)                                       # tail spines
+    p.cone((0.0, -0.84, 1.06), (0.0, -0.80, 1.26), 0.07, TRIM)             # tail blade
+    p.blob((0.0, -0.83, 1.10), (0.10, 0.03, 0.07), HAIR)                   # tail tuft
+
+    t = parts["torso"]
+    t.prism((0, 0.04, 0), (0, 0.34, 0), 0.19, 0.23, PRIMARY, sides=8, squash=0.85)
+    for y in (0.10, 0.18, 0.26):  # belly plates
+        t.box((0.0, y, -0.175 - 0.02 * (y - 0.1) / 0.16), (0.20, 0.07, 0.04), SKIN)
+    t.cone((0.0, 0.18, 0.17), (0.0, 0.24, 0.30), 0.05, PRIMARY_DARK)
+
+    c = parts["chest"]
+    c.frustum(0.0, 0.36, (0.42, 0.32), (0.62, 0.42), PRIMARY, (0.0, 0.0, 0.02))  # massive chest
+    c.prism((0, 0.30, 0.02), (0, 0.46, -0.02), 0.13, 0.10, PRIMARY, sides=7)      # thick neck
+    for side in (-1.0, 1.0):
+        c.blob((0.11 * side, 0.22, -0.15), (0.15, 0.10, 0.06), SKIN, subdiv=2)   # plated pecs
+        c.blob((0.17 * side, 0.36, 0.06), (0.16, 0.09, 0.12), PRIMARY)          # traps
+        c.cone((0.30 * side, 0.38, 0.06), (0.40 * side, 0.55, 0.14), 0.05, TRIM)  # shoulder spikes
+    c.box((0.0, 0.08, -0.17), (0.22, 0.10, 0.05), SKIN)                          # sternum plates
+    for i, y in enumerate((0.42, 0.30, 0.17, 0.04)):  # back ridge
+        c.cone((0.0, y, 0.18), (0.0, y + 0.10, 0.36 - 0.03 * i), 0.07 - 0.008 * i, PRIMARY_DARK)
+    c.prism((0, 0.36, 0.0), (0, 0.40, 0.0), 0.17, 0.17, GOLD, sides=8)           # gold torc
+    c.blob((0.0, 0.32, -0.17), (0.05, 0.05, 0.025), GOLD)                        # torc jewel
+
+    h = parts["head"]
+    h.blob((0.0, 0.10, 0.02), (0.13, 0.12, 0.14), PRIMARY, subdiv=2)            # skull
+    h.frustum(0.02, 0.13, (0.15, 0.10), (0.12, 0.08), PRIMARY, (0.0, 0.0, -0.17))  # upper snout
+    h.box((0.0, 0.075, -0.25), (0.11, 0.08, 0.10), PRIMARY)                      # muzzle tip
+    h.frustum(-0.03, 0.03, (0.14, 0.20), (0.15, 0.22), SKIN, (0.0, 0.0, -0.12))   # jaw plate
+    h.box((0.0, 0.15, -0.10), (0.20, 0.035, 0.05), HAIR)                         # brow ridge
+    for side in (-1.0, 1.0):
+        h.box((0.06 * side, 0.135, -0.11), (0.04, 0.02, 0.02), GOLD)              # eyes
+        h.blob((0.035 * side, 0.12, -0.30), (0.018, 0.014, 0.014), HAIR)          # nostrils
+        for i in range(3):  # fangs
+            x = (0.045 - 0.015 * i) * side
+            h.cone((x, 0.03, -0.28 + 0.05 * i), (x, -0.02, -0.28 + 0.05 * i), 0.012, TRIM, sides=3)
+        # Chinese-dragon antlers: a beam back and up, two tines.
+        a0, a1, a2 = (0.08 * side, 0.20, 0.04), (0.16 * side, 0.34, 0.16), (0.20 * side, 0.46, 0.30)
+        h.prism(a0, a1, 0.03, 0.024, TRIM, sides=5)
+        h.prism(a1, a2, 0.024, 0.012, TRIM, sides=5)
+        h.cone(a1, (0.20 * side, 0.46, 0.08), 0.016, TRIM)
+        h.cone((0.18 * side, 0.40, 0.23), (0.27 * side, 0.48, 0.20), 0.012, TRIM)
+        # Whiskers (barbels) from the snout, sweeping out and back.
+        h.prism((0.05 * side, 0.09, -0.27), (0.20 * side, 0.03, -0.18), 0.012, 0.009, HAIR, sides=4)
+        h.prism((0.20 * side, 0.03, -0.18), (0.32 * side, -0.08, 0.02), 0.009, 0.004, HAIR, sides=4)
+        h.cone((0.12 * side, 0.12, 0.02), (0.20 * side, 0.18, 0.10), 0.03, PRIMARY_DARK)  # ear fins
+    for i, (y, z) in enumerate(((0.20, 0.10), (0.12, 0.16), (0.03, 0.17), (-0.06, 0.15))):
+        h.cone((0.0, y, z), (0.0, y - 0.12, z + 0.16), 0.08 - 0.008 * i, HAIR, sides=5)  # mane
+    h.cone((0.0, -0.02, -0.14), (0.0, -0.16, -0.10), 0.045, HAIR, sides=5)      # chin beard
+
+    for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
+        a = parts["sh" + sfx]
+        a.blob((0.03 * side, -0.03, 0.0), (0.15, 0.14, 0.14), PRIMARY)            # huge deltoid
+        a.prism((0.02 * side, -0.06, 0), (0, -0.31, 0), 0.115, 0.095, PRIMARY, sides=7)
+        a.cone((0.10 * side, -0.02, 0.03), (0.20 * side, 0.02, 0.10), 0.04, PRIMARY_DARK)  # spur
+        f = parts["el" + sfx]
+        f.prism((0, 0.0, 0), (0, -0.23, 0), 0.095, 0.10, PRIMARY, sides=7)
+        f.prism((0, -0.08, 0), (0, -0.23, 0), 0.115, 0.12, GOLD, sides=8)          # gold bracer
+        f.prism((0, -0.13, 0), (0, -0.16, 0), 0.123, 0.123, PRIMARY_DARK, sides=8)  # bracer band
+        f.cone((0.0, -0.06, 0.08), (0.0, -0.02, 0.20), 0.035, PRIMARY_DARK)         # forearm fin
+        w = parts["wr" + sfx]
+        w.frustum(-0.17, -0.02, (0.17, 0.15), (0.19, 0.17), PRIMARY)             # claw hand
+        w.box((0.0, -0.09, -0.09), (0.18, 0.08, 0.03), SKIN)                      # palm plate
+        for i in range(3):  # talons
+            x = -0.06 + 0.06 * i
+            w.cone((x, -0.16, -0.05), (x, -0.25, -0.08), 0.025, TRIM)
+        w.cone((-0.09 * side, -0.08, -0.04), (-0.13 * side, -0.16, -0.09), 0.025, TRIM)  # thumb claw
+        th = parts["hip" + sfx]
+        th.prism((0, 0.04, 0), (0, -0.44, 0), 0.15, 0.13, CLOTH, sides=7)          # baggy pant leg
+        sh = parts["kn" + sfx]
+        sh.blob((0.0, -0.01, -0.03), (0.10, 0.08, 0.08), CLOTH)
+        sh.prism((0, 0.0, 0), (0, -0.30, 0), 0.13, 0.11, CLOTH, sides=7)
+        sh.prism((0, -0.25, 0), (0, -0.30, 0), 0.125, 0.115, GOLD, sides=7)         # cuff band
+        sh.prism((0, -0.28, 0), (0, -0.40, 0), 0.085, 0.075, PRIMARY, sides=7)      # scaly ankle
+        ft = parts["an" + sfx]
+        ft.prism((0, -0.01, 0), (0, 0.06, 0), 0.08, 0.075, PRIMARY, sides=7)
+        ft.frustum(-0.05, 0.05, (0.20, 0.30), (0.15, 0.20), PRIMARY, (0.0, 0.0, -0.06))  # clawed foot
+        ft.box((0.0, -0.055, -0.06), (0.20, 0.035, 0.31), SOLE)                     # sole (floor at -0.0725)
+        for i in range(3):  # toe talons
+            x = -0.065 + 0.065 * i
+            ft.cone((x, -0.04, -0.20), (x, -0.065, -0.29), 0.025, TRIM)
+        ft.cone((0.0, -0.02, 0.07), (0.0, -0.06, 0.15), 0.025, TRIM)                # heel spur
+    # The head is drawn at a human size: grow it and lift it off the neck.
+    for v in parts["head"].bm.verts:
+        v.co = v.co * DRAGON_HEAD_GROW + gd((0.0, DRAGON_HEAD_LIFT, 0.0))
+    return parts
+
+
+BUILDERS = {"brawler": build_brawler, "bulk": build_bulk, "sprite": build_sprite, "titan": build_titan,
+            "dragon": build_dragon}
 # body_scale applied to `preview=` renders only (the game applies its own).
-PREVIEW_SCALE = {"bulk": BULK_SCALE, "sprite": SPRITE_SCALE, "titan": TITAN_SCALE}
+# Extra room in the preview frame for horns and tails.
+PREVIEW_ZOOM_OUT = {"dragon": 1.25}
+PREVIEW_SCALE = {"bulk": BULK_SCALE, "sprite": SPRITE_SCALE, "titan": TITAN_SCALE, "dragon": DRAGON_SCALE}
 
 
 def make_materials():
@@ -617,7 +734,7 @@ def render_preview(out_dir, char):
     if belly is not None:
         belly.hide_render = True  # unit sphere; the game scales it per character
     tall = PREVIEW_SCALE.get(char, (1.0, 1.0, 1.0))[1]  # frame a tall body whole
-    cam_data.ortho_scale *= tall
+    cam_data.ortho_scale *= tall * PREVIEW_ZOOM_OUT.get(char, 1.0)
     if char in PREVIEW_SCALE:  # scale about the floor, like the game's body node
         root = bpy.data.objects.new("preview_root", None)
         scene.collection.objects.link(root)

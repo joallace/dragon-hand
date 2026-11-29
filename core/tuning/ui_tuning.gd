@@ -155,6 +155,50 @@ extends Resource
 @export var join_compact_panel_margin: int = 6
 ## Seconds between "all ready" and the match starting (cancel by un-readying).
 @export var join_start_delay: float = 1.0
+
+@export_group("Lobby character preview")
+## Lineup strip above the cards (LobbyLineup): its height as a share of the
+## screen (min px), the world height its orthographic camera frames (m: the
+## tallest body + room for the aura), the camera's tilt down, the height
+## it looks at (the strip's middle; the floor sits half a view below) and
+## how far back it stands.
+@export var lineup_height_ratio: float = 0.19
+@export var lineup_min_height: float = 120.0
+@export var lineup_view_height: float = 3.15
+@export var lineup_camera_pitch_deg: float = 6.0
+@export var lineup_look_y: float = 1.45
+@export var lineup_camera_distance: float = 10.0
+## Each fighter turns this far from the camera toward the lineup's centre
+## (a VS stance); alone, it faces the camera.
+@export var lineup_turn_deg: float = 28.0
+## Key light (pitch, yaw in degrees) and ambient light of the strip.
+@export var lineup_light_angles: Vector2 = Vector2(-45, -35)
+@export var lineup_light_energy: float = 1.1
+@export var lineup_ambient: Color = Color(0.55, 0.6, 0.58)
+@export var lineup_ambient_energy: float = 0.6
+## CharacterDef move roles a fighter shows off when picked, the first one
+## with a move (an animated MoveTracks track reads best).
+@export var lineup_showcase_roles: Array[StringName] = [&"heavy_high", &"finisher", &"heavy"]
+## Card info under the fighter's name: tagline, traits and stat bar fonts.
+@export var lobby_info_font: int = 15
+@export var lobby_compact_info_font: int = 13
+## Stat bars side by side (POWER | SPEED, ...): fewer rows on the card.
+@export var lobby_stat_columns: int = 2
+## Stat bars: pips per bar (the roster's best = all lit), the most
+## difficulty pips, a pip's size (px; compact cards: scaled), the gap
+## between pips and rows, and the label column's share of the width.
+@export var lobby_stat_pips: int = 5
+@export var lobby_difficulty_max: int = 3
+@export var lobby_pip_size: Vector2 = Vector2(12, 8)
+@export var lobby_compact_pip_scale: float = 0.75
+@export var lobby_pip_gap: float = 2.0
+@export var lobby_stat_row_gap: float = 2.0
+## Gap between two stat columns (px) and a label's room before its pips.
+@export var lobby_stat_column_gap: float = 14.0
+@export var lobby_stat_label_gap: float = 6.0
+## An unlit pip's opacity (of the lit colour).
+@export var lobby_pip_off_alpha: float = 0.18
+
 ## Stick deflection that counts as a menu direction on the join screen.
 @export var stick_nav_threshold: float = 0.6
 

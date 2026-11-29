@@ -340,6 +340,16 @@ var _fighter: Fighter
 ## Look to build when there is no Fighter parent (tests and tools); set
 ## before adding the visual to the tree. Ignored under a Fighter (its def).
 var preview_def: CharacterDef
+## Preview (no Fighter) that animates by itself: idle breathing, a move
+## played with preview_play, a ki charge with preview_set_charging (the
+## lobby's lineup). Off = a still rig posed with snap_to_pose (tools).
+var preview_live := false
+## Body colour of a preview (alpha 0 = preview_def's own); set before
+## adding the visual to the tree (body and aura take it when built).
+var preview_tint := Color(0, 0, 0, 0)
+var _preview_move: MoveData
+var _preview_frame := 0.0
+var _preview_charging := false
 var _joints: Dictionary = {}  # StringName -> Node3D
 ## Joint angles (deg) and the root offset (m), sprung toward the target.
 var _springs := PoseSprings.new()
@@ -408,6 +418,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super(delta)
 	if _fighter == null:
+		if preview_live and _body != null:
+			_preview_process(delta)
 		return
 	_time += delta
 	_body.visible = not _fighter.is_vanished()
@@ -506,6 +518,10 @@ func _track_pose(m: MoveData) -> Dictionary:
 func _with_idle_motion(pose: Dictionary) -> Dictionary:
 	if _fighter.current_state_name() not in IDLE_STATES:
 		return pose
+	return _add_idle_motion(pose)
+
+
+func _add_idle_motion(pose: Dictionary) -> Dictionary:
 	var a := Tuning.anim
 	var t := _time + _idle_phase
 	var b := sin(t * TAU * a.breath_hz)
@@ -1069,12 +1085,66 @@ func _bounce_reaction() -> void:
 		_springs.kick(j, Vector3(-a.bounce_limb_impulse, 0, 0))
 
 
+# --- preview (no Fighter) -----------------------------------------------------
+
+## Play `m` once on its MoveTracks track (or its static pose), then idle.
+func preview_play(m: MoveData) -> void:
+	_preview_move = m
+	_preview_frame = 0.0
+
+
+## Hold the ki charge pose with the aura burning (until set off again).
+func preview_set_charging(on: bool) -> void:
+	_preview_charging = on
+
+
+func preview_is_playing() -> bool:
+	return _preview_move != null
+
+
+## _process without a Fighter: the same springs, toward the preview's target.
+func _preview_process(delta: float) -> void:
+	_time += delta
+	var a := Tuning.anim
+	var idle: Dictionary = POSES[&"idle"]
+	var m := _preview_move
+	if m != null:
+		_preview_frame += delta * Engine.physics_ticks_per_second
+		if _preview_frame >= m.startup + m.active + m.recovery:
+			_preview_move = null
+			m = null
+	var pose: Dictionary
+	_tracked = m != null and MoveTracks.has_track(m.pose)
+	if _tracked:
+		pose = MoveTracks.sample(m.pose, MoveTracks.timeline_u(m, _preview_frame), idle)
+	elif m != null:
+		pose = complete_pose(POSES.get(m.pose, idle))
+	elif _preview_charging:
+		pose = complete_pose(POSES[&"charge"])
+	else:
+		pose = _add_idle_motion(complete_pose(idle))
+	var hz := a.track_spring_hz if _tracked else a.spring_hz
+	var zeta := a.track_spring_damping if _tracked else a.spring_damping
+	_springs.step(pose, _rest, delta, hz, zeta, a.max_substep, a.max_substeps)
+	for j in JOINTS:
+		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
+	_body.position = _springs.value(ROOT) * _body.scale.y
+	_apply_head_lag()
+	_apply_wrist_lag()
+	if _skeleton != null:
+		FighterModel.sync_pose(_skeleton, _rig)
+	_update_shadow()
+	_aura.update(delta, _preview_charging and m == null, true, _body.visible)
+
+
 # --- construction -------------------------------------------------------------
 
 func _build() -> void:
 	var tint := Color.WHITE
 	if _fighter:
 		tint = _fighter.tint()
+	elif preview_tint.a > 0.0:
+		tint = preview_tint
 	elif preview_def != null:
 		tint = preview_def.color
 	_body = Node3D.new()

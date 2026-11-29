@@ -14,6 +14,9 @@ extends RefCounted
 const DATA_DIRS: Array[String] = ["res://data/moves/", "res://data/characters/"]
 const SKIP_PROPS: Array[String] = [
 	"script", "resource_path", "resource_name", "resource_local_to_scene", "resource_scene_unique_id",
+	# CharacterDef's lobby text (presentation only): rewording it must not
+	# split peers or invalidate replays.
+	"tagline", "difficulty", "traits",
 ]
 
 

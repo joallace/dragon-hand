@@ -21,6 +21,15 @@ extends Resource
 ## more bars, 5 kept for bosses); 0 = from max health by
 ## Tuning.hud.health_per_bar.
 @export var health_bars: int = 0
+@export_group("Lobby info")
+## Presentation only (the lobby's character preview): one line on how the
+## character plays, how hard it is to pick up (1 = start here, see
+## Tuning.ui.lobby_difficulty_max) and what sets it apart from the roster.
+@export var tagline: String = ""
+@export var difficulty: int = 1
+@export var traits: PackedStringArray = []
+@export_group("")
+
 ## Every move the character can perform (normals, specials, payloads).
 @export var moves: Array[MoveData] = []
 

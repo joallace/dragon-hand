@@ -1,0 +1,163 @@
+class_name LobbyLineup
+extends SubViewportContainer
+## The lobby's VS lineup: one 3D strip above the cards with each seated
+## fighter standing over its own card, in its slot's colour. Picking a
+## fighter makes it show off a move (Tuning.ui.lineup_showcase_roles); a
+## ready player powers up (ki charge + aura); CPUs and the co-op ally idle.
+## Presentation only: FighterVisuals in preview mode (no Fighter, no sim).
+##
+## One viewport for every slot (cheaper than one per card, on web too). Its
+## camera is orthographic with a fixed height, so slot i's fighter stands at
+## the centre of the i-th of `count` equal columns: the cards below share
+## the row's width the same way.
+
+var _viewport: SubViewport
+var _camera: Camera3D
+## Per slot: {"anchor": Node3D, "visual": FighterVisual or null, "id",
+## "color", "ready"}.
+var _slots: Array[Dictionary] = []
+
+
+func _init() -> void:
+	stretch = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_viewport = SubViewport.new()
+	_viewport.transparent_bg = true
+	_viewport.own_world_3d = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	add_child(_viewport)
+	_build_world()
+	resized.connect(_layout)
+
+
+func _build_world() -> void:
+	var u := UiTheme.tuning()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = u.lineup_ambient
+	env.ambient_light_energy = u.lineup_ambient_energy
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_viewport.add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(u.lineup_light_angles.x, u.lineup_light_angles.y, 0)
+	sun.light_energy = u.lineup_light_energy
+	_viewport.add_child(sun)
+	_camera = Camera3D.new()
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	_camera.size = u.lineup_view_height
+	# Tilted down, aimed at lineup_look_y over the fighters' line (z = 0).
+	# Presentation only: plain trig is fine here.
+	var pitch := deg_to_rad(u.lineup_camera_pitch_deg)
+	_camera.position = Vector3(0, u.lineup_look_y + u.lineup_camera_distance * sin(pitch),
+			u.lineup_camera_distance * cos(pitch))
+	_camera.rotation_degrees.x = -u.lineup_camera_pitch_deg
+	_camera.current = true
+	_viewport.add_child(_camera)
+
+
+func slot_count() -> int:
+	return _slots.size()
+
+
+## One column per lobby slot (a change empties the strip).
+func set_slot_count(n: int) -> void:
+	if n == _slots.size():
+		return
+	for s in _slots:
+		(s["anchor"] as Node).queue_free()
+	_slots.clear()
+	for i in n:
+		var anchor := Node3D.new()
+		anchor.name = "Slot%d" % i
+		_viewport.add_child(anchor)
+		_slots.append({"anchor": anchor, "visual": null, "id": &"", "color": Color.WHITE, "ready": false})
+	_layout()
+
+
+## Slot `i` stands as character `id` in `color`; `ready` powers it up. A
+## new character shows off a move; a new colour rebuilds the same one (body,
+## aura and fallback primitives all take their tint when built).
+func show_slot(i: int, id: StringName, color: Color, ready: bool) -> void:
+	if i < 0 or i >= _slots.size():
+		return
+	var s := _slots[i]
+	var v: FighterVisual = s["visual"]
+	if v == null or s["id"] != id or s["color"] != color:
+		var new_id: bool = v == null or s["id"] != id
+		if v != null:
+			v.queue_free()
+		var d := CharacterRegistry.load_def(id)
+		v = FighterVisual.new()
+		v.name = "Fighter"
+		v.preview_def = d
+		v.preview_live = true
+		v.preview_tint = color
+		(s["anchor"] as Node3D).add_child(v)
+		s["visual"] = v
+		s["id"] = id
+		s["color"] = color
+		var m := showcase_move(d)
+		if m != null and new_id:
+			v.preview_play(m)
+	s["ready"] = ready
+	v.preview_set_charging(ready)
+
+
+## Nobody stands in slot `i` (an empty seat).
+func hide_slot(i: int) -> void:
+	if i < 0 or i >= _slots.size():
+		return
+	var s := _slots[i]
+	if s["visual"] != null:
+		(s["visual"] as Node).queue_free()
+	s["visual"] = null
+	s["id"] = &""
+	s["ready"] = false
+
+
+## The fighter standing in slot `i`, or null (tests).
+func visual_of(i: int) -> FighterVisual:
+	return _slots[i]["visual"] if i >= 0 and i < _slots.size() else null
+
+
+func anchor_of(i: int) -> Node3D:
+	return _slots[i]["anchor"] if i >= 0 and i < _slots.size() else null
+
+
+## The move `d` shows off when picked: the first lineup_showcase_roles role
+## it has a move for.
+static func showcase_move(d: CharacterDef) -> MoveData:
+	if d == null:
+		return null
+	for role: StringName in UiTheme.tuning().lineup_showcase_roles:
+		var id: Variant = d.get(role)
+		if id is StringName and id != &"":
+			var m := d.move(id)
+			if m != null:
+				return m
+	return null
+
+
+## Column centres across the strip's visible width; each fighter turns
+## toward the middle.
+func _layout() -> void:
+	var n := _slots.size()
+	if n == 0:
+		return
+	var u := UiTheme.tuning()
+	var aspect := size.x / size.y if size.y > 0.0 else 1.0
+	var width := u.lineup_view_height * aspect
+	for i in n:
+		var k := (i + 0.5) / n - 0.5
+		var anchor: Node3D = _slots[i]["anchor"]
+		anchor.position = Vector3(k * width, 0, 0)
+		# Model forward is -Z: 180 faces the camera, +turn faces +X (centre
+		# for the left half).
+		var turn := 0.0 if n == 1 or is_zero_approx(k) else (u.lineup_turn_deg if k < 0.0 else -u.lineup_turn_deg)
+		anchor.rotation_degrees = Vector3(0, 180.0 + turn, 0)
+		var v: FighterVisual = _slots[i]["visual"]
+		if v != null:
+			v.snap()

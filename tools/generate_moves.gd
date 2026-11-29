@@ -414,6 +414,9 @@ func _brawler() -> Resource:
 	d.id = &"brawler"
 	d.display_name = "Brawler"
 	d.color = Color(0.85, 0.35, 0.15)
+	d.tagline = "All-rounder"
+	d.difficulty = 1
+	d.traits = PackedStringArray(["Balanced: the place to start", "No stand-out strength"])
 	var typed: Array[MoveData] = []
 	for m: Resource in moves:
 		typed.append(load(m.resource_path))
@@ -449,6 +452,8 @@ func _profiles() -> Array[Dictionary]:
 		{  # Tall striker (Sagat, God Hand's big enemies): out-ranges and hits
 			# hardest, but every swing and step is slow and it's a big target.
 			"id": &"titan", "name": "Titan", "color": Color(0.55, 0.3, 0.75),
+			"tagline": "Long-reach striker", "difficulty": 2,
+			"traits": ["Longest reach, hardest hits", "Slow swings, a big target"],
 			"body_scale": Vector3(1.12, 1.25, 1.12),
 			"model": "res://assets/models/fighter_titan.glb",
 			"damage": 1.3, "frames": 1.3, "reach": 1.22, "height": 1.1, "guard_ki": 1.15,
@@ -464,6 +469,8 @@ func _profiles() -> Array[Dictionary]:
 			# through its heavies, but the slowest and widest target. Throws and
 			# heavies beat the armor.
 			"id": &"bulk", "name": "Bulk", "color": Color(0.3, 0.6, 0.35),
+			"tagline": "Armoured bruiser", "difficulty": 2,
+			"traits": ["Heavies take a hit and keep going", "Slowest mover, widest target"],
 			"body_scale": Vector3(1.45, 1.02, 1.4), "belly_radius": 0.3,
 			"model": "res://assets/models/fighter_bulk.glb",
 			"damage": 1.0, "frames": 1.18, "reach": 1.05, "height": 1.0, "guard_ki": 1.1,
@@ -481,6 +488,8 @@ func _profiles() -> Array[Dictionary]:
 		{  # Small speedster: fastest hands and feet, cheap teleports, fast ki,
 			# but short reach, weak hits, little health and flies far when hit.
 			"id": &"sprite", "name": "Sprite", "color": Color(0.9, 0.75, 0.2),
+			"tagline": "Fast but fragile", "difficulty": 3,
+			"traits": ["Cheap teleports, quick ki", "Short reach, flies far when hit"],
 			"body_scale": Vector3(0.78, 0.8, 0.78),
 			"model": "res://assets/models/fighter_sprite.glb",
 			"damage": 0.84, "frames": 0.8, "reach": 0.9, "height": 0.92, "guard_ki": 0.85,
@@ -511,6 +520,9 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.id = p["id"]
 	d.display_name = p["name"]
 	d.color = p["color"]
+	d.tagline = p.get("tagline", "")
+	d.difficulty = p.get("difficulty", 1)
+	d.traits = PackedStringArray(p.get("traits", []))
 	d.body_scale = p["body_scale"]
 	d.belly_radius = p.get("belly_radius", 0.0)
 	d.model_path = p.get("model", "")

@@ -115,6 +115,8 @@ var _tab_bar: HBoxContainer
 var _tab_buttons: Array[Button] = []
 var _tab_modes: Array[MatchConfig.Mode] = []
 var _panel_row: HBoxContainer
+## The fighters standing over the cards (character preview).
+var _lineup: LobbyLineup
 var _rules_label: Label
 var _status_label: PromptLabel
 var _hint_label: PromptLabel
@@ -971,6 +973,12 @@ func _build_ui() -> void:
 	_tab_bar.add_theme_constant_override("separation", u.join_tab_separation)
 	root.add_child(_tab_bar)
 	root.add_child(_build_room_bar())
+	# The fighters over their cards: as wide as the card row, so each one
+	# stands over its own card.
+	_lineup = LobbyLineup.new()
+	root.add_child(_lineup)
+	resized.connect(_size_lineup)
+	_size_lineup()
 	# One card per slot, sharing the width (no minimum widths: long values
 	# are cut with an ellipsis, never pushed off-screen).
 	_panel_row = HBoxContainer.new()
@@ -1092,8 +1100,8 @@ static func _fit_label(text: String, variation: StringName = &"", font_size := 0
 
 
 ## A slot's card, top to bottom: who (header, device), the seat switch of an
-## empty slot, the fighter, a CPU's level, the colour, the team, the state
-## and a hint. _refresh_card shows the lines the slot has.
+## empty slot, the fighter and its tagline, a CPU's level, the colour, the
+## team, the fighter's stat bars and traits, the state and a hint. _refresh_card shows the lines the slot has.
 func _build_card(i: int, compact: bool) -> Dictionary:
 	var u := UiTheme.tuning()
 	var panel := PanelContainer.new()
@@ -1113,6 +1121,18 @@ func _build_card(i: int, compact: bool) -> Dictionary:
 	var device := _fit_label("", &"HintLabel")
 	var seat := _fit_label("", &"", u.join_row_font)
 	var character := _fit_label("", &"", u.join_compact_character_font if compact else u.join_character_font)
+	var info_font := u.lobby_compact_info_font if compact else u.lobby_info_font
+	var tagline := _fit_label("", &"", info_font)
+	tagline.add_theme_color_override("font_color", u.color_gold_light)
+	tagline.add_theme_font_override("font", UiTheme.button_font())
+	var stats := StatBars.new()
+	stats.compact = compact
+	# Strength in jade, weakness in ember (CharacterDef.traits order).
+	var traits: Array[Label] = []
+	for c: Color in [u.color_jade, u.color_ember]:
+		var t := _fit_label("", &"", info_font)
+		t.add_theme_color_override("font_color", c)
+		traits.append(t)
 	var level := _fit_label("", &"", u.join_row_font)
 	var swatch := _fit_label("", &"", u.join_row_font)
 	var team := _fit_label("", &"", u.join_row_font)
@@ -1122,9 +1142,14 @@ func _build_card(i: int, compact: bool) -> Dictionary:
 	# The player's own glyphs (kind / device / profile: _refresh_card).
 	var hint := MenuHelpers.prompt("")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for l: Control in [header, device, seat, character, level, swatch, team, state, hint]:
+	for l: Control in [header, device, seat, character, tagline, level, swatch, team, stats]:
 		col.add_child(l)
+	for l in traits:
+		col.add_child(l)
+	col.add_child(state)
+	col.add_child(hint)
 	return {"panel": panel, "header": header, "device": device, "seat": seat, "character": character,
+		"tagline": tagline, "stats": stats, "traits": traits,
 		"level": level, "swatch": swatch, "team": team, "state": state, "hint": hint, "style": sb,
 		"color": Color.WHITE, "compact": compact}
 
@@ -1216,11 +1241,62 @@ func _refresh() -> void:
 		_ui[i]["color"] = Tuning.colors.color(model.ally_color() if i in ally else colors[i])
 	for i in slots.size():
 		_refresh_card(i)
+	_refresh_lineup()
 	_refresh_rules()
 	_refresh_options()
 	_refresh_room()
 	_refresh_status()
 	_refresh_hint()
+
+
+func _size_lineup() -> void:
+	var u := UiTheme.tuning()
+	_lineup.custom_minimum_size.y = maxf(u.lineup_min_height, size.y * u.lineup_height_ratio)
+
+
+## The lineup: every seated slot's fighter in the card's colour; a ready
+## player powers up (CPUs and the ally are always "ready": they idle).
+func _refresh_lineup() -> void:
+	var ids := MenuHelpers.character_ids()
+	var ally := ally_slots()
+	_lineup.set_slot_count(slots.size())
+	for i in slots.size():
+		var s := slots[i]
+		var is_ally := i in ally
+		if s.state == SlotState.EMPTY and not is_ally:
+			_lineup.hide_slot(i)
+			continue
+		var char_index := model.coop_ally_char if is_ally else s.char_index
+		var ready := s.type == SlotType.HUMAN and s.state == SlotState.READY and not is_ally
+		_lineup.show_slot(i, ids[clampi(char_index, 0, ids.size() - 1)], _ui[i]["color"], ready)
+
+
+## A card's character info: tagline under the name, then stat bars,
+## difficulty and the strength / weakness lines.
+func _refresh_info(ui: Dictionary, id: StringName, shown: bool) -> void:
+	var u := UiTheme.tuning()
+	var d := CharacterRegistry.load_def(id) if shown else null
+	var tagline: Label = ui["tagline"]
+	tagline.visible = d != null and d.tagline != ""
+	var stats: StatBars = ui["stats"]
+	stats.visible = d != null
+	var traits: Array = ui["traits"]
+	for k in traits.size():
+		var l: Label = traits[k]
+		l.visible = d != null and k < d.traits.size()
+		if l.visible:
+			l.text = d.traits[k]
+	if d == null:
+		return
+	tagline.text = d.tagline.to_upper()
+	var pips := CharacterSheet.pips(id)
+	var rows: Array[Dictionary] = []
+	for st in CharacterSheet.Stat.size():
+		rows.append({"name": CharacterSheet.NAMES[st], "value": pips[st], "max": u.lobby_stat_pips,
+			"color": ui["color"]})
+	rows.append({"name": "DIFFICULTY", "value": clampi(d.difficulty, 1, u.lobby_difficulty_max),
+		"max": u.lobby_difficulty_max, "color": u.color_gold})
+	stats.rows = rows
 
 
 ## Draw slot `i`'s card: a player, a CPU, the co-op ally, or an empty seat.
@@ -1275,8 +1351,10 @@ func _refresh_card(i: int) -> void:
 	var character: Label = ui["character"]
 	character.visible = not empty
 	var char_index := model.coop_ally_char if is_ally else s.char_index
-	_set_row(character, MenuHelpers.character_name(ids[clampi(char_index, 0, ids.size() - 1)]),
+	var char_id := ids[clampi(char_index, 0, ids.size() - 1)]
+	_set_row(character, MenuHelpers.character_name(char_id),
 			_row_cursor(i, Row.CHARACTER, Row.ALLY_CHARACTER if is_ally else Row.CPU_CHARACTER), u.color_text)
+	_refresh_info(ui, char_id, not empty)
 
 	var level: Label = ui["level"]
 	level.visible = is_ally or is_cpu

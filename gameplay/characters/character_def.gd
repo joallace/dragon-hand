@@ -17,6 +17,15 @@ extends Resource
 ## empty = the shared Tuning.vfx.fighter_model_path. Same rig and palette
 ## slots for every model, scaled by body_scale like the default one.
 @export var model_path: String = ""
+@export_group("Lobby info")
+## Presentation only (the lobby's character preview): one line on how the
+## character plays, how hard it is to pick up (1 = start here, see
+## Tuning.ui.lobby_difficulty_max) and what sets it apart from the roster.
+@export var tagline: String = ""
+@export var difficulty: int = 1
+@export var traits: PackedStringArray = []
+@export_group("")
+
 ## Every move the character can perform (normals, specials, payloads).
 @export var moves: Array[MoveData] = []
 

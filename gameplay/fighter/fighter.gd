@@ -39,6 +39,7 @@ extends CombatEntity
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
 ##            is_free_roaming() -> bool, soft_target() -> Fighter,
+##            target_hold_frames() -> int,
 ##            aim_target() -> Fighter
 ##
 ## `event` kinds (payload keys; every payload also has "slot" = emitter slot):
@@ -723,6 +724,12 @@ func is_target_locked() -> bool:
 ## True while free roam is toggled on (see the header).
 func is_free_roaming() -> bool:
 	return _free_roam
+
+
+## Frames TARGET has been held in a row (0 = not held), capped at
+## targeting.free_roam_hold_frames, where free roam toggles (HUD hold ring).
+func target_hold_frames() -> int:
+	return _target_hold
 
 
 ## Free roam soft target (null when none, or not free roaming).

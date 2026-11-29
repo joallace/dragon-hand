@@ -216,8 +216,10 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
     `process_frame` (audio stays suspended until the first click). Events are
     queued `Tuning.music.lookahead` ahead, a new song comes in on the cycle
     grid. Never read by the sim. Tracks: `Tuning.music.tracks` (`menu`,
-    `match` -> `data/music/<name>.strudel`), started by scene folder
-    (`scene_tracks`; never headless, `Music.auto_play`); a file
+    `match`, one per stage -> `data/music/<name>.strudel`), started by the
+    scene's `music_track()` (the match: `arena_tracks[arena_id]`, else
+    `match`) or else by scene folder (`scene_tracks`; never headless,
+    `Music.auto_play`); a file
     `user://music/<name>.strudel` replaces a track without a rebuild and
     falls back to the built-in one if it fails to load.
 - `native/strudel/` — GDExtension (C/C++, `build.sh` fetches pinned

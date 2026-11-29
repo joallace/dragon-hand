@@ -1,0 +1,52 @@
+// Great Wall stage: war drums on the ramparts. A minor pentatonic, 148 BPM,
+// 16-bar loop. Strudel code (https://strudel.cc). One cycle = one bar.
+// Chords, eight bars, played twice: Am Am F G | Am Am Dm E
+// Bars 9-12 the lead rests and the plucked strings take over.
+setcpm(148 / 4)
+
+// Gong: a metallic FM hit with a crash on top, opening each half.
+$: note("<a1 ~!7>").s("sine").fmi(3.2).fmh(1.41).attack(.005).decay(2.8).sustain(0).release(.5)
+  .room(.6).roomsize(4).gain(.75)
+$: s("<cr ~!7>").room(.5).gain(.4)
+
+// Bass: driving low saw on the roots, a fifth kick at the end of each bar.
+$: note("0 ~ 0 12 0 ~ 7 0").add(note("<33 33 29 31 33 33 26 28>"))
+  .s("sawtooth").lpf(420).lpenv(2.5).lpdecay(.1).resonance(6)
+  .decay(.16).sustain(.25).release(.04).gain(.8)
+
+// Strings drone: a low, slow pad so the pentatonic lines have ground.
+$: note("<[a2,e3,a3] [a2,e3,a3] [f2,c3,a3] [g2,d3,b3] [a2,e3,a3] [a2,e3,c4] [d3,a3,f4] [e2,b2,gs3]>")
+  .s("sawtooth").attack(.3).release(.5).lpf(900).room(.4).gain(.24)
+
+// Plucked strings (guzheng-like): a 16th ostinato on the chord, quiet under
+// the lead, up front in bars 9-12.
+$: note(`<
+  [a4 e5 c5 e5 a5 e5 c5 e5]*2 [a4 e5 c5 e5 a5 e5 d5 e5]*2
+  [f4 c5 a4 c5 f5 c5 a4 c5]*2 [g4 d5 b4 d5 g5 d5 b4 d5]*2
+  [a4 e5 c5 e5 a5 e5 c5 e5]*2 [a4 e5 c5 e5 g5 e5 c5 a4]*2
+  [d4 a4 f4 a4 d5 a4 f4 a4]*2 [e4 b4 gs4 b4 e5 b4 gs4 d5]*2
+>`).s("triangle").fmi(1.6).fmh(3).decay(.11).sustain(0).release(.05)
+  .lpf("<2400!8 4200!4 2400!4>").pan(sine.range(.3, .7).slow(2))
+  .delay(.22).delaytime(.203).delayfeedback(.3).gain("<.42!8 .8!4 .42!4>")
+
+// Lead (erhu-like): bowed saw with a slow attack and wide vibrato.
+$: note(`<
+  [a4 ~ c5 d5 e5 ~ d5 c5]
+  [d5 e5 ~ g5 e5 ~ d5 ~]
+  [c5 ~ a4 c5 d5 ~ c5 a4]
+  [g4 ~ a4 c5 d5 ~ [e5 d5] ~]
+  [e5 ~ g5 a5 ~ g5 e5 d5]
+  [e5 ~ d5 c5 ~ d5 e5 ~]
+  [f5 ~ e5 d5 ~ a4 d5 f5]
+  [e5 ~ ~ gs4 b4 ~ e5 ~]
+>`).mask("<1!8 0!4 1!4>")
+  .s("sawtooth").attack(.03).decay(.2).sustain(.6).release(.12).lpf(2200).resonance(3)
+  .vib(5.5).vibmod(.22).room(.35).delay(.18).delaytime(.203).gain(.6)
+
+// Taiko: heavy kick and toms, a roll closes every eighth bar.
+$: s("bd ~ ~ bd ~ ~ bd ~").gain(.85)
+$: s("<[~ ~ mt ~ lt ~ ~ [lt lt]]!7 [ht ht mt mt lt lt [lt lt] [bd bd]]>").room(.3).gain(.65)
+$: s("~ sd ~ sd").room(.35).gain(.7)
+// Woodblock on the offbeats keeps the eighths moving.
+$: s("[~ rim]*4").gain("[.3 .2]*2")
+$: s("hh*8").gain("[.25 .12]*4")

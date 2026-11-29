@@ -452,7 +452,7 @@ func _test_tracks() -> void:
 	var engine := StrudelEngine.new(RATE)
 	engine.song_loaded.connect(_on_loaded)
 	engine.start(false)
-	for track: StringName in [&"menu", &"match"]:
+	for track: StringName in Tuning.music.tracks:
 		var path := Music.track_path(track)
 		_check(FileAccess.file_exists(path), "%s track file exists (%s)" % [track, path])
 		engine.restart()
@@ -500,6 +500,22 @@ func _test_tracks() -> void:
 	DirAccess.remove_absolute(user_file)
 	DirAccess.remove_absolute(Tuning.music.user_dir)
 	Tuning.music.user_dir = saved_dir
+
+	# Stage tracks: every stage maps to a track that exists, and the match
+	# scene asks for its stage's.
+	_check(Music.track_path(Tuning.music.match_track) != "", "the default match track exists")
+	for arena_id: StringName in ArenaCatalog.IDS:
+		var track := Music.track_for_arena(arena_id)
+		_check(Music.track_path(track) != "", "stage %s plays an existing track (%s)" % [arena_id, track])
+	for arena_id: StringName in [ArenaCatalog.BEACH_BAR, ArenaCatalog.TIMES_SQUARE, ArenaCatalog.GREAT_WALL]:
+		_check(Music.track_for_arena(arena_id) != Tuning.music.match_track, "stage %s has a track of its own" % arena_id)
+	_check(Music.track_for_arena(&"no_such_stage") == Tuning.music.match_track, "an unknown stage plays the match track")
+	var match_scene: Node = load(Game.SCENE_MATCH).instantiate()
+	_check(match_scene.has_method(&"music_track"), "the match scene picks its own track")
+	match_scene.set(&"config", MatchConfig.new())
+	match_scene.get(&"config").arena_id = ArenaCatalog.GREAT_WALL
+	_check(match_scene.call(&"music_track") == &"great_wall", "a match on the Great Wall asks for its track")
+	match_scene.free()
 
 	Music.stop()
 	var saved_scenes := Tuning.music.scene_tracks

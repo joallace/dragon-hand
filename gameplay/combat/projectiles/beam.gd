@@ -95,11 +95,13 @@ func _grow() -> void:
 		_bent = false
 
 
-## Turn the head toward the target's beam-height point by at most
-## beam_homing_deg; stop homing for good once it is close or behind the head.
+## Turn the head toward the caster's aim target (Fighter.aim_target: the
+## soft target in free roam) at beam height by at most beam_homing_deg; stop
+## homing for good once it is close or behind the head, or there is none.
 func _steer() -> void:
-	var t := caster.target
+	var t := caster.aim_target()
 	if t == null or not is_instance_valid(t):
+		_homing = false
 		return
 	var to := t.global_position + Vector3.UP * move.hitbox_offset.y - _head
 	var dist := to.length()

@@ -13,6 +13,11 @@ func _ready() -> void:
 	_test_pick_auto()
 	_test_cycle()
 	_test_cycle_dir()
+	_test_near_beats_far()
+	_test_intent()
+	_test_directional()
+	_test_cycle_near()
+	_test_soft_lock()
 	_test_input_frame()
 	_test_bindings()
 	print("TARGETING %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
@@ -116,6 +121,87 @@ func _test_cycle_dir() -> void:
 	check(Targeting.cycle_dir(InputFrame.MOVE_SCALE) == 1, "stick right cycles clockwise")
 	check(Targeting.cycle_dir(-InputFrame.MOVE_SCALE) == -1, "stick left cycles counter-clockwise")
 	check(Targeting.cycle_dir(-10) == 1, "slight left tilt stays clockwise")
+
+
+func _test_near_beats_far() -> void:
+	var o := Vector3.ZERO
+	# The brawl: one beside us (not attacking right now), one far dead ahead.
+	var cs: Array[Dictionary] = [cand(2, Vector3(2, 0, 0)), cand(3, Vector3(0, 0, -12))]
+	check(Targeting.pick_auto(o, FWD, cs, -1) == 2, "a near enemy beside us beats a far one dead ahead")
+	var behind_near: Array[Dictionary] = [cand(2, Vector3(0, 0, 2.5), true), cand(3, Vector3(0, 0, -14))]
+	check(Targeting.pick_auto(o, FWD, behind_near, -1) == 2, "a close attacker behind beats a far enemy ahead")
+	var mid: Array[Dictionary] = [cand(2, Vector3(0, 0, 5)), cand(3, Vector3(0, 0, -7))]
+	check(Targeting.pick_auto(o, FWD, mid, -1) == 3, "out of striking range the one ahead still wins")
+	var e := cand(2, Vector3(3, 0, -3))
+	var engaged := e.duplicate()
+	engaged["engaged"] = true
+	check(Targeting.score_candidate(o, FWD, engaged) > Targeting.score_candidate(o, FWD, e),
+		"engaged (recently hit) bonus raises score")
+
+
+func _test_intent() -> void:
+	var o := Vector3.ZERO
+	var cs: Array[Dictionary] = [cand(2, Vector3(-3, 0, -3)), cand(3, Vector3(3, 0, -3))]
+	check(Targeting.pick_auto(o, FWD, cs, -1) == 2, "fixture: mirror tie goes to the lower slot")
+	check(Targeting.pick_auto(o, FWD, cs, -1, null, Vector3(1, 0, 0)) == 3, "stick intent right picks the right one")
+	check(Targeting.pick_auto(o, FWD, cs, -1, null, Vector3(-1, 0, 0)) == 2, "stick intent left picks the left one")
+	# Strafing round the current target doesn't drop it for one off to the side.
+	var lock: Array[Dictionary] = [cand(2, Vector3(0, 0, -3)), cand(3, Vector3(4, 0, 0))]
+	check(Targeting.pick_auto(o, FWD, lock, 2, null, Vector3(1, 0, 0)) == 2, "strafing keeps the target ahead")
+
+
+func _test_directional() -> void:
+	var o := Vector3.ZERO
+	var cs: Array[Dictionary] = [
+		cand(2, Vector3(0, 0, -3)), cand(3, Vector3(3, 0, 0)),
+		cand(4, Vector3(0, 0, 3)), cand(5, Vector3(-3, 0, 0)),
+	]
+	check(Targeting.pick_directional(o, Vector3(0, 0, 1), cs, 2) == 4, "stick back picks the one behind")
+	check(Targeting.pick_directional(o, Vector3(-1, 0, 0), cs, 2) == 5, "stick left picks the one on the left")
+	check(Targeting.pick_directional(o, Vector3(0, 0, -1), cs, 2) != 2, "directional never returns the current target")
+	var cone: Array[Dictionary] = [cand(2, Vector3(0, 0, -3)), cand(3, Vector3(0, 0, 3))]
+	check(Targeting.pick_directional(o, Vector3(1, 0, 0), cone, 2) == -1, "nothing within the cone -> -1")
+	var depth: Array[Dictionary] = [cand(3, Vector3(4, 0, -1)), cand(4, Vector3(14, 0, 0))]
+	check(Targeting.pick_directional(o, Vector3(1, 0, 0), depth, -1) == 3, "toward the stick, nearer wins over a far one dead on")
+	var skip: Array[Dictionary] = [cand(3, Vector3(3, 0, 0), false, false), cand(4, Vector3(3, 0, -2))]
+	check(Targeting.pick_directional(o, Vector3(1, 0, 0), skip, -1) == 4, "directional skips untargetable")
+
+
+func _test_cycle_near() -> void:
+	var o := Vector3.ZERO
+	# Locked on 2 ahead; a far one just clockwise of it, a near one behind-left.
+	var cs: Array[Dictionary] = [cand(2, Vector3(0, 0, -2)), cand(3, Vector3(6, 0, -12)), cand(4, Vector3(-2, 0, 2))]
+	check(Targeting.cycle(o, FWD, cs, 2, 1) == 3, "fixture: plain cycle reaches the far one first")
+	check(Targeting.cycle_near(o, FWD, cs, 2, 1) == 4, "neutral tap cycles to the near one, not the far one")
+	check(Targeting.cycle_near(o, FWD, cs, 4, 1) == 2, "and back among the near ones")
+	var far_only: Array[Dictionary] = [cand(2, Vector3(0, 0, -2)), cand(3, Vector3(6, 0, -12))]
+	check(Targeting.cycle_near(o, FWD, far_only, 2, 1) == 3, "the far one is reached when it is the only other")
+	var none_near: Array[Dictionary] = [cand(3, Vector3(6, 0, -12)), cand(5, Vector3(-9, 0, -9))]
+	check(Targeting.cycle_near(o, FWD, none_near, -1, 1) == 3, "no near one at all: plain cycle")
+
+
+func _test_soft_lock() -> void:
+	var o := Vector3.ZERO
+	var t := Tuning.targeting
+	var cone := deg_to_rad(t.soft_lock_cone_deg)
+	var keep_cone := deg_to_rad(t.soft_lock_keep_cone_deg)
+	var r := t.soft_lock_range - 1.0
+	var inside := Vector3(sin(cone * 0.5), 0, -cos(cone * 0.5)) * r
+	var between := Vector3(sin((cone + keep_cone) * 0.5), 0, -cos((cone + keep_cone) * 0.5)) * r
+	var outside := Vector3(sin(keep_cone + 0.2), 0, -cos(keep_cone + 0.2)) * r
+	var c_in: Array[Dictionary] = [cand(2, inside)]
+	check(Targeting.pick_soft(o, FWD, c_in, -1) == 2, "soft lock acquires an enemy in front and in range")
+	var c_far: Array[Dictionary] = [cand(2, Vector3(0, 0, -(t.soft_lock_range + 0.5)))]
+	check(Targeting.pick_soft(o, FWD, c_far, -1) == -1, "soft lock ignores one beyond soft_lock_range")
+	var c_mid: Array[Dictionary] = [cand(2, between)]
+	check(Targeting.pick_soft(o, FWD, c_mid, -1) == -1, "outside the cone: not acquired")
+	check(Targeting.pick_soft(o, FWD, c_mid, 2) == 2, "inside the keep cone: a soft target is kept")
+	var c_out: Array[Dictionary] = [cand(2, outside)]
+	check(Targeting.pick_soft(o, FWD, c_out, 2) == -1, "past the keep cone it is dropped")
+	var behind: Array[Dictionary] = [cand(2, Vector3(0, 0, 2))]
+	check(Targeting.pick_soft(o, FWD, behind, -1) == -1, "nothing soft-locks behind the fighter")
+	var two: Array[Dictionary] = [cand(2, Vector3(1.2, 0, -3)), cand(3, Vector3(0, 0, -2))]
+	check(Targeting.pick_soft(o, FWD, two, -1) == 3, "of two in front, the more direct / nearer one")
 
 
 func _test_input_frame() -> void:

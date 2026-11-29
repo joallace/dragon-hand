@@ -45,8 +45,9 @@ extends Resource
 @export_range(0.0, 1.0) var cycle_stick_threshold: float = 0.5
 ## TARGET held this many frames toggles free roam (God Hand controls and
 ## camera, no auto-facing); a shorter press is a tap, acting on release:
-## cycles the target, or in free roam turns around.
-@export_range(1, 120) var free_roam_hold_frames: int = 12
+## cycles the target, or in free roam turns around. Long (~2.25 s) so a
+## held TARGET doesn't flip camera modes by accident.
+@export_range(1, 600) var free_roam_hold_frames: int = 135
 ## Free roam soft lock (God Hand): the best enemy within soft_lock_range (m)
 ## and soft_lock_cone_deg of the facing becomes the soft target; it stays
 ## while within the wider keep range / cone. Attacks track it, ki blasts and

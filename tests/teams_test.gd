@@ -322,9 +322,10 @@ func _test_free_roam() -> void:
 	var f := d.fighters
 	var hold := Tuning.targeting.free_roam_hold_frames
 	var turn := 30
-	# Hold TARGET 90 frames: stick right (turn), then stick up (walk).
-	_src(d, 0).press(0, B.TARGET, 90).stick(hold, hold + turn, Vector2(1, 0)) \
-		.stick(hold + turn, 90, Vector2(0, 1))
+	var b := hold - 12  # the frame numbers below were laid out for a 12-frame hold
+	# Hold TARGET 90 + b frames: stick right (turn), then stick up (walk).
+	_src(d, 0).press(0, B.TARGET, 90 + b).stick(hold, hold + turn, Vector2(1, 0)) \
+		.stick(hold + turn, 90 + b, Vector2(0, 1))
 	_run(d, hold - 1)
 	_check(not f[0].is_free_roaming(), "TARGET held < free_roam_hold_frames is not free roam yet")
 	_run(d, 1)
@@ -335,7 +336,7 @@ func _test_free_roam() -> void:
 	_check(absf(wrapf(yaw0 - f[0]._yaw, -PI, PI) - want) < 0.01,
 		"stick right turns clockwise at free_roam_turn_speed_deg (%.3f vs %.3f rad)" % [wrapf(yaw0 - f[0]._yaw, -PI, PI), want])
 	var p0: Vector3 = f[0].global_position
-	_run(d, 90 - hold - turn)
+	_run(d, 90 + b - hold - turn)
 	var moved: Vector3 = f[0].global_position - p0
 	_check(_off_target(f[0]) > deg_to_rad(90.0), "no auto-facing while free roaming (%.0f deg off)" % rad_to_deg(_off_target(f[0])))
 	_check(moved.length() > 1.0 and moved.normalized().dot(f[0]._fwd()) > 0.99,
@@ -349,7 +350,7 @@ func _test_free_roam() -> void:
 	# Tap in free roam = quick 180 degree turn (on release), not a cycle.
 	var q: int = f[0].tuning.free_roam_quick_turn_frames
 	var yaw1: float = f[0]._yaw
-	_src(d, 0).press(120, B.TARGET)
+	_src(d, 0).press(120 + b, B.TARGET)
 	_run(d, 2)
 	_check(f[0]._quick_turn_left > 0, "a TARGET tap in free roam starts a quick turn")
 	var snap := d.save_state()
@@ -368,14 +369,14 @@ func _test_free_roam() -> void:
 	# An attack started mid-turn finishes the turn at once.
 	_run(d, 140 - (122 + q))
 	var yaw2: float = f[0]._yaw
-	_src(d, 0).press(140, B.TARGET).press(143, B.LIGHT)
+	_src(d, 0).press(140 + b, B.TARGET).press(143 + b, B.LIGHT)
 	_run(d, 4)
 	_check(f[0].state == Fighter.State.ATTACK and absf(absf(wrapf(f[0]._yaw - yaw2, -PI, PI)) - PI) < 0.01,
 		"an attack mid quick turn snaps the rest of the turn (state %s)" % f[0].current_state_name())
 
 	# Holding TARGET again toggles free roam off; the fighter faces its target.
 	_run(d, 60)
-	_src(d, 0).press(204, B.TARGET, hold + 5)
+	_src(d, 0).press(204 + b, B.TARGET, hold + 5)
 	_run(d, hold + 6)
 	_check(not f[0].is_free_roaming() and not f[0].is_target_locked(), "holding TARGET again toggles free roam off")
 	_run(d, 60)

@@ -1,0 +1,90 @@
+# core/ — mode-agnostic foundation
+
+- `input/`: `InputFrame` (the only thing gameplay reads; fighter-space move,
+  `Btn` bitmask, dodge flick), `InputSource` subclasses (`LocalDeviceInput`
+  per device id, `CpuInput` wrapping a `CpuBrain`, `NetworkInput` reading
+  an `InputHistory`),
+  `Bindings` autoload (rebindable controls, `user://controls.cfg`). Sources
+  round-trip through `save_state`/`load_state` with the director.
+- `match/`: `MatchConfig` + `PlayerSlotConfig` (built by menus;
+  `to_dict`/`from_dict` plain data for wire/replays, `from_dict` validates;
+  `owner_peer`/`display_name`, `localize_for_peer`),
+  `MatchDirector` (fixed 60 Hz tick loop, rounds, timer incl. infinite,
+  world freeze, save/load state). Sim commands (`add_command`: CPU_TAKEOVER,
+  RECLAIM, FORFEIT, JOIN stub, RESYNC_INPUTS on unpause) live in a log
+  outside save_state and apply at the start of their tick's `step()`, so a
+  rollback re-applies them; `slot_controller` (PLAYER/CPU per config slot)
+  is state. `source_factory` overrides player sources; `inputs_polled` /
+  `tick_completed` feed the replay recorder.
+- `sim/StateHash`: hash of `var_to_bytes(save_state())` (bitwise floats;
+  save_state must build Dictionaries in a fixed order).
+- `net/`: `ContentHash` (tuning + moves + characters), `Replay` (.ghr file:
+  config, human frames, commands, hashes; `save_auto` keeps
+  `user://replays/last_<n>.ghr`, `save_copy`), `ReplayRecorder` (added by
+  the match scene; no auto-keep headless), `ReplayPlayer` (playback with
+  `ReplayInput`, verifies hashes). Online plan: SPEC_ONLINE.md.
+- `sim/SimEntity`: base for everything ticked by the director (stable
+  `sim_id`, `spawn_desc()`). `sim/EntityFactory` rebuilds entities from
+  those descriptors: `MatchDirector.load_state` frees/recreates projectiles
+  and fighters (`spawn_fighter`/`remove_fighter`) to match the snapshot.
+  A new spawnable type needs a factory case, `spawn_type()`, `spawn_init`
+  and, if it links to other entities, `resolve_links()`.
+- Teams: every fighter has a `team` (default = slot, so 1v1 is two teams of
+  one) and a `target` (there is no `opponent`); `wins` is indexed by team.
+  Hitstop is per entity (`request_hitstop(participants, frames)`); only
+  ultimate / counter guard / push-stop use `request_world_freeze`.
+  Co-op (Mode.COOP, `MatchConfig.coop`): `CoopRun` (enemy queue, field
+  cap, clear/wipe, waves + breather + endless curve; director signals
+  `wave_started`/`wave_cleared`) inside the director, `EncounterDirector`
+  attack tokens + grab lock (CpuBrain asks before attacking; the CPU ally
+  revives downed teammates), DOWNED/OUT/REVIVE and ENTERING fighter
+  states. Plan and milestones: SPEC.md.
+- `net/` (SPEC_ONLINE.md): `Transport` (packets on 3 channels: unreliable,
+  reliable, bulk; host = peer 1) with `EnetTransport` (raw ENetConnection,
+  `parse_address`) and `LoopbackTransport` on a `LoopbackNetwork`
+  (deterministic in-process latency/jitter/loss, silence, link drops; tests).
+  `Protocol`: static encode/decode, fixed layouts for hot messages,
+  var_to_bytes (+zstd for bulk) for the rest, every decode validated.
+  `Session`: handshake/rejects, peer table, host-relayed input routing with
+  per-(origin, dest) acks and redundancy, PING/RTT, timeouts, host-only
+  enforcement; it feeds the `InputHistory` (confirmed + used frames,
+  prediction, misprediction ticks) that `NetworkInput` reads. `TimeSync`:
+  frame advantage, wait frames, auto input delay. `RollbackDriver` (Node)
+  joins them to a director: history-backed sources for every human slot,
+  snapshot ring, rollback + resim (`director.resimulating`, hub
+  `rollback_to`/`confirm_through`), stall/TimeSync, confirmed checkpoint
+  hashes, host RESYNC + desync dumps, `issue_command`, disconnect ->
+  FORFEIT / CPU_TAKEOVER. Tested end to end in `tests/net_loopback_test`
+  (online co-op through rooms: `tests/net_coop_test`).
+  `Net` autoload (`core/net/net.gd`): `host()`/`join()`/`leave()`, pumps
+  the session outside matches (the match scene's driver pumps it during
+  one), `OnlineSettings` (`user://online.cfg`: name, delay, port, recent
+  hosts, overlay), `UpnpHelper` (threaded mapping), `pending_message` for
+  the main menu. `OnlineRoom`: host-authoritative lobby (`LobbyModel`),
+  phases lobby/match/results, `request()` ops (LOBBY_REQ from guests),
+  countdown -> MATCH_START -> `Game.start_match` on every peer.
+  Team versus (`LobbyModel.team_mode`): TEAM row, seat rows (CPU seats),
+  Lock teams rule (rules and seats are the host-only `rule` / `seat`
+  requests); several local players per machine online (couch + online,
+  `Bindings.profile_for` / `MatchConfig.binding_profile`); a peer's
+  drop-out = CPU takeover, forfeit only when the humans left share one team
+  (`RollbackDriver.drop_out_commands`).
+- Fighter colours: `Tuning.colors` palette, picked on the lobby's COLOR row
+  (unique, unpicked slots take a free one; `PlayerSlotConfig.color_index`).
+  `MatchConfig.color_of` is the one source for body, HUD and results; co-op
+  enemies share `enemy_color`, outside the palette. Never in save_state.
+- `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
+  from `data/tuning/<key>.tres`.
+- `game.gd`: `Game` autoload, scene flow.
+- `settings/`: `Settings` autoload (presentation only, never read by the
+  sim): `VideoSettings` (`user://video.cfg`: window mode/size, render
+  scale + upscaler, vsync, FPS cap, motion smoothing, shadows, UI scale,
+  pixel look = `stretch_shrink` + nearest filter on the view containers;
+  defaults/options in `data/tuning/video.tres`) and `AudioSettings`
+  (`user://audio.cfg`: volume per bus; buses in `default_bus_layout.tres`).
+  `apply_video()` -> window/renderer + `video_applied`; `ViewLayout` pulls
+  `configure_viewport()`. Window bits are skipped headless (`apply_display`).
+- `platform/PlatformCaps`: what the platform can do (window control, quit,
+  UPnP, FSR, `net_backend()`); web = browser owns the window, no online
+  yet (`Net.online_available()` gates every online menu entry). Read by
+  Settings, menus and Net, never the sim.

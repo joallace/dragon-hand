@@ -1,0 +1,45 @@
+# gameplay/
+
+`Fighter` (state machine, public contract in its header; `Targeting`
+picks/cycles its target), `CombatSystem`, `MoveData`, projectiles,
+`CharacterDef`/`CharacterRegistry`.
+
+## Fighter visual and model
+
+`FighterVisual` (read-only view of the fighter: code-posed joint rig; body =
+`presentation/fighter/FighterModel`, the low-poly model merged into one
+rigidly skinned mesh whose skeleton copies the rig each frame, toon +
+outline shaders, palette slot in UV.x, blob shadow; primitives if the
+model is missing). Model: `tools/blender/build_fighter.py`, run with
+`~/opt/blender-5.3.0-linux-x64/blender --background --factory-startup
+--python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan
+preview=<dir>]` (writes `assets/models/fighter_<char>.glb`; never
+hand-edit it), then `--import`. One body per character on the same rig
+(`CharacterDef.model_path`, set by the `model` key of a
+`generate_moves.gd` profile; empty or missing = the Brawler's), drawn
+before `body_scale`. `visual_pose_test` checks the posed model against
+the floor, `character_model_test` every character's.
+
+Fighter/projectile visuals are `SmoothedVisual`s (presentation/view):
+top_level, blended between the last two sim ticks (motion smoothing; the
+engine's physics interpolation stays off). Anything framing an entity on
+screen reads `SmoothedVisual.render_transform_of(node)`.
+
+## Animation
+
+Plan: `docs/animation_roadmap.md`. Attacks are `MoveTracks` keyframes on the
+move's startup/active/recovery, states `StateTracks`, every pose completed by
+`FighterVisual.complete_pose` (chest twist, flat feet) and sprung
+(`Tuning.anim`). On this rig torso/head +X tilts BACK. Feet:
+`FighterVisual.ground_feet` (leg IK, last thing each frame) keeps boots
+out of the floor, so don't fix sinking with root offsets;
+`tests/fighter_feet_test` checks every body. Authoring and viewing tools
+(`pose_fit`, `pose_sheet`, `anim_viewer`): `tools/CLAUDE.md`;
+`tests/move_tracks_test` holds contacts and planted feet.
+
+## ai/CpuBrain
+
+The CPU opponent. Reads public fighter state behind a reaction delay and
+emits `InputFrame`s (no cheating, no fighter changes). Difficulty levels and
+every behavior knob live in `data/tuning/cpu.tres` (`Vector2` =
+weakest..strongest level, lerped per level).

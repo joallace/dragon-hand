@@ -1,0 +1,91 @@
+# tools/
+
+Run every tool through `timeout` with the Godot binary from the root
+CLAUDE.md (`godot` below).
+
+`tools/matchup_sim.tscn`: headless roster balance: CPU vs CPU rounds for every
+character pairing, sides swapped. `godot --headless res://tools/matchup_sim.tscn
+-- runs=24 levels=2,4,6,7 [seed=1 only=titan]`; a pairing needs ~50 rounds to
+get below ~10 points of noise (compare the mirror matches), and the CPU
+doesn't play to a character's strengths, so low levels undersell Sprite.
+
+`tools/frame_data_sheet.tscn`: frame data on paper for every move (startup,
+active, recovery, advantage on hit / guard / push-off, damage % of health,
+push, guard results, cancels), from MoveData + each character's tuning:
+`godot --headless res://tools/frame_data_sheet.tscn -- [char=brawler
+format=md|csv out=<file>]`; `tests/frame_data_test` holds the advantage
+formula to the sim.
+
+`tools/coop_sim.tscn`: headless CPU-only co-op batches (offscreen rule off vs
+on; clear rate, hits from outside the view cone, token leaks). Run with
+`godot --headless res://tools/coop_sim.tscn -- runs=12 enemies=4
+coop.melee_tokens_per_player=1` (any `coop.<prop>=<n>` overrides tuning).
+
+`tools/net_bench.tscn`: headless rollback cost bench (SPEC_ONLINE.md §12).
+CPU-only match, then mean/p50/p95/max of `step`, `save_state`, `load_state`,
+snapshot `var_to_bytes`+hash and an N-tick rollback, the per-frame budget
+estimate vs 8 ms, a determinism check (OK/MISMATCH, non-zero exit on
+mismatch) and a `NET_BENCH ...` summary line; then (unless `driver=0`)
+the same match through real `RollbackDriver`s over a `LoopbackNetwork`
+(one peer per human, `latency= jitter= loss= delay=`), timing each peer's
+`advance()` per rollback depth ("Full (driver)" = p95 of full-depth
+rollback frames) and a `NET_BENCH_DRIVER ...` line. `godot --headless
+res://tools/net_bench.tscn -- humans=2 enemies=6 [mode=coop|versus ticks=1800
+warmup=600 rollback=8 seed=7 coop.field_cap=10]`; the field is humans +
+enemies, clamped by `coop.field_cap`. Record results in SPEC_ONLINE.md §12.1.
+
+`tools/frame_probe.tscn`: presentation hitch probe on the real match scene
+(what a player sees; the headless benches only time the sim). `mode=fight`
+(CPU vs CPU: frame spikes tagged with that frame's events, pipeline compiles
+after warm-up), `mode=events` (each VFX/SFX suspect fired alone: call cost +
+next frame), `mode=bench` (per-call cost of nodes, materials, tweens, audio).
+Desktop: `godot res://tools/frame_probe.tscn -- mode=fight frames=2400`
+(rendered = real pacing; `--headless --fixed-fps 60` = CPU only). Web, where
+GDScript is several times slower (WASM, single thread): `tools/web_probe.sh
+mode=events` exports the "Web Probe" preset (feature tag `web_probe` makes
+the probe the main scene) to `builds/web-probe/`, serves it on
+https://localhost:8443 and runs it in Chrome on $DISPLAY; on another device,
+open `https://<host>:8443/?mode=fight` and read FRAME_PROBE lines in the
+console. Web costs to remember: `Resource.duplicate()` on a material ~0.3 ms,
+`Sfx.play` ~0.6-2 ms, a new node/material/tween ~0.02-0.04 ms each, so
+per-hit effects are pooled (`VfxManager`, `FxMaterials`). Measured costs,
+fixes done and open web/mobile optimizations: `docs/web_performance.md`.
+
+Animation tools (rules in `gameplay/CLAUDE.md`): `tools/pose_fit.tscn`
+(headless: floor offset + hitbox contact per pose; `mode=fit` solves a limb
+onto a move's hitbox) and `tools/pose_sheet.tscn` (needs a window: pose
+strips as PNG). Check by eye with `tools/anim_viewer.tscn` (needs a window:
+pick a character and play its taunt / state tracks / moves on its own body
+and frame data through the match springs, hitbox shown; keys listed on
+screen; `-- char= anim= frame= shot=<png>` for a screenshot).
+
+`tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
+cam=side only=aura,blast,beam,charge2,fx`).
+
+`tools/arena_preview.tscn`: screenshots a stage from fixed spots, or a CPU
+match on it with `match=1` (needs a window; add `--rendering-method
+gl_compatibility` for the web renderer): `godot res://tools/arena_preview.tscn
+--resolution 1280x720 -- arena=beach_bar radius=18 out=<dir>`.
+
+`tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
+res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/
+voices), or plays it through the `Music` autoload with `live=1` (no
+`--headless` to hear it). The tests check signals, not how it sounds.
+
+`tools/replay_hash.tscn`: `-- replay=<file>` plays a replay headless, prints
+`<tick> <hash>` per checkpoint, exits 1 on a mismatch (cross-OS determinism
+check); `-- record=<file> seed=<n> mode=versus|coop ticks=<n>` records a
+CPU-only match.
+
+`tools/music_check.tscn`: the platform's music engine end to end in real
+time (loads, bad/hanging songs, halt, the autoload reaching the audio
+output); desktop headless, or in a browser via `tools/web_tools.sh
+tool=music` (`CHROME=chromium|firefox`).
+
+`tools/web_tools.sh tool=replay|bench|net_peer|music ...` runs a tool in the WASM
+build in headless Chrome and prints its console lines; `tools/crossplay_e2e.sh`
+plays desktop <-> browser WebRTC matches through the real signaling server and
+compares confirmed hashes (docs/web_online.md "Cross-play end-to-end check").
+
+Reference-game scripts (`tools/reference/`): see "Design references" in the
+root CLAUDE.md.

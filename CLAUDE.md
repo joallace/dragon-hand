@@ -336,7 +336,10 @@ fixes done and open web/mobile optimizations: `docs/web_performance.md`.
 Fighter animation (`docs/animation_roadmap.md`): attacks are `MoveTracks`
 keyframes on the move's startup/active/recovery, states `StateTracks`, every
 pose completed by `FighterVisual.complete_pose` (chest twist, flat feet) and
-sprung (`Tuning.anim`). On this rig torso/head +X tilts BACK. Author with
+sprung (`Tuning.anim`). On this rig torso/head +X tilts BACK. Feet:
+`FighterVisual.ground_feet` (leg IK, last thing each frame) keeps boots
+out of the floor, so don't fix sinking with root offsets;
+`tests/fighter_feet_test` checks every body. Author with
 `tools/pose_fit.tscn` (headless: floor offset + hitbox contact per pose;
 `mode=fit` solves a limb onto a move's hitbox) and `tools/pose_sheet.tscn`
 (needs a window: pose strips as PNG); `tests/move_tracks_test` holds contacts

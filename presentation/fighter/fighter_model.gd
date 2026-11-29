@@ -31,6 +31,17 @@ static var _parts_cache: Dictionary = {}
 ## cache key -> ArrayMesh
 static var _mesh_cache: Dictionary = {}
 static var _outline_mat: ShaderMaterial
+## "mesh id|bone" -> PackedVector3Array (support_points).
+static var _support_cache: Dictionary = {}
+## Directions support_points samples: straight down, and rings at 45 and
+## 80 degrees from it (a boot tipped onto its toe, heel or edge).
+const SUPPORT_DIRS: Array[Vector3] = [
+	Vector3(0, -1, 0),
+	Vector3(1, -1, 0), Vector3(-1, -1, 0), Vector3(0, -1, 1), Vector3(0, -1, -1),
+	Vector3(1, -1, 1), Vector3(-1, -1, 1), Vector3(1, -1, -1), Vector3(-1, -1, -1),
+	Vector3(1, -0.18, 0), Vector3(-1, -0.18, 0), Vector3(0, -0.18, 1), Vector3(0, -0.18, -1),
+	Vector3(1, -0.18, 1), Vector3(-1, -0.18, 1), Vector3(1, -0.18, -1), Vector3(-1, -0.18, -1),
+]
 
 
 ## True when the model at `path` exists and has parts.
@@ -227,4 +238,37 @@ static func posed_points(skel: Skeleton3D, bones: PackedInt32Array = PackedInt32
 		var b := ids[k * 4]
 		if bones.is_empty() or b in bones:
 			out.append(skin_xf[b] * verts[k])
+	return out
+
+
+## Support points of bone `bone`'s part in that bone's own (rest) space: for
+## each direction of SUPPORT_DIRS, the vertex furthest along it. Whatever the
+## bone's rotation, its lowest vertex is (very nearly) one of these, so a
+## boot's floor contact costs a handful of transforms per frame instead of
+## skinning the mesh (FighterVisual.ground_feet). Cached per mesh and bone.
+static func support_points(skel: Skeleton3D, bone: int) -> PackedVector3Array:
+	var mi := skel.get_node_or_null(^"Body") as MeshInstance3D
+	if mi == null or mi.mesh == null or bone < 0:
+		return PackedVector3Array()
+	var key := "%d|%d" % [mi.mesh.get_instance_id(), bone]
+	if _support_cache.has(key):
+		return _support_cache[key]
+	var arrays := mi.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var to_bone := skel.get_bone_global_rest(bone).affine_inverse()
+	var own := PackedVector3Array()
+	for k in verts.size():
+		if ids[k * 4] == bone:
+			own.append(to_bone * verts[k])
+	var out := PackedVector3Array()
+	if not own.is_empty():
+		for dir in SUPPORT_DIRS:
+			var best := own[0]
+			for p in own:
+				if p.dot(dir) > best.dot(dir):
+					best = p
+			if not out.has(best):
+				out.append(best)
+	_support_cache[key] = out
 	return out

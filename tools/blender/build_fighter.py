@@ -235,7 +235,7 @@ def build_brawler():
 
 # --- Bulk ---------------------------------------------------------------------------
 # Fat bruiser: shaved head with a topknot, full beard, sleeveless open vest
-# over a bare chest and a gut that hangs over a wide sash, heavy arms in
+# over a bare chest and a gut that hangs over the top of a wide sash, heavy arms in
 # wrist wraps, baggy pants wrapped from the shin down, flat heavy boots.
 # The gut is part of the waist, so there is no unit belly part. Same pivots
 # and floor line as the Brawler (soles at -0.0725 under the ankle), so poses
@@ -269,15 +269,18 @@ def build_bulk():
 
     p = parts["pelvis"]
     p.frustum(-0.13, 0.05, (0.36, 0.25), (0.40, 0.26), CLOTH)        # hips
-    p.frustum(0.00, 0.12, (0.42, 0.28), (0.41, 0.27), PRIMARY_DARK)  # wide sash
-    p.blob((0.07, 0.05, -0.145), (0.05, 0.045, 0.03), GOLD)           # sash knot
-    p.frustum(-0.20, 0.03, (0.05, 0.015), (0.06, 0.015), PRIMARY_DARK, (0.05, 0.0, -0.15))  # sash tails
-    p.frustum(-0.16, 0.03, (0.045, 0.015), (0.05, 0.015), PRIMARY_DARK, (0.10, 0.0, -0.145))
+    # Wide sash, low and deep enough that it shows under the gut: the gut
+    # hangs over its top edge only (it ends at y -0.02, the sash's front face
+    # stands out past the gut's underside).
+    p.frustum(-0.08, 0.06, (0.45, 0.35), (0.43, 0.32), PRIMARY_DARK)  # wide sash
+    p.blob((0.10, -0.025, -0.18), (0.05, 0.045, 0.03), GOLD)          # sash knot
+    p.frustum(-0.27, -0.02, (0.05, 0.015), (0.06, 0.015), PRIMARY_DARK, (0.08, 0.0, -0.185))  # sash tails
+    p.frustum(-0.23, -0.02, (0.045, 0.015), (0.05, 0.015), PRIMARY_DARK, (0.13, 0.0, -0.18))
 
     t = parts["torso"]
     t.prism((0, 0.04, 0.02), (0, 0.32, 0.02), 0.18, 0.20, SKIN, sides=8, squash=0.75)  # waist / back
-    t.blob((0.0, 0.17, -0.07), (0.215, 0.24, 0.20), SKIN, subdiv=2)                      # the gut
-    t.blob((0.0, 0.12, -0.262), (0.012, 0.016, 0.01), HAIR, smooth=False)              # navel
+    t.blob((0.0, 0.20, -0.07), (0.215, 0.22, 0.20), SKIN, subdiv=2)                      # the gut
+    t.blob((0.0, 0.15, -0.262), (0.012, 0.016, 0.01), HAIR, smooth=False)              # navel
     for side in (-1.0, 1.0):  # vest flaps falling open over the gut's sides
         t.frustum(0.10, 0.33, (0.08, 0.30), (0.09, 0.32), PRIMARY, (0.19 * side, 0.0, 0.0))
 
@@ -366,13 +369,17 @@ def build_sprite():
     c.frustum(0.0, 0.045, (0.37, 0.27), (0.385, 0.275), PRIMARY_DARK, (0.0, 0.0, 0.01))  # top's lower band
     c.blob((-0.27, 0.32, 0.0), (0.10, 0.07, 0.11), PRIMARY_DARK)            # one shoulder guard
     c.prism((0, 0.30, 0.0), (0, 0.42, 0.0), 0.07, 0.065, SKIN, sides=6)     # neck
-    c.prism((0, 0.30, 0.0), (0, 0.39, 0.0), 0.115, 0.105, PRIMARY_DARK, sides=8)  # scarf wrap
-    c.blob((0.04, 0.33, -0.10), (0.04, 0.035, 0.03), PRIMARY_DARK)          # scarf knot
-    # Scarf tails falling down the back, kept close to it so the body still
-    # lies flat on its back (character_model_test).
-    c.prism((0.03, 0.35, 0.10), (0.07, 0.15, 0.175), 0.05, 0.042, PRIMARY_DARK, sides=4, squash=0.3)
-    c.prism((0.07, 0.15, 0.175), (0.12, -0.02, 0.185), 0.042, 0.022, PRIMARY_DARK, sides=4, squash=0.3)
-    c.prism((-0.02, 0.34, 0.10), (-0.05, 0.08, 0.18), 0.045, 0.025, PRIMARY_DARK, sides=4, squash=0.3)
+    # Scarf: a thick collar sitting ON the top's neckline (the top's upper
+    # face is y 0.34, its shell reaches ~0.165 from the spine), so every
+    # piece must stay outside that shell to be seen: the knot and its short
+    # front tail lie on the chest, the long tails down the back just off it
+    # (close enough that the body still lies flat, character_model_test).
+    c.prism((0, 0.315, 0.0), (0, 0.405, 0.0), 0.175, 0.13, PRIMARY_DARK, sides=10, squash=0.95)  # scarf wrap
+    c.blob((0.07, 0.33, -0.175), (0.055, 0.045, 0.035), PRIMARY_DARK)       # scarf knot
+    c.prism((0.075, 0.31, -0.175), (0.09, 0.17, -0.16), 0.04, 0.03, PRIMARY_DARK, sides=4, squash=0.35)  # front tail
+    c.prism((0.03, 0.34, 0.16), (0.07, 0.15, 0.18), 0.05, 0.042, PRIMARY_DARK, sides=4, squash=0.3)
+    c.prism((0.07, 0.15, 0.18), (0.12, -0.02, 0.185), 0.042, 0.022, PRIMARY_DARK, sides=4, squash=0.3)
+    c.prism((-0.02, 0.33, 0.16), (-0.05, 0.08, 0.18), 0.045, 0.025, PRIMARY_DARK, sides=4, squash=0.3)
 
     h = parts["head"]  # drawn SG larger: the body_scale shrink brings it back down
     k = SG

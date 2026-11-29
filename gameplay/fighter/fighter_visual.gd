@@ -15,9 +15,13 @@ extends SmoothedVisual
 ## Targets: a keyframed track on the move's own timeline for attacks that
 ## have one (MoveTracks), else the named POSES; idle breathing / weight
 ## shift are added to the target, the walk (walk_overlay: a stride forward /
-## back, a side step strafing, blended by direction) and head follow-through
-## on top.
+## back, a side step strafing, blended by direction; its stride shrinks at
+## a creep), turning in place (turn_overlay: pivot steps, the body leading
+## the turn) and head follow-through on top.
 ## Hits taken kick the springs (hit reactions).
+## Last, ground_feet holds each boot out of the floor with a two-bone leg IK
+## (and plants both boots standing still), so poses, springs, overlays and
+## reactions never sink a foot, whatever leg lengths they add up to.
 ##
 ## Rotation convention: limbs hang along -Y; +X rotation swings a limb
 ## forward (toward -Z = toward the opponent); the torso and head point up,
@@ -49,6 +53,14 @@ enum HitZone { HEAD, BODY, LOW }
 const HITSTUN_POSES: Array[StringName] = [&"hitstun", &"hitstun_body", &"hitstun_low"]
 ## States that breathe and shift their weight (Tuning.anim idle).
 const IDLE_STATES: Array[StringName] = [&"idle", &"walk", &"guard"]
+## States that step when the body turns (turn_overlay).
+const TURN_STATES: Array[StringName] = [&"idle", &"walk"]
+## Standing still: ground_feet also pulls a slightly floating boot down.
+const PLANTED_STATES: Array[StringName] = [&"idle", &"guard", &"charge"]
+## ground_feet: IK passes per leg at most, and the boot height error (m)
+## it stops at.
+const GROUND_PASSES := 3
+const GROUND_EPSILON := 0.0005
 const FLASH_TIME := 0.12
 ## Charge strike glow: emission grows (and whitens) with the charge.
 const CHARGE_GLOW_COLOR := Color(1.0, 0.7, 0.2)
@@ -370,6 +382,20 @@ var _fade: float = 0.0
 var _walk_cycles: float = 0.0
 var _walk_dir: Vector2 = Vector2(0, 1)
 var _walk_amount: float = 0.0
+## Turn in place (turn_overlay): drawn yaw last frame (rad, NAN = none
+## yet), filtered yaw rate (rad/s, + = turning left), step phase (cycles)
+## and fade (0..1).
+var _last_yaw: float = NAN
+var _turn_rate: float = 0.0
+var _turn_cycles: float = 0.0
+var _turn_amount: float = 0.0
+## Turn direction (-1 right .. +1 left), blended like the fade so a
+## reversal swings the lead across and fades the steps out instead of
+## popping to the other side.
+var _turn_dir: float = 0.0
+## Boot support points per leg (FighterModel.support_points; [0] = left,
+## [1] = right), in the ankle bone's space. Empty = not looked up yet.
+var _sole_points: Array[PackedVector3Array] = []
 
 
 func _ready() -> void:
@@ -405,7 +431,10 @@ func _process(delta: float) -> void:
 	_apply_head_lag()
 	_apply_wrist_lag()
 	_update_walk(delta)
+	_update_turn(delta)
 	_apply_procedural()
+	if st not in GROUNDED_STATES:
+		ground_feet(st in PLANTED_STATES and _walk_amount <= 0.0 and _turn_amount <= 0.0)
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
@@ -561,6 +590,7 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
 	_body.position = _springs.value(ROOT) * _body.scale.y
 	_apply_head_lag()
 	_apply_wrist_lag()
+	ground_feet(false)  # no Fighter: it may be an air pose, only lift
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 
@@ -644,7 +674,7 @@ func _update_walk(delta: float) -> void:
 		if v.length_squared() > 1e-6:
 			var d := v.normalized()
 			_walk_dir = blend_walk_dir(d, d, 1.0) if _walk_amount <= 0.0 else blend_walk_dir(_walk_dir, d, k)
-		_walk_amount = lerpf(_walk_amount, 1.0, k)
+		_walk_amount = lerpf(_walk_amount, stride_amount(v.length(), _fighter.tuning.walk_speed), k)
 	elif st == &"idle":
 		_walk_amount = lerpf(_walk_amount, 0.0, k)
 		if _walk_amount < 0.01:
@@ -702,6 +732,10 @@ static func walk_overlay(cycles: float, dir: Vector2, amount := 1.0) -> Dictiona
 		_add(out, &"hip_r", Vector3(-sw, 0, 0) * wf)
 		_add(out, &"kn_l", Vector3(-maxf(-sw, 0.0), 0, 0) * wf)
 		_add(out, &"kn_r", Vector3(-maxf(sw, 0.0), 0, 0) * wf)
+		# Boots kept flat as the legs swing (as complete_pose does), so the
+		# trailing leg's toe doesn't dig into the floor.
+		_add(out, &"an_l", Vector3(-(sw - maxf(-sw, 0.0)), 0, 0) * wf)
+		_add(out, &"an_r", Vector3(-(-sw - maxf(sw, 0.0)), 0, 0) * wf)
 		_add(out, &"sh_l", Vector3(-sn * a.walk_arm_swing_deg, 0, 0) * wf)
 		_add(out, &"sh_r", Vector3(sn * a.walk_arm_swing_deg, 0, 0) * wf)
 		_add(out, &"torso", Vector3(0, sn * a.walk_torso_twist_deg, 0) * wf)
@@ -731,6 +765,180 @@ static func walk_overlay(cycles: float, dir: Vector2, amount := 1.0) -> Dictiona
 
 static func _add(d: Dictionary, key: StringName, v: Vector3) -> void:
 	d[key] = (d.get(key, Vector3.ZERO) as Vector3) + v
+
+
+## Stride share (0..1) of a walk at `speed` for a character walking at
+## `walk_speed`: full from Tuning.anim.walk_full_stride_speed_ratio of it up,
+## shrinking below, so creeping (a stick barely pushed while turning) doesn't
+## play a full stride.
+static func stride_amount(speed: float, walk_speed: float) -> float:
+	var full := walk_speed * Tuning.anim.walk_full_stride_speed_ratio
+	return clampf(speed / maxf(full, 1e-3), 0.0, 1.0)
+
+
+## Turning in place (Tuning.anim "Turn in place"): the drawn body's yaw
+## rate this frame (filtered), the fade, the step phase (advancing with the
+## angle turned), then turn_overlay on the joints. Only standing states
+## (IDLE_STATES) step; the walk's stride takes the steps over as it fades in
+## (a walking turn only leans into it).
+func _update_turn(delta: float) -> void:
+	var a := Tuning.anim
+	var fwd := global_transform.basis.z
+	var yaw := atan2(fwd.x, fwd.z)
+	var step := 0.0 if is_nan(_last_yaw) else wrapf(yaw - _last_yaw, -PI, PI)
+	_last_yaw = yaw
+	if absf(step) > deg_to_rad(a.turn_snap_deg):
+		step = 0.0  # a snap (round reset, teleport), not a turn
+	# Walking or standing (not guarding: rooted, and its facing tracks a
+	# circling opponent, no steps wanted there).
+	var standing := _fighter.current_state_name() in TURN_STATES
+	var rate := step / delta if delta > 0.0 and standing else 0.0
+	_turn_rate = lerpf(_turn_rate, rate, 1.0 - exp(-a.turn_rate_smoothing * delta))
+	var want := clampf(absf(_turn_rate) / deg_to_rad(a.turn_full_rate_deg), 0.0, 1.0) if standing else 0.0
+	_turn_amount = lerpf(_turn_amount, want, 1.0 - exp(-a.walk_blend_rate * delta))
+	if _turn_amount < 0.01:
+		_turn_amount = 0.0
+		_turn_cycles = 0.0
+		return
+	_turn_cycles = turn_phase_step(_turn_cycles, absf(step), delta)
+	_turn_dir = lerpf(_turn_dir, signf(_turn_rate), 1.0 - exp(-a.walk_blend_rate * delta))
+	# Locked on, a walk's yaw is the strafe circling the target: no lead
+	# then (the chest and head stay on the target). Free roam leans in.
+	var lead := _turn_amount * (1.0 if _fighter.is_free_roaming() else 1.0 - _walk_amount)
+	var over := turn_overlay(_turn_cycles, _turn_dir, _turn_amount * (1.0 - _walk_amount), lead)
+	for j: StringName in over:
+		if j == ROOT:
+			_body.position += (over[j] as Vector3) * _body.scale.y
+		else:
+			(_joints[j] as Node3D).rotation_degrees += over[j] as Vector3
+
+
+## Step phase after turning `turned` rad over `delta` s from `cycles`: one
+## cycle per turn_step_cycle_deg, at most turn_step_max_hz. Not turning, a
+## step under way still finishes (no freezing with a foot up).
+static func turn_phase_step(cycles: float, turned: float, delta: float) -> float:
+	var a := Tuning.anim
+	var cap := a.turn_step_max_hz * delta
+	var adv := minf(turned / deg_to_rad(a.turn_step_cycle_deg), cap)
+	var into_step := fmod(cycles, 0.5)
+	if adv <= 0.0 and into_step > 0.0:
+		adv = minf(cap, 0.5 - into_step)
+	return fmod(cycles + adv, 1.0)
+
+
+## Turning in place at step phase `cycles` toward `dir` (+1 = turning
+## left, -1 = right; in between scales everything down, a blended reversal): joint -> rotation delta (deg) and ROOT -> body offset
+## (m, before body scale), added on top of the sprung pose. `steps` scales
+## the feet: over the first half of a cycle the inside foot (the one on the
+## turn's side) lifts and opens toward the new heading, over the second the
+## outside foot follows, the body dipping while a foot is up. `lead` scales
+## the waist, chest and head turning into the turn ahead of the feet.
+static func turn_overlay(cycles: float, dir: float, steps := 1.0, lead := 1.0) -> Dictionary:
+	var a := Tuning.anim
+	var out := {}
+	if dir == 0.0:
+		return out
+	if lead > 0.0:
+		_add(out, &"torso", Vector3(0, dir * a.turn_torso_lead_deg, 0) * lead)
+		_add(out, &"head", Vector3(0, dir * a.turn_head_lead_deg, 0) * lead)
+	if steps > 0.0:
+		var sn := sin(cycles * TAU)
+		var inside := &"_l" if dir > 0.0 else &"_r"
+		steps *= absf(dir)
+		for sfx: StringName in [&"_l", &"_r"]:
+			var up := maxf(sn, 0.0) if sfx == inside else maxf(-sn, 0.0)
+			var lift := up * a.turn_step_lift_deg
+			_add(out, StringName("hip" + sfx), Vector3(lift, dir * up * a.turn_step_yaw_deg, 0) * steps)
+			_add(out, StringName("kn" + sfx), Vector3(-2.0 * lift, 0, 0) * steps)
+			# Boot kept flat as the knee lifts (as complete_pose does).
+			_add(out, StringName("an" + sfx), Vector3(lift, 0, 0) * steps)
+		_add(out, &"sh_l", Vector3(sn * a.turn_arm_deg, 0, 0) * steps)
+		_add(out, &"sh_r", Vector3(-sn * a.turn_arm_deg, 0, 0) * steps)
+		_add(out, ROOT, Vector3(0, -absf(sn) * a.turn_bob, 0) * steps)
+	return out
+
+
+## Foot grounding (Tuning.anim "Feet"), on the joints as they are now
+## (after springs and overlays): a boot below the floor is lifted onto it
+## by a two-bone IK on its leg (the knee bends, the thigh re-aims, the boot
+## keeps its angle); with `plant`, a boot floating less than
+## foot_plant_height is lowered onto it too. The floor is world y = 0 under
+## the drawn body, so a jumping or launched fighter's feet are left alone.
+## No-op without a model or while the body spins (flips, the get-up
+## strike); lying states don't call it (their legs lie on the floor).
+func ground_feet(plant: bool) -> void:
+	if _skeleton == null:
+		return
+	if _sole_points.is_empty():
+		for sfx in ["_l", "_r"]:
+			_sole_points.append(FighterModel.support_points(_skeleton, _skeleton.find_bone("an" + sfx)))
+	var spin: Node3D = _joints[&"spin"]
+	# Flips (spin X/Z) tip the legs over; a Y spin (the get-up strike's
+	# sweep) leaves the floor contact as it is.
+	if not (is_zero_approx(spin.rotation.x) and is_zero_approx(spin.rotation.z)):
+		return
+	var g := _body.global_transform
+	var floor_y := (g.affine_inverse() * Vector3(g.origin.x, 0.0, g.origin.z)).y
+	var torso: Node3D = _joints[&"torso"]
+	var pelvis := _body.global_transform.affine_inverse() * (torso.get_parent() as Node3D).global_transform
+	for i in 2:
+		# A pass is exact for a hinge knee; a knee with twist/roll (or a
+		# straight leg, where the reach clamps) lands close, so refine.
+		for pass_i in GROUND_PASSES:
+			if not _ground_leg(i, pelvis, floor_y, plant):
+				break
+
+
+## Lowest point (body space) of leg `i`'s boot with its ankle at `ankle`.
+func _sole_low(i: int, ankle: Transform3D) -> float:
+	var low := INF
+	for p in _sole_points[i]:
+		low = minf(low, (ankle * p).y)
+	return low
+
+
+## One IK pass on leg `i` (ground_feet); false when the boot needed none.
+func _ground_leg(i: int, pelvis: Transform3D, floor_y: float, plant: bool) -> bool:
+	if _sole_points[i].is_empty():
+		return false
+	var sfx := "_l" if i == 0 else "_r"
+	var hip: Node3D = _joints[StringName("hip" + sfx)]
+	var kn: Node3D = _joints[StringName("kn" + sfx)]
+	var an: Node3D = _joints[StringName("an" + sfx)]
+	var th := pelvis * hip.transform
+	var tk := th * kn.transform
+	var ta := tk * an.transform
+	var gap := _sole_low(i, ta) - floor_y
+	if gap >= 0.0 and (not plant or gap > Tuning.anim.foot_plant_height):
+		return false
+	if absf(gap) < GROUND_EPSILON:
+		return false
+	var foot := tk.basis * an.basis  # the boot's angle, kept
+	var target := ta.origin - Vector3(0, gap, 0)
+	var h := th.origin
+	var l1 := tk.origin.distance_to(h)
+	var l2 := ta.origin.distance_to(tk.origin)
+	var lo := absf(l1 - l2) + 1e-3
+	var hi := l1 + l2 - 1e-3
+	var b0 := PI - knee_angle(l1, l2, clampf(ta.origin.distance_to(h), lo, hi))
+	var b1 := PI - knee_angle(l1, l2, clampf(target.distance_to(h), lo, hi))
+	# Knees bend with -X (shin back); a knee bent the other way keeps its sense.
+	kn.rotation.x += -(b1 - b0) if kn.rotation.x <= 0.0 else b1 - b0
+	tk = th * kn.transform
+	var from := ((tk * an.transform).origin - h).normalized()
+	var to := (target - h).normalized()
+	if from.dot(to) < 0.999999:
+		th.basis = Basis(Quaternion(from, to)) * th.basis
+		hip.basis = (pelvis.basis.inverse() * th.basis).orthonormalized()
+		tk = th * kn.transform
+	an.basis = (tk.basis.inverse() * foot).orthonormalized()
+	return true
+
+
+## Inner knee angle (rad) of a leg with thigh `l1` and shin `l2` whose hip
+## and ankle are `d` apart (PI = straight).
+static func knee_angle(l1: float, l2: float, d: float) -> float:
+	return acos(clampf((l1 * l1 + l2 * l2 - d * d) / (2.0 * l1 * l2), -1.0, 1.0))
 
 
 ## Overlays that aren't static poses: backflip spin/arc, charge shake, taunt

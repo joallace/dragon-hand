@@ -17,6 +17,10 @@ extends Resource
 ## empty = the shared Tuning.vfx.fighter_model_path. Same rig and palette
 ## slots for every model, scaled by body_scale like the default one.
 @export var model_path: String = ""
+## Health bar layers on the HUD (presentation only, BT3 style: tougher =
+## more bars, 5 kept for bosses); 0 = from max health by
+## Tuning.hud.health_per_bar.
+@export var health_bars: int = 0
 ## Every move the character can perform (normals, specials, payloads).
 @export var moves: Array[MoveData] = []
 

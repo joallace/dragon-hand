@@ -1,5 +1,6 @@
 extends Node
-## Layered (BT3-style) health bars: bar counts per character, which layer a
+## Layered (BT3-style) health bars: bar counts per character (and the
+## max-health fallback), which layer a
 ## health ratio is in and how full, layer colours, the damage trail and the
 ## layer-break flash, and a real match HUD giving each panel its fighter's
 ## bar count.
@@ -24,12 +25,13 @@ func _ready() -> void:
 	_check(HudHealthBar.bar_count(per * 3.4) == 3 and HudHealthBar.bar_count(per * 4.6) == 5, "bar count rounds")
 	_check(HudHealthBar.bar_count(1.0) == 1, "at least one bar")
 	_check(HudHealthBar.bar_count(per * 1000.0) == t.health_max_bars, "bar count capped")
-	var counts := {}
+	var want := {&"brawler": 3, &"titan": 3, &"bulk": 4, &"sprite": 2}
 	for id in CharacterRegistry.ids():
-		var c := CharacterRegistry.load_def(id)
-		counts[id] = HudHealthBar.bar_count(c.build_tuning(Tuning.fighter).max_health)
-	print("bars per character: ", counts)
-	_check(counts.values().max() > counts.values().min(), "tougher characters show more bars")
+		var d := CharacterRegistry.load_def(id)
+		var n := HudHealthBar.bars_for(d, d.build_tuning(Tuning.fighter).max_health)
+		_check(n == want.get(id, -1), "%s has %d health bars (got %d)" % [id, want.get(id, -1), n])
+	_check(HudHealthBar.bars_for(null, Tuning.fighter.max_health) == HudHealthBar.bar_count(Tuning.fighter.max_health), "no def: bars from max health")
+	_check(HudHealthBar.bars_for(CharacterDef.new(), 1000.0) == HudHealthBar.bar_count(1000.0), "def without a count: bars from max health")
 
 	# Layer index / fill.
 	_check(HudHealthBar.layer_at(1.0, 4) == 3 and is_equal_approx(HudHealthBar.layer_fill(1.0, 4), 1.0), "full health = top layer, full")
@@ -86,6 +88,6 @@ func _check_match_hud() -> void:
 	var hud: MatchHud = m.find_children("*", "MatchHud", true, false)[0]
 	for f in m.director.fighters:
 		var hb: HudHealthBar = hud.panels[f.slot]["health"]
-		_check(hb.bars == HudHealthBar.bar_count(f.tuning.max_health), "P%d panel has its fighter's bar count (%d)" % [f.slot + 1, hb.bars])
+		_check(hb.bars == HudHealthBar.bars_of(f), "P%d panel has its fighter's bar count (%d)" % [f.slot + 1, hb.bars])
 	m.queue_free()
 	await get_tree().process_frame

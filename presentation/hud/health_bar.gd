@@ -1,8 +1,8 @@
 class_name HudHealthBar
 extends Control
 ## Slanted, layered health bar (BT3 style): health is split into `bars`
-## equal layers (count from bar_count(): about Tuning.hud.health_per_bar
-## each), drawn one on top of the other.
+## equal layers (count from bars_of(): the character's health_bars), drawn
+## one on top of the other.
 ## The full width is the current layer; the next layer shows under it
 ## (dimmed), each layer has its own colour (Tuning.hud.health_layer_colors,
 ## bottom layer first) and small stock squares at the outer end count the
@@ -27,8 +27,22 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-## Layers for a fighter with `max_health` (BT3: a fixed amount per bar, so
-## tougher fighters show more bars). health_per_bar <= 0 means one bar.
+## Layers for fighter `f`: its character's CharacterDef.health_bars, else
+## from its max health (bar_count()).
+static func bars_of(f: Fighter) -> int:
+	return bars_for(f.def, f.tuning.max_health)
+
+
+## Layers for character `def` (may be null) with `max_health`.
+static func bars_for(def: CharacterDef, max_health: float) -> int:
+	if def != null and def.health_bars > 0:
+		return clampi(def.health_bars, 1, Tuning.hud.health_max_bars)
+	return bar_count(max_health)
+
+
+## Layers for a fighter with `max_health` and no set count (a fixed amount
+## per bar, so tougher fighters show more bars). health_per_bar <= 0 means
+## one bar.
 static func bar_count(max_health: float) -> int:
 	var per := Tuning.hud.health_per_bar
 	if per <= 0.0:

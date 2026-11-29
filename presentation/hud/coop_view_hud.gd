@@ -176,7 +176,7 @@ func _refresh_partners() -> void:
 		add_child(nl)
 		var hb := HudHealthBar.new()
 		hb.name = "PartnerHealth%d" % (m.slot + 1)
-		hb.bars = HudHealthBar.bar_count(m.tuning.max_health)
+		hb.bars = HudHealthBar.bars_of(m)
 		hb.set_ratio(m.health_ratio(), true)
 		add_child(hb)
 		var kg := HudKiGauge.new()
@@ -270,7 +270,7 @@ func _draw_pip(at: Vector2, e: Fighter) -> void:
 		draw_rect(box.grow(2.0), t.enemy_pip_target_color, false, 2.0)
 	# Health layers as on the HUD bars: the current layer over the next one.
 	var hp := Rect2(box.position, Vector2(w, t.enemy_pip_height))
-	var hp_bars := HudHealthBar.bar_count(e.tuning.max_health)
+	var hp_bars := HudHealthBar.bars_of(e)
 	var r := clampf(e.health_ratio(), 0.0, 1.0)
 	var layer := HudHealthBar.layer_at(r, hp_bars)
 	draw_rect(hp, t.enemy_pip_bg_color if layer == 0 else HudHealthBar.under_color(layer))

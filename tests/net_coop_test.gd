@@ -307,6 +307,8 @@ func _test_lobby() -> bool:
 	_net.loss_percent = LOSS_PERCENT
 	for f in Tuning.net.lobby_countdown_frames + CONNECT_FRAMES:
 		_pump(1)
+		if host.room.model.stage_pick_open():
+			host.room.request({"op": OnlineRoom.OP_STAGE, "go": true})  # the stage picker
 		if _live_peers().all(func(p: Peer) -> bool: return p.configs.size() == 1):
 			break
 	if not _live_peers().all(func(p: Peer) -> bool: return p.configs.size() == 1):
@@ -474,6 +476,8 @@ func _test_reused_peer_id() -> void:
 		for slot in (p as Peer).room.my_slots():
 			(p as Peer).room.request({"op": OnlineRoom.OP_CMD, "slot": slot, "cmd": LobbyModel.Cmd.CONFIRM})
 	_pump(Tuning.net.lobby_countdown_frames + PUMP_FRAMES)
+	host.room.request({"op": OnlineRoom.OP_STAGE, "go": true})
+	_pump(PUMP_FRAMES)
 	if not _check(host.configs.size() == 1 and bob.configs.size() == 1, "reused id: the match starts"):
 		_teardown()
 		return

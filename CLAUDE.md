@@ -171,7 +171,9 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
     Difficulty levels and every behavior knob live in `data/tuning/cpu.tres`
     (`Vector2` = weakest..strongest level, lerped per level).
 - `presentation/` — match scene, arena (`Arena.create(MatchConfig.arena_id)`,
-  stages listed in `core/match/ArenaCatalog`, picked on the lobby's Stage row;
+  stages listed in `core/match/ArenaCatalog` (adding one: its checklist
+  there), picked on the lobby's `StagePicker` after everyone readies
+  (`LobbyModel.picking_stage`; online the host steers, `OP_STAGE`);
   visual only, the play area is always the arena_radius circle, so nothing
   solid may stand inside it; `BeachArena`, `TimesSquareArena` (night, LED
   screens = one MultiMesh, pattern in INSTANCE_CUSTOM; fictional brands from
@@ -355,6 +357,9 @@ screen; `-- char= anim= frame= shot=<png>` for a screenshot).
 match on it with `match=1` (needs a window; add `--rendering-method
 gl_compatibility` for the web renderer): `godot res://tools/arena_preview.tscn
 --resolution 1280x720 -- arena=beach_bar radius=18 out=<dir>`.
+`tools/stage_thumbnails.tscn` renders the picker's thumbnails
+(`assets/ui/stages/<id>.webp`, from `Arena.preview_shot()`; needs a window):
+`-- [only=<id> out=<dir>]`, then `--import`.
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/

@@ -202,6 +202,35 @@ extends Resource
 ## Stick deflection that counts as a menu direction on the join screen.
 @export var stick_nav_threshold: float = 0.6
 
+@export_group("Stage select")
+## Outer margin (x, y) and the gap between the header, preview and grid.
+@export var stage_margin: Vector2 = Vector2(40, 16)
+@export var stage_separation: int = 10
+## Stage cards per grid row; rows past stage_visible_rows scroll.
+@export var stage_columns: int = 5
+@export var stage_visible_rows: int = 1
+## A card's thumbnail size and the gap between cards.
+@export var stage_card_size: Vector2 = Vector2(192, 108)
+@export var stage_card_separation: int = 14
+@export var stage_card_font: int = 18
+## Unfocused cards are drawn this opaque.
+@export var stage_card_dim_alpha: float = 0.62
+## The focused stage: name / blurb font sizes, the info column's width, and
+## the preview's aspect ratio.
+@export var stage_name_font: int = 46
+@export var stage_blurb_font: int = 20
+@export var stage_info_width: float = 340.0
+@export var stage_preview_aspect: float = 1.7778
+## The "?" on the Random card and on its preview, and how opaque the
+## stages flipping past behind it are drawn.
+@export var stage_random_glyph_font: int = 72
+@export var stage_random_preview_glyph_font: int = 160
+@export var stage_random_preview_alpha: float = 0.45
+## Random's preview flips through the stages this often.
+@export var stage_random_cycle_seconds: float = 0.5
+## A stage without a thumbnail yet (tools/stage_thumbnails): its card's fill.
+@export var stage_missing_color: Color = Color("14231f")
+
 @export_group("Results screen")
 ## Vertical gap between the headline, tally and button list (versus).
 @export var results_separation: int = 30

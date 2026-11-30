@@ -130,6 +130,11 @@ func _exit_tree() -> void:
 			Net.room.driver = null
 
 
+## Music picks this up on the scene change (Music._on_scene_changed).
+func music_track() -> StringName:
+	return Music.track_for_arena(config.arena_id if config != null else ArenaCatalog.DEFAULT)
+
+
 ## An online match: a room is open and the config is shared by peers.
 func is_online_match() -> bool:
 	return Net.room != null and Net.session != null and config.is_online()

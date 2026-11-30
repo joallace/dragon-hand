@@ -17,6 +17,9 @@ extends Resource
 @export var tracks: Dictionary[StringName, String] = {
 	&"menu": "res://data/music/menu.strudel",
 	&"match": "res://data/music/match.strudel",
+	&"beach_bar": "res://data/music/beach_bar.strudel",
+	&"times_square": "res://data/music/times_square.strudel",
+	&"great_wall": "res://data/music/great_wall.strudel",
 }
 ## A file named <track>.strudel in this folder replaces the built-in track,
 ## without rebuilding the game. If it fails to load, the built-in one plays.
@@ -27,6 +30,15 @@ extends Resource
 	"res://scenes/menus/": &"menu",
 	"res://scenes/match/": &"match",
 }
+## Stage (ArenaCatalog id) -> track the match plays on it; a stage missing
+## here plays the "match" track.
+@export var arena_tracks: Dictionary[StringName, StringName] = {
+	&"beach_bar": &"beach_bar",
+	&"times_square": &"times_square",
+	&"great_wall": &"great_wall",
+}
+## Track for a match on a stage with no entry in arena_tracks.
+@export var match_track: StringName = &"match"
 ## Follow scene_tracks automatically (never headless; see Music.auto_play).
 @export var auto_play: bool = true
 

@@ -1,0 +1,55 @@
+// Beach Bar stage: surf rock at the tiki bar, played too fast. E Phrygian
+// dominant (E F G# A B C D), 168 BPM, 16-bar loop. Strudel code
+// (https://strudel.cc). One cycle = one bar. Chords, eight bars, twice:
+// E F E F | Am G F E
+// Bars 9-12: the tremolo guitar rests and a steel pan takes the tune.
+setcpm(168 / 4)
+
+// Bass: surf eighths on the roots.
+$: note("0 0 12 0 7 0 12 7").add(note("<40 41 40 41 45 43 41 40>"))
+  .s("sawtooth").lpf(650).lpenv(2).lpdecay(.1).resonance(4)
+  .decay(.14).sustain(.3).release(.04).gain(.85)
+
+// Rhythm guitar: off-beat skanks, island style.
+$: note(`<
+  [e4,gs4,b4] [f4,a4,c5] [e4,gs4,b4] [f4,a4,c5]
+  [e4,a4,c5] [d4,g4,b4] [c4,f4,a4] [e4,gs4,b4]
+>`).struct("[~ x]*4").s("square").lpf(2200).hpf(300).decay(.07).sustain(0).release(.04)
+  .room(.3).gain(.38)
+
+// Lead: tremolo-picked surf guitar (each eighth picked twice), drenched in
+// spring-like reverb.
+$: note(`<
+  [e5 e5 f5 gs5 gs5 ~ a5 gs5]
+  [f5 f5 a5 gs5 a5 ~ c6 ~]
+  [gs5 gs5 b5 a5 b5 ~ d6 b5]
+  [a5 ~ f5 gs5 a5 ~ ~ ~]
+  [a5 a5 c6 b5 a5 ~ e5 a5]
+  [b5 ~ a5 g5 f5 ~ g5 ~]
+  [a5 a5 c6 a5 f5 ~ a5 gs5]
+  [e5 ~ ~ ~ gs4 b4 d5 f5]
+>`).ply(2).mask("<1!8 0!4 1!4>")
+  .s("sawtooth").lpf(2600).resonance(4).decay(.08).sustain(.45).release(.05).shape(.25)
+  .room(.45).roomsize(2).delay(.15).delaytime(.179).gain(.42)
+
+// Steel pan: FM bell, a countermelody up front in bars 9-12.
+$: note(`<
+  [b5 ~ gs5 ~ e5 ~ gs5 b5]
+  [c6 ~ a5 ~ f5 ~ a5 ~]
+  [b5 ~ d6 ~ b5 gs5 ~ e5]
+  [f5 ~ a5 c6 ~ a5 f5 ~]
+  [c6 ~ e6 ~ c6 a5 ~ e5]
+  [d6 ~ b5 ~ g5 ~ b5 d6]
+  [c6 ~ a5 f5 ~ a5 c6 ~]
+  [b5 ~ gs5 ~ e5 ~ ~ ~]
+>`).mask("<0!8 1!4 0!4>")
+  .s("sine").fmi(1.8).fmh(2).attack(.003).decay(.3).sustain(0).release(.1)
+  .room(.35).pan(sine.range(.35, .65).slow(2)).delay(.2).delaytime(.179).gain(.85)
+
+// Drums: surf beat on the ride, bongo toms, a tom roll every eighth bar.
+$: s("bd ~ ~ bd bd ~ ~ ~").gain(.95)
+$: s("<[~ sd ~ sd]!7 [~ sd ~ [sd sd sd sd]]>").gain(.8)
+$: s("rd*8").gain("[.32 .18]*4")
+$: s("<[~ ~ ht ~ mt ~ ht ht]!7 [ht ht mt mt lt lt lt lt]>").gain(.45)
+$: s("hh*16").gain(.1)
+$: s("<cr ~!7>").gain(.4)

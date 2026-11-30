@@ -3,8 +3,9 @@ extends Node
 ## on Tuning.music.bus. Presentation only; never read by the sim.
 ##
 ## Tracks (Tuning.music.tracks) are text files in res://data/music/; the
-## track for the current scene (Tuning.music.scene_tracks: menus, match)
-## starts by itself. A file with the same name in Tuning.music.user_dir
+## track for the current scene (its `music_track()` if it has one, e.g. the
+## match picking its stage's via Tuning.music.arena_tracks, else
+## Tuning.music.scene_tracks: menus, match) starts by itself. A file with the same name in Tuning.music.user_dir
 ## (user://music/menu.strudel, .../match.strudel) replaces the built-in one.
 ##
 ##   Music.play_track(&"match")
@@ -84,6 +85,11 @@ func _exit_tree() -> void:
 
 static func available() -> bool:
 	return Tuning.music.enabled and MusicEngine.backend_available()
+
+
+## The match track for a stage (MatchConfig.arena_id).
+static func track_for_arena(arena_id: StringName) -> StringName:
+	return Tuning.music.arena_tracks.get(arena_id, Tuning.music.match_track)
 
 
 ## The built-in file of a track ("" for an unknown track).
@@ -196,6 +202,12 @@ func _on_scene_changed() -> void:
 	var scene := get_tree().current_scene
 	if scene == null or not auto_play or not Tuning.music.auto_play:
 		return
+	# A scene can pick its own track (the match: its stage's).
+	if scene.has_method(&"music_track"):
+		var own: StringName = scene.call(&"music_track")
+		if not own.is_empty():
+			play_track(own)
+			return
 	for prefix: String in Tuning.music.scene_tracks:
 		if scene.scene_file_path.begins_with(prefix):
 			play_track(Tuning.music.scene_tracks[prefix])

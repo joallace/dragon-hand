@@ -1,0 +1,49 @@
+// Times Square stage: neon, traffic, LED walls at midnight. Electro in
+// C minor, 150 BPM, 16-bar loop. Strudel code (https://strudel.cc).
+// One cycle = one bar. Chords, eight bars, played twice:
+// Cm Cm Ab Bb | Cm Cm Ab G
+// Bars 9-12: the lead drops out, the arpeggio and the bass filter open up.
+setcpm(150 / 4)
+
+// Kick four on the floor, doubled before the turnaround.
+$: s("<[bd bd bd bd]!7 [bd bd bd [bd bd]]>").gain(1)
+$: s("~ cp ~ cp").room(.2).gain(.75)
+$: s("hh*16").gain("[.32 .14 .22 .14]*4")
+$: s("[~ oh]*4").gain(.3)
+$: s("<cr ~!7>").gain(.4)
+
+// Bass: rolling 16ths that leave the beat to the kick (a sidechain feel).
+$: note("[~ 0 0 12]*4").add(note("<36 36 32 34 36 36 32 31>"))
+  .s("sawtooth").lpf("<520!8 900!4 520!4>").lpenv(2.5).lpdecay(.09).resonance(9).shape(.3)
+  .decay(.12).sustain(.2).release(.03).gain(.85)
+
+// Chord stabs on the syncopation.
+$: note(`<
+  [c4,eb4,g4,c5] [c4,eb4,g4,c5] [c4,eb4,ab4,c5] [d4,f4,bb4,d5]
+  [c4,eb4,g4,c5] [c4,eb4,g4,c5] [c4,eb4,ab4,c5] [d4,g4,b4,d5]
+>`).struct("x ~ ~ x ~ ~ x ~").s("sawtooth").lpf(2600).decay(.14).sustain(0).release(.06)
+  .room(.3).delay(.2).delaytime(.3).delayfeedback(.25).gain(.42)
+
+// Arpeggio: a ticking 16th line panned across the street.
+$: note(`<
+  [c5 g5 eb5 g5]*4 [c5 g5 eb5 bb5]*4 [ab4 eb5 c5 eb5]*4 [bb4 f5 d5 f5]*4
+  [c5 g5 eb5 g5]*4 [c5 g5 eb5 c6]*4 [ab4 eb5 c5 ab5]*4 [g4 d5 b4 f5]*4
+>`).s("square").decay(.06).sustain(0).lpf("<1600!8 4200!4 1600!4>")
+  .pan(sine.range(.2, .8).slow(4)).gain("<.32!8 .62!4 .32!4>")
+
+// Lead: a bit-crushed square like an LED sign, sitting out bars 9-12.
+$: note(`<
+  [g5 ~ g5 f5 eb5 ~ f5 g5]
+  [~ c6 ~ bb5 g5 ~ f5 eb5]
+  [ab5 ~ eb5 g5 ~ c5 eb5 ~]
+  [f5 ~ d5 bb4 ~ d5 f5 ~]
+  [g5 ~ g5 f5 eb5 ~ f5 g5]
+  [c6 ~ d6 eb6 ~ d6 c6 bb5]
+  [ab5 ~ c6 ab5 ~ eb5 ab5 c6]
+  [b5 ~ ~ d6 ~ b5 g5 ~]
+>`).mask("<1!8 0!4 1!4>")
+  .s("square").crush(7).lpf(3600).decay(.18).sustain(.4).release(.08)
+  .vib(6).vibmod(.08).delay(.3).delaytime(.2).delayfeedback(.35).gain(.48)
+
+// Riser: a noise sweep into each eighth bar's turnaround.
+$: s("<~!7 white>").attack(1.4).release(.05).hpf(1800).gain(.12)

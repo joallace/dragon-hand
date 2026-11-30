@@ -42,6 +42,10 @@ const BLURBS: Dictionary = {
 	BEACH_BAR: "Plastic tables, palms and the sea, behind a bar on the beach.",
 	TIMES_SQUARE: "Midnight crossroads under a wall of glowing screens.",
 	GREAT_WALL: "An autumn dawn on a bastion, the wall snaking over the ridge.",
+	EIFFEL_TOWER: "Sunset on the tower's first deck, Paris spread out below.",
+	CRISTO_REDENTOR: "The summit of Corcovado, open arms over the bay of Rio.",
+	TAJ_MAHAL: "Golden hour on a marble dais where the garden's canals cross.",
+	GIZA: "A roped-off dig in the desert, the Sphinx and pyramids looking on.",
 }
 const RANDOM_NAME := "Random"
 const RANDOM_BLURB := "Let fate pick the battlefield."

@@ -63,6 +63,11 @@ extends Resource
 ## terminated (the frame count, not a clock, so a hidden tab doesn't trip it).
 @export var web_boot_time_limit_msec: int = 15000
 @export var web_reply_timeout_frames: int = 240
+## Web: the boot and load limits (web_boot_time_limit_msec,
+## load_time_limit_msec) are counted per game frame, each frame adding at
+## most this much. A page stalled loading a scene (seconds of shader
+## compiles) must not use them up on a song that answered in time.
+@export var web_deadline_step_msec: int = 100
 ## Web: a worker for the next song is booted this long after a song has
 ## loaded (importing the bundle is the slow part of a song change, so it is
 ## kept away from a song or a scene that is loading).

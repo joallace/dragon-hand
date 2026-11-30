@@ -497,6 +497,32 @@ func _test_tracks() -> void:
 		await get_tree().process_frame
 	_check(_events.size() == 2 and not _events[0][0] and _events[1][0] and Music.current_track == &"match",
 			"a broken replacement falls back to the built-in track %s" % [_events])
+
+	# A built-in track that fails (on the web: a load cut short by a stalled
+	# page) is tried once more, then forgotten: the next scene asks again
+	# instead of being told it is already playing.
+	var broken_file := Tuning.music.user_dir + "/broken_builtin.strudel"
+	FileAccess.open(broken_file, FileAccess.WRITE).store_string("this is not a song(")
+	Tuning.music.tracks[&"broken_test"] = broken_file
+	_events.clear()
+	Music.play_track(&"broken_test")
+	deadline = Time.get_ticks_msec() + SIGNAL_TIMEOUT_MSEC
+	while _events.size() < 2 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	for i in STOP_SETTLE_FRAMES:
+		await get_tree().process_frame
+	_check(_events.size() == 2 and not _events[0][0] and not _events[1][0],
+			"a failed built-in track is retried once %s" % [_events])
+	_check(Music.current_track == &"" and not Music.is_playing(), "and then is not the current track (%s, playing %s)"
+			% [Music.current_track, Music.is_playing()])
+	_events.clear()
+	Music.play_track(&"broken_test")
+	await _wait_for_event()
+	_check(not _events.is_empty() and not _events[0][0], "asking for it again tries again %s" % [_events])
+	for i in STOP_SETTLE_FRAMES:
+		await get_tree().process_frame
+	Tuning.music.tracks.erase(&"broken_test")
+	DirAccess.remove_absolute(broken_file)
 	DirAccess.remove_absolute(user_file)
 	DirAccess.remove_absolute(Tuning.music.user_dir)
 	Tuning.music.user_dir = saved_dir

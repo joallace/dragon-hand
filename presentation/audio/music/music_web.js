@@ -22,6 +22,14 @@
 //   running, so a song's result arrives even while the page's audio is
 //   suspended (browsers start it only after the first click or key press).
 //
+// Boot and load deadlines are counted in game frames' time, not by the
+// clock: each tick() adds the time since the last one, at most
+// `deadline_step_msec`. A page stalled loading a scene (shader compiles can
+// block the main thread for seconds) then spends one step, not the whole
+// limit, on a song that answered in time but whose reply was still queued
+// behind the expired timer; a song that really hangs is still stopped on
+// time while the game runs.
+//
 // Song code is untrusted. Everything a worker sends is checked: only the
 // reply that is due is accepted, anything else gets the worker terminated.
 // Workers have no DOM; their network and storage APIs are removed before a
@@ -271,6 +279,7 @@
       this.spare = null; // a worker booted for the next song
       this.spareFailures = 0;
       this.settledAt = 0; // when the last song loaded (or a spare failed)
+      this.lastTick = -1; // performance.now() at the last tick()
       this.playing = false;
       this.cycle = 0; // scheduled through this cycle
       this.scheduledUntil = 0; // synth seconds
@@ -357,7 +366,7 @@
     }
 
     dispose(song) {
-      clearTimeout(song.timer);
+      song.deadline = null;
       song.worker.onmessage = null;
       song.worker.onerror = null;
       song.worker.terminate();
@@ -400,8 +409,8 @@
     // A worker importing the bundle; `code` is null for a spare.
     boot(code) {
       // `queries`: unanswered queries, oldest first ({ epoch, begin, seconds }).
-      const song = { worker: new Worker(this.workerUrl, { type: 'module' }), stage: 'boot', code, queries: [], framesWaiting: 0, timer: 0 };
-      song.timer = setTimeout(() => this.fail(song, 'the music engine took too long to start'), this.config.boot_time_limit_msec);
+      const song = { worker: new Worker(this.workerUrl, { type: 'module' }), stage: 'boot', code, queries: [], framesWaiting: 0, deadline: null };
+      this.setDeadline(song, this.config.boot_time_limit_msec, 'the music engine took too long to start');
       song.worker.onmessage = (event) => this.onMessage(song, event.data);
       song.worker.onerror = (event) => {
         event.preventDefault?.();
@@ -424,10 +433,24 @@
       if (song.stage === 'idle') this.sendLoad(song); // else once it is ready
     }
 
+    // `song` fails with `message` once it has waited `limit` msec of frames.
+    setDeadline(song, limit, message) {
+      song.deadline = { limit, message, waited: 0 };
+    }
+
+    // Counts `step` msec against every song that is booting or loading.
+    advanceDeadlines(step) {
+      for (const song of [this.loading, this.spare]) {
+        const deadline = song?.deadline;
+        if (!deadline) continue;
+        deadline.waited += step;
+        if (deadline.waited > deadline.limit) this.fail(song, deadline.message);
+      }
+    }
+
     sendLoad(song) {
-      clearTimeout(song.timer);
       song.stage = 'load';
-      song.timer = setTimeout(() => this.fail(song, 'the song took too long to load'), this.config.load_time_limit_msec);
+      this.setDeadline(song, this.config.load_time_limit_msec, 'the song took too long to load');
       song.worker.postMessage({ type: 'load', code: song.code });
     }
 
@@ -442,12 +465,12 @@
     onMessage(song, m) {
       if (!m || typeof m !== 'object') return this.fail(song, BAD_SONG);
       if (m.type === 'ready' && song.stage === 'boot') {
-        clearTimeout(song.timer);
+        song.deadline = null;
         if (m.fields !== this.fields) return this.fail(song, 'music host and synth disagree on the event layout');
         if (song.code === null) song.stage = 'idle'; // a spare: waits for its song
         else this.sendLoad(song);
       } else if (m.type === 'loaded' && song.stage === 'load') {
-        clearTimeout(song.timer);
+        song.deadline = null;
         if (m.ok !== true) return this.fail(song, m.error);
         song.stage = 'play';
         const previous = this.active;
@@ -547,6 +570,9 @@
     // output is. peak / sum (of squares, both channels; -1 if not a number)
     // / frames describe the synth's output since the last tick.
     tick() {
+      const now = performance.now();
+      if (this.lastTick >= 0) this.advanceDeadlines(Math.min(Math.max(now - this.lastTick, 0), this.config.deadline_step_msec));
+      this.lastTick = now;
       this.pump();
       this.keepSpare();
       const level = this.level;

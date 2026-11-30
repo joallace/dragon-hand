@@ -35,6 +35,11 @@ var current_track: StringName = &""
 
 ## Built-in file to fall back to if the user's replacement fails to load.
 var _fallback_path := ""
+## The current track's built-in file may still be tried once more if it
+## fails (a browser can cut a load short when the page stalls).
+var _retry_track := false
+## The song asked for last started from silence: if it fails, nothing plays.
+var _from_start := false
 var _engine: MusicEngine
 ## The engine plays by itself: no _player, `_playing` instead.
 var _direct := false
@@ -107,6 +112,7 @@ func play_track(track: StringName) -> void:
 	play_file(user if use_user else built_in, true)
 	current_track = track
 	_fallback_path = built_in if use_user else ""
+	_retry_track = true
 
 
 func play(code: String, from_start: bool = false) -> void:
@@ -114,6 +120,8 @@ func play(code: String, from_start: bool = false) -> void:
 		return
 	current_track = &""
 	_fallback_path = ""
+	_retry_track = false
+	_from_start = from_start
 	if from_start:
 		_engine.restart()
 	_engine.load_song(code)
@@ -138,6 +146,7 @@ func stop() -> void:
 		return
 	current_track = &""
 	_fallback_path = ""
+	_retry_track = false
 	_engine.halt()
 	_playing = false
 	if _player != null:
@@ -196,13 +205,30 @@ func _on_scene_changed() -> void:
 func _on_song_loaded(ok: bool, message: String) -> void:
 	if ok:
 		_fallback_path = ""
+		_retry_track = false
+		_from_start = false
 		song_started.emit(message.split("\n", false))
 		return
 	song_failed.emit(message)
+	var track := current_track
 	if not _fallback_path.is_empty():
 		# The user's replacement track is broken: play the built-in one.
-		var track := current_track
 		var path := _fallback_path
 		push_warning("Music: %s failed (%s); playing the built-in track" % [user_track_path(track), message])
 		play_file(path, true)
 		current_track = track
+		_retry_track = true
+	elif _retry_track and track != &"":
+		push_warning("Music: track %s failed (%s); trying once more" % [track, message])
+		play_file(track_path(track), true)
+		current_track = track
+	elif _from_start:
+		# Nothing is playing: forget the track, so asking for it again (the
+		# next scene) loads it instead of finding it "already playing".
+		current_track = &""
+		_from_start = false
+		_playing = false
+		if _player != null:
+			_player.stop()
+		_playback = null
+		set_process(false)

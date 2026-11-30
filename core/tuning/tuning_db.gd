@@ -22,6 +22,7 @@ const REGISTRY := {
 	"arena_times_square": preload("res://core/tuning/times_square_arena_tuning.gd"),
 	"arena_great_wall": preload("res://core/tuning/great_wall_arena_tuning.gd"),
 	"arena_eiffel_tower": preload("res://core/tuning/eiffel_tower_arena_tuning.gd"),
+	"arena_cristo_redentor": preload("res://core/tuning/cristo_redentor_arena_tuning.gd"),
 	"sfx": preload("res://core/tuning/sfx_tuning.gd"),
 	"cpu": preload("res://core/tuning/cpu_tuning.gd"),
 	"targeting": preload("res://core/tuning/targeting_tuning.gd"),
@@ -46,6 +47,7 @@ var arena_beach: BeachArenaTuning
 var arena_times_square: TimesSquareArenaTuning
 var arena_great_wall: GreatWallArenaTuning
 var arena_eiffel_tower: EiffelTowerArenaTuning
+var arena_cristo_redentor: CristoRedentorArenaTuning
 var sfx: SfxTuning
 var cpu: CpuTuning
 var targeting: TargetingTuning

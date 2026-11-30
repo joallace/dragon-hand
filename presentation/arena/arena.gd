@@ -78,6 +78,8 @@ static func create(id: StringName) -> Arena:
 			return GreatWallArena.new()
 		ArenaCatalog.EIFFEL_TOWER:
 			return EiffelTowerArena.new()
+		ArenaCatalog.CRISTO_REDENTOR:
+			return CristoRedentorArena.new()
 	return Arena.new()
 
 

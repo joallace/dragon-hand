@@ -112,6 +112,15 @@ func _ready() -> void:
 	recorder = ReplayRecorder.new()  # auto-keeps user://replays/last_<n>.ghr
 	add_child(recorder)
 	recorder.attach(director)
+	# Built under the loading curtain: an offline match waits for it to lift
+	# (online, the RollbackDriver already waits for peers still loading).
+	if driver == null and Game.is_loading():
+		director.auto_step = false
+		Game.match_revealed.connect(_on_revealed, CONNECT_ONE_SHOT)
+
+
+func _on_revealed() -> void:
+	director.auto_step = true
 
 
 func _exit_tree() -> void:

@@ -238,6 +238,20 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 	check(j._options_item == Lobby.ACT_DONE and last.is_visible_in_tree() and view.encloses(last.get_global_rect()),
 			what + "options list follows the cursor to the last item " + tag)
 	j.close_options()
+	# The stage picker (covers the lobby): every card and the preview on screen.
+	for s in j.slots:
+		s.team = LobbyModel.TEAM_FFA  # one named team above: no match could start
+	for i in j.slots.size():
+		if j.slots[i].type == Lobby.SlotType.HUMAN and j.slots[i].state == Lobby.SlotState.JOINED:
+			j.model.command(i, Lobby.Cmd.CONFIRM)
+	j._open_stage_pick()
+	check(j.picking_stage(), what + "stage picker opens " + tag)
+	for c in [ArenaCatalog.IDS.size() - 1, ArenaCatalog.random_choice()]:
+		j.set_stage(c)
+		await _assert_fits(j, what + "(stage picker, choice %d) %s" % [c, tag])
+		cut = truncated(j._stage_picker, "")
+		check(cut.is_empty(), what + "stage picker untrimmed %s %s" % [tag, cut])
+	j.leave_stage_pick()
 	LobbyModel._memory = {}
 	LobbyModel._coop_memory = {}
 	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS

@@ -96,6 +96,16 @@ func _ready() -> void:
 	_build_scenery()
 
 
+## Camera for this stage's picker thumbnail (tools/stage_thumbnails.tscn):
+## [position, look-at target], from the stage's tuning (look():
+## preview_camera_factor / preview_look_factor, in radii). Default: a low
+## three-quarter view across the ring; a stage tunes it (or overrides this)
+## to show off its best side.
+func preview_shot() -> Array[Vector3]:
+	var r := radius if radius > 0.0 else Tuning.match_rules.arena_radius
+	return [look().preview_camera_factor * r, look().preview_look_factor * r]
+
+
 ## The tuning this stage's sky and light read.
 func look() -> ArenaTuning:
 	return Tuning.arena

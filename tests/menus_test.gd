@@ -217,13 +217,18 @@ func _test_join_screen() -> void:
 	await key_tap(p2_light["i"])
 	check(j.all_ready(), "both players ready")
 	await seconds(UiTheme.tuning().join_start_delay + 0.3)
-	check(requested.size() == 1, "match requested once after countdown")
+	check(requested.is_empty() and j.picking_stage() and j._stage_picker.visible,
+			"after the countdown: the stage picker, no match yet")
+	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
+	await pad_tap(0, JOY_BUTTON_A)
+	check(requested.size() == 1, "match requested once the stage is picked")
 	if requested.size() == 1:
 		var cfg: MatchConfig = requested[0]
 		check(cfg.mode == MatchConfig.Mode.LOCAL_VERSUS and cfg.players.size() == 2, "config mode/players")
 		check(cfg.players[0].device_kind == Bindings.Kind.PAD and cfg.players[0].device_id == 0, "P1 config = pad 0")
 		check(cfg.players[1].device_kind == Bindings.Kind.KEYBOARD and cfg.players[1].slot == 1, "P2 config = keyboard slot 1")
 		check(cfg.round_time_seconds == 0 and cfg.is_infinite_time(), "config infinite timer")
+		check(cfg.arena_id == ArenaCatalog.IDS[1], "config on the picked stage")
 	j.queue_free()
 	await frames(2)
 
@@ -268,7 +273,8 @@ func _test_join_screen_cpu() -> void:
 	await pad_tap(0, JOY_BUTTON_A)
 	check(j.all_ready(), "human ready + CPU ready")
 	await seconds(UiTheme.tuning().join_start_delay + 0.3)
-	check(requested.size() == 1, "CPU match requested after countdown")
+	await pad_tap(0, JOY_BUTTON_A)  # the stage picker
+	check(requested.size() == 1, "CPU match requested after countdown and stage")
 	if requested.size() == 1:
 		var cfg: MatchConfig = requested[0]
 		check(cfg.mode == MatchConfig.Mode.LOCAL_VERSUS and cfg.players.size() == 2, "config: versus, the player and the CPU")
@@ -341,7 +347,8 @@ func _test_join_screen_coop() -> void:
 	await pad_tap(0, JOY_BUTTON_A)
 	check(j.all_ready(), "solo human ready is enough")
 	await seconds(UiTheme.tuning().join_start_delay + 0.3)
-	check(requested.size() == 1, "co-op run requested after countdown")
+	await pad_tap(0, JOY_BUTTON_A)  # the stage picker
+	check(requested.size() == 1, "co-op run requested after countdown and stage")
 	if requested.size() == 1:
 		var cfg: MatchConfig = requested[0]
 		check(cfg.mode == MatchConfig.Mode.COOP and cfg.players.size() == 1, "solo config: mode COOP, one player")

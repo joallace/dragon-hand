@@ -45,12 +45,21 @@ extends Control
 ##   the room actions are gone.
 ##
 ## Local: `model` is this screen's own; the tabs switch Versus / Co-op (see
-##   LobbyModel; CPUs are seated in empty versus slots). The match starts
-##   after UiTheme join_start_delay seconds of everyone ready.
+##   LobbyModel; CPUs are seated in empty versus slots). After UiTheme
+##   join_start_delay seconds of everyone ready the stage picker opens (see
+##   Stage select); picking a stage starts the match.
 ## Online: `model` is Net.room.model. The host applies commands directly; a
 ##   guest's commands go to the host (OnlineRoom.request) and the screen
 ##   redraws on every state broadcast. The host's countdown
-##   (Tuning.net.lobby_countdown_frames) starts the match on every peer.
+##   (Tuning.net.lobby_countdown_frames) opens the stage picker on every
+##   peer; the host's pick starts the match.
+## Stage select: once everyone is ready and the countdown ran out (online:
+##   the host's), the StagePicker covers the lobby (LobbyModel.picking_stage).
+##   Like the options screen every device of the lobby's owner steers it
+##   (direction = cursor, A / ENTER / a click on the focused card = fight);
+##   guests watch the host's cursor. B / ESC from anyone goes back to
+##   character select: the owner un-readies everyone, a guest its own
+##   players (a guest with none leaves the room). No joining while it is up.
 ## More than two slots (team versus, co-op) use compact cards. In co-op the
 ##   CPU ally is shown in the last empty slot (model.ally_place()).
 ## Couch + online: every local device joins its own slot (up to
@@ -71,7 +80,7 @@ const CMD_MODE_NEXT := 103
 ## Every rule row, in the order the options screen lists them.
 const RULE_ROWS: Array[int] = [
 	Row.LOCK_TEAMS, Row.ROUNDS, Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.ENEMY_LEVEL,
-	Row.ENEMY_ROSTER, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER, Row.FRIENDLY_FIRE, Row.TIMER, Row.STAGE]
+	Row.ENEMY_ROSTER, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER, Row.FRIENDLY_FIRE, Row.TIMER]
 ## Action items of the options screen (after the rule rows; negative, so an
 ## item is either a Row or one of these).
 const ACT_COPY := -1
@@ -86,6 +95,9 @@ static var pending_mode: MatchConfig.Mode = MatchConfig.Mode.LOCAL_VERSUS
 var model: LobbyModel
 ## Tests set this false to inspect match_requested without changing scene.
 var auto_start: bool = true
+## Tests set this false: leaving for the main menu (`_back_to_menu`) leaves
+## the room but doesn't change scene.
+var auto_exit: bool = true
 ## The cards' slot list (model.slots).
 var slots: Array[LobbyModel.Slot]:
 	get:
@@ -117,6 +129,10 @@ var _tab_modes: Array[MatchConfig.Mode] = []
 var _panel_row: HBoxContainer
 ## The fighters standing over the cards (character preview).
 var _lineup: LobbyLineup
+var _root: VBoxContainer
+var _stage_picker: StagePicker
+## The match was started from the stage picker: it stays up until the scene goes.
+var _stage_final := false
 var _rules_label: Label
 var _status_label: PromptLabel
 var _hint_label: PromptLabel
@@ -182,6 +198,11 @@ func nobody_joined() -> bool:
 	return model.nobody_joined()
 
 
+## The stage picker is up (everyone ready, the countdown ran out).
+func picking_stage() -> bool:
+	return model.stage_pick_open()
+
+
 func build_config() -> MatchConfig:
 	return model.build_config(randi())
 
@@ -208,6 +229,8 @@ func _on_room_changed() -> void:
 	if Net.room == null:
 		return
 	if Net.room.phase != OnlineRoom.Phase.LOBBY:
+		# Started from the stage picker: it stays up on every peer.
+		_stage_final = _stage_final or (_stage_picker != null and _stage_picker.visible)
 		_started = true
 	_refresh()
 
@@ -501,7 +524,7 @@ func options_open() -> bool:
 ## Y / TAB: open the options screen. This machine's ready players are
 ## un-readied, so the match can't start under it.
 func open_options() -> void:
-	if _options_open or _started:
+	if _options_open or _started or picking_stage():
 		return
 	_options_open = true
 	_options_item = option_items()[0]
@@ -631,6 +654,9 @@ func _input(event: InputEvent) -> void:
 ## Commands that don't belong to a slot: the mode tabs, and everything
 ## while the options screen is open. Returns true when `cmd` was one.
 func _screen_command(cmd: int) -> bool:
+	if picking_stage():
+		_stage_command(cmd)
+		return true
 	match cmd:
 		CMD_MODE_PREV:
 			cycle_mode(-1)
@@ -693,8 +719,8 @@ func _on_key(e: InputEventKey) -> void:
 		return
 	var code: int = b["i"]
 	var kb := keyboard_slots()
-	if _options_open:
-		# Everyone steers the options: the shared keys, then any layout's.
+	if _options_open or picking_stage():
+		# Everyone steers the options / stage picker: the shared keys, then any layout's.
 		var cmd: int = _KEY_CMDS.get(code, -1)
 		for profile in Bindings.SLOT_COUNT:
 			for action: String in _KEY_LAYOUT_CMDS:
@@ -827,7 +853,8 @@ func join(kind: int, device: int) -> int:
 	if kind == Bindings.Kind.PAD and (slot_for_device(kind, device) >= 0
 			or (is_online() and Net.room.is_pending(kind, device))):
 		return -1
-	if not _can_join_more() or (kind == Bindings.Kind.KEYBOARD and keyboard_slots().size() >= Bindings.SLOT_COUNT):
+	if not _can_join_more() or picking_stage() \
+			or (kind == Bindings.Kind.KEYBOARD and keyboard_slots().size() >= Bindings.SLOT_COUNT):
 		return -1
 	Sfx.play(&"ui_confirm")
 	if is_online():
@@ -915,11 +942,13 @@ func _process(delta: float) -> void:
 	if _started:
 		return
 	if not is_online():
-		if all_ready() and not _options_open:
+		model.sync_stage_pick()
+		if picking_stage():
+			_countdown = UiTheme.tuning().join_start_delay
+		elif all_ready() and not _options_open:
 			_countdown -= delta
 			if _countdown <= 0.0:
-				_start()
-				return
+				_open_stage_pick()
 		else:
 			_countdown = UiTheme.tuning().join_start_delay
 	if _notice != "":
@@ -944,6 +973,113 @@ func _start() -> void:
 		Game.start_match(cfg)
 
 
+# --- Stage select ------------------------------------------------------------------
+
+## Local: the countdown ran out, show the stage picker (online the host's
+## OnlineRoom does it).
+func _open_stage_pick() -> void:
+	if model.open_stage_pick():
+		Sfx.play(&"ui_confirm")
+		_refresh()
+
+
+## A command while the stage picker is up (any device).
+func _stage_command(cmd: int) -> void:
+	match cmd:
+		Cmd.UP, Cmd.DOWN, Cmd.LEFT, Cmd.RIGHT:
+			if not can_manage():
+				_host_picks()
+				return
+			set_stage(StagePicker.step(model.stage_index, cmd, ArenaCatalog.choice_count(),
+					UiTheme.tuning().stage_columns))
+		Cmd.CONFIRM:
+			confirm_stage()
+		Cmd.BACK:
+			leave_stage_pick()
+
+
+## Move the picker's cursor to ArenaCatalog choice `choice` (the lobby's owner).
+func set_stage(choice: int) -> bool:
+	return _owner_change({"op": OnlineRoom.OP_STAGE, "stage": choice},
+			func() -> bool: return model.set_stage(choice))
+
+
+## Fight on the focused stage (the lobby's owner).
+func confirm_stage() -> void:
+	if not picking_stage() or _started:
+		return
+	if not can_manage():
+		_host_picks()
+		return
+	Sfx.play(&"ui_confirm")
+	if is_online():
+		# The host applies its own request at once: started or refused.
+		Net.room.request({"op": OnlineRoom.OP_STAGE, "go": true})
+		_stage_final = Net.room.phase != OnlineRoom.Phase.LOBBY
+	else:
+		_stage_final = true
+		_start()
+	_refresh()
+
+
+## Back to character select: the owner un-readies everyone, a guest its own players.
+func leave_stage_pick() -> void:
+	if not picking_stage() or _started:
+		return
+	if not can_manage():
+		var mine := local_slots().filter(func(i: int) -> bool: return slots[i].state == SlotState.READY)
+		if mine.is_empty():
+			# Nothing of ours to un-ready (watching the room): leave it.
+			_back_to_menu()
+			return
+		Sfx.play(&"ui_back")
+		for i: int in mine:
+			_send(i, Cmd.BACK)
+		_countdown = UiTheme.tuning().join_start_delay
+		_refresh()
+		return
+	Sfx.play(&"ui_back")
+	if is_online():
+		Net.room.request({"op": OnlineRoom.OP_STAGE, "back": true})
+	else:
+		model.leave_stage_pick()
+	_countdown = UiTheme.tuning().join_start_delay
+	_refresh()
+
+
+## A click / tap on a stage card: focus it, on the focused one fight.
+func _on_stage_clicked(choice: int) -> void:
+	if _started or not picking_stage():
+		return
+	if not can_manage():
+		_host_picks()
+	elif choice == model.stage_index:
+		confirm_stage()
+	else:
+		set_stage(choice)
+
+
+## A guest tried to steer the picker: only the host does.
+func _host_picks() -> void:
+	Sfx.play(&"ui_back")
+
+
+func _refresh_stage() -> void:
+	if _stage_picker == null:
+		return
+	var on := picking_stage() or (_started and _stage_final)
+	_stage_picker.visible = on
+	_root.visible = not on
+	if not on:
+		return
+	var status := ""
+	if _started:
+		status = "FIGHT!"
+	elif is_online() and not can_manage():
+		status = "%s is picking..." % Net.session.peer_name(Transport.HOST_PEER)
+	_stage_picker.show_choice(model.stage_index, can_manage(), status)
+
+
 func _back_to_menu() -> void:
 	Sfx.play(&"ui_back")
 	_started = true
@@ -951,7 +1087,8 @@ func _back_to_menu() -> void:
 		Net.leave()
 	else:
 		model.remember()
-	Game.goto(Game.SCENE_MAIN_MENU)
+	if auto_exit:
+		Game.goto(Game.SCENE_MAIN_MENU)
 
 
 # --- UI ----------------------------------------------------------------------
@@ -967,6 +1104,7 @@ func _build_ui() -> void:
 	root.offset_bottom = -u.join_margin.y
 	root.add_theme_constant_override("separation", u.join_root_separation)
 	add_child(root)
+	_root = root
 
 	_tab_bar = HBoxContainer.new()
 	_tab_bar.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1008,6 +1146,10 @@ func _build_ui() -> void:
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_hint_label)
 	_build_options()
+	_stage_picker = StagePicker.new()
+	_stage_picker.visible = false
+	_stage_picker.choice_clicked.connect(_on_stage_clicked)
+	add_child(_stage_picker)
 
 
 ## Top bar: room status and its buttons (mouse / touch; pads and keys open
@@ -1247,6 +1389,7 @@ func _refresh() -> void:
 	_refresh_room()
 	_refresh_status()
 	_refresh_hint()
+	_refresh_stage()
 
 
 func _size_lineup() -> void:
@@ -1462,7 +1605,6 @@ func _refresh_rules() -> void:
 	else:
 		parts.append("First to %d" % model.rounds_to_win)
 		parts.append("Timer %s" % MenuHelpers.round_time_label(time))
-	parts.append(ArenaCatalog.display_name(ArenaCatalog.IDS[model.stage_index]))
 	_rules_label.text = "  -  ".join(parts)
 
 
@@ -1477,8 +1619,6 @@ func _rule_text(r: int) -> Array:
 			return ["Rounds to win", str(model.rounds_to_win)]
 		Row.TIMER:
 			return ["Time limit" if is_coop() else "Timer", MenuHelpers.round_time_label(model.time_options[model.time_index])]
-		Row.STAGE:
-			return ["Stage", ArenaCatalog.display_name(ArenaCatalog.IDS[model.stage_index])]
 		Row.COOP_STRUCTURE:
 			return ["Run", "Waves" if waves else "Brawl"]
 		Row.ENEMY_COUNT:

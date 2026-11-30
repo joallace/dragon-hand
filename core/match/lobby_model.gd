@@ -31,6 +31,13 @@ extends RefCounted
 ## (`teams_ok`); build_config leaves empty slots out (slots keep their lobby
 ## index) and numbers the teams (`config_teams`).
 ##
+## Stage select (`picking_stage`): once everyone is ready and the start
+## countdown ran out, the lobby shows the stage picker (Lobby / StagePicker);
+## `stage_index` is the picker's cursor (an ArenaCatalog choice: a stage or
+## Random) and the match starts when the lobby's owner confirms it. It is
+## open only while `all_ready()` (`stage_pick_open`); anyone un-readying,
+## leaving or joining closes it (back to character select).
+##
 ## Online: a slot's `owner_peer` is the peer that joined it (0 = free).
 ## A rule or seat change un-readies everyone (offline too).
 ## Online co-op (SPEC_ONLINE.md §15 milestone 3) has
@@ -49,7 +56,8 @@ enum Row {
 	COOP_STRUCTURE, ENEMY_COUNT, WAVES, ENEMY_LEVEL, ENEMY_ROSTER,
 	ALLY, ALLY_LEVEL, ALLY_CHARACTER, FRIENDLY_FIRE, MODE,
 	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE
-}  # SEAT is unused (it keeps the other rows' wire values)
+}  # SEAT and STAGE are unused (they keep the other rows' wire values; the
+   # stage is picked on the stage picker, `set_stage`)
 
 ## What a command did (the screen plays sounds / punches panels for it).
 const EV_NONE := &""
@@ -100,8 +108,11 @@ var slots: Array[Slot] = []
 var rounds_to_win: int = 2
 var time_index: int = 0
 var time_options: PackedInt32Array
-## Index into ArenaCatalog.IDS.
+## ArenaCatalog choice: an index into ArenaCatalog.IDS, or
+## ArenaCatalog.random_choice(). Picked on the stage picker.
 var stage_index: int = 0
+## The stage picker is up (see the header; read it through stage_pick_open).
+var picking_stage := false
 
 # Co-op run setup (COOP mode only).
 var coop_structure: int = Tuning.coop.default_structure
@@ -300,6 +311,7 @@ func join(kind: int, device: int, owner: int = 0, player_name: String = "") -> i
 	s.display_name = player_name
 	_join_counter += 1
 	s.join_order = _join_counter
+	picking_stage = false
 	return idx
 
 
@@ -307,6 +319,8 @@ func leave(idx: int) -> void:
 	if idx < 0 or idx >= slots.size() or slots[idx].type != SlotType.HUMAN:
 		return
 	var s := slots[idx]
+	if s.state != SlotState.EMPTY:
+		picking_stage = false  # back to character select
 	s.state = SlotState.EMPTY
 	s.device_id = -1
 	s.owner_peer = 0
@@ -322,6 +336,7 @@ func remove_peer(peer: int) -> void:
 
 ## Every ready human back to JOINED (online: a rule change, back to lobby).
 func unready_all(except: int = -1) -> void:
+	picking_stage = false
 	for i in slots.size():
 		var s := slots[i]
 		if i != except and s.type == SlotType.HUMAN and s.state == SlotState.READY:
@@ -337,6 +352,7 @@ func command(idx: int, cmd: int) -> StringName:
 		SlotState.READY:
 			if cmd == Cmd.BACK:
 				s.state = SlotState.JOINED
+				picking_stage = false
 				return EV_UNREADY
 		SlotState.JOINED:
 			match cmd:
@@ -383,11 +399,11 @@ func rule_rows() -> Array[int]:
 		r.append_array([Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ALLY])
 		if coop_ally:
 			r.append_array([Row.ALLY_LEVEL, Row.ALLY_CHARACTER])
-		r.append_array([Row.FRIENDLY_FIRE, Row.TIMER, Row.STAGE])
+		r.append_array([Row.FRIENDLY_FIRE, Row.TIMER])
 		return r
 	if team_mode() and online:
 		r.append(Row.LOCK_TEAMS)
-	r.append_array([Row.ROUNDS, Row.TIMER, Row.STAGE])
+	r.append_array([Row.ROUNDS, Row.TIMER])
 	return r
 
 
@@ -489,8 +505,6 @@ func change_rule(row: int, dir: int) -> bool:
 			rounds_to_win = clampi(rounds_to_win + dir, MIN_ROUNDS, MAX_ROUNDS)
 		Row.TIMER:
 			time_index = posmod(time_index + dir, time_options.size())
-		Row.STAGE:
-			stage_index = posmod(stage_index + dir, ArenaCatalog.IDS.size())
 		Row.COOP_STRUCTURE:
 			coop_structure = posmod(coop_structure + dir, CoopConfig.Structure.size())
 		Row.ENEMY_COUNT:
@@ -684,6 +698,41 @@ func config_teams() -> Dictionary:
 	return out
 
 
+# --- stage select ----------------------------------------------------------------
+
+## The stage picker is showing (everyone still ready).
+func stage_pick_open() -> bool:
+	return picking_stage and all_ready()
+
+
+## Everyone is ready (and the countdown ran out): show the stage picker.
+func open_stage_pick() -> bool:
+	if not all_ready():
+		return false
+	picking_stage = true
+	return true
+
+
+## Back to character select: the picker closes and everyone un-readies.
+func leave_stage_pick() -> void:
+	unready_all()
+
+
+## Close a picker whose players stopped being ready (a pad unplugged, a
+## peer left) so it doesn't reopen without the countdown.
+func sync_stage_pick() -> void:
+	if picking_stage and not all_ready():
+		picking_stage = false
+
+
+## Move the picker's cursor to ArenaCatalog choice `choice`. Returns whether it moved.
+func set_stage(choice: int) -> bool:
+	if choice < 0 or choice >= ArenaCatalog.choice_count() or choice == stage_index:
+		return false
+	stage_index = choice
+	return true
+
+
 # --- config ----------------------------------------------------------------------
 
 ## The MatchConfig these settings describe (rng_seed = `seed_value`).
@@ -696,7 +745,7 @@ func build_config(seed_value: int) -> MatchConfig:
 	cfg.rounds_to_win = rounds_to_win
 	cfg.round_time_seconds = time_options[time_index]
 	cfg.rng_seed = seed_value
-	cfg.arena_id = ArenaCatalog.IDS[stage_index]
+	cfg.arena_id = ArenaCatalog.resolve(stage_index, seed_value)
 	var ids := MenuHelpers.character_ids()
 	var teams := config_teams()
 	var colors := resolved_colors()
@@ -730,7 +779,7 @@ func build_coop_config(seed_value: int) -> MatchConfig:
 	cfg.round_time_seconds = time_options[time_index]
 	cfg.rng_seed = seed_value
 	cfg.friendly_fire = friendly_fire
-	cfg.arena_id = ArenaCatalog.IDS[stage_index]
+	cfg.arena_id = ArenaCatalog.resolve(stage_index, seed_value)
 	var ids := MenuHelpers.character_ids()
 	var colors := resolved_colors()
 	for i in slots.size():
@@ -803,6 +852,7 @@ func to_dict() -> Dictionary:
 			"team": s.team, "color": s.color_index})
 	return {
 		"mode": mode, "online": online, "slots": ss, "rounds": rounds_to_win, "time": time_index, "stage": stage_index,
+		"pick": picking_stage,
 		"coop": [coop_structure, coop_enemy_count, coop_waves, coop_enemy_level, coop_roster,
 			coop_ally, coop_ally_level, coop_ally_char],
 		"ff": friendly_fire, "lock": lock_teams,
@@ -838,7 +888,9 @@ func apply_dict(d: Dictionary) -> bool:
 		slots.append(s)
 	rounds_to_win = clampi(_int(d, "rounds", rounds_to_win), MIN_ROUNDS, MAX_ROUNDS)
 	time_index = clampi(_int(d, "time", time_index), 0, time_options.size() - 1)
-	stage_index = clampi(_int(d, "stage", stage_index), 0, ArenaCatalog.IDS.size() - 1)
+	stage_index = clampi(_int(d, "stage", stage_index), 0, ArenaCatalog.choice_count() - 1)
+	var pick: Variant = d.get("pick", false)
+	picking_stage = pick is bool and pick
 	var c: Variant = d.get("coop")
 	if c is Array and (c as Array).size() == 8:
 		coop_structure = clampi(_int_at(c, 0, coop_structure), 0, CoopConfig.Structure.size() - 1)
@@ -894,7 +946,7 @@ func restore() -> void:
 	var t := time_options.find(int(m.get("time", -999)))
 	if t >= 0:
 		time_index = t
-	stage_index = clampi(int(m.get("stage", stage_index)), 0, ArenaCatalog.IDS.size() - 1)
+	stage_index = clampi(int(m.get("stage", stage_index)), 0, ArenaCatalog.choice_count() - 1)
 	var n := MenuHelpers.character_ids().size()
 	var chars: Array = m.get("chars", [])
 	for i in mini(chars.size(), slots.size()):

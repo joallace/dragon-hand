@@ -1,7 +1,9 @@
 # presentation/
 
 Match scene, arena (`Arena.create(MatchConfig.arena_id)`, stages listed in
-`core/match/ArenaCatalog`, picked on the lobby's Stage row; visual only, the
+`core/match/ArenaCatalog` (adding one: its checklist there), picked on the
+lobby's `StagePicker` after everyone readies (`LobbyModel.picking_stage`;
+online the host steers, `OP_STAGE`); visual only, the
 play area is always the arena_radius circle, so nothing solid may stand
 inside it; `BeachArena`, `TimesSquareArena` (night, LED screens = one
 MultiMesh, pattern in INSTANCE_CUSTOM; fictional brands from tuning) on

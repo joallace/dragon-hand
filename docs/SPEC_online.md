@@ -356,7 +356,11 @@ The points below describe the data the cards and the options screen show.
 - **CPU slots** (host only): `Add CPU` / remove, level, character.
 - **Ready / start**: any rule change by the host un-readies everyone.
   Countdown (`lobby_countdown_frames` *(tunable, 180)*) when every human is
-  ready, so it can be cancelled; it then starts for all.
+  ready, so it can be cancelled; it then opens the **stage picker** for all
+  (`LobbyModel.picking_stage` in LOBBY_STATE): the host moves its cursor
+  (`stage` requests; a stage or Random, resolved from the match seed by the
+  host) and confirms, which starts the match; guests watch. Anyone
+  un-readying closes it (back to character select); no joins while it is up.
 - Guests can open the lobby while the host is still picking; they can pick
   character/team and ready up.
 

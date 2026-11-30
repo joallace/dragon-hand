@@ -38,26 +38,63 @@ func check(cond: bool, what: String) -> void:
 func _test_model_stage() -> void:
 	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
 	var a := m.join(Bindings.Kind.PAD, 0)
-	check(m.rule_rows().has(LobbyModel.Row.STAGE), "versus lobby has a Stage rule")
+	var b := m.join(Bindings.Kind.PAD, 1)
+	check(not m.rule_rows().has(LobbyModel.Row.STAGE) and not m.change_rule(LobbyModel.Row.STAGE, 1),
+			"the stage is not a rule any more (the stage picker picks it)")
 	check(m.build_config(1).arena_id == ArenaCatalog.DEFAULT, "the default stage is unchanged")
-	check(m.change_rule(LobbyModel.Row.STAGE, 1) and m.build_config(1).arena_id == ArenaCatalog.BEACH_BAR,
-			"Stage rule picks the beach bar for a versus config")
-	m.change_rule(LobbyModel.Row.STAGE, -1)
-	m.change_rule(LobbyModel.Row.STAGE, -1)
-	check(m.stage_index == ArenaCatalog.IDS.size() - 1, "Stage rule wraps back to the last stage")
-	m.change_rule(LobbyModel.Row.STAGE, 1)
-	check(m.stage_index == 0, "Stage rule wraps")
-	m.change_rule(LobbyModel.Row.STAGE, 1)
-	check(not m.rows_for(a).has(LobbyModel.Row.STAGE) and m.slots[a].state == LobbyModel.SlotState.JOINED,
-			"rules aren't on a player's own rows")
+	check(not m.open_stage_pick() and not m.stage_pick_open(), "no stage picker before everyone is ready")
+	m.command(a, LobbyModel.Cmd.CONFIRM)
+	m.command(b, LobbyModel.Cmd.CONFIRM)
+	check(m.open_stage_pick() and m.stage_pick_open(), "everyone ready: the stage picker opens")
+	check(m.set_stage(1) and m.build_config(1).arena_id == ArenaCatalog.BEACH_BAR and m.stage_pick_open(),
+			"picking the beach bar: a versus config on it, nobody un-readied")
+	check(not m.set_stage(1) and not m.set_stage(-1) and not m.set_stage(ArenaCatalog.choice_count()),
+			"set_stage refuses the same / an unknown choice")
 	check(MatchConfig.from_dict(m.build_config(1).to_dict()).arena_id == ArenaCatalog.BEACH_BAR,
 			"the stage survives the config's wire form")
 
 	var mirror := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
-	check(mirror.apply_dict(m.to_dict()) and mirror.stage_index == m.stage_index, "the stage is in LOBBY_STATE")
+	check(mirror.apply_dict(m.to_dict()) and mirror.stage_index == m.stage_index and mirror.picking_stage,
+			"the stage and the open picker are in LOBBY_STATE")
 	var bad := m.to_dict()
 	bad["stage"] = 99
-	check(mirror.apply_dict(bad) and mirror.stage_index == ArenaCatalog.IDS.size() - 1, "a bad stage index is clamped")
+	bad["pick"] = "yes"
+	check(mirror.apply_dict(bad) and mirror.stage_index == ArenaCatalog.choice_count() - 1 and not mirror.picking_stage,
+			"a bad stage choice is clamped, a bad picker flag is off")
+
+	# Random: every seed lands on a real stage, the same one for the same seed.
+	check(m.set_stage(ArenaCatalog.random_choice()), "Random is a choice")
+	var seen := {}
+	var all_real := true
+	for sd in 64:
+		var id := m.build_config(sd).arena_id
+		seen[id] = true
+		all_real = all_real and id in ArenaCatalog.IDS and id == m.build_config(sd).arena_id
+	check(all_real, "Random always lands on a real stage, the same one for the same seed")
+	check(seen.size() == ArenaCatalog.IDS.size(), "Random reaches every stage over many seeds")
+
+	# Anyone un-readying (or joining) closes it; it doesn't reopen by itself.
+	m.command(b, LobbyModel.Cmd.BACK)
+	check(not m.picking_stage and not m.stage_pick_open(), "an un-ready closes the stage picker")
+	m.command(b, LobbyModel.Cmd.CONFIRM)
+	check(m.all_ready() and not m.stage_pick_open(), "re-readying doesn't reopen it (the countdown does)")
+	m.open_stage_pick()
+	m.join(Bindings.Kind.PAD, 2)
+	check(not m.stage_pick_open() and not m.picking_stage, "a join closes it")
+	m.command(2, LobbyModel.Cmd.CONFIRM)
+	check(m.open_stage_pick(), "three ready: the picker again")
+	m.leave(2)
+	check(m.all_ready() and not m.stage_pick_open(), "a player leaving closes it too (the rest stay ready)")
+	m.open_stage_pick()
+	m.leave_stage_pick()
+	check(not m.picking_stage and m.slots[a].state == LobbyModel.SlotState.JOINED
+			and m.slots[b].state == LobbyModel.SlotState.JOINED, "back out of the picker: everyone un-ready")
+	m.remember()
+	var again := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	again.restore()
+	check(again.stage_index == ArenaCatalog.random_choice(), "the stage choice (Random too) is remembered")
+	m.set_stage(0)
+	m.remember()  # the memory is static: leave the default stage for the other tests
 
 	var room := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
 	room.carry_rules_from(m)
@@ -65,9 +102,9 @@ func _test_model_stage() -> void:
 
 	var c := LobbyModel.new(MatchConfig.Mode.COOP)
 	c.join(Bindings.Kind.PAD, 0)
-	check(c.rule_rows().has(LobbyModel.Row.STAGE), "co-op lobby has a Stage rule")
-	c.change_rule(LobbyModel.Row.STAGE, 1)
-	check(c.build_config(1).arena_id == ArenaCatalog.BEACH_BAR, "co-op configs carry the stage too")
+	check(not c.rule_rows().has(LobbyModel.Row.STAGE), "co-op has no Stage rule either (the stage picker)")
+	c.set_stage(1)
+	check(c.build_config(1).arena_id == ArenaCatalog.BEACH_BAR, "co-op configs carry the picked stage too")
 
 	var o := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
 	var host := o.join(Bindings.Kind.PAD, 0, Transport.HOST_PEER, "H")
@@ -121,8 +158,8 @@ func _test_model_modes() -> void:
 	var g := o.join(Bindings.Kind.PAD, -1, 2, "Guest")
 	check(o.rows_for(g) == ([LobbyModel.Row.CHARACTER, LobbyModel.Row.COLOR, LobbyModel.Row.TEAM] as Array[int])
 			and o.rows_for(h) == o.rows_for(g), "every player picks their fighter, colour and team")
-	check(o.rule_rows() == ([LobbyModel.Row.LOCK_TEAMS, LobbyModel.Row.ROUNDS, LobbyModel.Row.TIMER, LobbyModel.Row.STAGE] as Array[int]),
-			"online versus rules: lock teams, rounds, timer, stage")
+	check(o.rule_rows() == ([LobbyModel.Row.LOCK_TEAMS, LobbyModel.Row.ROUNDS, LobbyModel.Row.TIMER] as Array[int]),
+			"online versus rules: lock teams, rounds, timer")
 	o.command(g, LobbyModel.Cmd.CONFIRM)
 	o.command(h, LobbyModel.Cmd.CONFIRM)
 	o.change_rule(LobbyModel.Row.ROUNDS, 1)
@@ -498,12 +535,41 @@ func _test_rooms() -> void:
 			"countdown runs on host and guest")
 	check(not hs.accepting_joins or host.phase == OnlineRoom.Phase.LOBBY, "joins open while in the lobby")
 	_pump(all_s, all_r, Tuning.net.lobby_countdown_frames + 10)
-	check(started[0].size() == 1 and started[1].size() == 1, "MATCH_START starts the match on both peers")
+	check(started[0].is_empty() and started[1].is_empty() and host.phase == OnlineRoom.Phase.LOBBY,
+			"the countdown doesn't start the match by itself")
+	check(host.model.stage_pick_open() and guest.model.stage_pick_open() and host.countdown == OnlineRoom.NO_COUNTDOWN,
+			"the countdown opens the stage picker on both peers")
+	var cursor := host.model.stage_index
+	guest.request({"op": OnlineRoom.OP_STAGE, "stage": posmod(cursor + 1, ArenaCatalog.choice_count())})
+	guest.request({"op": OnlineRoom.OP_STAGE, "go": true})
+	_pump(all_s, all_r, 10)
+	check(host.model.stage_index == cursor and started[0].is_empty(), "a guest can't move the cursor or start")
+	var before_join := host.model.slots.map(func(s: LobbyModel.Slot) -> int: return s.state)
+	guest.join_local(Bindings.Kind.PAD, 7)
+	_pump(all_s, all_r, 10)
+	check(host.model.slots.map(func(s: LobbyModel.Slot) -> int: return s.state) == before_join
+			and host.model.stage_pick_open(), "no joining while the stage picker is up")
+	host.request({"op": OnlineRoom.OP_STAGE, "stage": ArenaCatalog.IDS.find(ArenaCatalog.GREAT_WALL)})
+	_pump(all_s, all_r, 10)
+	check(guest.model.stage_index == ArenaCatalog.IDS.find(ArenaCatalog.GREAT_WALL),
+			"the host's cursor reaches the guest")
+	guest.request({"op": OnlineRoom.OP_CMD, "slot": 1, "cmd": LobbyModel.Cmd.BACK})
+	_pump(all_s, all_r, 10)
+	check(not host.model.stage_pick_open() and not guest.model.stage_pick_open() and host.countdown == OnlineRoom.NO_COUNTDOWN,
+			"a guest un-readying closes the picker everywhere")
+	guest.request({"op": OnlineRoom.OP_CMD, "slot": 1, "cmd": LobbyModel.Cmd.CONFIRM})
+	_pump(all_s, all_r, Tuning.net.lobby_countdown_frames + 10)
+	check(host.model.stage_pick_open(), "ready again: countdown, then the picker again")
+	host.request({"op": OnlineRoom.OP_STAGE, "go": true})
+	_pump(all_s, all_r, 10)
+	check(started[0].size() == 1 and started[1].size() == 1, "the host's go starts the match on both peers")
 	if started[0].size() == 1 and started[1].size() == 1:
 		var hc: MatchConfig = started[0][0]
 		var gc: MatchConfig = started[1][0]
 		check(hc.rng_seed == gc.rng_seed and hc.players.size() == 2 and gc.players[1].owner_peer == 2,
 				"both peers got the same match (seed, owners)")
+		check(hc.arena_id == ArenaCatalog.GREAT_WALL and gc.arena_id == ArenaCatalog.GREAT_WALL,
+				"both play on the stage the host picked")
 		check(gc.players[1].device_kind == Bindings.Kind.KEYBOARD and hc.players[0].device_id == 0,
 				"each peer filled in its own device")
 		var a := hc.to_dict()

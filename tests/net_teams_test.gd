@@ -204,6 +204,8 @@ func _test_lobby() -> bool:
 	_net.loss_percent = LOSS_PERCENT
 	for f in Tuning.net.lobby_countdown_frames + CONNECT_FRAMES:
 		_pump(1)
+		if host.room.model.stage_pick_open():
+			host.room.request({"op": OnlineRoom.OP_STAGE, "go": true})  # the stage picker
 		if _peers.all(func(p: Peer) -> bool: return p.configs.size() == 1):
 			break
 	if not _peers.all(func(p: Peer) -> bool: return p.configs.size() == 1):

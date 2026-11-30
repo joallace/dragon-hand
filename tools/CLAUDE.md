@@ -66,6 +66,9 @@ cam=side only=aura,blast,beam,charge2,fx`).
 match on it with `match=1` (needs a window; add `--rendering-method
 gl_compatibility` for the web renderer): `godot res://tools/arena_preview.tscn
 --resolution 1280x720 -- arena=beach_bar radius=18 out=<dir>`.
+`tools/stage_thumbnails.tscn` renders the picker's thumbnails
+(`assets/ui/stages/<id>.webp`, from `Arena.preview_shot()`; needs a window):
+`-- [only=<id> out=<dir>]`, then `--import`.
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/

@@ -19,6 +19,12 @@ extends RefCounted
 ##                                      if no human would be left to play)
 ##   {"op": "leave_run"}                co-op match: your slots become CPUs
 ##   {"op": "to_lobby"}                 host only: results -> lobby
+##   {"op": "stage", "stage": int}      host only, stage picker up: move its
+##                                      cursor (LobbyModel.set_stage)
+##   {"op": "stage", "go": true}        host only, stage picker up: start
+##   {"op": "stage", "back": true}      host only: close the picker, everyone
+##                                      un-readies (a guest backs out by
+##                                      un-readying its own slots)
 ## After any change the host broadcasts `state_dict()` (LOBBY_STATE); every
 ## peer emits `changed`. Each peer is limited to
 ## Tuning.net.max_local_players_online slots (couch + online: one join
@@ -29,7 +35,9 @@ extends RefCounted
 ##
 ## Starting: when every slot is ready the host counts down
 ## Tuning.net.lobby_countdown_frames (guests count the same frames from the
-## broadcast), then sends MATCH_START (config dict + seed; the host sets the
+## broadcast), then opens the stage picker (LobbyModel.picking_stage, in the
+## broadcast model: guests watch the host's cursor). The host's "go" sends
+## MATCH_START (config dict + seed; the host sets the
 ## browser caps in it when a member is on web, apply_platform_caps). Every peer turns
 ## it into a MatchConfig, fills in the device of each slot it owns from
 ## `local_devices`, and emits `match_starting` (Net -> Game.start_match).
@@ -47,6 +55,7 @@ const OP_REMATCH := "rematch"
 const OP_FORFEIT := "forfeit"
 const OP_LEAVE_RUN := "leave_run"
 const OP_TO_LOBBY := "to_lobby"
+const OP_STAGE := "stage"
 ## countdown when no countdown runs.
 const NO_COUNTDOWN := -1
 
@@ -130,7 +139,8 @@ func my_slots() -> Array[int]:
 
 ## Guest/host: claim a slot for a local device (one request per device).
 func join_local(kind: int, device: int) -> void:
-	if phase != Phase.LOBBY or my_slots().size() + _pending_devices.size() >= Tuning.net.max_local_players_online:
+	if phase != Phase.LOBBY or model.stage_pick_open() \
+			or my_slots().size() + _pending_devices.size() >= Tuning.net.max_local_players_online:
 		return
 	if kind == Bindings.Kind.PAD and (is_pending(kind, device) or slot_of_device(kind, device) >= 0):
 		return
@@ -170,10 +180,12 @@ func tick() -> void:
 		return
 	countdown = maxi(countdown - 1, 0)
 	if is_host() and countdown == 0:
-		start_match()
+		countdown = NO_COUNTDOWN
+		if model.open_stage_pick():
+			_broadcast()
 
 
-## Host: start the match from the lobby now (the countdown does it).
+## Host: start the match from the lobby now (the stage picker's "go" does it).
 func start_match() -> void:
 	if not is_host():
 		return
@@ -210,7 +222,11 @@ func _apply(peer: int, req: Dictionary) -> void:
 	var mine := model.slots_of(peer)
 	match op:
 		OP_JOIN:
-			if phase != Phase.LOBBY or mine.size() >= Tuning.net.max_local_players_online:
+			# Not while the stage picker is up: a late joiner would close it.
+			if phase != Phase.LOBBY or mine.size() >= Tuning.net.max_local_players_online \
+					or model.stage_pick_open():
+				if peer == local_peer() and not _pending_devices.is_empty():
+					_pending_devices.pop_front()
 				return
 			var slot := model.join(Bindings.Kind.PAD, -1, peer, session.peer_name(peer))
 			if slot < 0:
@@ -264,6 +280,18 @@ func _apply(peer: int, req: Dictionary) -> void:
 		OP_LEAVE_RUN:
 			_leave_run(peer)
 			return
+		OP_STAGE:
+			if peer != local_peer() or phase != Phase.LOBBY or not model.stage_pick_open():
+				return
+			if req.get("go") == true:
+				start_match()
+				return
+			if req.get("back") == true:
+				model.leave_stage_pick()
+			else:
+				var choice: Variant = req.get("stage")
+				if not choice is int or not model.set_stage(choice):
+					return
 		OP_TO_LOBBY:
 			if peer != local_peer() or phase == Phase.LOBBY:
 				return
@@ -283,8 +311,11 @@ func publish() -> void:
 
 
 func _update_countdown() -> void:
+	model.sync_stage_pick()
 	if phase == Phase.LOBBY and model.all_ready():
-		if countdown == NO_COUNTDOWN:
+		if model.picking_stage:
+			countdown = NO_COUNTDOWN
+		elif countdown == NO_COUNTDOWN:
 			countdown = Tuning.net.lobby_countdown_frames
 	else:
 		countdown = NO_COUNTDOWN
@@ -418,8 +449,9 @@ func _claim_pending_slot() -> void:
 			return
 		if not local_devices.has(slot):
 			local_devices[slot] = _pending_devices.pop_front()
-	# The host answers joins in order: with the room full, the rest were refused.
-	if model.first_free_slot() < 0 or phase != Phase.LOBBY:
+	# The host answers joins in order: with the room full (or the stage
+	# picker up), the rest were refused.
+	if model.first_free_slot() < 0 or phase != Phase.LOBBY or model.stage_pick_open():
 		_pending_devices.clear()
 
 
@@ -439,6 +471,7 @@ func _begin(config_dict: Dictionary, seed_value: int) -> void:
 	if is_host():
 		# Browser caps when any member is on web (rematches re-pick them).
 		shared.apply_platform_caps(session.includes_platform(Protocol.PLATFORM_WEB))
+	model.picking_stage = false
 	_set_phase(Phase.MATCH)
 	if is_host():
 		session.start_match(shared.to_dict(), seed_value)

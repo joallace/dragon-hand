@@ -1,0 +1,52 @@
+// Eiffel Tower stage: a bal-musette band swinging hard on the first deck.
+// Gypsy-jazz pompe guitar, upright bass, brushes and a musette accordion
+// (two reeds tuned apart). A minor, 192 BPM, swung, 16-bar loop.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Chords, eight bars, twice: Am6 Dm6 E7 Am6 | F7 E7 Am6 E7
+// Bars 9-12: the accordion rests and a violin takes the tune.
+setcpm(192 / 4)
+
+// La pompe: bass-string downstroke on 1 and 3, a ghost upstroke, the
+// chord chopped short on 2 and 4.
+$: note(`<
+  [a3,c4,e4,fs4] [d4,f4,a4,b4] [e3,gs3,d4,e4] [a3,c4,e4,fs4]
+  [f3,a3,eb4,f4] [e3,gs3,d4,e4] [a3,c4,e4,fs4] [e3,gs3,d4,e4]
+>`).struct("[x ~ x] x [x ~ x] x").gain("[[.42 .42 .14] .6]*2")
+  .s("sawtooth").lpf(2200).hpf(180).decay(.06).sustain(0).release(.03).pan(.4).room(.15)
+
+// Upright bass: roots and fifths on 1 and 3, walking into the turnaround.
+$: note("<[a1 e2] [d2 a1] [e2 b1] [a1 [c2 cs2]] [f2 c2] [e2 gs1] [a1 c2] [e2 [d2 b1]]>")
+  .s("triangle").lpf(700).attack(.005).decay(.35).sustain(.15).release(.05).gain(1.4)
+
+// Brushes: feathered kick, snare swish on 2 and 4, a swung ride, a fill
+// every eighth bar.
+$: s("bd ~ bd ~").gain(.45)
+$: s("~ sd ~ sd").hpf(1200).decay(.12).sustain(0).gain(.35)
+$: s("rd [rd ~ rd] rd [rd ~ rd]").gain("[.26 [.2 .14]]*2")
+$: s("<~!7 [~ ~ [sd sd sd] [sd ~ sd]]>").hpf(900).gain(.4)
+
+// Accordion: musette tuning, a second reed a little sharp so they beat.
+$: note(`<
+  [e5 a5 c6 e6 ~ d6 c6 b5]
+  [a5 ~ f5 d5 ~ f5 a5 d6]
+  [c6 b5 gs5 e5 f5 gs5 b5 d6]
+  [c6 ~ a5 ~ e5 ~ ~ ~]
+  [eb6 ~ c6 a5 f5 a5 c6 eb6]
+  [d6 ~ b5 gs5 e5 gs5 b5 d6]
+  [c6 b5 a5 gs5 a5 c6 e6 a6]
+  [gs6 ~ f6 e6 d6 ~ b5 gs5]
+>`).mask("<1!8 0!4 1!4>").swingBy(1 / 3, 4)
+  .superimpose((x) => x.add(note(.14)))
+  .s("square").lpf(2600).attack(.012).decay(.15).sustain(.6).release(.06)
+  .room(.25).delay(.12).delaytime(.156).gain(.44)
+
+// Violin: long bowed lines over bars 9-12.
+$: note("<~!8 [e6@3 d6] [f6@2 d6 a5] [gs5@2 b5 d6] [c6@3 ~] ~!4>")
+  .s("sawtooth").attack(.08).decay(.3).sustain(.75).release(.25).lpf(3200).resonance(2)
+  .vib(6).vibmod(.22).room(.45).roomsize(2).gain(.68)
+
+// Clarinet-like counterline: low thirds under the violin.
+$: note("<~!8 [c5@3 b4] [a4@2 f4 a4] [b4@2 gs4 b4] [a4@3 ~] ~!4>")
+  .s("triangle").attack(.04).sustain(.7).release(.2).vib(5).vibmod(.1).room(.35).gain(.55)
+
+$: s("<cr ~!7>").gain(.3)

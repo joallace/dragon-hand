@@ -1,0 +1,59 @@
+// Pyramids of Giza stage: a baladi band at the dig. Darbuka in maqsum,
+// riq, finger cymbals, a mizmar on the tune and an oud taqsim in the
+// middle, strings behind. E Hijaz (E F G# A B C D), 132 BPM, 16-bar
+// loop. Strudel code (https://strudel.cc). One cycle = one bar.
+// Chords, eight bars, twice: E E Dm E | Am G F E (an Andalusian cadence)
+// Bars 9-12: the mizmar rests and the oud improvises.
+setcpm(132 / 4)
+
+// Darbuka: maqsum, doum-tek-tek-doum-tek, a roll every eighth bar.
+$: note("<[e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ ~ ~ ~ ~ ~ ~]!7 [e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ e2 ~ e2 e2 e2 e2]>")
+  .s("sine").attack(.002).decay(.28).sustain(0).gain(1.5)
+$: s("bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~").gain(.6)
+$: s("<[~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ ~ rim ~ ~ ~]!7 [~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ ~ ~ ~ ~ ~]>").gain(.7)
+// Ka: left-hand ghost taps in between.
+$: s("~ rim ~ ~ rim ~ ~ rim ~ rim ~ rim ~ rim rim ~").hpf(2500).gain(.25)
+
+// Riq: jingles on the sixteenths, a shake on 2 and 4.
+$: s("hh*16").gain("[.28 .1 .18 .1]*4")
+$: s("~ oh ~ oh").decay(.12).sustain(0).gain(.18)
+
+// Sagat (finger cymbals).
+$: note("[e7 e7 ~ e7]*2").s("sine").fmi(3).fmh(1.41).attack(.001).decay(.2).sustain(0).pan(.65).gain(.12)
+
+// Bass: roots on the doums, octave on the off beat.
+$: note("0 ~ 12 ~ 0 7 ~ 0").add(note("<28 28 26 28 33 31 29 28>"))
+  .s("sawtooth").lpf(520).lpenv(2).lpdecay(.1).resonance(5)
+  .decay(.16).sustain(.3).release(.04).gain(1)
+
+// Strings: a low pad behind the band.
+$: note("<[e3,gs3,b3] [e3,gs3,b3] [d3,f3,a3] [e3,gs3,d4] [a2,e3,c4] [g2,d3,b3] [f2,c3,a3] [e3,gs3,b3]>")
+  .s("sawtooth").attack(.25).release(.5).lpf(1000).room(.4).gain(.32)
+
+// Mizmar: a nasal double reed, Hijaz runs with a wide vibrato.
+$: note(`<
+  [e5 f5 gs5 ~ a5 gs5 f5 e5]
+  [gs5 ~ a5 b5 ~ c6 b5 a5]
+  [a5 ~ f5 d5 ~ f5 a5 [c6 a5]]
+  [gs5 f5 e5 ~ [f5 gs5] a5 gs5 ~]
+  [c6 ~ b5 a5 ~ e5 a5 c6]
+  [d6 ~ c6 b5 ~ g5 b5 d6]
+  [c6 ~ a5 f5 ~ a5 c6 [d6 c6]]
+  [b5 gs5 f5 e5 ~ ~ ~ ~]
+>`).mask("<1!8 0!4 1!4>")
+  .s("sawtooth").hpf(700).lpf(2800).resonance(6).shape(.3)
+  .attack(.02).decay(.2).sustain(.6).release(.08)
+  .vib(6).vibmod(.18).room(.3).delay(.15).delaytime(.227).gain(.68)
+
+// Oud: a sixteenth-note taqsim over bars 9-12.
+$: note(`<
+  ~!8
+  [e4 f4 gs4 a4 b4 c5 b4 a4 gs4 a4 gs4 f4 e4 ~ ~ ~]
+  [gs4 a4 b4 c5 d5 c5 b4 a4 b4 ~ gs4 ~ e4 ~ ~ ~]
+  [d4 f4 a4 d5 c5 a4 f4 a4 d5 ~ c5 ~ a4 ~ f4 ~]
+  [e4 f4 gs4 b4 d5 ~ c5 b4 a4 gs4 f4 e4 f4 ~ e4 ~]
+  ~!4
+>`).s("triangle").fmi(1.2).fmh(2).attack(.002).decay(.16).sustain(0).release(.05)
+  .room(.25).pan(.45).gain(1.1)
+
+$: s("<cr ~!7>").gain(.35)

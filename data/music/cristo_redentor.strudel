@@ -1,0 +1,78 @@
+// Cristo Redentor stage: a Rio samba school's bateria on the mountain.
+// Samba-enredo: three surdos, caixa, tamborins, chocalho, cuíca and the
+// mestre's whistle, a seven-string guitar walking the bass and a choro
+// clarinet on the tune. G minor, 144 BPM, 16-bar loop.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Chords, eight bars, twice: Gm Gm Cm D7 | Gm Eb Am7b5 D7
+// Bars 9-12: the clarinet rests and the bateria takes the front.
+setcpm(144 / 4)
+
+// Surdos: segunda on 1 and 3, the deep primeira answering on 2 and 4,
+// the terceira cutting across.
+$: note("[d2 g1]*2").s("sine").attack(.002).decay("[.22 .45]*2").sustain(0).gain("[1.1 1.8]*2")
+$: s("[~ lt]*2").gain(.45)
+$: note("~ ~ c2 ~ ~ c2 c2 ~ ~ ~ c2 ~ ~ c2 ~ c2").s("sine").attack(.002).decay(.16).sustain(0).gain(.9)
+$: s("bd ~ bd ~").gain(.45)
+
+// Caixa: rolling sixteenths with the accent before each beat.
+$: s("sd*16").gain("[.18 .12 .3 .5]*4")
+
+// Tamborins: teleco-teco, louder in bars 9-12; a carreteiro run closes
+// every eighth bar.
+$: s("<[rim ~ rim rim ~ rim ~ rim rim ~ rim rim ~ rim ~ rim]!7 [rim*16]>")
+  .hpf(900).pan(.7).gain("<.42!8 .6!4 .42!4>")
+
+// Chocalho: steady sixteenths.
+$: s("white*16").hpf(5500).attack(.002).decay(.05).sustain(0).pan(.3).gain("[.3 .14 .2 .14]*4")
+
+// Cuíca: the squeaky voice of the bateria, more of it in bars 9-12.
+$: note(`<
+  [~ ~ ~ bb5 ~ ~ g5 ~]!8
+  [~ d6 ~ bb5 ~ d6 ~ g5] [~ c6 ~ g5 ~ c6 [eb6 c6] ~]
+  [~ c6 ~ a5 ~ c6 ~ eb6] [d6 ~ [c6 a5] ~ fs5 ~ d5 ~]
+  [~ ~ ~ bb5 ~ ~ g5 ~]!4
+>`).s("sine").fmi(.4).attack(.015).decay(.14).sustain(.2).release(.05)
+  .vib(7).vibmod(.9).pan(.6).gain("<.38!8 .55!4 .38!4>")
+
+// Apito: the mestre's whistle opens the loop and calls the break.
+$: note("<[d7@3 ~] ~!6 [~ ~ d7 d7] ~!7 [d7 ~ d7 d7]>")
+  .s("sine").vib(28).vibmod(.6).attack(.005).decay(.15).sustain(.6).release(.04).gain(.22)
+
+// Seven-string guitar: the baixaria, bass runs into each chord.
+$: note(`<
+  [g1 ~ ~ d2 g1 ~ ~ d2]
+  [g1 ~ ~ d2 g2 f2 eb2 d2]
+  [c2 ~ ~ g1 c2 ~ ~ g1]
+  [d2 ~ ~ a1 d2 c2 bb1 a1]
+  [g1 ~ ~ d2 g1 a1 bb1 b1]
+  [eb2 ~ ~ bb1 eb2 ~ ~ bb1]
+  [a1 ~ ~ eb2 a1 ~ c2 ~]
+  [d2 ~ ~ a1 d2 e2 fs2 d2]
+>`).s("sawtooth").lpf(800).lpenv(1.5).lpdecay(.12).resonance(2)
+  .decay(.2).sustain(.3).release(.05).gain(.85)
+
+// Cavaquinho: chord strums on the samba accents.
+$: note(`<
+  [g4,bb4,d5] [g4,bb4,d5] [g4,c5,eb5] [fs4,a4,c5,d5]
+  [g4,bb4,d5] [g4,bb4,eb5] [a4,c5,eb5,g5] [fs4,a4,c5,d5]
+>`).struct("x ~ x x ~ x ~ x x ~ x ~ x x ~ x")
+  .s("square").lpf(3000).hpf(450).decay(.06).sustain(0).release(.03)
+  .pan(.4).room(.2).gain(.3)
+
+// Clarinet: the samba's chorus, a choro reed on top.
+$: note(`<
+  [d5 ~ g5 ~ bb5 a5 g5 ~]
+  [~ f5 g5 a5 bb5 ~ a5 g5]
+  [c6 ~ bb5 g5 ~ eb5 [f5 g5] ~]
+  [fs5 ~ a5 ~ c6 ~ bb5 a5]
+  [g5 ~ d5 g5 ~ bb5 [a5 bb5] c6]
+  [bb5 ~ g5 eb5 ~ g5 bb5 ~]
+  [a5 ~ c6 ~ eb6 ~ d6 c6]
+  [bb5 a5 ~ fs5 d5 ~ ~ ~]
+>`).mask("<1!8 0!4 1!4>")
+  .s("square").lpf(2400).attack(.015).decay(.2).sustain(.55).release(.08)
+  .vib(5.5).vibmod(.12).room(.35).delay(.15).delaytime(.208).gain(.5)
+
+// Repinique: the call into each eighth bar's turnaround.
+$: s("<~!7 [~ ~ ~ ~ ht ht ht ~ ht ~ ht ~ ht ht ht ht]>").gain(.55)
+$: s("<cr ~!7>").gain(.38)

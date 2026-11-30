@@ -45,8 +45,12 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
   it, then the fix. Sim change: `determinism_lint_test` and `rollback_test`
   pass, new sim state is covered by a save/load round trip, and touching the
   rollback hot path also runs `net_bench`'s determinism check. Visual/feel
-  changes the tests can't see: run the scene (or `frame_probe`) and say
-  what was not verified.
+  changes the tests can't see: finish with `/playtest` (captures + a
+  `docs/playtest/` checklist for the user; `/playtest ingest` turns their
+  notes into tests/tuning) and say what was not verified.
+- **Merging is the user's;** `/integrate` reports unmerged branches, trial
+  merges, merge-order conflicts and lost docs (`check <merge>`), and
+  cleans up merged worktrees only on their say-so.
 - **Check `git diff project.godot` after an import that adds or removes a
   GDExtension:** Godot rewrites the file (reorders keys, drops
   `rendering_method.web`); restore everything but your own change.

@@ -82,6 +82,8 @@ static func create(id: StringName) -> Arena:
 			return CristoRedentorArena.new()
 		ArenaCatalog.TAJ_MAHAL:
 			return TajMahalArena.new()
+		ArenaCatalog.GIZA:
+			return GizaArena.new()
 	return Arena.new()
 
 

@@ -1,12 +1,13 @@
 extends Node
 ## Stages (ArenaCatalog / Arena.create): the factory, and the beach bar's,
-## Times Square's, the Great Wall's, the Eiffel Tower's and the Taj Mahal's
-## layouts against the play circle and the camera at every arena size:
+## Times Square's, the Great Wall's, the Eiffel Tower's, the Taj Mahal's and
+## Giza's layouts against the play circle and the camera at every arena size:
 ## nothing stands inside the rope / barricades / cord / chain, nothing tall
 ## where the camera can go (the tower's legs at every camera height), the sea
 ## stays clear of the sand's props, the plaza's props stay on the plaza, the
 ## wall stands on its ridge, Paris's blocks stay off its river and parks and
-## stand on its hills, the Taj's trees stay off its dais and canals.
+## stand on its hills, the Taj's trees stay off its dais and canals, Giza's
+## monuments stand flat on their plateau beyond the court.
 ## Plus each build and a real match on each.
 ## Run as a scene:  godot --headless res://tests/arena_stage_test.tscn
 
@@ -40,6 +41,8 @@ func _ready() -> void:
 	_test_eiffel_layout(biggest)
 	_test_taj_mahal_layout(Tuning.match_rules.arena_radius)
 	_test_taj_mahal_layout(biggest)
+	_test_giza_layout(Tuning.match_rules.arena_radius)
+	_test_giza_layout(biggest)
 	await _test_build()
 	await _test_times_square_build()
 	await _test_great_wall_build()
@@ -47,12 +50,14 @@ func _ready() -> void:
 	await _test_eiffel_build(biggest)
 	await _test_taj_mahal_build(Tuning.match_rules.arena_radius)
 	await _test_taj_mahal_build(biggest)
+	await _test_giza_build()
 	var stages := {
 		ArenaCatalog.BEACH_BAR: BeachArena,
 		ArenaCatalog.TIMES_SQUARE: TimesSquareArena,
 		ArenaCatalog.GREAT_WALL: GreatWallArena,
 		ArenaCatalog.EIFFEL_TOWER: EiffelTowerArena,
 		ArenaCatalog.TAJ_MAHAL: TajMahalArena,
+		ArenaCatalog.GIZA: GizaArena,
 	}
 	for id: StringName in stages:
 		await _test_match_scene(id, stages[id])
@@ -73,6 +78,7 @@ func _test_catalog() -> void:
 	var wall := Arena.create(ArenaCatalog.GREAT_WALL)
 	var eiffel := Arena.create(ArenaCatalog.EIFFEL_TOWER)
 	var taj := Arena.create(ArenaCatalog.TAJ_MAHAL)
+	var giza := Arena.create(ArenaCatalog.GIZA)
 	var unknown := Arena.create(&"from_a_newer_build")
 	check(stone.get_script() == Arena, "default id builds the stone ring")
 	check(beach is BeachArena, "beach_bar id builds the beach")
@@ -80,6 +86,7 @@ func _test_catalog() -> void:
 	check(wall is GreatWallArena, "great_wall id builds the Great Wall")
 	check(eiffel is EiffelTowerArena, "eiffel_tower id builds the Eiffel Tower")
 	check(taj is TajMahalArena, "taj_mahal id builds the Taj Mahal")
+	check(giza is GizaArena, "giza id builds the Pyramids of Giza")
 	check(unknown.get_script() == Arena, "an unknown id falls back to the default")
 	square.free()
 	stone.free()
@@ -87,6 +94,7 @@ func _test_catalog() -> void:
 	wall.free()
 	eiffel.free()
 	taj.free()
+	giza.free()
 	unknown.free()
 	for id in ArenaCatalog.IDS:
 		check(ArenaCatalog.NAMES.has(id), "%s has a display name" % id)
@@ -594,5 +602,122 @@ func _test_taj_mahal_build(play_radius: float) -> void:
 		if TajMahalArena.gate_covers(o.x, o.z, 0.0):
 			trees_ok = false
 	check(trees_ok, "r=%.1f: trees inside the far plane, none on the dais, the canals, their walks or the gate" % r)
+	check(props.get_child_count() < 40, "few nodes: repeated props are batched (%d)" % props.get_child_count())
+	arena.queue_free()
+
+
+func _test_giza_layout(r: float) -> void:
+	var g := Tuning.arena_giza
+	var cam := r + Tuning.camera.radius_margin
+	var edge := GizaArena.court_half(r)
+	check(edge > cam, "giza r=%.1f: the court's edge is beyond the camera's limit (%.1f m)" % [r, cam])
+	var low := GizaArena.low_prop_spots(r)
+	check(low.size() >= 8, "giza r=%.1f: %d low prop spots" % [r, low.size()])
+	var low_ok := true
+	for p in low:
+		if p.length() - GizaArena.LOW_PROP_REACH <= r + 0.3 or maxf(absf(p.x), absf(p.y)) + GizaArena.LOW_PROP_REACH >= edge:
+			low_ok = false
+	check(low_ok, "giza r=%.1f: low props between the rope and the court's edge" % r)
+	var braziers := GizaArena.brazier_spots(r)
+	var braziers_ok := braziers.size() >= 8
+	for p in braziers:
+		if p.length() - GizaArena.BRAZIER_REACH <= cam or maxf(absf(p.x), absf(p.y)) + GizaArena.BRAZIER_REACH >= edge:
+			braziers_ok = false
+	check(braziers_ok, "giza r=%.1f: %d braziers on the court, beyond the camera's limit" % [r, braziers.size()])
+	var camels_ok := true
+	for c in GizaArena.camel_spots(r):
+		var at := Vector2(c.x, c.y)
+		if at.length() - 2.0 <= cam or maxf(absf(at.x), absf(at.y)) - 2.0 <= edge:
+			camels_ok = false
+	check(camels_ok, "giza r=%.1f: the camels walk off the court, beyond the camera's limit" % r)
+	check(GizaArena.sphinx_front_z(r) < -edge - 4.0, "giza r=%.1f: the Sphinx lies beyond the court" % r)
+
+	var sand_ok := true
+	var reach := edge + g.dune_start
+	for i in 13:
+		for k in 13:
+			var x := -reach + reach * 2.0 * i / 12.0
+			var z := -reach + reach * 2.0 * k / 12.0
+			if GizaArena.ground_height(x, z, r) > -g.kerb_height * 0.5:
+				sand_ok = false
+	check(sand_ok, "giza r=%.1f: the sand stays below the court around it" % r)
+	var sphinx_flat := 0.0
+	for z: float in [GizaArena.sphinx_front_z(r), GizaArena.sphinx_back_z(r)]:
+		for x: float in [-12.0, 0.0, 12.0]:
+			sphinx_flat = maxf(sphinx_flat, absf(GizaArena.ground_height(x, z, r) + g.kerb_height))
+	check(sphinx_flat < 0.2, "giza r=%.1f: the Sphinx lies on flat sand below the plateau (%.2f m off)" % [r, sphinx_flat])
+
+	var flat := 0.0
+	var on_top := true
+	var inside := true
+	for i in GizaArena.pyramid_count():
+		var p := GizaArena.pyramid(i)
+		var base := GizaArena.pyramid_base_y(i, r)
+		var hb := p.z * 0.5
+		if p.y + hb > GizaArena.plateau_top_z(r):
+			on_top = false
+		for u: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			for v: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				flat = maxf(flat, absf(GizaArena.ground_height(p.x + u * hb, p.y + v * hb, r) - base))
+		if Vector2(absf(p.x) + hb, absf(p.y) + hb).length() > Tuning.camera.far - GizaArena.FAR_MARGIN * 0.5:
+			inside = false
+	check(on_top, "giza r=%.1f: every pyramid stands on the plateau's top, past its escarpment" % r)
+	check(flat < 0.2, "giza r=%.1f: the ground is flat under every pyramid (%.2f m off)" % [r, flat])
+	check(inside, "giza r=%.1f: every pyramid is inside the far plane" % r)
+	check(GizaArena.pyramid_base_y(0, r) > -g.kerb_height + g.plateau_height * 0.9, "giza r=%.1f: the plateau rises above the court's sand" % r)
+
+
+func _test_giza_build() -> void:
+	var arena := Arena.create(ArenaCatalog.GIZA)
+	arena.radius = Tuning.match_rules.arena_radius
+	add_child(arena)
+	await get_tree().process_frame
+	var props := arena.get_node("Props")
+	for node_name: String in ["Stakes", "Rope", "Kerb", "Pyramids", "Sphinx", "FallenBlocks", "Amphorae",
+			"Braziers", "Flames", "Palms", "Camels"]:
+		check(props.has_node(node_name), "Giza has its %s" % node_name)
+	for node_name: String in ["Court", "Terrain", "FloorBody", "Sun", "WorldEnvironment"]:
+		check(arena.has_node(node_name), "Giza has its %s" % node_name)
+	var giza := arena as GizaArena
+	var r := arena.radius
+	var stakes_ok := true
+	for xf: Transform3D in giza.placements["Stakes"]:
+		if Vector2(xf.origin.x, xf.origin.z).length() <= r:
+			stakes_ok = false
+	check(stakes_ok and giza.placements["Stakes"].size() > 20, "%d stakes ring the play circle" % giza.placements["Stakes"].size())
+	var palms: Array = []
+	for c in props.get_children():
+		if c.name.begins_with("Palms"):
+			palms.append_array(giza.placements[c.name])
+	check(palms.size() >= Tuning.arena_giza.grove_count * 2, "the groves have palms (%d)" % palms.size())
+	# Each placed palm, its crown at its own scale: beyond the camera's limit,
+	# off the court, not toward the Sphinx.
+	var cam := r + Tuning.camera.radius_margin
+	var edge := GizaArena.court_half(r)
+	var palms_ok := true
+	for xf: Transform3D in palms:
+		var at := Vector2(xf.origin.x, xf.origin.z)
+		if at.length() - GizaArena.PALM_REACH * xf.basis.get_scale().x <= cam \
+				or maxf(absf(at.x), absf(at.y)) <= edge or at.y <= -edge:
+			palms_ok = false
+	check(palms_ok, "palm crowns beyond the camera's limit, off the court, not toward the Sphinx")
+	var sphinx := props.get_node("Sphinx") as Node3D
+	var sand := giza._mesh_height(0.0, GizaArena.sphinx_front_z(r))
+	check(absf(sphinx.position.y - sand) < 0.05, "the Sphinx lies on the drawn sand (%.2f m off)" % (sphinx.position.y - sand))
+	# The drawn terrain (coarser than ground_height) under each pyramid: below
+	# its base, above the foot of its bottom course.
+	var g := Tuning.arena_giza
+	var worst_high := -INF
+	var worst_low := -INF
+	for i in GizaArena.pyramid_count():
+		var p := GizaArena.pyramid(i)
+		var base := GizaArena.pyramid_base_y(i, r)
+		for u: float in [-1.0, 0.0, 1.0]:
+			for v: float in [-1.0, 0.0, 1.0]:
+				var h := giza._mesh_height(p.x + u * p.z * 0.5, p.y + v * p.z * 0.5)
+				worst_high = maxf(worst_high, h - base)
+				worst_low = maxf(worst_low, (base - g.pyramid_footing) - h)
+	check(worst_high < 0.5, "the drawn sand stays at the pyramids' bases (%.2f m above)" % worst_high)
+	check(worst_low < 0.0, "the pyramids' footings are buried in the drawn sand (%.2f m)" % worst_low)
 	check(props.get_child_count() < 40, "few nodes: repeated props are batched (%d)" % props.get_child_count())
 	arena.queue_free()

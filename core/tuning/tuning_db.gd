@@ -24,6 +24,7 @@ const REGISTRY := {
 	"arena_eiffel_tower": preload("res://core/tuning/eiffel_tower_arena_tuning.gd"),
 	"arena_cristo_redentor": preload("res://core/tuning/cristo_redentor_arena_tuning.gd"),
 	"arena_taj_mahal": preload("res://core/tuning/taj_mahal_arena_tuning.gd"),
+	"arena_giza": preload("res://core/tuning/giza_arena_tuning.gd"),
 	"sfx": preload("res://core/tuning/sfx_tuning.gd"),
 	"cpu": preload("res://core/tuning/cpu_tuning.gd"),
 	"targeting": preload("res://core/tuning/targeting_tuning.gd"),
@@ -50,6 +51,7 @@ var arena_great_wall: GreatWallArenaTuning
 var arena_eiffel_tower: EiffelTowerArenaTuning
 var arena_cristo_redentor: CristoRedentorArenaTuning
 var arena_taj_mahal: TajMahalArenaTuning
+var arena_giza: GizaArenaTuning
 var sfx: SfxTuning
 var cpu: CpuTuning
 var targeting: TargetingTuning

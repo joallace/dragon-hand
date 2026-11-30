@@ -12,9 +12,10 @@ const GREAT_WALL: StringName = &"great_wall"
 const EIFFEL_TOWER: StringName = &"eiffel_tower"
 const CRISTO_REDENTOR: StringName = &"cristo_redentor"
 const TAJ_MAHAL: StringName = &"taj_mahal"
+const GIZA: StringName = &"giza"
 
 ## Lobby order.
-const IDS: Array[StringName] = [DEFAULT, BEACH_BAR, TIMES_SQUARE, GREAT_WALL, EIFFEL_TOWER, CRISTO_REDENTOR, TAJ_MAHAL]
+const IDS: Array[StringName] = [DEFAULT, BEACH_BAR, TIMES_SQUARE, GREAT_WALL, EIFFEL_TOWER, CRISTO_REDENTOR, TAJ_MAHAL, GIZA]
 const NAMES: Dictionary = {
 	DEFAULT: "Stone Ring",
 	BEACH_BAR: "Beach Bar",
@@ -23,6 +24,7 @@ const NAMES: Dictionary = {
 	EIFFEL_TOWER: "Eiffel Tower",
 	CRISTO_REDENTOR: "Cristo Redentor",
 	TAJ_MAHAL: "Taj Mahal",
+	GIZA: "Pyramids of Giza",
 }
 
 

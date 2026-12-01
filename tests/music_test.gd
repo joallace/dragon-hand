@@ -10,8 +10,17 @@ const RATE := 44100
 ## Event record layout (native/strudel/src/synth.h).
 enum F { START, DURATION, SOURCE, FREQ, GAIN, ATTACK, DECAY, SUSTAIN, RELEASE, CUTOFF, RESONANCE,
 	HCUTOFF, HRESONANCE, LPENV, LPATTACK, LPDECAY, LPSUSTAIN, LPRELEASE, PAN, DELAY, DELAYTIME,
-	DELAYFEEDBACK, ROOM, ROOMSIZE, FMI, FMH, VIB, VIBMOD, SHAPE, CRUSH, NOISE, RESERVED, COUNT }
-enum Src { SINE, SAWTOOTH, SQUARE, TRIANGLE, WHITE, PINK, BROWN, BD = 16, SD, HH, OH, CP, RIM, LT, MT, HT, CR, RD }
+	DELAYFEEDBACK, ROOM, ROOMSIZE, FMI, FMH, VIB, VIBMOD, SHAPE, CRUSH, NOISE,
+	UNISON, DETUNE, SPREAD, PW, PWRATE, PWSWEEP,
+	PENV, PATTACK, PDECAY, PSUSTAIN, PRELEASE, PANCHOR, PCURVE,
+	FMENV, FMATTACK, FMDECAY, FMSUSTAIN, FMRELEASE,
+	ORBIT, DUCKORBIT, DUCKATTACK, DUCKDEPTH,
+	TREMRATE, TREMDEPTH, TREMSHAPE, TREMSKEW, TREMPHASE, RESERVED, COUNT }
+enum Src { SINE, SAWTOOTH, SQUARE, TRIANGLE, WHITE, PINK, BROWN, SUPERSAW, PULSE,
+	BD = 16, SD, HH, OH, CP, RIM, LT, MT, HT, CR, RD, SBD }
+const MAX_VOICES := 128
+## Master limiter ceiling (synth.c LIMIT_CEILING, -1 dBFS) plus rounding.
+const LIMIT_CEILING := 0.9
 const SILENCE := 1e-4
 const DEMO := "res://data/music/demo.strudel"
 const SIGNAL_TIMEOUT_MSEC := 5000
@@ -36,6 +45,7 @@ func _ready() -> void:
 	_test_synth_tone()
 	_test_synth_sources()
 	_test_synth_shaping()
+	_test_synth_extras()
 	_test_synth_robustness()
 	_test_runtime_limits()
 	await _test_engine()
@@ -203,6 +213,136 @@ func _test_synth_shaping() -> void:
 	_check(_brightness(crushed) > _brightness(plain) * 1.2, "bit crush adds steps")
 
 
+## Controls added for the music pipeline (supersaw, pulse, pitch / FM
+## envelopes, sbd, ducking, tremolo, voice stealing, master limiter).
+func _test_synth_extras() -> void:
+	var saw := _render_one(_event(0.0, Src.SUPERSAW, {F.FREQ: 220.0, F.UNISON: 5.0, F.DETUNE: 0.18,
+			F.SPREAD: 0.6}))
+	# Lanes start at random phases, so count crossings on the fundamental only.
+	var fundamental := _render_one(_event(0.0, Src.SUPERSAW, {F.FREQ: 220.0, F.UNISON: 5.0, F.DETUNE: 0.18,
+			F.CUTOFF: 300.0, F.RESONANCE: 0.7}))
+	var measured := _frequency(fundamental, _seconds(0.1), _seconds(0.4))
+	_check(absf(measured - 220.0) < 8.0, "supersaw centred on 220 Hz (measured %.1f)" % measured)
+	var side := 0.0
+	for i in range(_seconds(0.1), _seconds(0.4)):
+		side = maxf(side, absf(saw[i].x - saw[i].y))
+	_check(side > 0.05, "supersaw spread differs left / right (%.3f)" % side)
+	var mono := _render_one(_event(0.0, Src.SUPERSAW, {F.FREQ: 220.0, F.UNISON: 5.0, F.DETUNE: 0.18}))
+	var mono_side := 0.0
+	for f in mono:
+		mono_side = maxf(mono_side, absf(f.x - f.y))
+	_check(mono_side < SILENCE, "supersaw without spread is centred")
+	var one := _render_one(_event(0.0, Src.SAWTOOTH, {F.FREQ: 220.0}))
+	_check(_rms(saw) > _rms(one) * 0.5 and _rms(saw) < _rms(one) * 2.0,
+			"supersaw about as loud as one saw (%.3f vs %.3f)" % [_rms(saw), _rms(one)])
+
+	var wide := _render_one(_event(0.0, Src.PULSE, {F.FREQ: 220.0, F.PW: 0.5}))
+	var narrow := _render_one(_event(0.0, Src.PULSE, {F.FREQ: 220.0, F.PW: 0.1}))
+	measured = _frequency(wide, _seconds(0.1), _seconds(0.4))
+	_check(absf(measured - 220.0) < 4.0, "pulse at 220 Hz (measured %.1f)" % measured)
+	_check(_brightness(narrow) > _brightness(wide) * 0.9 and narrow != wide, "pulse width changes the tone")
+	var swept := _render_one(_event(0.0, Src.PULSE, {F.FREQ: 220.0, F.PW: 0.5, F.PWRATE: 3.0, F.PWSWEEP: 0.6}))
+	_check(swept != wide, "pulse width LFO moves the width")
+
+	# Pitch envelope: an octave up at the start, back to the note by 0.3 s.
+	var drop := _render_one(_event(0.0, Src.SINE, {F.FREQ: 220.0, F.PENV: 12.0, F.PATTACK: 0.001,
+			F.PDECAY: 0.15, F.PSUSTAIN: 0.0, F.PRELEASE: 0.01}))
+	var early := _frequency(drop, 0, _seconds(0.03))
+	var late := _frequency(drop, _seconds(0.3), _seconds(0.45))
+	_check(early > 330.0 and absf(late - 220.0) < 5.0, "pitch envelope drops %.0f -> %.0f Hz" % [early, late])
+	var anchored := _render_one(_event(0.0, Src.SINE, {F.FREQ: 220.0, F.PENV: 12.0, F.PATTACK: 0.2,
+			F.PDECAY: 0.001, F.PSUSTAIN: 1.0, F.PRELEASE: 0.001, F.PANCHOR: 1.0}))
+	var rise := _frequency(anchored, 0, _seconds(0.05))
+	_check(rise < 180.0, "anchor 1 starts below the note and rises (%.0f Hz)" % rise)
+
+	# An exponential curve shapes the ramps, not the levels: the held pitch
+	# stays on the note when the anchor is the sustain level.
+	var held := _render_one(_event(0.0, Src.SINE, {F.FREQ: 220.0, F.PENV: 12.0, F.PATTACK: 0.01,
+			F.PDECAY: 0.05, F.PSUSTAIN: 0.5, F.PRELEASE: 0.01, F.PANCHOR: 0.5, F.PCURVE: 1.0}))
+	var held_freq := _frequency(held, _seconds(0.2), _seconds(0.45))
+	_check(absf(held_freq - 220.0) < 4.0, "exponential pitch envelope holds the note (%.1f Hz)" % held_freq)
+	# A non-harmonic ratio: with a harmonic one, folded sidebands make the
+	# brightness depend on the phase the envelopes leave, not just the index.
+	var fm_lin := _render_one(_event(0.0, Src.SINE, {F.FREQ: 220.0, F.FMI: 4.0, F.FMH: 1.41, F.FMENV: 2.0,
+			F.FMATTACK: 0.001, F.FMDECAY: 0.05, F.FMSUSTAIN: 0.5, F.FMRELEASE: 0.01}))
+	var fm_exp := _render_one(_event(0.0, Src.SINE, {F.FREQ: 220.0, F.FMI: 4.0, F.FMH: 1.41, F.FMENV: 1.0,
+			F.FMATTACK: 0.001, F.FMDECAY: 0.05, F.FMSUSTAIN: 0.5, F.FMRELEASE: 0.01}))
+	var lin_tail := _brightness(fm_lin.slice(_seconds(0.2), _seconds(0.45)))
+	var exp_tail := _brightness(fm_exp.slice(_seconds(0.2), _seconds(0.45)))
+	_check(absf(exp_tail - lin_tail) < lin_tail * 0.05, "exponential FM envelope sustains at fmsustain (%.4f vs %.4f)"
+			% [exp_tail, lin_tail])
+
+	var kick := _render_one(_event(0.0, Src.SBD, {F.FREQ: 43.65, F.GAIN: 0.8, F.DECAY: 0.5, F.PENV: 36.0,
+			F.PDECAY: 0.5}), 2.0)
+	_check(_peak(kick) > 0.2 and _peak(kick, _seconds(1.5)) < SILENCE, "sbd thumps and dies out (peak %.2f)" % _peak(kick))
+	_check(_frequency(kick, 0, _seconds(0.02)) > _frequency(kick, _seconds(0.3), _seconds(0.5)), "sbd pitch falls")
+
+	var fm_env := _render_one(_event(0.0, Src.SINE, {F.FREQ: 220.0, F.FMI: 4.0, F.FMH: 2.0, F.FMENV: 2.0,
+			F.FMATTACK: 0.001, F.FMDECAY: 0.1, F.FMSUSTAIN: 0.0, F.FMRELEASE: 0.01}))
+	_check(_brightness(fm_env.slice(0, _seconds(0.05))) > _brightness(fm_env.slice(_seconds(0.3), _seconds(0.45))) * 1.5,
+			"FM envelope: bright attack, plain tail")
+
+	# Ducking: a pad on orbit 2, a kick on orbit 1 ducking orbit 2.
+	var duck := _synth()
+	var song := PackedFloat64Array()
+	song.append_array(_event(0.0, Src.SINE, {F.FREQ: 330.0, F.DURATION: 1.0, F.ORBIT: 2.0}))
+	song.append_array(_event(0.5, Src.RIM, {F.GAIN: 0.01, F.ORBIT: 1.0, F.DUCKORBIT: 4.0, F.DUCKATTACK: 0.2,
+			F.DUCKDEPTH: 1.0}))
+	duck.schedule(song)
+	var ducked: PackedVector2Array = duck.render(_seconds(1.0))
+	var before := _rms(ducked, _seconds(0.4), _seconds(0.5))
+	var dip := _rms(ducked, _seconds(0.5), _seconds(0.53))
+	var after := _rms(ducked, _seconds(0.75), _seconds(0.85))
+	_check(dip < before * 0.3 and after > before * 0.9, "duck dips orbit 2 and recovers (%.3f %.3f %.3f)"
+			% [before, dip, after])
+	var other := _synth()
+	song = PackedFloat64Array()
+	song.append_array(_event(0.0, Src.SINE, {F.FREQ: 330.0, F.DURATION: 1.0, F.ORBIT: 3.0}))
+	song.append_array(_event(0.5, Src.RIM, {F.GAIN: 0.01, F.DUCKORBIT: 4.0, F.DUCKATTACK: 0.2, F.DUCKDEPTH: 1.0}))
+	other.schedule(song)
+	var untouched: PackedVector2Array = other.render(_seconds(1.0))
+	_check(_rms(untouched, _seconds(0.5), _seconds(0.53)) > _rms(untouched, _seconds(0.4), _seconds(0.5)) * 0.9,
+			"duck leaves other orbits alone")
+
+	var trem := _render_one(_event(0.0, Src.SINE, {F.FREQ: 440.0, F.TREMRATE: 4.0, F.TREMDEPTH: 1.0,
+			F.TREMSHAPE: 1.0, F.TREMSKEW: 0.5}))
+	var trough := 1.0
+	var crest := 0.0
+	for k in 8:
+		var window := _rms(trem, _seconds(0.05 + k * 0.03125), _seconds(0.05 + (k + 1) * 0.03125))
+		trough = minf(trough, window)
+		crest = maxf(crest, window)
+	_check(trough < crest * 0.4, "tremolo moves the level (%.3f .. %.3f)" % [trough, crest])
+
+	# Voice stealing fades instead of clicking: 200 held notes, no sample jumps.
+	var many := PackedFloat64Array()
+	for i in 200:
+		many.append_array(_event(i * 0.002, Src.SINE, {F.FREQ: 200.0 + i * 3.0, F.GAIN: 0.02, F.DURATION: 2.0}))
+	var crowd := _synth()
+	crowd.schedule(many)
+	var dense: PackedVector2Array = crowd.render(_seconds(1.0))
+	var jump := 0.0
+	for i in range(1, dense.size()):
+		jump = maxf(jump, absf(dense[i].x - dense[i - 1].x))
+	_check(crowd.get_active_voices() <= MAX_VOICES and jump < 0.1, "voice stealing fades (largest step %.3f)" % jump)
+	# A burst of notes past the soft limit fades one voice per note, not more:
+	# once the fades finish, every voice that was not stolen still plays.
+	var burst := PackedFloat64Array()
+	for i in 120:
+		burst.append_array(_event(0.0, Src.SINE, {F.FREQ: 200.0 + i, F.GAIN: 0.01, F.DURATION: 2.0}))
+	var full := _synth()
+	full.schedule(burst)
+	full.render(_seconds(0.5))
+	_check(full.get_active_voices() >= 112, "a burst keeps every voice it did not steal (%d of 120 notes playing)"
+			% full.get_active_voices())
+
+	var stack := PackedFloat64Array()
+	for i in 12:
+		stack.append_array(_event(0.0, Src.SAWTOOTH, {F.FREQ: 55.0 * (1 + i), F.GAIN: 1.0}))
+	var limited := _render_one(stack)
+	_check(_peak(limited) <= LIMIT_CEILING, "master limiter holds the peak (%.3f)" % _peak(limited))
+
+
 func _test_synth_robustness() -> void:
 	var song := PackedFloat64Array()
 	for i in 40:
@@ -237,7 +377,7 @@ func _test_synth_robustness() -> void:
 	for f in loud:
 		finite = finite and is_finite(f.x) and is_finite(f.y) and absf(f.x) <= 1.0 and absf(f.y) <= 1.0
 	_check(finite, "a flood of extreme events stays finite and within -1..1")
-	_check(d.get_active_voices() <= 64, "voice count capped (%d)" % d.get_active_voices())
+	_check(d.get_active_voices() <= MAX_VOICES, "voice count capped (%d)" % d.get_active_voices())
 	_check(d.render(0).is_empty() and d.render(-5).is_empty(), "render(<= 0) is empty")
 
 	# Values a song can produce must not poison the delay / reverb lines.
@@ -325,6 +465,14 @@ func _test_engine() -> void:
 	_check(_rms(_play(engine, 1.0)) > 0.02, "the previous song keeps playing after a bad one")
 	result = await _load(engine, "n(\"0 2 4\").scale(\"C:minor\").s(\"sine\")")
 	_check(result[0] and result[1] == "", "scale() from Strudel's tonal package %s" % [result])
+	result = await _load(engine, """setcpm(150 / 4)
+$: s("sbd*4").duck("2:3").duckattack(.2).duckdepth(.8)
+$: note("<[d2,a2,d3]>").s("supersaw").unison(7).detune(.3).spread(.8).lpf(1800).orbit(2)
+$: note("d4 f4 a4 c5").s("pulse").pw(".3:2:.4").tremolosync(4).tremoloshape("sine").orbit(3)
+$: note("d5").s("sine").fm(3).fmdecay(.1).fmenv("lin").penv(12).pdecay(.05).room(.4).delay(.3)""")
+	_check(result[0] and result[1] == "", "song with the pipeline's controls loads without warnings %s" % [result])
+	out = _play(engine, 2.0)
+	_check(_rms(out) > 0.02 and _peak(out) <= LIMIT_CEILING, "and plays (rms %.3f, peak %.3f)" % [_rms(out), _peak(out)])
 	result = await _load(engine, "s(\"bd piano\")")
 	_check(result[0] and result[1].contains("piano"), "unknown sound is a warning: %s" % result[1])
 

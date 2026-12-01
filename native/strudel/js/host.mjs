@@ -23,14 +23,19 @@ const F = {
   CUTOFF: 9, RESONANCE: 10, HCUTOFF: 11, HRESONANCE: 12, LPENV: 13, LPATTACK: 14, LPDECAY: 15,
   LPSUSTAIN: 16, LPRELEASE: 17, PAN: 18, DELAY: 19, DELAYTIME: 20, DELAYFEEDBACK: 21, ROOM: 22,
   ROOMSIZE: 23, FMI: 24, FMH: 25, VIB: 26, VIBMOD: 27, SHAPE: 28, CRUSH: 29, NOISE: 30,
+  UNISON: 31, DETUNE: 32, SPREAD: 33, PW: 34, PWRATE: 35, PWSWEEP: 36,
+  PENV: 37, PATTACK: 38, PDECAY: 39, PSUSTAIN: 40, PRELEASE: 41, PANCHOR: 42, PCURVE: 43,
+  FMENV: 44, FMATTACK: 45, FMDECAY: 46, FMSUSTAIN: 47, FMRELEASE: 48,
+  ORBIT: 49, DUCKORBIT: 50, DUCKATTACK: 51, DUCKDEPTH: 52,
+  TREMRATE: 53, TREMDEPTH: 54, TREMSHAPE: 55, TREMSKEW: 56, TREMPHASE: 57,
 };
-const FIELDS = 32;
+const FIELDS = 59;
 
 const SRC = {
-  sine: 0, sin: 0, sawtooth: 1, saw: 1, square: 2, sqr: 2, pulse: 2, triangle: 3, tri: 3,
-  white: 4, noise: 4, pink: 5, brown: 6,
+  sine: 0, sin: 0, sawtooth: 1, saw: 1, square: 2, sqr: 2, triangle: 3, tri: 3,
+  white: 4, noise: 4, pink: 5, brown: 6, supersaw: 7, pulse: 8,
   bd: 16, sd: 17, sn: 17, hh: 18, ch: 18, oh: 19, cp: 20, rim: 21, rs: 21,
-  lt: 22, mt: 23, ht: 24, cr: 25, cy: 25, rd: 26,
+  lt: 22, mt: 23, ht: 24, cr: 25, cy: 25, rd: 26, sbd: 27,
 };
 const FIRST_DRUM = SRC.bd;
 
@@ -47,7 +52,27 @@ const RELEASE_MIN = 0.01;
 const DEFAULT_RESONANCE_DB = 1;
 const DEFAULT_PAN = 0.5;
 const DEFAULT_VIBMOD = 0.5;
-const ROOM_SIZE_FULL = 8; // Strudel room sizes run in seconds; the synth takes 0..1
+const DEFAULT_ROOM_SIZE = 2; // seconds to fall 60 dB
+const DEFAULT_DELAY_CYCLES = 3 / 16;
+const MAX_DELAY_SECONDS = 1;
+const DEFAULT_DELAY_FEEDBACK = 0.5;
+const MAX_DELAY_FEEDBACK = 0.98;
+const SUPERSAW = { unison: 5, detune: 0.18, spread: 0.6 };
+const DEFAULT_PULSE_WIDTH = 0.5;
+const DEFAULT_PW_RATE = 1;
+const DEFAULT_PW_SWEEP = 0.3;
+const PITCH_ENVELOPE_ALONE = [0.2, 0.001, 1, 0.001]; // penv with no pitch ADSR field
+const PITCH_DEFAULT_AMOUNT = 1; // semitones, when only an ADSR field is given
+const ENVELOPE_FIELD_DEFAULTS = { attack: 0.001, decay: 0.001, release: 0.01, sustainAfterDecay: 0.001 };
+const SBD = { note: 29, decay: 0.5, penv: 36, pdecay: 0.5 }; // F1
+const DEFAULT_ORBIT = 1;
+const ORBITS = 16;
+const DEFAULT_DUCK_ATTACK = 0.1;
+const DEFAULT_DUCK_DEPTH = 1;
+const TREMOLO_SHAPES = { triangle: 0, tri: 0, sine: 1, sin: 1, ramp: 2, saw: 3, sawtooth: 3, square: 4, sqr: 4 };
+const TREMOLO_SHAPE_COUNT = 5;
+const TREMOLO_SKEW_NO_SHAPE = 1; // a rising ramp
+const TREMOLO_SKEW_WITH_SHAPE = 0.5;
 const KEEP = -1; // "leave the global effect setting alone"
 const MAX_WARNINGS = 16;
 
@@ -67,16 +92,101 @@ function envelope(a, d, s, r, preset) {
 }
 
 // Hz, or 0 (which the synth skips) when the note makes no sense.
-function frequency(value) {
+function frequency(value, defaultNote = DEFAULT_NOTE) {
   if (typeof value.freq === 'number') return number(value.freq, 0);
-  let note = value.note ?? value.n ?? DEFAULT_NOTE;
+  let note = value.note ?? value.n ?? defaultNote;
   if (typeof note === 'string') note = core.noteToMidi(note); // throws on a name it cannot read
   return typeof note === 'number' ? number(core.midiToFreq(note), 0) : 0;
 }
 
 const decibels = (db) => Math.pow(10, db / 20);
+const first = (x) => (Array.isArray(x) ? x[0] : x);
 
-function record(out, hap, start, duration) {
+// A secondary ADSR (pitch, FM depth) the way superdough fills it in once any
+// of its fields is named: omitted attack/decay 1 ms, release 10 ms, sustain
+// 0.001 after a decay, else full.
+function fieldEnvelope(a, d, s, r) {
+  const D = ENVELOPE_FIELD_DEFAULTS;
+  const sustain = s != null ? number(s, 1) : d != null ? D.sustainAfterDecay : 1;
+  return [Math.max(number(a, D.attack), ENVELOPE_MIN), Math.max(number(d, D.decay), ENVELOPE_MIN),
+    Math.min(Math.max(sustain, 0), 1), Math.max(number(r, D.release), RELEASE_MIN)];
+}
+
+// Orbit numbers as a bitmask (duckorbit("2:3") arrives as an array).
+function orbitMask(value) {
+  let mask = 0;
+  for (const o of Array.isArray(value) ? value : [value]) {
+    const n = Math.trunc(number(Number(o), -1));
+    if (n >= 0) mask |= 1 << (n % ORBITS);
+  }
+  return mask;
+}
+
+function tremoloShape(value) {
+  if (value == null) return 0;
+  if (typeof value === 'string') return TREMOLO_SHAPES[value.toLowerCase()] ?? 0;
+  const n = Math.trunc(number(value, 0)) % TREMOLO_SHAPE_COUNT;
+  return n < 0 ? n + TREMOLO_SHAPE_COUNT : n;
+}
+
+// Controls beyond the basic voice, with superdough's defaults (see the
+// matching fields in synth.h).
+function extras(out, base, value, source, cps) {
+  if (source === SRC.supersaw) {
+    out[base + F.UNISON] = number(value.unison, SUPERSAW.unison);
+    out[base + F.DETUNE] = Math.max(number(value.detune, SUPERSAW.detune), 0);
+    out[base + F.SPREAD] = number(value.spread, SUPERSAW.spread);
+  }
+  if (source === SRC.pulse) {
+    out[base + F.PW] = number(value.pw, DEFAULT_PULSE_WIDTH);
+    const rate = value.pwrate, sweep = value.pwsweep;
+    if (rate != null || sweep != null) {
+      out[base + F.PWRATE] = number(rate, DEFAULT_PW_RATE);
+      out[base + F.PWSWEEP] = number(sweep, DEFAULT_PW_SWEEP);
+    }
+  }
+  const pitchFields = [value.pattack, value.pdecay, value.psustain, value.prelease];
+  if (source === SRC.sbd) {
+    out[base + F.DECAY] = number(value.decay, SBD.decay);
+    out[base + F.PENV] = number(value.penv, SBD.penv);
+    out[base + F.PDECAY] = number(value.pdecay, SBD.pdecay);
+  } else if (value.penv != null || pitchFields.some((x) => x != null)) {
+    const env = pitchFields.every((x) => x == null) ? PITCH_ENVELOPE_ALONE : fieldEnvelope(...pitchFields);
+    out[base + F.PENV] = number(value.penv, PITCH_DEFAULT_AMOUNT);
+    out[base + F.PATTACK] = env[0];
+    out[base + F.PDECAY] = env[1];
+    out[base + F.PSUSTAIN] = env[2];
+    out[base + F.PRELEASE] = env[3];
+    out[base + F.PANCHOR] = number(value.panchor, env[2]);
+    out[base + F.PCURVE] = number(value.pcurve, 0) === 1 ? 1 : 0;
+  }
+  const fmFields = [value.fmattack, value.fmdecay, value.fmsustain, value.fmrelease];
+  if (fmFields.some((x) => x != null)) {
+    const env = fieldEnvelope(...fmFields);
+    out[base + F.FMENV] = /^lin/i.test(String(value.fmenv ?? 'exp')) ? 2 : 1;
+    out[base + F.FMATTACK] = env[0];
+    out[base + F.FMDECAY] = env[1];
+    out[base + F.FMSUSTAIN] = env[2];
+    out[base + F.FMRELEASE] = env[3];
+  }
+  out[base + F.ORBIT] = Math.abs(Math.trunc(number(Number(first(value.orbit)), DEFAULT_ORBIT))) % ORBITS;
+  if (value.duckorbit != null) {
+    out[base + F.DUCKORBIT] = orbitMask(value.duckorbit);
+    out[base + F.DUCKATTACK] = number(first(value.duckattack), DEFAULT_DUCK_ATTACK);
+    out[base + F.DUCKDEPTH] = number(first(value.duckdepth), DEFAULT_DUCK_DEPTH);
+  }
+  const rate = value.tremolosync != null ? number(value.tremolosync, 0) * cps : number(value.tremolo, 0);
+  if (rate > 0) {
+    out[base + F.TREMRATE] = rate;
+    out[base + F.TREMDEPTH] = number(value.tremolodepth, 1);
+    out[base + F.TREMSHAPE] = tremoloShape(value.tremoloshape);
+    out[base + F.TREMSKEW] = number(value.tremoloskew,
+      value.tremoloshape != null ? TREMOLO_SKEW_WITH_SHAPE : TREMOLO_SKEW_NO_SHAPE);
+    out[base + F.TREMPHASE] = number(value.tremolophase, 0);
+  }
+}
+
+function record(out, hap, start, duration, cps) {
   const value = hap.value;
   if (value == null || typeof value !== 'object') return;
   const name = String(value.s ?? DEFAULT_SOURCE).split(':')[0].toLowerCase();
@@ -95,7 +205,7 @@ function record(out, hap, start, duration) {
   out[base + F.START] = start;
   out[base + F.DURATION] = hold;
   out[base + F.SOURCE] = source;
-  out[base + F.FREQ] = drum ? 0 : frequency(value);
+  out[base + F.FREQ] = source === SRC.sbd ? frequency(value, SBD.note) : drum ? 0 : frequency(value);
   out[base + F.GAIN] = number(value.gain, DEFAULT_GAIN) * number(value.velocity, 1) * number(value.postgain, 1)
     * (drum ? 1 : OSCILLATOR_LEVEL);
   out[base + F.ATTACK] = amp[0];
@@ -112,12 +222,18 @@ function record(out, hap, start, duration) {
   out[base + F.LPSUSTAIN] = filter[2];
   out[base + F.LPRELEASE] = filter[3];
   out[base + F.PAN] = number(value.pan, DEFAULT_PAN);
-  out[base + F.DELAY] = number(value.delay, 0);
-  out[base + F.DELAYTIME] = number(value.delaytime, KEEP);
-  out[base + F.DELAYFEEDBACK] = number(value.delayfeedback, KEEP);
-  out[base + F.ROOM] = number(value.room, 0);
-  const size = number(value.roomsize ?? value.size, KEEP);
-  out[base + F.ROOMSIZE] = size < 0 ? KEEP : Math.min(size / ROOM_SIZE_FULL, 1);
+  // Delay and room are one shared line each (not per orbit): a sending
+  // event sets them, with superdough's per-event defaults.
+  const delay = number(value.delay, 0);
+  out[base + F.DELAY] = delay;
+  const delaySeconds = value.delaytime != null ? number(value.delaytime, 0)
+    : number(value.delaysync, DEFAULT_DELAY_CYCLES) / cps;
+  out[base + F.DELAYTIME] = delay > 0 ? Math.min(Math.max(delaySeconds, 0), MAX_DELAY_SECONDS) : KEEP;
+  out[base + F.DELAYFEEDBACK] = delay > 0
+    ? Math.min(Math.max(number(value.delayfeedback, DEFAULT_DELAY_FEEDBACK), 0), MAX_DELAY_FEEDBACK) : KEEP;
+  const room = number(value.room, 0);
+  out[base + F.ROOM] = room;
+  out[base + F.ROOMSIZE] = room > 0 ? Math.max(number(value.roomsize ?? value.size, DEFAULT_ROOM_SIZE), 0) : KEEP;
   out[base + F.FMI] = number(value.fmi, 0);
   out[base + F.FMH] = number(value.fmh, 1);
   out[base + F.VIB] = number(value.vib, 0);
@@ -126,6 +242,7 @@ function record(out, hap, start, duration) {
   out[base + F.SHAPE] = number(value.shape, distort > 0 ? distort / (1 + distort) : 0);
   out[base + F.CRUSH] = number(value.crush, 0);
   out[base + F.NOISE] = number(value.noise, 0);
+  extras(out, base, value, source, cps);
 }
 
 // Strudel's REPL, used only to evaluate: it gives songs `$:` lines, all(),
@@ -155,7 +272,7 @@ function collect(source, beginCycle, endCycle, beginSeconds, cps) {
     const duration = (hap.whole.end.valueOf() - begin) / cps;
     const length = out.length;
     try {
-      record(out, hap, beginSeconds + (begin - beginCycle) / cps, duration);
+      record(out, hap, beginSeconds + (begin - beginCycle) / cps, duration, cps);
     } catch (error) {
       out.length = length;
       warn(String(error?.message ?? error));

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs a Python script in the music pipeline's venv (outside the repo).
+# Set it up once with tools/music/setup.sh.
+set -euo pipefail
+VENV="${MUSIC_VENV:-$HOME/.local/share/dragon-hand-music}"
+if [[ ! -x "$VENV/bin/python" ]]; then
+	echo "music venv missing at $VENV: run tools/music/setup.sh" >&2
+	exit 2
+fi
+export TF_CPP_MIN_LOG_LEVEL="${TF_CPP_MIN_LOG_LEVEL:-3}"
+export PYTHONDONTWRITEBYTECODE=1  # no __pycache__ in the repo
+exec "$VENV/bin/python" -I "$@"

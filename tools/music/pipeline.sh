@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# One take of a song through the music pipeline (docs/music/pipeline.md):
+# renders it with the game's synth (+ note events) and with rustel as a
+# reference, measures both, checks the harmony, and rebuilds the listening
+# page builds/music_preview/index.html.
+#   tools/music/pipeline.sh <song> [take-label]     # song = data/music/<song>.strudel or a path
+# Env: SECONDS_LONG (default 48), LAYERS=1 (also each $: block alone),
+#      ABLATE=1 (the mix without each block, and how the moods move: slow,
+#      about 40 s per block), NO_REF=1 (skip rustel), NO_MOOD=1 (skip the
+#      mood models), GODOT, RUSTEL.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
+RUSTEL="${RUSTEL:-$(command -v rustel || echo "$HOME/.rustel/bin/rustel")}"
+LENGTH="${SECONDS_LONG:-48}"
+SONG="$1"
+[[ -f "$SONG" ]] || SONG="$ROOT/data/music/$1.strudel"
+NAME="$(basename "$SONG" .strudel)"
+TAKE="${2:-$(date +%m%d-%H%M)}"
+OUT="$ROOT/builds/music_preview/$NAME/$TAKE"
+mkdir -p "$OUT"
+cp "$SONG" "$OUT/song.strudel"
+cd "$ROOT"
+
+render() {  # <song file> <wav> [extra args]
+	local song="$1" wav="$2"
+	shift 2
+	timeout 600 "$GODOT" --headless res://tools/music_render.tscn -- "song=$song" "seconds=$LENGTH" "out=$wav" "$@" 2>&1 \
+		| grep '^MUSIC_RENDER' || true
+}
+
+echo "== $NAME / $TAKE: rendering"
+render "$OUT/song.strudel" "$OUT/ours.wav" "events=$OUT/ours.events.json" | tee "$OUT/render.txt"
+[[ -s "$OUT/ours.wav" ]] || { echo "render failed"; exit 1; }
+CPS="$(tools/music/py -c "import json,sys; print(json.load(open(sys.argv[1]))['cps'])" "$OUT/ours.events.json")"
+
+if [[ "${NO_REF:-0}" != 1 && -x "$RUSTEL" ]]; then
+	# rustel leaves session files next to the score: give it its own copy.
+	mkdir -p "$OUT/rustel"
+	cp "$SONG" "$OUT/rustel/song.strudel"
+	timeout 600 "$RUSTEL" export "$OUT/rustel/song.strudel" -o "$OUT/ref.wav" --duration "${LENGTH}s" >/dev/null 2>&1 \
+		|| echo "rustel reference failed (continuing without it)"
+fi
+
+count="$(grep -c -E '^\s*_?\$:' "$SONG" || true)"
+if [[ "${LAYERS:-0}" == 1 ]]; then
+	mkdir -p "$OUT/layers"
+	for ((n = 1; n <= count; n++)); do
+		render "$OUT/song.strudel" "$OUT/layers/$(printf '%02d' "$n").wav" "solo=$n" | grep 'seconds=' \
+			| sed "s/^/layer $n: /"
+	done
+fi
+
+echo "== analysis"
+WAVS=("$OUT/ours.wav")
+LABELS="ours"
+if [[ -s "$OUT/ref.wav" ]]; then
+	WAVS+=("$OUT/ref.wav")
+	LABELS="ours,ref"
+fi
+MOOD_FLAG=()
+[[ "${NO_MOOD:-0}" == 1 ]] && MOOD_FLAG=(--no-mood)
+tools/music/py tools/music/analyze.py "${WAVS[@]}" --labels "$LABELS" --cps "$CPS" --out "$OUT" "${MOOD_FLAG[@]}" 2>/dev/null \
+	| tee "$OUT/analysis.txt"
+echo "== harmony"
+tools/music/py tools/music/harmony.py "$OUT/ours.events.json" | tee "$OUT/harmony.txt"
+
+if [[ "${ABLATE:-0}" == 1 && "${NO_MOOD:-0}" != 1 ]]; then
+	echo "== ablation (mood change without each layer)"
+	mkdir -p "$OUT/muted"
+	for ((n = 1; n <= count; n++)); do
+		render "$OUT/song.strudel" "$OUT/muted/$(printf '%02d' "$n").wav" "mute=$n" >/dev/null
+	done
+	tools/music/py tools/music/ablate.py "$OUT" 2>/dev/null | tee "$OUT/ablation.txt"
+fi
+tools/music/py tools/music/preview.py "$ROOT/builds/music_preview"

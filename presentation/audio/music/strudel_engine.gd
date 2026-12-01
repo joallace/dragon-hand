@@ -24,6 +24,10 @@ const BOOT := "import '%s';" % BUNDLE_MODULE
 ## Finest query slice (a power of two), reached only at the slowest tempos.
 const MAX_STEPS_PER_CYCLE := 1 << 16
 
+## Offline tools only (tools/music_render): called with every batch of synth
+## records as it is scheduled, on the thread that pumps (never set in game).
+var record_sink := Callable()
+
 var _js: RefCounted  # JsRuntime
 var _synth: RefCounted  # StrudelSynth
 var _fields := 0
@@ -219,7 +223,10 @@ func _schedule_ahead() -> void:
 		var records: Variant = _js.call_global("music_query", [_cycle, _cycle + slice, _scheduled_until, _cps])
 		if not _js.has_error() and records is Array and (records as Array).size() % _fields == 0 \
 				and not (records as Array).is_empty():
-			_synth.schedule(PackedFloat64Array(records as Array))
+			var batch := PackedFloat64Array(records as Array)
+			_synth.schedule(batch)
+			if record_sink.is_valid():
+				record_sink.call(batch)
 		_cycle += slice
 		_scheduled_until += slice / _cps
 		passes += 1

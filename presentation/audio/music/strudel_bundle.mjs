@@ -22331,16 +22331,16 @@ pp$8.parseExportSpecifier = function(exports$1) {
   return this.finishNode(node, "ExportSpecifier");
 };
 pp$8.parseExportSpecifiers = function(exports$1) {
-  var nodes = [], first = true;
+  var nodes = [], first2 = true;
   this.expect(types$1.braceL);
   while (!this.eat(types$1.braceR)) {
-    if (!first) {
+    if (!first2) {
       this.expect(types$1.comma);
       if (this.afterTrailingComma(types$1.braceR)) {
         break;
       }
     } else {
-      first = false;
+      first2 = false;
     }
     nodes.push(this.parseExportSpecifier(exports$1));
   }
@@ -22389,7 +22389,7 @@ pp$8.parseImportNamespaceSpecifier = function() {
   return this.finishNode(node, "ImportNamespaceSpecifier");
 };
 pp$8.parseImportSpecifiers = function() {
-  var nodes = [], first = true;
+  var nodes = [], first2 = true;
   if (this.type === types$1.name) {
     nodes.push(this.parseImportDefaultSpecifier());
     if (!this.eat(types$1.comma)) {
@@ -22402,13 +22402,13 @@ pp$8.parseImportSpecifiers = function() {
   }
   this.expect(types$1.braceL);
   while (!this.eat(types$1.braceR)) {
-    if (!first) {
+    if (!first2) {
       this.expect(types$1.comma);
       if (this.afterTrailingComma(types$1.braceR)) {
         break;
       }
     } else {
-      first = false;
+      first2 = false;
     }
     nodes.push(this.parseImportSpecifier());
   }
@@ -22421,15 +22421,15 @@ pp$8.parseWithClause = function() {
   }
   this.expect(types$1.braceL);
   var attributeKeys = {};
-  var first = true;
+  var first2 = true;
   while (!this.eat(types$1.braceR)) {
-    if (!first) {
+    if (!first2) {
       this.expect(types$1.comma);
       if (this.afterTrailingComma(types$1.braceR)) {
         break;
       }
     } else {
-      first = false;
+      first2 = false;
     }
     var attr = this.parseImportAttribute();
     var keyName = attr.key.type === "Identifier" ? attr.key.name : attr.key.value;
@@ -22589,10 +22589,10 @@ pp$7.parseBindingAtom = function() {
   return this.parseIdent();
 };
 pp$7.parseBindingList = function(close, allowEmpty, allowTrailingComma, allowModifiers) {
-  var elts = [], first = true;
+  var elts = [], first2 = true;
   while (!this.eat(close)) {
-    if (first) {
-      first = false;
+    if (first2) {
+      first2 = false;
     } else {
       this.expect(types$1.comma);
     }
@@ -23421,12 +23421,12 @@ pp$5.parseParenAndDistinguishExpression = function(canBeArrow, forInit) {
   if (this.options.ecmaVersion >= 6) {
     this.next();
     var innerStartPos = this.start, innerStartLoc = this.startLoc;
-    var exprList = [], first = true, lastIsComma = false;
+    var exprList = [], first2 = true, lastIsComma = false;
     var refDestructuringErrors = new DestructuringErrors(), oldYieldPos = this.yieldPos, oldAwaitPos = this.awaitPos, spreadStart;
     this.yieldPos = 0;
     this.awaitPos = 0;
     while (this.type !== types$1.parenR) {
-      first ? first = false : this.expect(types$1.comma);
+      first2 ? first2 = false : this.expect(types$1.comma);
       if (allowTrailingComma && this.afterTrailingComma(types$1.parenR, true)) {
         lastIsComma = true;
         break;
@@ -23569,17 +23569,17 @@ pp$5.isAsyncProp = function(prop) {
   return !prop.computed && prop.key.type === "Identifier" && prop.key.name === "async" && (this.type === types$1.name || this.type === types$1.num || this.type === types$1.string || this.type === types$1.bracketL || this.type.keyword || this.options.ecmaVersion >= 9 && this.type === types$1.star) && !lineBreak.test(this.input.slice(this.lastTokEnd, this.start));
 };
 pp$5.parseObj = function(isPattern, refDestructuringErrors) {
-  var node = this.startNode(), first = true, propHash = {};
+  var node = this.startNode(), first2 = true, propHash = {};
   node.properties = [];
   this.next();
   while (!this.eat(types$1.braceR)) {
-    if (!first) {
+    if (!first2) {
       this.expect(types$1.comma);
       if (this.options.ecmaVersion >= 5 && this.afterTrailingComma(types$1.braceR)) {
         break;
       }
     } else {
-      first = false;
+      first2 = false;
     }
     var prop = this.parseProperty(isPattern, refDestructuringErrors);
     if (!isPattern) {
@@ -23799,15 +23799,15 @@ pp$5.checkParams = function(node, allowDuplicates) {
   }
 };
 pp$5.parseExprList = function(close, allowTrailingComma, allowEmpty, refDestructuringErrors) {
-  var elts = [], first = true;
+  var elts = [], first2 = true;
   while (!this.eat(close)) {
-    if (!first) {
+    if (!first2) {
       this.expect(types$1.comma);
       if (allowTrailingComma && this.afterTrailingComma(close)) {
         break;
       }
     } else {
-      first = false;
+      first2 = false;
     }
     var elt = void 0;
     if (allowEmpty && this.type === types$1.comma) {
@@ -26233,7 +26233,7 @@ pp2.readHexChar = function(len) {
 };
 pp2.readWord1 = function() {
   this.containsEsc = false;
-  var word = "", first = true, chunkStart = this.pos;
+  var word = "", first2 = true, chunkStart = this.pos;
   var astral = this.options.ecmaVersion >= 6;
   while (this.pos < this.input.length) {
     var ch2 = this.fullCharCodeAtPos();
@@ -26248,7 +26248,7 @@ pp2.readWord1 = function() {
       }
       ++this.pos;
       var esc = this.readCodePoint();
-      if (!(first ? isIdentifierStart : isIdentifierChar)(esc, astral)) {
+      if (!(first2 ? isIdentifierStart : isIdentifierChar)(esc, astral)) {
         this.invalidStringToken(escStart, "Invalid Unicode escape");
       }
       word += codePointToString(esc);
@@ -26256,7 +26256,7 @@ pp2.readWord1 = function() {
     } else {
       break;
     }
-    first = false;
+    first2 = false;
   }
   return word + this.input.slice(chunkStart, this.pos);
 };
@@ -26861,9 +26861,36 @@ var F4 = {
   VIBMOD: 27,
   SHAPE: 28,
   CRUSH: 29,
-  NOISE: 30
+  NOISE: 30,
+  UNISON: 31,
+  DETUNE: 32,
+  SPREAD: 33,
+  PW: 34,
+  PWRATE: 35,
+  PWSWEEP: 36,
+  PENV: 37,
+  PATTACK: 38,
+  PDECAY: 39,
+  PSUSTAIN: 40,
+  PRELEASE: 41,
+  PANCHOR: 42,
+  PCURVE: 43,
+  FMENV: 44,
+  FMATTACK: 45,
+  FMDECAY: 46,
+  FMSUSTAIN: 47,
+  FMRELEASE: 48,
+  ORBIT: 49,
+  DUCKORBIT: 50,
+  DUCKATTACK: 51,
+  DUCKDEPTH: 52,
+  TREMRATE: 53,
+  TREMDEPTH: 54,
+  TREMSHAPE: 55,
+  TREMSKEW: 56,
+  TREMPHASE: 57
 };
-var FIELDS = 32;
+var FIELDS = 59;
 var SRC = {
   sine: 0,
   sin: 0,
@@ -26871,13 +26898,14 @@ var SRC = {
   saw: 1,
   square: 2,
   sqr: 2,
-  pulse: 2,
   triangle: 3,
   tri: 3,
   white: 4,
   noise: 4,
   pink: 5,
   brown: 6,
+  supersaw: 7,
+  pulse: 8,
   bd: 16,
   sd: 17,
   sn: 17,
@@ -26892,7 +26920,8 @@ var SRC = {
   ht: 24,
   cr: 25,
   cy: 25,
-  rd: 26
+  rd: 26,
+  sbd: 27
 };
 var FIRST_DRUM = SRC.bd;
 var DEFAULT_CPS = 0.5;
@@ -26907,7 +26936,27 @@ var RELEASE_MIN = 0.01;
 var DEFAULT_RESONANCE_DB = 1;
 var DEFAULT_PAN = 0.5;
 var DEFAULT_VIBMOD = 0.5;
-var ROOM_SIZE_FULL = 8;
+var DEFAULT_ROOM_SIZE = 2;
+var DEFAULT_DELAY_CYCLES = 3 / 16;
+var MAX_DELAY_SECONDS = 1;
+var DEFAULT_DELAY_FEEDBACK = 0.5;
+var MAX_DELAY_FEEDBACK = 0.98;
+var SUPERSAW = { unison: 5, detune: 0.18, spread: 0.6 };
+var DEFAULT_PULSE_WIDTH = 0.5;
+var DEFAULT_PW_RATE = 1;
+var DEFAULT_PW_SWEEP = 0.3;
+var PITCH_ENVELOPE_ALONE = [0.2, 1e-3, 1, 1e-3];
+var PITCH_DEFAULT_AMOUNT = 1;
+var ENVELOPE_FIELD_DEFAULTS = { attack: 1e-3, decay: 1e-3, release: 0.01, sustainAfterDecay: 1e-3 };
+var SBD = { note: 29, decay: 0.5, penv: 36, pdecay: 0.5 };
+var DEFAULT_ORBIT = 1;
+var ORBITS = 16;
+var DEFAULT_DUCK_ATTACK = 0.1;
+var DEFAULT_DUCK_DEPTH = 1;
+var TREMOLO_SHAPES = { triangle: 0, tri: 0, sine: 1, sin: 1, ramp: 2, saw: 3, sawtooth: 3, square: 4, sqr: 4 };
+var TREMOLO_SHAPE_COUNT = 5;
+var TREMOLO_SKEW_NO_SHAPE = 1;
+var TREMOLO_SKEW_WITH_SHAPE = 0.5;
 var KEEP = -1;
 var MAX_WARNINGS = 16;
 var pattern = q2;
@@ -26922,14 +26971,95 @@ function envelope(a2, d2, s2, r, preset) {
   const sustain = s2 != null ? s2 : a2 != null && d2 == null || a2 == null && d2 == null ? 1 : ENVELOPE_MIN;
   return [Math.max(a2 ?? 0, ENVELOPE_MIN), Math.max(d2 ?? 0, ENVELOPE_MIN), Math.min(sustain, 1), Math.max(r ?? 0, RELEASE_MIN)];
 }
-function frequency(value2) {
+function frequency(value2, defaultNote = DEFAULT_NOTE) {
   if (typeof value2.freq === "number") return number(value2.freq, 0);
-  let note3 = value2.note ?? value2.n ?? DEFAULT_NOTE;
+  let note3 = value2.note ?? value2.n ?? defaultNote;
   if (typeof note3 === "string") note3 = gt2(note3);
   return typeof note3 === "number" ? number(it2(note3), 0) : 0;
 }
 var decibels = (db) => Math.pow(10, db / 20);
-function record(out, hap, start, duration) {
+var first = (x2) => Array.isArray(x2) ? x2[0] : x2;
+function fieldEnvelope(a2, d2, s2, r) {
+  const D4 = ENVELOPE_FIELD_DEFAULTS;
+  const sustain = s2 != null ? number(s2, 1) : d2 != null ? D4.sustainAfterDecay : 1;
+  return [
+    Math.max(number(a2, D4.attack), ENVELOPE_MIN),
+    Math.max(number(d2, D4.decay), ENVELOPE_MIN),
+    Math.min(Math.max(sustain, 0), 1),
+    Math.max(number(r, D4.release), RELEASE_MIN)
+  ];
+}
+function orbitMask(value2) {
+  let mask = 0;
+  for (const o of Array.isArray(value2) ? value2 : [value2]) {
+    const n = Math.trunc(number(Number(o), -1));
+    if (n >= 0) mask |= 1 << n % ORBITS;
+  }
+  return mask;
+}
+function tremoloShape(value2) {
+  if (value2 == null) return 0;
+  if (typeof value2 === "string") return TREMOLO_SHAPES[value2.toLowerCase()] ?? 0;
+  const n = Math.trunc(number(value2, 0)) % TREMOLO_SHAPE_COUNT;
+  return n < 0 ? n + TREMOLO_SHAPE_COUNT : n;
+}
+function extras(out, base, value2, source, cps) {
+  if (source === SRC.supersaw) {
+    out[base + F4.UNISON] = number(value2.unison, SUPERSAW.unison);
+    out[base + F4.DETUNE] = Math.max(number(value2.detune, SUPERSAW.detune), 0);
+    out[base + F4.SPREAD] = number(value2.spread, SUPERSAW.spread);
+  }
+  if (source === SRC.pulse) {
+    out[base + F4.PW] = number(value2.pw, DEFAULT_PULSE_WIDTH);
+    const rate2 = value2.pwrate, sweep = value2.pwsweep;
+    if (rate2 != null || sweep != null) {
+      out[base + F4.PWRATE] = number(rate2, DEFAULT_PW_RATE);
+      out[base + F4.PWSWEEP] = number(sweep, DEFAULT_PW_SWEEP);
+    }
+  }
+  const pitchFields = [value2.pattack, value2.pdecay, value2.psustain, value2.prelease];
+  if (source === SRC.sbd) {
+    out[base + F4.DECAY] = number(value2.decay, SBD.decay);
+    out[base + F4.PENV] = number(value2.penv, SBD.penv);
+    out[base + F4.PDECAY] = number(value2.pdecay, SBD.pdecay);
+  } else if (value2.penv != null || pitchFields.some((x2) => x2 != null)) {
+    const env = pitchFields.every((x2) => x2 == null) ? PITCH_ENVELOPE_ALONE : fieldEnvelope(...pitchFields);
+    out[base + F4.PENV] = number(value2.penv, PITCH_DEFAULT_AMOUNT);
+    out[base + F4.PATTACK] = env[0];
+    out[base + F4.PDECAY] = env[1];
+    out[base + F4.PSUSTAIN] = env[2];
+    out[base + F4.PRELEASE] = env[3];
+    out[base + F4.PANCHOR] = number(value2.panchor, env[2]);
+    out[base + F4.PCURVE] = number(value2.pcurve, 0) === 1 ? 1 : 0;
+  }
+  const fmFields = [value2.fmattack, value2.fmdecay, value2.fmsustain, value2.fmrelease];
+  if (fmFields.some((x2) => x2 != null)) {
+    const env = fieldEnvelope(...fmFields);
+    out[base + F4.FMENV] = /^lin/i.test(String(value2.fmenv ?? "exp")) ? 2 : 1;
+    out[base + F4.FMATTACK] = env[0];
+    out[base + F4.FMDECAY] = env[1];
+    out[base + F4.FMSUSTAIN] = env[2];
+    out[base + F4.FMRELEASE] = env[3];
+  }
+  out[base + F4.ORBIT] = Math.abs(Math.trunc(number(Number(first(value2.orbit)), DEFAULT_ORBIT))) % ORBITS;
+  if (value2.duckorbit != null) {
+    out[base + F4.DUCKORBIT] = orbitMask(value2.duckorbit);
+    out[base + F4.DUCKATTACK] = number(first(value2.duckattack), DEFAULT_DUCK_ATTACK);
+    out[base + F4.DUCKDEPTH] = number(first(value2.duckdepth), DEFAULT_DUCK_DEPTH);
+  }
+  const rate = value2.tremolosync != null ? number(value2.tremolosync, 0) * cps : number(value2.tremolo, 0);
+  if (rate > 0) {
+    out[base + F4.TREMRATE] = rate;
+    out[base + F4.TREMDEPTH] = number(value2.tremolodepth, 1);
+    out[base + F4.TREMSHAPE] = tremoloShape(value2.tremoloshape);
+    out[base + F4.TREMSKEW] = number(
+      value2.tremoloskew,
+      value2.tremoloshape != null ? TREMOLO_SKEW_WITH_SHAPE : TREMOLO_SKEW_NO_SHAPE
+    );
+    out[base + F4.TREMPHASE] = number(value2.tremolophase, 0);
+  }
+}
+function record(out, hap, start, duration, cps) {
   const value2 = hap.value;
   if (value2 == null || typeof value2 !== "object") return;
   const name3 = String(value2.s ?? DEFAULT_SOURCE).split(":")[0].toLowerCase();
@@ -26948,7 +27078,7 @@ function record(out, hap, start, duration) {
   out[base + F4.START] = start;
   out[base + F4.DURATION] = hold;
   out[base + F4.SOURCE] = source;
-  out[base + F4.FREQ] = drum ? 0 : frequency(value2);
+  out[base + F4.FREQ] = source === SRC.sbd ? frequency(value2, SBD.note) : drum ? 0 : frequency(value2);
   out[base + F4.GAIN] = number(value2.gain, DEFAULT_GAIN) * number(value2.velocity, 1) * number(value2.postgain, 1) * (drum ? 1 : OSCILLATOR_LEVEL);
   out[base + F4.ATTACK] = amp[0];
   out[base + F4.DECAY] = amp[1];
@@ -26964,12 +27094,14 @@ function record(out, hap, start, duration) {
   out[base + F4.LPSUSTAIN] = filter2[2];
   out[base + F4.LPRELEASE] = filter2[3];
   out[base + F4.PAN] = number(value2.pan, DEFAULT_PAN);
-  out[base + F4.DELAY] = number(value2.delay, 0);
-  out[base + F4.DELAYTIME] = number(value2.delaytime, KEEP);
-  out[base + F4.DELAYFEEDBACK] = number(value2.delayfeedback, KEEP);
-  out[base + F4.ROOM] = number(value2.room, 0);
-  const size = number(value2.roomsize ?? value2.size, KEEP);
-  out[base + F4.ROOMSIZE] = size < 0 ? KEEP : Math.min(size / ROOM_SIZE_FULL, 1);
+  const delay = number(value2.delay, 0);
+  out[base + F4.DELAY] = delay;
+  const delaySeconds = value2.delaytime != null ? number(value2.delaytime, 0) : number(value2.delaysync, DEFAULT_DELAY_CYCLES) / cps;
+  out[base + F4.DELAYTIME] = delay > 0 ? Math.min(Math.max(delaySeconds, 0), MAX_DELAY_SECONDS) : KEEP;
+  out[base + F4.DELAYFEEDBACK] = delay > 0 ? Math.min(Math.max(number(value2.delayfeedback, DEFAULT_DELAY_FEEDBACK), 0), MAX_DELAY_FEEDBACK) : KEEP;
+  const room = number(value2.room, 0);
+  out[base + F4.ROOM] = room;
+  out[base + F4.ROOMSIZE] = room > 0 ? Math.max(number(value2.roomsize ?? value2.size, DEFAULT_ROOM_SIZE), 0) : KEEP;
   out[base + F4.FMI] = number(value2.fmi, 0);
   out[base + F4.FMH] = number(value2.fmh, 1);
   out[base + F4.VIB] = number(value2.vib, 0);
@@ -26978,6 +27110,7 @@ function record(out, hap, start, duration) {
   out[base + F4.SHAPE] = number(value2.shape, distort > 0 ? distort / (1 + distort) : 0);
   out[base + F4.CRUSH] = number(value2.crush, 0);
   out[base + F4.NOISE] = number(value2.noise, 0);
+  extras(out, base, value2, source, cps);
 }
 var evalError = null;
 var strudel = Dy({
@@ -27003,7 +27136,7 @@ function collect(source, beginCycle, endCycle, beginSeconds, cps) {
     const duration = (hap.whole.end.valueOf() - begin) / cps;
     const length = out.length;
     try {
-      record(out, hap, beginSeconds + (begin - beginCycle) / cps, duration);
+      record(out, hap, beginSeconds + (begin - beginCycle) / cps, duration, cps);
     } catch (error) {
       out.length = length;
       warn(String(error?.message ?? error));
@@ -27020,8 +27153,8 @@ globalThis.music_load = async (code) => {
     throw new Error("the song did not evaluate to a pattern");
   }
   warnings.clear();
-  const first = collect(evaluated, 0, 1, 0, DEFAULT_CPS);
-  if (first.length === 0 && warnings.size > 0) {
+  const first2 = collect(evaluated, 0, 1, 0, DEFAULT_CPS);
+  if (first2.length === 0 && warnings.size > 0) {
     throw new Error([...warnings][0]);
   }
   pattern = evaluated;

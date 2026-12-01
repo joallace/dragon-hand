@@ -1,59 +1,116 @@
-// Pyramids of Giza stage: a baladi band at the dig. Darbuka in maqsum,
-// riq, finger cymbals, a mizmar on the tune and an oud taqsim in the
-// middle, strings behind. E Hijaz (E F G# A B C D), 132 BPM, 16-bar
-// loop. Strudel code (https://strudel.cc). One cycle = one bar.
-// Chords, eight bars, twice: E E Dm E | Am G F E (an Andalusian cadence)
-// Bars 9-12: the mizmar rests and the oud improvises.
-setcpm(132 / 4)
+// Pyramids of Giza stage: a fight at the dig. Stage colour: the darbuka in
+// maqsum, finger cymbals, a mizmar (nasal double reed), an oud taqsim.
+// Fight skeleton: a snaking bass riff on an E pedal, a 3-3-2 kick, cluster
+// stabs answering the mizmar, the Andalusian cadence saved for the climax.
+// E Hijaz / Phrygian dominant (E F G# A B C D), 150 BPM.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Form, 32 bars, loops back to A:
+//   A 8      E pedal (Dm in bars 4 and 8): mizmar calls, stabs answer
+//   B 8      E  F  Dm  E | Am  G  F  E    mizmar an octave up, saws
+//   break 4  E drone, oud taqsim, darbuka alone
+//   build 4  bass climbing A B C D, darbuka and snare rolls, riser
+//   A' 8     as A, the oud answering the mizmar
+setcpm(150 / 4)
 
-// Darbuka: maqsum, doum-tek-tek-doum-tek, a roll every eighth bar.
-$: note("<[e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ ~ ~ ~ ~ ~ ~]!7 [e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ e2 ~ e2 e2 e2 e2]>")
-  .s("sine").attack(.002).decay(.28).sustain(0).gain(1.5)
-$: s("bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~").gain(.6)
-$: s("<[~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ ~ rim ~ ~ ~]!7 [~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ ~ ~ ~ ~ ~]>").gain(.7)
-// Ka: left-hand ghost taps in between.
-$: s("~ rim ~ ~ rim ~ ~ rim ~ rim ~ rim ~ rim rim ~").hpf(2500).gain(.25)
+// Darbuka: maqsum (doum tek - tek doum - tek -); the doum drops in pitch.
+const maqsum = stack(
+  note("e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ ~ ~ ~ ~ ~ ~").s("sine").penv(7).pdecay(.04)
+    .attack(.002).decay(.25).sustain(0).gain(1.5),
+  s("~ ~ rim ~ ~ ~ rim ~ ~ ~ ~ ~ rim ~ ~ ~").gain(.6),
+  s("~ rim ~ ~ rim ~ ~ rim ~ rim ~ ~ ~ rim rim ~").hpf(2500).gain(.22))
+$: arrange(
+  [8, maqsum],
+  [8, maqsum],
+  [4, maqsum],
+  [4, s("<rim*8 rim*16 rim*16 [rim*16]>").gain(saw.range(.2, .7).slow(4))],
+  [8, maqsum],
+)
 
-// Riq: jingles on the sixteenths, a shake on 2 and 4.
-$: s("hh*16").gain("[.28 .1 .18 .1]*4")
-$: s("~ oh ~ oh").decay(.12).sustain(0).gain(.18)
+// Kick: 3-3-2 in the riff, driving on the climax; ducks orbit 2 (saws, stabs).
+$: arrange(
+  [8, s("sbd ~ ~ sbd ~ ~ sbd ~").gain(.9)],
+  [8, s("sbd ~ ~ sbd ~ ~ sbd [~ sbd]").gain(1.15)],
+  [4, s("sbd ~ ~ ~").gain(.8)],
+  [4, s("<sbd*4 sbd*4 sbd*8 sbd*8>")],
+  [8, s("sbd ~ ~ sbd ~ ~ sbd ~").gain(1)],
+).note("e1").decay(.5).pdecay(.06).duck(2).duckattack(.18).duckdepth(.5)
 
-// Sagat (finger cymbals).
-$: note("[e7 e7 ~ e7]*2").s("sine").fmi(3).fmh(1.41).attack(.001).decay(.2).sustain(0).pan(.65).gain(.12)
+// Snare: a driven backbeat over the maqsum; a roll in the build.
+$: arrange(
+  [8, s("~ sd ~ sd")],
+  [8, stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28))],
+  [4, silence],
+  [4, s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .75).slow(4))],
+  [8, s("~ sd ~ <sd sd sd [sd [sd sd]]>")],
+).shape(.45).lpf(6000).room(.2).roomsize(.8).postgain(.75)
 
-// Bass: roots on the doums, octave on the off beat.
-$: note("0 ~ 12 ~ 0 7 ~ 0").add(note("<28 28 26 28 33 31 29 28>"))
-  .s("sawtooth").lpf(520).lpenv(2).lpdecay(.1).resonance(5)
-  .decay(.16).sustain(.3).release(.04).gain(1)
+// Riq jingles and sagat (finger cymbals).
+$: arrange([8, s("hh*8")], [8, s("hh*16")], [4, s("hh*8")], [4, s("hh*16")], [8, s("hh*8")])
+  .gain("[.3 .14 .22 .14]*2")
+$: arrange([16, note("[e7 e7 ~ e7]*2")], [4, silence], [12, note("[e7 e7 ~ e7]*2")])
+  .s("sine").fmi(3).fmh(1.41).attack(.001).decay(.15).sustain(0).pan(.65).gain(.12)
+$: arrange([8, s("<cr ~!7>")], [8, s("<cr ~!3>")], [4, s("<cr ~!3>")], [4, silence], [8, s("<cr ~!7>")]).gain(.45)
 
-// Strings: a low pad behind the band.
-$: note("<[e3,gs3,b3] [e3,gs3,b3] [d3,f3,a3] [e3,gs3,d4] [a2,e3,c4] [g2,d3,b3] [f2,c3,a3] [e3,gs3,b3]>")
-  .s("sawtooth").attack(.25).release(.5).lpf(1000).room(.4).gain(.32)
+// Bass: a snake on the E pedal (Phrygian F, the Hijaz G#), Dm turns in bars 4 and 8.
+const snake = note(`<
+  [e1 e1 e2 e1 f1 e1 gs1 f1] [e1 e1 e2 e1 f1 e1 b1 c2]
+  [e1 e1 e2 e1 f1 e1 gs1 f1] [d1 d1 d2 d1 f1 d1 c2 b1]
+  [e1 e1 e2 e1 f1 e1 gs1 f1] [e1 e1 e2 e1 f1 e1 b1 c2]
+  [e1 e1 e2 e1 f1 e1 gs1 a1] [f1 f1 f2 f1 e1 e1 e2 e1]>`)
+$: arrange(
+  [8, snake.gain(.85)],
+  [8, note("0 0 12 0 0 12 0 7").add(note("<28 29 26 28 33 31 29 28>")).gain(1.1)],
+  [4, note("e1").tremolosync(4).tremolodepth(.5).tremoloshape("sine").gain(.9)],
+  [4, note("<a1*8 b1*8 c2*8 d2*8>")],
+  [8, snake.gain(.95)],
+).s("sawtooth").lpf(450).lpenv(3).lpdecay(.12).lpsustain(.25).resonance(9)
+  .shape(.35).decay(.18).sustain(.6).release(.05).postgain(1.3)
 
-// Mizmar: a nasal double reed, Hijaz runs with a wide vibrato.
-$: note(`<
-  [e5 f5 gs5 ~ a5 gs5 f5 e5]
-  [gs5 ~ a5 b5 ~ c6 b5 a5]
-  [a5 ~ f5 d5 ~ f5 a5 [c6 a5]]
-  [gs5 f5 e5 ~ [f5 gs5] a5 gs5 ~]
-  [c6 ~ b5 a5 ~ e5 a5 c6]
-  [d6 ~ c6 b5 ~ g5 b5 d6]
-  [c6 ~ a5 f5 ~ a5 c6 [d6 c6]]
-  [b5 gs5 f5 e5 ~ ~ ~ ~]
->`).mask("<1!8 0!4 1!4>")
-  .s("sawtooth").hpf(700).lpf(2800).resonance(6).shape(.3)
-  .attack(.02).decay(.2).sustain(.6).release(.08)
-  .vib(6).vibmod(.18).room(.3).delay(.15).delaytime(.227).gain(.68)
+// Stabs: an E-F-B cluster answering the mizmar (bars 2 and 4 of each four).
+const stabs = note("[e3,f3,b3,f4]").struct("<~ [~ ~ ~ ~ x ~ x x] ~ [~ ~ ~ ~ x ~ x ~]>")
+$: arrange([8, stabs], [16, silence], [8, stabs])
+  .s("supersaw").unison(5).detune(.3).spread(.7).lpf(2200).lpenv(2).lpdecay(.1)
+  .decay(.12).sustain(.3).release(.06).shape(.2).gain(.55).orbit(2)
 
-// Oud: a sixteenth-note taqsim over bars 9-12.
-$: note(`<
-  ~!8
-  [e4 f4 gs4 a4 b4 c5 b4 a4 gs4 a4 gs4 f4 e4 ~ ~ ~]
-  [gs4 a4 b4 c5 d5 c5 b4 a4 b4 ~ gs4 ~ e4 ~ ~ ~]
-  [d4 f4 a4 d5 c5 a4 f4 a4 d5 ~ c5 ~ a4 ~ f4 ~]
-  [e4 f4 gs4 b4 d5 ~ c5 b4 a4 gs4 f4 e4 f4 ~ e4 ~]
-  ~!4
->`).s("triangle").fmi(1.2).fmh(2).attack(.002).decay(.16).sustain(0).release(.05)
-  .room(.25).pan(.45).gain(1.1)
+// Mizmar: a nasal reed (a narrow pulse, driven), Hijaz runs with a wide vibrato.
+const call = note(`<
+  [e5 ~ f5 gs5 ~ f5 e5 ~] [~ ~ ~ ~ gs5 a5 b5 c6]
+  [b5 ~ c6 b5 ~ a5 gs5 ~] [f5 gs5 f5 e5 d5 ~ e5 ~]
+  [e6 ~ d6 c6 ~ b5 c6 ~] [b5 ~ a5 gs5 ~ f5 gs5 ~]
+  [a5 b5 c6 d6 e6 ~ f6 e6] [d6 c6 b5 a5 gs5 f5 e5 ~]>`)
+$: arrange(
+  [8, call],
+  [8, note("<[gs6@3 a6] [a6@2 c7 a6] [f6@3 a6] gs6 [c7@2 e7 c7] [b6@2 d7 b6] [a6@2 c7 a6] [gs6@2 f6 e6]>")],
+  [8, silence],
+  [8, call],
+).s("pulse").pw(.2).hpf(600).lpf(3400).resonance(5).shape(.4)
+  .attack(.015).decay(.2).sustain(.65).release(.08)
+  .vib(6).vibmod(.18).room(.3).delay(.15).gain(.62)
 
-$: s("<cr ~!7>").gain(.35)
+// Oud: the taqsim over the break, a counter-line in A'.
+$: arrange(
+  [16, silence],
+  [4, note(`<
+    [e4 f4 gs4 a4 b4 c5 b4 a4 gs4 a4 gs4 f4 e4 ~ ~ ~]
+    [gs4 a4 b4 c5 d5 c5 b4 a4 b4 ~ gs4 ~ e4 ~ ~ ~]
+    [d4 f4 a4 d5 c5 a4 f4 a4 d5 ~ c5 ~ a4 ~ f4 ~]
+    [e4 f4 gs4 b4 d5 ~ c5 b4 a4 gs4 f4 e4 f4 ~ e4 ~]>`)],
+  [4, silence],
+  [8, note("<~ [~ ~ e4 f4 gs4 ~ f4 e4] ~ [~ ~ d4 e4 f4 ~ e4 d4]>")],
+).s("triangle").fmi(1.2).fmh(2).fmdecay(.12).attack(.002).decay(.16).sustain(0).release(.05)
+  .room(.25).pan(.45).gain(1)
+
+// Saws: the climax's chords, pumping on the kick; open through the build.
+$: arrange(
+  [8, silence],
+  [8, note(`<[e3,gs3,b3] [f3,a3,c4] [d3,f3,a3] [e3,gs3,d4]
+    [a2,e3,c4] [g2,d3,b3] [f2,c3,a3] [e3,gs3,b3]>`).lpf(2400)],
+  [4, note("[e2,b2]").lpf(900)],
+  [4, note("[e3,gs3,d4,f4]").lpf(saw.range(500, 3500).slow(4))],
+  [8, silence],
+).s("supersaw").unison(7).detune(.25).spread(.8)
+  .attack(.05).sustain(.9).release(.25).gain(.55).orbit(2)
+
+// Riser into A.
+$: arrange([20, silence], [4, s("pink").slow(4)], [8, silence])
+  .attack(6).sustain(1).release(.05).hpf(1200).gain(.35)

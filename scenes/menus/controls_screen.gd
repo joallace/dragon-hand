@@ -4,7 +4,9 @@ extends Control
 ## select an action row to rebind it. Bindings show as button glyphs
 ## (PromptLabel). Two more rows set the button prompts every menu shows:
 ## which device (Auto = the last one used) and the gamepad glyph style
-## (Auto = per controller); see the Prompts autoload. Edits the Bindings autoload directly
+## (Auto = per controller); see the Prompts autoload. "2nd keyboard player"
+## lets a second keyboard player (layout B) join the lobby (off by default:
+## ENTER then readies the one keyboard player). Edits the Bindings autoload directly
 ## (LocalDeviceInput reads it live); "Save & Back" persists to disk.
 ##
 ## Rebinding ("Press a button..."):
@@ -77,6 +79,7 @@ var _player_sel: OptionSelector
 var _device_sel: OptionSelector
 var _prompt_sel: OptionSelector
 var _style_sel: OptionSelector
+var _kb2_sel: OptionSelector
 var _rows_box: VBoxContainer
 var _scroll: ScrollContainer
 var _reset_btn: Button
@@ -162,6 +165,15 @@ func _ready() -> void:
 	prompt_row.add_child(_prompt_sel)
 	prompt_row.add_child(_style_sel)
 	col.add_child(prompt_row)
+
+	# A second keyboard player in the lobby (Bindings.second_keyboard).
+	var kb_row := HBoxContainer.new()
+	kb_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_kb2_sel = MenuHelpers.selector("2nd keyboard player", PackedStringArray(["Off", "On"]),
+			1 if Bindings.second_keyboard else 0)
+	_kb2_sel.value_changed.connect(func(i: int) -> void: Bindings.set_second_keyboard(i == 1))
+	kb_row.add_child(_kb2_sel)
+	col.add_child(kb_row)
 
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelBox"
@@ -268,7 +280,7 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 
 
 func _relink_focus() -> void:
-	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel]
+	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel]
 	for action in _row_buttons:
 		chain.append(_row_buttons[action])
 	chain.append(_reset_btn)

@@ -30,7 +30,10 @@ extends Control
 ##   after the last one (or B) back to the player's own card.
 ## Keyboard: ENTER joins a keyboard player into the next free slot; that
 ##   player's number on this machine picks the Bindings keyboard layout
-##   (first = A/WASD, second = B/arrows+numpad). Joined keyboard players
+##   (first = A/WASD, second = B/arrows+numpad). A second keyboard player
+##   only with Bindings.second_keyboard (Controls settings, off by default):
+##   otherwise the one keyboard player is layout A and ENTER is their LIGHT
+##   (ready) instead of a join. Joined keyboard players
 ##   navigate with their layout's MOVE keys, ready with their LIGHT or JUMP key
 ##   (or ENTER once all slots are filled), hop to other seats with their HEAVY
 ##   key and back out with their PAUSE key (or ESC). While only one keyboard
@@ -745,8 +748,10 @@ func _on_key(e: InputEventKey) -> void:
 		return
 	match shared:
 		Cmd.CONFIRM:
-			if _can_join_more() and kb.size() < Bindings.SLOT_COUNT:
+			if _can_join_more() and _keyboard_can_join():
 				join(Bindings.Kind.KEYBOARD, -1)
+			elif kb.size() == 1:
+				_command(kb[0], Cmd.CONFIRM)  # the one keyboard player's LIGHT
 			else:
 				for idx in kb:
 					if slots[idx].state == SlotState.JOINED:
@@ -824,7 +829,8 @@ func binding_slot(idx: int) -> int:
 	var at := mine.find(idx)
 	if at < 0:
 		return 0
-	return Bindings.profile_for(mine.map(func(i: int) -> int: return _device_kind(i)), at)
+	return Bindings.profile_for(mine.map(func(i: int) -> int: return _device_kind(i)), at,
+			Bindings.keyboard_layouts())
 
 
 func _device_kind(idx: int) -> int:
@@ -839,6 +845,12 @@ func _device_id(idx: int) -> int:
 		var d: Array = Net.room.local_devices.get(idx, [Bindings.Kind.PAD, -1])
 		return d[1]
 	return slots[idx].device_id
+
+
+## Another keyboard player may join on this machine (Bindings.second_keyboard
+## off: only one, so ENTER then readies that player like their LIGHT key).
+func _keyboard_can_join() -> bool:
+	return keyboard_slots().size() < Bindings.keyboard_layouts()
 
 
 func first_free_slot() -> int:
@@ -858,7 +870,7 @@ func join(kind: int, device: int) -> int:
 			or (is_online() and Net.room.is_pending(kind, device))):
 		return -1
 	if not _can_join_more() or picking_stage() \
-			or (kind == Bindings.Kind.KEYBOARD and keyboard_slots().size() >= Bindings.SLOT_COUNT):
+			or (kind == Bindings.Kind.KEYBOARD and not _keyboard_can_join()):
 		return -1
 	Sfx.play(&"ui_confirm")
 	if is_online():
@@ -1543,8 +1555,8 @@ func _refresh_card(i: int) -> void:
 			tip = Tuning.cpu.level_blurb(cpu_level)
 	elif s.state == SlotState.EMPTY:
 		# Both join buttons: whoever wants in may be on the other device.
-		state.template = "PRESS {pad:start} / {key:start}" if _can_join_more() \
-			else "WAITING FOR%sA PLAYER..." % gap
+		state.template = ("PRESS {pad:start} / {key:start}" if _keyboard_can_join() else "PRESS {pad:start}") \
+			if _can_join_more() else "WAITING FOR%sA PLAYER..." % gap
 		state.set_color(u.color_text)
 	elif _focus.has(i):
 		state.template = "AT SEAT %d" % (focus_of(i) + 1)
@@ -1721,8 +1733,9 @@ func _refresh_hint() -> void:
 	var owner_keys := can_manage()
 	_hint_label.template = "{start} join     {accept} ready     {back} back%s     {options} options" \
 			% ("     {tab_prev}/{tab_next} game     {seat} seats" if owner_keys else "")
-	_hint_label.key_template = "{accept} join     {back} back%s     {options} options" \
-			% ("     {tab_prev}/{tab_next} game" if owner_keys else "")
+	_hint_label.key_template = "{accept} %s     {back} back%s     {options} options" \
+			% ["join" if _keyboard_can_join() else "ready",
+				"     {tab_prev}/{tab_next} game" if owner_keys else ""]
 
 
 func _online_label(peer: int) -> String:

@@ -355,6 +355,9 @@ func _test_binding_profiles() -> void:
 	check(Bindings.profile_for(kinds, 1) == 1 and Bindings.profile_for(kinds, 3) == 0
 			and Bindings.profile_for([Bindings.Kind.PAD, Bindings.Kind.PAD, Bindings.Kind.PAD], 2) == Bindings.SLOT_COUNT - 1,
 			"P2 keeps its profile; a later keyboard player takes the free layout, later pads the last profile")
+	check(Bindings.profile_for(kinds, 1, 1) == 0 and Bindings.profile_for(kinds, 0, 1) == 0
+			and Bindings.profile_for(kinds, 2, 1) == 1,
+			"one keyboard layout (second keyboard off): keyboard players are layout A, pads unchanged")
 	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
 	m.join(Bindings.Kind.PAD, 0)
 	m.join(Bindings.Kind.KEYBOARD, -1)

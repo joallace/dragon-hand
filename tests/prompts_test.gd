@@ -221,6 +221,19 @@ func _test_prefs_saved() -> void:
 	Bindings.reset_defaults(0)
 	check(Bindings.pad_style == Bindings.PadStyle.NINTENDO, "reset to defaults keeps the prompt preferences")
 	Bindings.set_prompt_prefs(Bindings.PromptDevice.AUTO, Bindings.PadStyle.AUTO)
+	# The second-keyboard toggle (off by default) is saved too.
+	Bindings.set_second_keyboard(true)
+	Bindings.save_to_disk()
+	Bindings.set_second_keyboard(false)
+	Bindings.load_from_disk()
+	check(Bindings.second_keyboard and Bindings.keyboard_layouts() == Bindings.SLOT_COUNT,
+			"the second-keyboard toggle round-trips through controls.cfg")
+	Bindings.reset_defaults(0)
+	check(Bindings.second_keyboard, "reset to defaults keeps it")
+	Bindings.set_second_keyboard(false)
+	Bindings.save_to_disk()
+	Bindings.load_from_disk()
+	check(not Bindings.second_keyboard and Bindings.keyboard_layouts() == 1, "and off round-trips as off")
 
 
 func _test_controls_rows() -> void:
@@ -233,6 +246,11 @@ func _test_controls_rows() -> void:
 	cs._style_sel.cycle(1)  # -> PlayStation
 	check(Bindings.prompt_device == Bindings.PromptDevice.KEYBOARD
 			and Bindings.pad_style == Bindings.PadStyle.PLAYSTATION, "Controls page rows set the prompt preferences")
+	check(cs._kb2_sel.index == 0, "2nd keyboard player row starts Off")
+	cs._kb2_sel.cycle(1)
+	check(Bindings.second_keyboard, "the row turns the second keyboard player on")
+	cs._kb2_sel.cycle(1)
+	check(not Bindings.second_keyboard, "and off again")
 	var light: PromptLabel = cs._row_values["LIGHT"]
 	check(_has(light.text, 0x21E0), "binding values are glyphs in the chosen pad style (LIGHT = square)")
 	cs.queue_free()
@@ -242,6 +260,7 @@ func _test_controls_rows() -> void:
 
 func _test_lobby() -> void:
 	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	Bindings.set_second_keyboard(false)
 	var j := (load(Game.SCENE_LOBBY) as PackedScene).instantiate() as Lobby
 	j.auto_start = false
 	add_child(j)
@@ -255,7 +274,13 @@ func _test_lobby() -> void:
 	await send(pad_press(PAD_A, JOY_BUTTON_START))
 	check(j.slots[1].device_kind == Bindings.Kind.PAD, "a pad joins P2")
 	var empty: PromptLabel = j._ui[2]["state"]
-	check(_has(empty.text, ENTER_CAP) and _has(empty.text, 0x21FB), "an empty card names both join buttons")
+	check(not _has(empty.text, ENTER_CAP) and _has(empty.text, 0x21FB),
+			"second keyboard off: an empty card names only the pad's join button (the keyboard is in)")
+	Bindings.set_second_keyboard(true)
+	j._refresh()
+	check(_has(empty.text, ENTER_CAP) and _has(empty.text, 0x21FB), "second keyboard on: it names both join buttons")
+	Bindings.set_second_keyboard(false)
+	j._refresh()
 	check(_has(footer.text, XBOX_A) and not _has(footer.text, ENTER_CAP), "footer switched to the pad")
 	check(_has(hint.text, KEY_J_CAP) and not _has(hint.text, XBOX_A),
 			"P1's card keeps the keyboard glyphs while the pad is on screen")

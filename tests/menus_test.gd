@@ -12,7 +12,9 @@ func _ready() -> void:
 	_backup_cfg()
 	await _test_pad_ui_actions()
 	await _test_main_menu()
+	Bindings.set_second_keyboard(false)  # the default, whatever controls.cfg says
 	await _test_join_screen()
+	await _test_second_keyboard()
 	await _test_join_screen_cpu()
 	await _test_join_screen_coop()
 	await _test_character_picker()
@@ -217,9 +219,11 @@ func _test_join_screen() -> void:
 	await pad_tap(0, JOY_BUTTON_B)
 	check(not j.options_open() and j.slots[0].state == Lobby.SlotState.JOINED, "B closes them without leaving")
 
-	# Ready both: pad A and keyboard P2 LIGHT key (layout B: KP_1).
+	# Ready both: pad A and keyboard P2 LIGHT key (the only keyboard player:
+	# layout A, J, while the second keyboard player is off).
 	await pad_tap(0, JOY_BUTTON_A)
-	var p2_light: Dictionary = Bindings.get_binding(1, Bindings.Kind.KEYBOARD, "LIGHT")
+	check(j.binding_slot(1) == 0, "a lone keyboard player in P2 uses layout A")
+	var p2_light: Dictionary = Bindings.get_binding(0, Bindings.Kind.KEYBOARD, "LIGHT")
 	await key_tap(p2_light["i"])
 	check(j.all_ready(), "both players ready")
 	await seconds(UiTheme.tuning().join_start_delay + 0.3)
@@ -233,6 +237,7 @@ func _test_join_screen() -> void:
 		check(cfg.mode == MatchConfig.Mode.LOCAL_VERSUS and cfg.players.size() == 2, "config mode/players")
 		check(cfg.players[0].device_kind == Bindings.Kind.PAD and cfg.players[0].device_id == 0, "P1 config = pad 0")
 		check(cfg.players[1].device_kind == Bindings.Kind.KEYBOARD and cfg.players[1].slot == 1, "P2 config = keyboard slot 1")
+		check(cfg.binding_profile(1) == 0, "the match reads layout A for the lone keyboard P2")
 		check(cfg.round_time_seconds == 0 and cfg.is_infinite_time(), "config infinite timer")
 		check(cfg.arena_id == ArenaCatalog.IDS[1], "config on the picked stage")
 	j.queue_free()
@@ -269,6 +274,40 @@ func _test_character_picker() -> void:
 	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
 	check(j.slots[0].char_index == posmod(at + 1, ids.size()) and picked.call(j.slots[0].char_index),
 			"right: the next character's frame is picked")
+	j.queue_free()
+	await frames(2)
+
+
+## Bindings.second_keyboard: off, ENTER never joins a second keyboard player,
+## it readies the one there is (like their LIGHT key, J); on, it joins one
+## on layout B.
+func _test_second_keyboard() -> void:
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	var j := spawn(Game.SCENE_LOBBY) as Lobby
+	j.auto_start = false
+	await frames(3)
+	await key_tap(KEY_ENTER)
+	check(j.slots[0].state == Lobby.SlotState.JOINED and j.slots[0].device_kind == Bindings.Kind.KEYBOARD,
+			"off: Enter joins the keyboard player")
+	await key_tap(KEY_ENTER)
+	check(j.slots[1].state == Lobby.SlotState.EMPTY, "off: Enter again joins nobody else")
+	check(j.slots[0].state == Lobby.SlotState.READY, "off: it readies the keyboard player, like J")
+	await key_tap(KEY_ENTER)
+	check(j.slots[1].state == Lobby.SlotState.EMPTY and j.slots[0].state == Lobby.SlotState.READY,
+			"off: Enter while ready changes nothing")
+	await key_tap(KEY_ESCAPE)
+	check(j.slots[0].state == Lobby.SlotState.JOINED, "Esc un-readies")
+	var light: Dictionary = Bindings.get_binding(0, Bindings.Kind.KEYBOARD, "LIGHT")
+	await key_tap(light["i"])
+	check(j.slots[0].state == Lobby.SlotState.READY, "J readies the same way")
+	await key_tap(KEY_ESCAPE)
+
+	Bindings.set_second_keyboard(true)
+	await key_tap(KEY_ENTER)
+	check(j.slots[1].state == Lobby.SlotState.JOINED and j.slots[1].device_kind == Bindings.Kind.KEYBOARD
+			and j.binding_slot(1) == 1, "on: Enter joins a second keyboard player on layout B")
+	check(j.slots[0].state == Lobby.SlotState.JOINED, "on: and doesn't ready P1")
+	Bindings.set_second_keyboard(false)
 	j.queue_free()
 	await frames(2)
 

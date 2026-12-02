@@ -1,0 +1,54 @@
+// Taj Mahal stage: a fast gat in raag Yaman at golden hour. Tanpura
+// drone, tabla in drut teentaal, sitar on the tune, a bansuri in the
+// middle. D Yaman (D E F# G# A B C#), 150 BPM, 16-bar loop.
+// Strudel code (https://strudel.cc). One cycle = one bar = half a
+// teentaal cycle (eight beats, one per eighth note).
+// No chord changes: everything sits on the Sa-Pa drone.
+// Bars 9-12: the sitar rests and the bansuri sings.
+setcpm(150 / 4)
+
+// Tanpura: Pa Sa Sa Sa(low), round and round.
+$: note("[a2 d3 d3 d2]").s("sawtooth").attack(.04).decay(1.2).sustain(.25).release(.8)
+  .lpf(1400).fmi(.3).room(.5).roomsize(3).gain(.3)
+
+// Tabla, dayan: "na" on Sa, "tin" up on Pa; a tirakita run every eighth bar.
+$: note(`<
+  [d5 a5 a5 d5 d5 a5 a5 d5]!7
+  [d5 a5 a5 d5 [d5 d5 d5 d5] [a5 d5] [d5 d5 d5 d5] d5]
+>`).s("sine").fmi(1.4).fmh(2).attack(.001).decay(.14).sustain(0).pan(.55)
+  .gain("[.75 .5 .5 .7 .75 .5 .5 .7]")
+
+// Tabla, bayan: the low "ghe" with a wobble, open in dha/dhin, silent in
+// the khali (tin tin ta ta).
+$: note("<[d2 d2 d2 d2 d2 d2 d2 d2] [d2 ~ ~ ~ ~ d2 d2 d2]>")
+  .s("sine").attack(.003).decay(.3).sustain(0).vib(3).vibmod(.35).pan(.45).gain(1.4)
+
+// A kick under the sam and the halfway mark for weight.
+$: s("bd ~ ~ ~ bd ~ ~ ~").gain(.6)
+
+// Manjira: little cymbals on the off beats.
+$: note("[~ d7]*4").s("sine").fmi(3).fmh(1.41).attack(.001).decay(.25).sustain(0).pan(.7).gain(.14)
+
+// Bass: a low pulse on Sa that climbs to Pa before the loop turns.
+$: note("<[d1 ~ ~ d1 ~ ~ d2 ~]!7 [d1 ~ ~ d1 a1 ~ a1 cs2]>")
+  .s("sawtooth").lpf(450).decay(.2).sustain(.3).release(.05).gain(.7)
+
+// Sitar: buzzy, bright plucks with a quick echo.
+$: note(`<
+  [d5 ~ e5 fs5 ~ gs5 a5 ~]
+  [b5 a5 gs5 ~ fs5 e5 [fs5 gs5] a5]
+  [b5 ~ cs6 d6 ~ cs6 b5 a5]
+  [gs5 ~ fs5 e5 ~ ~ d5 ~]
+  [cs5 e5 fs5 ~ gs5 ~ fs5 e5]
+  [fs5 gs5 a5 b5 cs6 ~ d6 ~]
+  [[e6 d6] cs6 b5 a5 [b5 a5] gs5 fs5 e5]
+  [fs5 ~ e5 ~ d5 ~ ~ ~]
+>`).mask("<1!8 0!4 1!4>")
+  .s("sawtooth").fmi(.8).lpf(3200).resonance(8).lpenv(1.5).lpdecay(.15)
+  .attack(.002).decay(.25).sustain(.25).release(.2).shape(.25)
+  .room(.3).delay(.2).delaytime(.2).delayfeedback(.3).gain(.45)
+
+// Bansuri: breathy bamboo flute, bars 9-12.
+$: note("<~!8 [a5@3 b5] [cs6@2 b5 a5] [gs5@3 fs5] [e5@2 [fs5 e5] d5] ~!4>")
+  .s("sine").noise(.15).attack(.05).decay(.3).sustain(.7).release(.2)
+  .vib(5).vibmod(.2).room(.5).roomsize(3).delay(.2).delaytime(.4).gain(.75)

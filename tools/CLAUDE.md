@@ -92,8 +92,16 @@ out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/
-voices), or plays it through the `Music` autoload with `live=1` (no
-`--headless` to hear it). The tests check signals, not how it sounds.
+voices; `solo=2,3` / `mute=1` by `$:` block, `events=<json>` the notes), or
+plays it through the `Music` autoload with `live=1` (no `--headless` to hear
+it). The tests check signals, not how it sounds.
+
+`tools/music/`: the music pipeline (docs/music/pipeline.md). `pipeline.sh
+<song> <take>` renders ours + a rustel reference, runs `analyze.py`
+(loudness, bands, key, arc, Essentia moods/styles, spectrogram PNGs),
+`harmony.py` (strong-beat clashes), `ABLATE=1` `ablate.py` (mood without
+each layer) and `preview.py` (listening page in `builds/music_preview/`).
+Python runs in a venv outside the repo (`setup.sh` once, `py` to run).
 
 `tools/replay_hash.tscn`: `-- replay=<file>` plays a replay headless, prints
 `<tick> <hash>` per checkpoint, exits 1 on a mismatch (cross-OS determinism

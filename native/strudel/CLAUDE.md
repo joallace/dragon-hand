@@ -7,6 +7,14 @@ memory limits) and `StrudelSynth` (`src/synth.c`: libc-free C, also builds
 to WASM with `web/build_wasm.sh`; event layout in `synth.h`, mirrored by
 `js/host.mjs`).
 
+Controls follow superdough's names and defaults (list and gaps:
+`docs/music/pipeline.md`, "Synth controls"); the JS glue fills in the
+defaults, the synth takes raw values (`tests/music_test` builds records
+directly). A new control = a field appended before `SYN_RESERVED` in
+`synth.h`, `FIELD_RANGES` in `synth.c`, `F` + `FIELDS` in `host.mjs`, the
+enum in `tests/music_test.gd`, `FIELDS` in `tools/music_render.gd`; then
+rebuild all three (bundle, `build.sh`, `web/build_wasm.sh`).
+
 `js/`: the bundle's sources (`host.mjs` glue, pinned npm packages); after
 editing, `npm ci --ignore-scripts && npm run build` there (needs Node) and
 commit the regenerated `presentation/audio/music/strudel_bundle.*`.

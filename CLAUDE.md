@@ -133,6 +133,9 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
 - `compat_light_fit` (window), `shader_probe` — web (Compatibility) light
   correction per stage, renderer feature check for the effect shaders.
 - `music_render`, `music_check` — Strudel songs offline / engine end to end.
+- `music/pipeline.sh` — writing a song: renders, mood/style analysis,
+  harmony check, listening page (`docs/music/pipeline.md`; rules in
+  `docs/music/style.md`: fight first, stage colour second).
 - `replay_hash` — replay determinism check, CPU match recording.
 - `web_tools.sh`, `crossplay_e2e.sh` — tools in the WASM build, cross-play.
 
@@ -160,7 +163,8 @@ there). Web song workers lose network/storage APIs but are not a true
 sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesized drums
 only (sample names warn; editor widgets like `slider()` aren't there);
 the synth approximates Strudel's sound, it is not its audio engine.
-The menu and match tracks were written without being listened to.
+Only Eiffel Tower and Giza went through the music pipeline; the other
+tracks predate it.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested

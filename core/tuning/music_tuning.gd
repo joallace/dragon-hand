@@ -20,6 +20,10 @@ extends Resource
 	&"beach_bar": "res://data/music/beach_bar.strudel",
 	&"times_square": "res://data/music/times_square.strudel",
 	&"great_wall": "res://data/music/great_wall.strudel",
+	&"eiffel_tower": "res://data/music/eiffel_tower.strudel",
+	&"cristo_redentor": "res://data/music/cristo_redentor.strudel",
+	&"taj_mahal": "res://data/music/taj_mahal.strudel",
+	&"giza": "res://data/music/giza.strudel",
 }
 ## A file named <track>.strudel in this folder replaces the built-in track,
 ## without rebuilding the game. If it fails to load, the built-in one plays.
@@ -36,6 +40,10 @@ extends Resource
 	&"beach_bar": &"beach_bar",
 	&"times_square": &"times_square",
 	&"great_wall": &"great_wall",
+	&"eiffel_tower": &"eiffel_tower",
+	&"cristo_redentor": &"cristo_redentor",
+	&"taj_mahal": &"taj_mahal",
+	&"giza": &"giza",
 }
 ## Track for a match on a stage with no entry in arena_tracks.
 @export var match_track: StringName = &"match"

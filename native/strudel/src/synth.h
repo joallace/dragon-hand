@@ -37,7 +37,7 @@ enum {
 	SYN_DELAYTIME, /* seconds; < 0 keeps the current global value */
 	SYN_DELAYFEEDBACK, /* 0..1; < 0 keeps */
 	SYN_ROOM, /* reverb send level */
-	SYN_ROOMSIZE, /* 0..1; < 0 keeps */
+	SYN_ROOMSIZE, /* reverb time in seconds (-60 dB); < 0 keeps */
 	SYN_FMI, /* FM modulation index */
 	SYN_FMH, /* FM harmonicity ratio */
 	SYN_VIB, /* vibrato Hz */
@@ -45,6 +45,43 @@ enum {
 	SYN_SHAPE, /* waveshaper amount 0..1 */
 	SYN_CRUSH, /* bit depth, <= 0 = off */
 	SYN_NOISE, /* noise mixed into an oscillator, 0..1 */
+	/* supersaw: lane count (1..16), pitch spread in semitones, stereo spread 0..1 */
+	SYN_UNISON,
+	SYN_DETUNE,
+	SYN_SPREAD,
+	/* pulse: width 0..1 and a width LFO (Hz, total sweep) */
+	SYN_PW,
+	SYN_PWRATE,
+	SYN_PWSWEEP,
+	/* Pitch envelope in semitones: offset = penv * (adsr - anchor). 0 = off.
+	 * For SYN_SRC_SBD: the drop depth, with SYN_PDECAY its time. */
+	SYN_PENV,
+	SYN_PATTACK,
+	SYN_PDECAY,
+	SYN_PSUSTAIN,
+	SYN_PRELEASE,
+	SYN_PANCHOR,
+	SYN_PCURVE, /* 0 linear, 1 exponential */
+	/* FM index envelope: SYN_FMENV 0 = flat, 1 = exponential, 2 = linear */
+	SYN_FMENV,
+	SYN_FMATTACK,
+	SYN_FMDECAY,
+	SYN_FMSUSTAIN,
+	SYN_FMRELEASE,
+	/* Sidechain: a voice plays on SYN_ORBIT (0..15); an event with a
+	 * SYN_DUCKORBIT bitmask dips those orbits to 1 - depth, recovering
+	 * linearly over SYN_DUCKATTACK seconds. */
+	SYN_ORBIT,
+	SYN_DUCKORBIT,
+	SYN_DUCKATTACK,
+	SYN_DUCKDEPTH,
+	/* Tremolo: rate in Hz (0 = off), depth, shape (0 tri, 1 sine, 2 ramp,
+	 * 3 saw, 4 square), skew 0..1, phase 0..1 */
+	SYN_TREMRATE,
+	SYN_TREMDEPTH,
+	SYN_TREMSHAPE,
+	SYN_TREMSKEW,
+	SYN_TREMPHASE,
 	SYN_RESERVED,
 	SYN_EVENT_FIELDS
 };
@@ -57,6 +94,8 @@ enum {
 	SYN_SRC_WHITE,
 	SYN_SRC_PINK,
 	SYN_SRC_BROWN,
+	SYN_SRC_SUPERSAW,
+	SYN_SRC_PULSE,
 	SYN_SRC_BD = 16,
 	SYN_SRC_SD,
 	SYN_SRC_HH,
@@ -67,7 +106,8 @@ enum {
 	SYN_SRC_MT,
 	SYN_SRC_HT,
 	SYN_SRC_CR,
-	SYN_SRC_RD
+	SYN_SRC_RD,
+	SYN_SRC_SBD /* synth bass drum: SYN_FREQ, SYN_DECAY body, SYN_PENV / SYN_PDECAY drop */
 };
 
 typedef struct Synth Synth;

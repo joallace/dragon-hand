@@ -1,0 +1,124 @@
+// Eiffel Tower stage: a gypsy-jazz band playing a fight on the first deck.
+// Stage colour: the musette accordion (two reeds tuned apart), la pompe on
+// the guitar, a violin. Fight skeleton: a growling bass ostinato, a kick
+// that ducks the band, a harmonic-minor riff sequenced over the chords.
+// A minor (harmonic; E Phrygian dominant on the break), 192 BPM, swung 8ths.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Form, 32 bars, loops back to A:
+//   A 8      Am  F/A Bb/A E7 | (x2) over an A pedal; the band joins at bar 5
+//   B 8      Dm  E7  Am  F  | Dm  Bb  E7  E7    violin up high, saws, 4-on-floor
+//   break 4  E pedal, violin tremolo on F (the b9), toms
+//   build 4  E7, bass climbing E F F# G, snare roll, riser
+//   A' 8     as A, violin answering the accordion
+setcpm(192 / 4)
+
+// Kick: drops from three octaves up; ducks the pompe and the saws (orbit 2).
+$: arrange(
+  [8, s("sbd ~ sbd [~ sbd]").gain(.85)],
+  [8, s("sbd*4").gain(1.15)],
+  [4, s("sbd ~ ~ ~").gain(.9)],
+  [4, s("<sbd*4 sbd*4 sbd*8 sbd*8>").gain(1)],
+  [8, s("sbd ~ sbd [~ sbd]").gain(.95)],
+).note("a1").decay(.45).pdecay(.07)
+  .duck(2).duckattack(.2).duckdepth(.55)
+
+// Snare on 2 and 4, driven and roomy (a handclap here reads as dance-pop:
+// the analysis put "happy" down from 0.76 to 0.57 without it); ghost notes
+// in the climax; a roll in the build.
+$: arrange(
+  [8, s("~ sd ~ sd")],
+  [8, stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.3))],
+  [4, silence],
+  [4, s("<sd*4 sd*8 sd*16 [sd*16]>").gain(saw.range(.25, .8).slow(4))],
+  [8, s("~ sd ~ <sd sd sd [sd [sd sd]]>")],
+).shape(.45).lpf(6000).room(.18).roomsize(.8).postgain(.8)
+
+// Hats: swung 8ths, 16ths in the climax.
+$: arrange(
+  [8, s("hh*8").gain("[.4 .2]*4")],
+  [8, s("hh*16").gain("[.4 .15 .25 .15]*4")],
+  [4, s("~ hh ~ hh").gain(.25)],
+  [4, s("hh*16").gain(saw.range(.1, .4).slow(4))],
+  [8, s("[hh hh oh hh]*2").gain("[.4 .2 .3 .2]*2")],
+).swingBy(1 / 6, 4)
+$: arrange([8, s("<cr ~!7>")], [8, s("<cr ~!3>")], [4, s("<cr ~!3>")], [4, silence], [8, s("<cr ~!7>")]).gain(.45)
+// Toms: the break's pulse, a fill into A.
+$: arrange(
+  [16, silence],
+  [4, s("[lt ~ ~ lt] ~ [mt ~ lt] ~")],
+  [4, s("<~ ~ ~ [ht ht mt mt lt lt lt lt]>")],
+  [8, silence],
+).gain(.7)
+
+// Bass: a growling ostinato. In A it sits on an A pedal with the Phrygian
+// Bb as its neighbour, under chords that move above it.
+const pedal = note(`<
+    [a1 a1 a2 a1 c2 a1 bb1 a1] [a1 a1 a2 a1 c2 a1 bb1 a1]
+    [a1 a1 a2 a1 bb1 a1 bb2 a1] [e1 e1 e2 e1 f2 e1 gs2 b2]>`)
+$: arrange(
+  [8, pedal.gain(.8)],
+  [8, note(`<
+    [d2 d2 d1 d2 f2 d2 a1 d2] [e2 e2 e1 e2 gs2 e2 b1 e2]
+    [a1 a1 a2 a1 c2 a1 e2 a1] [f1 f1 f2 f1 a1 f1 c2 f1]
+    [d2 d2 d1 d2 f2 d2 a1 d2] [bb1 bb1 bb2 bb1 d2 bb1 f2 bb1]
+    [e1 e1 e2 e1 gs1 e2 b1 e2] [e1 f1 e1 gs1 b1 d2 f2 gs2]>`).gain(1.1)],
+  [4, note("e1").tremolosync(8).tremolodepth(.6).tremoloshape("sine")],
+  [4, note("<e1*8 f1*8 fs1*8 g1*8>")],
+  [8, pedal.gain(.95)],
+).s("sawtooth").lpf(420).lpenv(3).lpdecay(.12).lpsustain(.25).resonance(9)
+  .shape(.35).decay(.18).sustain(.6).release(.05).postgain(1.05)
+
+// La pompe: chord chopped short on 2 and 4, a ghost upstroke; pumps in the
+// build. Over the pedal: Am, F/A, Bb/A (A against Bb), E7b9.
+const pompeA = note("<[a3,c4,e4,a4] [a3,c4,f4,a4] [a3,bb3,d4,f4] [e3,gs3,d4,f4]>")
+  .struct("[x ~ x] x [x ~ x] x").gain("[[.4 .4 .14] .55]*2")
+$: arrange(
+  [8, pompeA.mask("<0!4 1!4>")],
+  [8, note(`<[d4,f4,a4,d5] [e3,gs3,d4,f4] [a3,c4,e4,a4] [f3,a3,c4,f4]
+    [d4,f4,a4,d5] [bb3,d4,f4,bb4] [e3,gs3,d4,f4] [e3,gs3,d4,f4]>`)
+    .struct("[x ~ x] x [x ~ x] x").gain("[[.4 .4 .14] .55]*2")],
+  [4, note("[e3,f3,b3]").struct("x ~ ~ ~").gain(.35)],
+  [4, note("[e3,gs3,d4,f4]").struct("x*8").gain(saw.range(.2, .55).slow(4))],
+  [8, pompeA],
+).s("sawtooth").lpf(2400).hpf(200).decay(.07).sustain(0).release(.03)
+  .shape(.2).pan(.4).room(.12).orbit(2)
+
+// Accordion: the riff, one shape climbing from A each bar (minor, minor 6th,
+// the Bb rub), then a diminished-7th arpeggio on E. Musette tuning: a
+// second reed a little sharp, so they beat.
+const riff = note(`<
+  [a5 ~ c6 a5 e6 ~ c6 a5] [a5 ~ c6 a5 f6 ~ c6 a5]
+  [a5 ~ bb5 d6 f6 ~ d6 bb5] [gs5 ~ b5 d6 f6 e6 d6 b5]
+  [a5 c6 e6 a6 ~ gs6 a6 ~] [f6 ~ e6 c6 ~ a5 c6 ~]
+  [bb5 ~ a5 f5 ~ d6 f6 bb6] [gs6 ~ f6 e6 d6 b5 gs5 f5]>`)
+$: arrange([8, riff], [16, silence], [8, riff])
+  .swingBy(1 / 6, 4).superimpose((x) => x.add(note(.14)))
+  .s("pulse").pw(.35).lpf(3000).lpenv(1.5).lpdecay(.1).shape(.15)
+  .attack(.008).decay(.12).sustain(.55).release(.05)
+  .room(.2).delay(.15).gain(.42)
+
+// Violin: soars over the climax, tremolo on the b9 in the break, answers in A'.
+$: arrange(
+  [8, silence],
+  [8, note("<[d6 f6 a6@2] [gs6@3 f6] [e6@2 a6 c7] [c7@3 a6] [d7@2 c7 a6] [bb6@3 a6] [gs6@2 b6 d7] [f7@3 e7]>")],
+  [4, note("<f6*16 f6*16 f6*16 gs6*16>").gain(saw.range(.35, .8).slow(4))],
+  [4, silence],
+  [8, note("<[e6@3 ~] [c6@3 ~] [d6@3 ~] [b5@2 gs5 f5] [a5@3 ~] [c6@3 ~] [f6@3 ~] [e6@2 d6 b5]>")],
+).s("sawtooth").attack(.04).decay(.3).sustain(.8).release(.2)
+  .lpf(4200).resonance(3).shape(.25).vib(6).vibmod(.2)
+  .room(.35).roomsize(1.5).postgain(.62)
+
+// Saws: the climax's wall, pumping on the kick; open up through the build.
+$: arrange(
+  [8, silence],
+  [8, note(`<[d3,a3,f4] [e3,b3,gs4] [a3,e4,c5] [f3,c4,a4]
+    [d3,a3,f4] [bb2,f3,d4] [e3,b3,gs4] [e3,b3,f4]>`).lpf(2600)],
+  [4, silence],
+  [4, note("[e3,b3,d4,f4]").lpf(saw.range(500, 3500).slow(4))],
+  [8, silence],
+).s("supersaw").unison(7).detune(.25).spread(.8)
+  .attack(.04).sustain(.9).release(.25).gain(.5).orbit(2)
+
+// Riser into A: pink noise swelling over the build.
+$: arrange([20, silence], [4, s("pink").slow(4)], [8, silence])
+  .attack(4.6).sustain(1).release(.05).hpf(1200).gain(.35)

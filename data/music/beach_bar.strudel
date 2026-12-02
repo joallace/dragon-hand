@@ -1,55 +1,69 @@
-// Beach Bar stage: surf rock at the tiki bar, played too fast. E Phrygian
-// dominant (E F G# A B C D), 168 BPM, 16-bar loop. Strudel code
-// (https://strudel.cc). One cycle = one bar. Chords, eight bars, twice:
-// E F E F | Am G F E
-// Bars 9-12: the tremolo guitar rests and a steel pan takes the tune.
-setcpm(168 / 4)
+// Beach Bar stage: axé at a barraca on the sand, a trio elétrico going by.
+// Samba-reggae drums (surdos, caixa, timbau, agogô, ganzá) under a
+// cavaquinho and a guitarra baiana. A major, 132 BPM, 16-bar loop.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Chords, eight bars, twice: A F#m Bm E | A F#m D E
+// Bars 9-12: the guitarra rests, the horns answer the cavaquinho.
+setcpm(132 / 4)
 
-// Bass: surf eighths on the roots.
-$: note("0 0 12 0 7 0 12 7").add(note("<40 41 40 41 45 43 41 40>"))
-  .s("sawtooth").lpf(650).lpenv(2).lpdecay(.1).resonance(4)
-  .decay(.14).sustain(.3).release(.04).gain(.85)
+// Surdos: the low one booms on 2 and 4, the high one plays the samba-reggae
+// figure across the bar. Sine bodies with a tom on top for the skin.
+$: note("~ ~ ~ ~ a1 ~ ~ ~ ~ ~ ~ ~ a1 ~ a1 ~").s("sine").attack(.002).decay(.42).sustain(0).gain(1.7)
+$: s("~ ~ ~ ~ lt ~ ~ ~ ~ ~ ~ ~ lt ~ lt ~").gain(.45)
+$: note("e2 ~ ~ e2 ~ ~ e2 ~ e2 ~ ~ e2 ~ ~ ~ ~").s("sine").attack(.002).decay(.25).sustain(0).gain(1.3)
+$: s("bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~").gain(.55)
 
-// Rhythm guitar: off-beat skanks, island style.
+// Caixa: clave-like accents over ghost sixteenths; a roll every eighth bar.
+$: s("sd*16")
+  .gain("<[.55 .12 .12 .55 .12 .12 .55 .12 .12 .12 .55 .12 .55 .12 .12 .12]!7 [.2 .25 .3 .35 .4 .45 .5 .55 .6 .65 .7 .75 .8 .85 .9 .95]>")
+
+// Timbau: slaps on the off sixteenths.
+$: s("~ ht ~ ht ht ~ ht ~ ~ ht ~ ht ht ~ mt mt").gain("[.32 .22]*8")
+
+// Agogô: two bells, high and low.
+$: note("e6 ~ a5 ~ e6 e6 ~ a5 ~ e6 ~ a5 e6 ~ a5 ~")
+  .s("sine").fmi(2.4).fmh(1.41).attack(.001).decay(.11).sustain(0).pan(.65).gain(.5)
+
+// Ganzá: shaken sixteenths.
+$: s("white*16").hpf(6500).attack(.002).decay(.04).sustain(0).pan(.35).gain("[.4 .15 .28 .15]*4")
+
+// Bass: syncopated roots and fifths.
+$: note("0 ~ ~ 0 ~ ~ 7 ~ 12 ~ ~ 7 ~ 0 ~ 7").add(note("<33 30 35 28 33 30 26 28>"))
+  .s("sawtooth").lpf(700).lpenv(1.5).lpdecay(.1).resonance(3)
+  .decay(.16).sustain(.35).release(.04).gain(.8)
+
+// Cavaquinho: the pagode strum, quiet under the guitarra, up front in
+// bars 9-12.
 $: note(`<
-  [e4,gs4,b4] [f4,a4,c5] [e4,gs4,b4] [f4,a4,c5]
-  [e4,a4,c5] [d4,g4,b4] [c4,f4,a4] [e4,gs4,b4]
->`).struct("[~ x]*4").s("square").lpf(2200).hpf(300).decay(.07).sustain(0).release(.04)
-  .room(.3).gain(.38)
+  [a4,cs5,e5] [fs4,a4,cs5] [fs4,b4,d5] [gs4,b4,d5,e5]
+  [a4,cs5,e5] [fs4,a4,cs5] [fs4,a4,d5] [gs4,b4,d5,e5]
+>`).struct("x ~ x x ~ x x ~ x ~ x x ~ x x ~")
+  .s("square").lpf("<2600!8 3800!4 2600!4>").hpf(400).decay(.06).sustain(0).release(.03)
+  .pan(.4).room(.2).gain("<.26!8 .4!4 .26!4>")
 
-// Lead: tremolo-picked surf guitar (each eighth picked twice), drenched in
-// spring-like reverb.
+// Guitarra baiana: a bright, slightly driven lead, frevo-style runs.
 $: note(`<
-  [e5 e5 f5 gs5 gs5 ~ a5 gs5]
-  [f5 f5 a5 gs5 a5 ~ c6 ~]
-  [gs5 gs5 b5 a5 b5 ~ d6 b5]
-  [a5 ~ f5 gs5 a5 ~ ~ ~]
-  [a5 a5 c6 b5 a5 ~ e5 a5]
-  [b5 ~ a5 g5 f5 ~ g5 ~]
-  [a5 a5 c6 a5 f5 ~ a5 gs5]
-  [e5 ~ ~ ~ gs4 b4 d5 f5]
->`).ply(2).mask("<1!8 0!4 1!4>")
-  .s("sawtooth").lpf(2600).resonance(4).decay(.08).sustain(.45).release(.05).shape(.25)
-  .room(.45).roomsize(2).delay(.15).delaytime(.179).gain(.42)
+  [cs6 ~ b5 a5 ~ e5 [fs5 gs5] a5]
+  [~ fs5 a5 cs6 ~ b5 a5 fs5]
+  [d6 ~ cs6 b5 ~ fs5 [a5 b5] d6]
+  [cs6 b5 ~ gs5 e5 ~ [fs5 gs5] b5]
+  [a5 ~ cs6 e6 ~ cs6 [d6 cs6] b5]
+  [a5 ~ fs5 a5 cs6 ~ e6 ~]
+  [fs6 ~ e6 d6 ~ a5 [b5 cs6] d6]
+  [e6 ~ d6 b5 gs5 ~ e5 ~]
+>`).mask("<1!8 0!4 1!4>")
+  .s("square").lpf(3400).resonance(3).decay(.12).sustain(.45).release(.06).shape(.3)
+  .vib(6).vibmod(.08).room(.3).delay(.2).delaytime(.227).delayfeedback(.3).gain(.46)
 
-// Steel pan: FM bell, a countermelody up front in bars 9-12.
+// Horns: stabs in thirds, bars 9-12 only.
 $: note(`<
-  [b5 ~ gs5 ~ e5 ~ gs5 b5]
-  [c6 ~ a5 ~ f5 ~ a5 ~]
-  [b5 ~ d6 ~ b5 gs5 ~ e5]
-  [f5 ~ a5 c6 ~ a5 f5 ~]
-  [c6 ~ e6 ~ c6 a5 ~ e5]
-  [d6 ~ b5 ~ g5 ~ b5 d6]
-  [c6 ~ a5 f5 ~ a5 c6 ~]
-  [b5 ~ gs5 ~ e5 ~ ~ ~]
->`).mask("<0!8 1!4 0!4>")
-  .s("sine").fmi(1.8).fmh(2).attack(.003).decay(.3).sustain(0).release(.1)
-  .room(.35).pan(sine.range(.35, .65).slow(2)).delay(.2).delaytime(.179).gain(.85)
+  ~!8
+  [[cs5,e5] ~ [cs5,e5] ~ ~ [d5,fs5] [cs5,e5] ~]
+  [~ [a4,cs5] ~ [cs5,e5] ~ [a4,cs5] [fs4,a4] ~]
+  [[d5,fs5] ~ [d5,fs5] ~ ~ [cs5,e5] [b4,d5] ~]
+  [[b4,e5] ~ [cs5,e5] [d5,fs5] ~ [e5,gs5] ~ [gs4,b4]]
+  ~!4
+>`).s("sawtooth").lpf(1600).lpenv(2).lpattack(.02).lpdecay(.12).attack(.01).decay(.12).sustain(.5).release(.06)
+  .room(.3).gain(.5)
 
-// Drums: surf beat on the ride, bongo toms, a tom roll every eighth bar.
-$: s("bd ~ ~ bd bd ~ ~ ~").gain(.95)
-$: s("<[~ sd ~ sd]!7 [~ sd ~ [sd sd sd sd]]>").gain(.8)
-$: s("rd*8").gain("[.32 .18]*4")
-$: s("<[~ ~ ht ~ mt ~ ht ht]!7 [ht ht mt mt lt lt lt lt]>").gain(.45)
-$: s("hh*16").gain(.1)
 $: s("<cr ~!7>").gain(.4)

@@ -33,6 +33,9 @@ const ZOOM_STEP := 1.1
 const DIST_RANGE := Vector2(1.5, 12.0)
 const START_DIST := 6.0
 const LOOK_HEIGHT := 0.95
+## Height (m) airborne tracks (MoveTracks.AIRBORNE) play at, so the floor
+## check (FighterVisual.ground_feet) doesn't fold legs a jump leaves free.
+const AIR_LIFT := 1.0
 const PITCH_RANGE := Vector2(-85.0, 30.0)
 const BACKGROUND := Color(0.62, 0.68, 0.74)
 const FLOOR_COLOR := Color(0.42, 0.47, 0.42)
@@ -119,6 +122,9 @@ func _process(delta: float) -> void:
 				_playing = false
 	var in_anim: bool = _frame < _length(e) or e["kind"] == Kind.POSE
 	var pose := _target(e, _frame) if in_anim else FighterVisual.POSES[&"idle"]
+	if not is_equal_approx(_stage.position.y, _lift(e)):
+		_stage.position.y = _lift(e)  # the visual (a SmoothedVisual) follows its parent
+		_visual.snap()
 	if _springs:
 		_visual.drive_pose(pose, delta * SPEEDS[_speed_i], in_anim and e["kind"] != Kind.POSE)
 	else:
@@ -168,6 +174,10 @@ func _build_entries() -> void:
 		var short := String(m.id).trim_prefix(prefix)
 		_add(Kind.MOVE, "%s  [%s] %d/%d/%d" % [short, m.pose, m.startup, m.active, m.recovery],
 			m.pose, m, "move:" + short)
+		var air := MoveTracks.track_for(m.pose, true)
+		if air != m.pose:
+			_add(Kind.MOVE, "%s (air)  [%s] %d/%d/%d" % [short, air, m.startup, m.active, m.recovery],
+				air, m, "move:" + short + "_air")
 	_header("Static poses")
 	for key: StringName in FighterVisual.POSES:
 		_add(Kind.POSE, String(key), key, null, "pose:" + String(key))
@@ -243,13 +253,18 @@ func _phase(e: Dictionary) -> String:
 	return "  recovery" if _frame < _length(e) else "  (back to idle)"
 
 
+## Height entry `e` plays at: AIR_LIFT for an airborne move track.
+func _lift(e: Dictionary) -> float:
+	return AIR_LIFT if e["kind"] == Kind.MOVE and e["key"] in MoveTracks.AIRBORNE else 0.0
+
+
 func _update_hitbox(e: Dictionary) -> void:
 	var m: MoveData = e["move"] if e["kind"] == Kind.MOVE else null
 	_hitbox.visible = _show_hitbox and m != null
 	if m == null:
 		return
 	# Fighter space -> the visual's (forward is -Z); hitboxes ignore body_scale.
-	_hitbox.position = Vector3(m.hitbox_offset.x, m.hitbox_offset.y, -m.hitbox_offset.z)
+	_hitbox.position = Vector3(m.hitbox_offset.x, m.hitbox_offset.y + _lift(e), -m.hitbox_offset.z)
 	_hitbox.scale = Vector3.ONE * m.hitbox_radius
 	var live := _frame >= m.startup and _frame < m.startup + m.active
 	_hitbox_mat.albedo_color = HITBOX_LIVE_COLOR if live else HITBOX_COLOR
@@ -324,7 +339,8 @@ func _set_view(i: int) -> void:
 
 
 func _update_camera() -> void:
-	var target := Vector3(0, LOOK_HEIGHT * _def.body_scale.y, 0)
+	var lift := _lift(_entries[_entry_i]) if _entry_i >= 0 else 0.0
+	var target := Vector3(0, LOOK_HEIGHT * _def.body_scale.y + lift, 0)
 	var dir := Basis.from_euler(Vector3(deg_to_rad(-_pitch), deg_to_rad(_yaw), 0)) * Vector3(0, 0, -1)
 	_cam.position = target + dir * _dist
 	_cam.look_at(target)

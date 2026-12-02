@@ -4,7 +4,7 @@ extends RefCounted
 ## LacquerBox plates and cards, Dela Gothic One titles, Saira body text.
 ## Use: `control.theme = UiTheme.get_theme()` on a screen root.
 ## Type variations: "TitleLabel", "HeaderLabel", "HintLabel", "PanelBox",
-## "RowButton"; for PromptLabel (a RichTextLabel) "PromptText", "HintPrompt"
+## "RowButton", "BarButton"; for PromptLabel (a RichTextLabel) "PromptText", "HintPrompt"
 ## and "HeaderPrompt", which look like Label, "HintLabel" and "HeaderLabel".
 
 static var _cached: Theme
@@ -67,6 +67,20 @@ static func build() -> Theme:
 		rb.corner_cut = u.corner_radius
 		rb.glow_size = 0.0
 		th.set_stylebox(st, "RowButton", rb)
+
+	# "BarButton": small pointed plates for a screen's top bar (lobby).
+	th.set_type_variation("BarButton", "Button")
+	th.set_font_size("font_size", "BarButton", u.join_bar_font)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var bb := (th.get_stylebox(st, "Button") as LacquerBox).duplicate() as LacquerBox
+		var dy := bb.content_margin_top - th.get_stylebox("normal", "Button").content_margin_top
+		bb.content_margin_left = u.join_bar_button_margin.x + u.button_point
+		bb.content_margin_right = u.join_bar_button_margin.x + u.button_point
+		bb.content_margin_top = u.join_bar_button_margin.y + dy
+		# Pressed sinks the text like a Button's (-1 would mean "default").
+		bb.content_margin_bottom = maxf(u.join_bar_button_margin.y - dy, 0.0)
+		bb.glow_size = 0.0
+		th.set_stylebox(st, "BarButton", bb)
 
 	# --- Labels -----------------------------------------------------------------
 	th.set_color("font_color", "Label", u.color_text)
@@ -218,6 +232,29 @@ static func button_font() -> Font:
 		v.spacing_glyph = tuning().font_button_spacing
 		_fonts[&"button"] = v
 	return _fonts[&"button"]
+
+
+## The body face with a trimmed line box: stacks of short lines (lobby cards).
+static func tight_font() -> Font:
+	if not _fonts.has(&"tight"):
+		var v := FontVariation.new()
+		v.base_font = body_font()
+		v.spacing_top = tuning().font_tight_trim_top
+		v.spacing_bottom = tuning().font_tight_trim_bottom
+		_fonts[&"tight"] = v
+	return _fonts[&"tight"]
+
+
+## Saira Bold, not letter-spaced, trimmed like tight_font: small labels in
+## narrow places (lobby stat bars).
+static func tight_bold_font() -> Font:
+	if not _fonts.has(&"tight_bold"):
+		var v := FontVariation.new()
+		v.base_font = _font_file(tuning().font_bold_path)
+		v.spacing_top = tuning().font_tight_trim_top
+		v.spacing_bottom = tuning().font_tight_trim_bottom
+		_fonts[&"tight_bold"] = v
+	return _fonts[&"tight_bold"]
 
 
 ## The display font, letter-spaced for the title.

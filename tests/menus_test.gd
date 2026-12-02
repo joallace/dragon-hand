@@ -15,6 +15,7 @@ func _ready() -> void:
 	await _test_join_screen()
 	await _test_join_screen_cpu()
 	await _test_join_screen_coop()
+	await _test_character_picker()
 	await _test_controls_screen()
 	await _test_controls_overlay()
 	await _test_results_screen()
@@ -229,6 +230,40 @@ func _test_join_screen() -> void:
 		check(cfg.players[1].device_kind == Bindings.Kind.KEYBOARD and cfg.players[1].slot == 1, "P2 config = keyboard slot 1")
 		check(cfg.round_time_seconds == 0 and cfg.is_infinite_time(), "config infinite timer")
 		check(cfg.arena_id == ArenaCatalog.IDS[1], "config on the picked stage")
+	j.queue_free()
+	await frames(2)
+
+
+## A card's character picker: a portrait frame per character, the pick
+## framed in the card's colour and lit, the others dimmed; left / right
+## moves the frame; an empty card shows none.
+func _test_character_picker() -> void:
+	LobbyModel._memory = {}
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	var j := spawn(Game.SCENE_LOBBY) as Lobby
+	j.auto_start = false
+	await frames(3)
+	var ids := MenuHelpers.character_ids()
+	for id in ids:
+		check(CharacterRegistry.portrait(id) != null, "%s has a lobby portrait" % id)
+	var picker: CharacterStrip = j._ui[0]["picker"]
+	check(not picker.visible, "empty card: no picker")
+	await pad_tap(0, JOY_BUTTON_START)
+	var dim := UiTheme.tuning().lobby_portrait_dim_alpha
+	var picked := func(i: int) -> bool:
+		for k in ids.size():
+			var on := is_equal_approx(picker.frame(k).modulate.a, 1.0)
+			if on != (k == i) or (not on and not is_equal_approx(picker.frame(k).modulate.a, dim)):
+				return false
+		var sb := picker.frame(i).get_theme_stylebox("panel") as StyleBoxFlat
+		return sb.border_color == j._ui[0]["color"]
+	check(picker.visible and picker.frame(ids.size() - 1) != null and picker.frame(ids.size()) == null,
+			"joined: one frame per character")
+	var at := j.slots[0].char_index
+	check(picked.call(at), "the pick is lit and framed in the card's colour, the rest dimmed")
+	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
+	check(j.slots[0].char_index == posmod(at + 1, ids.size()) and picked.call(j.slots[0].char_index),
+			"right: the next character's frame is picked")
 	j.queue_free()
 	await frames(2)
 

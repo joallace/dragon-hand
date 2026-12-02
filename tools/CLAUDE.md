@@ -69,6 +69,12 @@ gl_compatibility` for the web renderer): `godot res://tools/arena_preview.tscn
 `tools/stage_thumbnails.tscn` renders the picker's thumbnails
 (`assets/ui/stages/<id>.webp`, from `Arena.preview_shot()`; needs a window):
 `-- [only=<id> out=<dir>]`, then `--import`.
+`tools/character_portraits.tscn` renders the lobby's character portraits
+the same way (`assets/ui/portraits/<id>.webp`, head and shoulders of a
+preview FighterVisual, transparent; needs a window): `-- [only=<id>
+out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
+(needs a window): `-- out=<dir> [only=versus2,versus4,coop,options]`;
+`tests/ui_layout_test` checks the fit headless.
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/

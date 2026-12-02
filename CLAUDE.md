@@ -128,6 +128,8 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
 - `pose_fit`, `pose_sheet` (window), `anim_viewer` (window) — animation.
 - `vfx_preview`, `arena_preview`, `stage_thumbnails` (window) — effects /
   stage screenshots, stage picker thumbnails.
+- `character_portraits`, `lobby_shot` (window) — lobby portraits, lobby
+  screenshots.
 - `music_render`, `music_check` — Strudel songs offline / engine end to end.
 - `replay_hash` — replay determinism check, CPU match recording.
 - `web_tools.sh`, `crossplay_e2e.sh` — tools in the WASM build, cross-play.

@@ -36,6 +36,9 @@ extends Resource
 ## Trims the display face's tall (CJK-sized) line box on titles (px, <= 0).
 @export var font_title_trim_top: int = -10
 @export var font_title_trim_bottom: int = -6
+## Trims Saira's line box for tight stacks of short lines (lobby cards; px, <= 0).
+@export var font_tight_trim_top: int = -4
+@export var font_tight_trim_bottom: int = -4
 
 @export_group("Sizes")
 @export var font_title: int = 56
@@ -124,14 +127,14 @@ extends Resource
 ## Gap between the slot cards (and between the room bar's items).
 @export var join_column_separation: int = 16
 ## Game mode tabs (LB / RB) at the top of the lobby, and the gap between them.
-@export var join_tab_font: int = 34
-@export var join_tab_separation: int = 28
+@export var join_tab_font: int = 26
+@export var join_tab_separation: int = 24
 ## Player panel: "CHOOSE!" / "READY!" state line and the fighter name.
-@export var join_state_font: int = 30
-@export var join_character_font: int = 26
+@export var join_state_font: int = 24
+@export var join_character_font: int = 20
 ## Rows of a card under the fighter name (colour, team, CPU level) and the
-## rules summary line.
-@export var join_row_font: int = 20
+## top bar's room status and rules summary.
+@export var join_row_font: int = 17
 ## Opacity of a card nobody sits in.
 @export var join_empty_card_alpha: float = 0.6
 ## "PRESS START" prompt of an empty card: lowest opacity and pulse speed.
@@ -149,12 +152,18 @@ extends Resource
 @export var join_panel_border: int = 3
 ## More than two cards: they share the row with these smaller fonts and a
 ## thinner inner padding.
-@export var join_compact_header_font: int = 24
-@export var join_compact_state_font: int = 22
-@export var join_compact_character_font: int = 20
+@export var join_compact_header_font: int = 20
+@export var join_compact_state_font: int = 18
+@export var join_compact_character_font: int = 17
 @export var join_compact_panel_margin: int = 6
 ## Seconds between "all ready" and the match starting (cancel by un-readying).
 @export var join_start_delay: float = 1.0
+## Gap between a card's lines.
+@export var join_card_separation: int = 2
+## Top bar buttons (Options, Copy, Room code, Direct IP): font size and the
+## plate's inner padding (x: each side, y: top / bottom).
+@export var join_bar_font: int = 16
+@export var join_bar_button_margin: Vector2 = Vector2(14, 3)
 
 @export_group("Lobby character preview")
 ## Lineup strip above the cards (LobbyLineup): its height as a share of the
@@ -162,8 +171,8 @@ extends Resource
 ## tallest body + room for the aura), the camera's tilt down, the height
 ## it looks at (the strip's middle; the floor sits half a view below) and
 ## how far back it stands.
-@export var lineup_height_ratio: float = 0.19
-@export var lineup_min_height: float = 120.0
+@export var lineup_height_ratio: float = 0.15
+@export var lineup_min_height: float = 90.0
 @export var lineup_view_height: float = 3.15
 @export var lineup_camera_pitch_deg: float = 6.0
 @export var lineup_look_y: float = 1.45
@@ -182,6 +191,15 @@ extends Resource
 ## Card info under the fighter's name: tagline, traits and stat bar fonts.
 @export var lobby_info_font: int = 15
 @export var lobby_compact_info_font: int = 13
+## Character picker on a card: one portrait frame per character (px; the
+## art: CharacterRegistry.portrait), the gap between frames, the frame's
+## border (the picked one: in the card's colour, one px thicker while the
+## player's cursor is on it) and the opacity of the frames not picked.
+@export var lobby_portrait_size: float = 48.0
+@export var lobby_compact_portrait_size: float = 44.0
+@export var lobby_portrait_gap: int = 4
+@export var lobby_portrait_border: int = 2
+@export var lobby_portrait_dim_alpha: float = 0.4
 ## Stat bars side by side (POWER | SPEED, ...): fewer rows on the card.
 @export var lobby_stat_columns: int = 2
 ## Stat bars: pips per bar (the roster's best = all lit), the most
@@ -194,8 +212,8 @@ extends Resource
 @export var lobby_pip_gap: float = 2.0
 @export var lobby_stat_row_gap: float = 2.0
 ## Gap between two stat columns (px) and a label's room before its pips.
-@export var lobby_stat_column_gap: float = 14.0
-@export var lobby_stat_label_gap: float = 6.0
+@export var lobby_stat_column_gap: float = 10.0
+@export var lobby_stat_label_gap: float = 4.0
 ## An unlit pip's opacity (of the lit colour).
 @export var lobby_pip_off_alpha: float = 0.18
 

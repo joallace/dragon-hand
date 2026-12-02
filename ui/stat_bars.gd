@@ -38,20 +38,25 @@ func _pip() -> Vector2:
 	return u.lobby_pip_size * (u.lobby_compact_pip_scale if compact else 1.0)
 
 
+## Unspaced, trimmed bold: two columns fit a compact card.
+static func _font() -> Font:
+	return UiTheme.tight_bold_font()
+
+
 func _font_size() -> int:
 	var u := UiTheme.tuning()
 	return u.lobby_compact_info_font if compact else u.lobby_info_font
 
 
 func _row_height() -> float:
-	return maxf(UiTheme.button_font().get_height(_font_size()), _pip().y)
+	return maxf(_font().get_height(_font_size()), _pip().y)
 
 
 ## Widest label in column `col` of `cols`.
 func _label_width(col: int, cols: int) -> float:
 	var w := 0.0
 	for n in range(col, rows.size(), cols):
-		w = maxf(w, UiTheme.button_font().get_string_size(String(rows[n].get("name", "")),
+		w = maxf(w, _font().get_string_size(String(rows[n].get("name", "")),
 				HORIZONTAL_ALIGNMENT_LEFT, -1, _font_size()).x)
 	return w
 
@@ -85,7 +90,7 @@ func _resize() -> void:
 
 func _draw() -> void:
 	var u := UiTheme.tuning()
-	var font := UiTheme.button_font()
+	var font := _font()
 	var fs := _font_size()
 	var pip := _pip()
 	var rh := _row_height()

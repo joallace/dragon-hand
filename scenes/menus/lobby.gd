@@ -1125,20 +1125,6 @@ func _build_ui() -> void:
 	root.add_child(_panel_row)
 	_rebuild_panels()
 
-	# The rules at a glance, and the way to their screen.
-	var rules := HBoxContainer.new()
-	rules.alignment = BoxContainer.ALIGNMENT_CENTER
-	rules.add_theme_constant_override("separation", u.join_column_separation)
-	_rules_label = _fit_label("", &"", u.join_row_font)
-	_rules_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rules.add_child(_rules_label)
-	rules.add_child(MenuHelpers.prompt("{options}", &"PromptText"))
-	var options := MenuHelpers.button("Options", toggle_options)
-	options.focus_mode = Control.FOCUS_NONE
-	options.custom_minimum_size.x = 0
-	rules.add_child(options)
-	root.add_child(rules)
-
 	_status_label = MenuHelpers.prompt("", &"HeaderPrompt")
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_status_label)
@@ -1152,33 +1138,47 @@ func _build_ui() -> void:
 	add_child(_stage_picker)
 
 
-## Top bar: room status and its buttons (mouse / touch; pads and keys open
+## Top bar, one line: the room status, the rules at a glance, the way to the
+## options screen, and the room buttons (mouse / touch; pads and keys open
 ## rooms from the options screen).
 func _build_room_bar() -> Control:
+	var u := UiTheme.tuning()
 	var bar := HBoxContainer.new()
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", UiTheme.tuning().join_column_separation)
-	_room_label = _fit_label("", &"HintLabel")
+	bar.add_theme_constant_override("separation", u.join_column_separation)
+	_room_label = _fit_label("", &"HintLabel", u.join_row_font)
+	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_room_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_room_label)
+	_rules_label = _fit_label("", &"", u.join_row_font)
+	_rules_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_rules_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(_rules_label)
+	var options_prompt := MenuHelpers.prompt("{options}", &"PromptText")
+	options_prompt.add_theme_font_size_override(&"normal_font_size", u.join_row_font)
+	bar.add_child(options_prompt)
+	bar.add_child(_bar_button("Options", toggle_options))
 	# Text-wide buttons, so the address keeps the room.
-	_copy_button = MenuHelpers.button("Copy", copy_address)
-	_copy_button.focus_mode = Control.FOCUS_NONE
-	_copy_button.custom_minimum_size.x = 0
+	_copy_button = _bar_button("Copy", copy_address)
 	bar.add_child(_copy_button)
-	_room_button = MenuHelpers.button("Open online", room_action)
-	_room_button.focus_mode = Control.FOCUS_NONE
-	_room_button.custom_minimum_size.x = 0
+	_room_button = _bar_button("Open online", room_action)
 	_room_button.visible = Net.online_available()
 	bar.add_child(_room_button)
 	# Desktop with room codes: the room button opens a room-code room, this
 	# one a direct-IP room (local only).
-	_direct_button = MenuHelpers.button("Direct IP", func() -> void: open_online(true))
-	_direct_button.focus_mode = Control.FOCUS_NONE
-	_direct_button.custom_minimum_size.x = 0
+	_direct_button = _bar_button("Direct IP", func() -> void: open_online(true))
 	_direct_button.visible = false
 	bar.add_child(_direct_button)
 	return bar
+
+
+## A small text-wide button of the top bar (mouse / touch only).
+static func _bar_button(text: String, on_press: Callable) -> Button:
+	var b := MenuHelpers.button(text, on_press)
+	b.theme_type_variation = &"BarButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2.ZERO
+	return b
 
 
 ## The mode tabs: one flat button per model.modes(), LB / RB glyphs around them.
@@ -1256,7 +1256,10 @@ func _build_card(i: int, compact: bool) -> Dictionary:
 	panel.gui_input.connect(_on_card_gui_input.bind(i))
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", u.join_card_separation)
 	panel.add_child(col)
+	# The whole roster as portraits, the pick framed in the card's colour.
+	var picker := CharacterStrip.new()
 	var header := _fit_label("", &"HeaderLabel", u.join_compact_header_font if compact else 0)
 	# Names in the condensed face: long online names fit a compact card.
 	header.add_theme_font_override("font", UiTheme.button_font())
@@ -1284,13 +1287,17 @@ func _build_card(i: int, compact: bool) -> Dictionary:
 	# The player's own glyphs (kind / device / profile: _refresh_card).
 	var hint := MenuHelpers.prompt("")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for l: Control in [header, device, seat, character, tagline, level, swatch, team, stats]:
+	# Short lines stacked tight: the card keeps to the screen.
+	for l: Label in [device, seat, character, level, swatch, team] + traits:
+		l.add_theme_font_override("font", UiTheme.tight_font())
+	for l: Control in [header, device, seat, picker, character, tagline, level, swatch, team, stats]:
 		col.add_child(l)
 	for l in traits:
 		col.add_child(l)
 	col.add_child(state)
 	col.add_child(hint)
-	return {"panel": panel, "header": header, "device": device, "seat": seat, "character": character,
+	return {"panel": panel, "header": header, "device": device, "seat": seat, "picker": picker,
+		"character": character,
 		"tagline": tagline, "stats": stats, "traits": traits,
 		"level": level, "swatch": swatch, "team": team, "state": state, "hint": hint, "style": sb,
 		"color": Color.WHITE, "compact": compact}
@@ -1493,10 +1500,13 @@ func _refresh_card(i: int) -> void:
 
 	var character: Label = ui["character"]
 	character.visible = not empty
-	var char_index := model.coop_ally_char if is_ally else s.char_index
-	var char_id := ids[clampi(char_index, 0, ids.size() - 1)]
-	_set_row(character, MenuHelpers.character_name(char_id),
-			_row_cursor(i, Row.CHARACTER, Row.ALLY_CHARACTER if is_ally else Row.CPU_CHARACTER), u.color_text)
+	var char_index := clampi(model.coop_ally_char if is_ally else s.char_index, 0, ids.size() - 1)
+	var char_id := ids[char_index]
+	var char_cursor := _row_cursor(i, Row.CHARACTER, Row.ALLY_CHARACTER if is_ally else Row.CPU_CHARACTER)
+	_set_row(character, MenuHelpers.character_name(char_id), char_cursor, u.color_text)
+	var picker: CharacterStrip = ui["picker"]
+	picker.visible = not empty
+	picker.show_pick(ids, char_index, color, not char_cursor.is_empty(), ui["compact"])
 	_refresh_info(ui, char_id, not empty)
 
 	var level: Label = ui["level"]
@@ -1515,8 +1525,8 @@ func _refresh_card(i: int) -> void:
 
 	var state: PromptLabel = ui["state"]
 	var hint: PromptLabel = ui["hint"]
-	# Narrow (compact) cards break their two-part lines; wide ones have the room.
-	var br := "\n" if ui["compact"] else "  -  "
+	# Two-part hints share a line (and wrap only if a narrow card needs it).
+	var br := "   "
 	var gap := "\n" if ui["compact"] else " "
 	var tip := ""
 	if is_ally or is_cpu or s.state == SlotState.READY:
@@ -1584,7 +1594,7 @@ func _key_pair(pad_token: String, i: int, action: String) -> String:
 	return "{@%s}" % action
 
 
-## The rules in one line, under the cards.
+## The rules in one line, in the top bar.
 func _refresh_rules() -> void:
 	var parts: PackedStringArray = []
 	var time: int = model.time_options[model.time_index]
@@ -1606,6 +1616,7 @@ func _refresh_rules() -> void:
 		parts.append("First to %d" % model.rounds_to_win)
 		parts.append("Timer %s" % MenuHelpers.round_time_label(time))
 	_rules_label.text = "  -  ".join(parts)
+	_balance_bar()
 
 
 ## Name and value of a rule row.
@@ -1745,6 +1756,18 @@ func _refresh_room() -> void:
 	if _notice != "":
 		parts.append(_notice)
 	_room_label.text = "  -  ".join(parts)
+	_balance_bar()
+
+
+## The room status and the rules share the top bar's free width in
+## proportion to their text, so both fit whole whenever they can.
+func _balance_bar() -> void:
+	if _room_label == null or _rules_label == null:
+		return
+	for l: Label in [_room_label, _rules_label]:
+		var w := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				l.get_theme_font_size("font_size")).x
+		l.size_flags_stretch_ratio = maxf(w, 1.0)
 
 
 func _refresh_status() -> void:
@@ -1777,6 +1800,8 @@ func _refresh_status() -> void:
 		_status_label.template = "Waiting for everyone to ready up..." if waiting else ""
 	else:
 		_status_label.template = ""
+	# No empty line: the cards keep the room.
+	_status_label.visible = _status_label.template != ""
 
 
 ## Online co-op starts once every joined player is ready, however many joined.

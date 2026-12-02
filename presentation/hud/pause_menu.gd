@@ -5,8 +5,9 @@ extends CanvasLayer
 ## with any joypad / keyboard through the default ui_* actions.
 ## Resume: Resume button, ui_cancel, or pressing any local player's Pause
 ## binding again (the director doesn't poll inputs while paused, so this menu
-## polls the bindings itself). The subtitle names who paused; co-op runs add
-## "Restart Run" (same config, fresh match scene).
+## polls the bindings itself). The subtitle names who paused; offline matches
+## add "Restart Run" (co-op) / "Restart Match" (versus): same config, fresh
+## match scene.
 ##
 ## Online (`setup_online(driver)`, SPEC_ONLINE.md §10.3): the sim never
 ## pauses. The menu opens / closes on the driver's `pause_pressed` (a local
@@ -90,13 +91,16 @@ func _build() -> void:
 	_wire_focus()
 
 
-## Co-op runs get "Restart Run" under Resume (the config is only known once
-## the director has set up, after this menu's setup).
+## Offline matches get a restart under Resume: "Restart Run" in co-op,
+## "Restart Match" in versus (the config is only known once the director has
+## set up, after this menu's setup; once only: fighters spawn again in co-op).
 func _on_fighters_spawned() -> void:
-	if driver != null or director.config == null or director.config.mode != MatchConfig.Mode.COOP or _buttons.size() < 1:
+	if driver != null or director.config == null or _buttons.size() < 1 \
+			or _buttons.any(func(b: Button) -> bool: return b.pressed.is_connected(_restart)):
 		return
 	var box := _buttons[0].get_parent()
-	_add_button(box, "Restart Run", _restart)
+	var coop := director.config.mode == MatchConfig.Mode.COOP
+	_add_button(box, "Restart Run" if coop else "Restart Match", _restart)
 	var b: Button = _buttons.pop_back()
 	_buttons.insert(1, b)
 	box.move_child(b, _buttons[0].get_index() + 1)

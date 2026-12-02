@@ -4,21 +4,32 @@ One per track: what the stage keeps, what carries the fight, the form.
 Rules and targets: [style.md](style.md). Status = last take the user heard
 (notes in [feedback.md](feedback.md)).
 
-## eiffel_tower: gypsy jazz at a fight (reworked, awaiting a listen)
+## eiffel_tower: the bal-musette band, a fight in front of it (awaiting a listen)
 
-- **Keeps:** the musette accordion (two reeds detuned), la pompe on the
-  guitar, a violin; swung 8ths; A minor at 192 BPM. The user liked the old
-  track's character: keep it recognisable.
-- **Fight:** a growling sawtooth bass ostinato on an A pedal with the
-  Phrygian Bb; Am, F/A, Bb/A, E7b9 above it; a harmonic-minor riff sequenced
-  up each chord, a diminished-7th arpeggio on E; a driven snare (no clap);
-  `sbd` kick ducking the pompe and the saws.
-- **Form:** A riff, B violin up high + supersaw wall + four-on-the-floor,
-  break (E pedal, violin tremolo on F = the b9, toms), build (bass E F F# G,
-  snare roll, riser), A' (violin answers).
-- **Before -> take 3:** aggressive 0.03 -> 0.54, relaxed 0.73 -> 0.15,
-  arc 0.6 -> 3.4 dB, style Chiptune/Synth-pop -> Electroclash/Darkwave;
-  happy still 0.78 (see style.md: uncalibrated).
+The user preferred the 2026-11 bal-musette track (stage-music-2) over the
+fight-first rewrite (Am, F/A, Bb/A riff, supersaw wall): this version is
+that track, kept note for note, with the fight added under it.
+
+- **Keeps (unchanged):** the accordion tune and its 16-bar mask, la pompe
+  and its voicings, the swung brush ride and swish snare, the fill every
+  eighth bar, the violin + clarinet bars 9-12; Am6 Dm6 E7 Am6 | F7 E7 Am6
+  E7; A minor at 192 BPM. The accordion now has three musette reeds (in
+  tune, sharp, flat) on a filtered, driven sawtooth (the bare square read
+  as chiptune).
+- **Fight:** the b9 (F) on every E7; an `sbd` kick ducking the pompe; a bass
+  ostinato (root, octave, fifth, chromatic step) on the upright in four,
+  doubled by a driven sawtooth in 8ths in the push; a driven backbeat with
+  ghost notes; a low reed doubling the tune in the push.
+- **Form (32 bars):** 1-16 the old loop; 17-24 the push (four on the
+  floor); 25-28 break on an E pedal (violin tremolo on F, toms), snare
+  roll + riser, E rising a half step into F7; 29-32 the tune's second half,
+  everything in.
+- **Original -> take 4** (`builds/music_preview/eiffel_tower/`): aggressive
+  0.03 -> 0.26, relaxed 0.73 -> 0.26, arousal 0.46 -> 0.61, arc 0.6 -> 2.3 dB
+  (rustel reference: 5.0), Chiptune 0.19 -> 0.24 (second after Synth-pop;
+  the reference lists Polka second); happy 0.74 -> 0.80 (uncalibrated).
+  The ablation: the accordion carries "relaxed" (-0.22 without it), the
+  pompe and the bass carry "happy" (-0.10 each): both are the character.
 
 ## giza: a fight at the dig (reworked, awaiting a listen)
 

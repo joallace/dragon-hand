@@ -515,6 +515,10 @@ func _test_overlay_in_match() -> void:
 			and not o.overlay_sel.disabled, "in-match Online page: session settings read-only, overlay editable")
 	var before := Net.settings.player_name
 	check(not o.set_name_text("Changed") and Net.settings.player_name == before, "locked name can't change")
+	var kb2 := Bindings.second_keyboard
+	s.controls._kb2_sel.cycle(1)
+	check(s.controls.in_match and s.controls._kb2_sel.disabled and Bindings.second_keyboard == kb2,
+			"in-match Controls page: the 2nd keyboard player row is locked")
 	var closed := [false]
 	s.closed.connect(func() -> void: closed[0] = true)
 	var ev := InputEventAction.new()

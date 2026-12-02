@@ -90,6 +90,7 @@ func _ready() -> void:
 	audio = AudioPage.new()
 	controls = (load(ControlsScreen.SCENE_PATH) as PackedScene).instantiate()
 	controls.embedded = true
+	controls.in_match = in_match
 	pages = [graphics, audio, controls]
 	if Net.online_available():
 		online = OnlinePage.new()

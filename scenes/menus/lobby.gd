@@ -849,8 +849,13 @@ func _device_id(idx: int) -> int:
 
 ## Another keyboard player may join on this machine (Bindings.second_keyboard
 ## off: only one, so ENTER then readies that player like their LIGHT key).
+## Online, keyboard joins still waiting for the host count too (a quick
+## double ENTER must not claim two slots).
 func _keyboard_can_join() -> bool:
-	return keyboard_slots().size() < Bindings.keyboard_layouts()
+	var n := keyboard_slots().size()
+	if is_online():
+		n += Net.room.pending_count(Bindings.Kind.KEYBOARD)
+	return n < Bindings.keyboard_layouts()
 
 
 func first_free_slot() -> int:

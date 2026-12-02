@@ -1041,7 +1041,7 @@ func _restore_seats(seats: Array, with_players: bool, pads: PackedInt32Array) ->
 		var device := int(seat.get("device", -1))
 		if kind == Bindings.Kind.KEYBOARD:
 			keyboards += 1
-			if keyboards > Bindings.SLOT_COUNT:
+			if keyboards > Bindings.keyboard_layouts():
 				continue
 		elif kind != Bindings.Kind.PAD or not device in pads:
 			continue

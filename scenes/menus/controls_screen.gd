@@ -70,6 +70,9 @@ const COMBO_ROWS := [
 var as_overlay: bool = false
 ## Inside SettingsScreen as its Controls tab.
 var embedded: bool = false
+## Opened from the in-match pause menu: the 2nd keyboard player row is
+## locked (the running match keeps the keyboard layouts it started with).
+var in_match: bool = false
 var title := "CONTROLS"
 ## Currently edited profile.
 var slot: int = 0
@@ -172,6 +175,7 @@ func _ready() -> void:
 	_kb2_sel = MenuHelpers.selector("2nd keyboard player", PackedStringArray(["Off", "On"]),
 			1 if Bindings.second_keyboard else 0)
 	_kb2_sel.value_changed.connect(func(i: int) -> void: Bindings.set_second_keyboard(i == 1))
+	_kb2_sel.disabled = in_match
 	kb_row.add_child(_kb2_sel)
 	col.add_child(kb_row)
 

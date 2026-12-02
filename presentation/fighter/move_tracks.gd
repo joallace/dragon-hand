@@ -291,6 +291,26 @@ const KEY_POSES := {
 		&"sh_l": Vector3(40, 0, -10), &"el_l": Vector3(105, 0, 0), &"sh_r": Vector3(55, 0, 15),
 		&"el_r": Vector3(100, 0, 0), &"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-35, 0, 0),
 		&"hip_r": Vector3(-20, 5, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.086, -0.05)},
+	# --- air_dash_punch: the rush started mid-jump, which dives straight at
+	# the target (Fighter._dive_velocity). Balled up with the fist cocked by
+	# the ear, then stretched out head-first behind the fist driven
+	# down-forward, the off arm swept back and both legs trailing ---
+	&"air_dash_punch_load": {&"torso": Vector3(10, -30, 0), &"head": Vector3(-8, 25, 0),
+		&"sh_l": Vector3(70, 0, -15), &"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(-40, 0, 25),
+		&"el_r": Vector3(115, 0, 0), &"hip_l": Vector3(100, 0, -5), &"kn_l": Vector3(-130, 0, 0),
+		&"hip_r": Vector3(80, 0, 5), &"kn_r": Vector3(-120, 0, 0), &"root": Vector3(0, 0.05, 0.05)},
+	&"air_dash_punch_hit": {&"torso": Vector3(-40, 30, 0), &"head": Vector3(30, -25, 0),
+		&"sh_l": Vector3(-50, 0, -30), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(111, 0, 11),
+		&"el_r": Vector3(0, 0, 0), &"hip_l": Vector3(10, 0, -5), &"kn_l": Vector3(-60, 0, 0),
+		&"hip_r": Vector3(-35, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, 0.15, 0.1)},
+	&"air_dash_punch_over": {&"torso": Vector3(-44, 35, 0), &"head": Vector3(32, -30, 0),
+		&"sh_l": Vector3(-50, 0, -30), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(111, 0, 11),
+		&"el_r": Vector3(0, 0, 0), &"hip_l": Vector3(10, 0, -5), &"kn_l": Vector3(-60, 0, 0),
+		&"hip_r": Vector3(-35, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, 0.15, 0.1)},
+	&"air_dash_punch_back": {&"torso": Vector3(-10, 10, 0), &"head": Vector3(8, -8, 0),
+		&"sh_l": Vector3(40, 0, -15), &"el_l": Vector3(90, 0, 0), &"sh_r": Vector3(55, 0, 15),
+		&"el_r": Vector3(90, 0, 0), &"hip_l": Vector3(70, 0, -5), &"kn_l": Vector3(-100, 0, 0),
+		&"hip_r": Vector3(40, 0, 5), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, 0.05, 0.05)},
 	# --- belly_bump: gut thrust, arms flung back (Bulk) ---
 	&"belly_bump_load": {&"torso": Vector3(-25, 0, 0), &"head": Vector3(20, 0, 0),
 		&"sh_l": Vector3(20, 0, -35), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(20, 0, 35),
@@ -410,6 +430,23 @@ const KEY_POSES := {
 		&"el_l": Vector3(10, 0, 0), &"sh_r": Vector3(86, 0, -29), &"el_r": Vector3(10, 0, 0),
 		&"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0), &"hip_r": Vector3(5, 0, 20),
 		&"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- air_beam: beam (super / ultimate) fired mid-jump, which hangs in the
+	# air the whole move and aims down at the target (Fighter._beam_aim).
+	# Knees tucked, twisted away with the hands cupped at the hip, then the
+	# chest pitched over both palms driven down-forward, the front knee kept
+	# up and the rear leg braced out straight behind against the push ---
+	&"air_beam_load": {&"torso": Vector3(8, 60, 0), &"head": Vector3(-6, -50, 0),
+		&"sh_l": Vector3(40, 0, 40), &"el_l": Vector3(110, 0, 0), &"sh_r": Vector3(-30, 0, 20),
+		&"el_r": Vector3(100, 0, 0), &"hip_l": Vector3(95, 0, -10), &"kn_l": Vector3(-120, 0, 0),
+		&"hip_r": Vector3(60, 0, 10), &"kn_r": Vector3(-110, 0, 0), &"root": Vector3(0, 0.0, 0.05)},
+	&"air_beam_shot": {&"torso": Vector3(-35, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(94, 0, 28), &"el_l": Vector3(1, 0, 0), &"sh_r": Vector3(94, 0, -28),
+		&"el_r": Vector3(1, 0, 0), &"hip_l": Vector3(90, 0, -8), &"kn_l": Vector3(-115, 0, 0),
+		&"hip_r": Vector3(-30, 0, 10), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, 0.2, 0.2)},
+	&"air_beam_back": {&"torso": Vector3(-5, 20, 0), &"head": Vector3(4, -15, 0),
+		&"sh_l": Vector3(45, 0, -10), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(45, 0, 10),
+		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(75, 0, -5), &"kn_l": Vector3(-105, 0, 0),
+		&"hip_r": Vector3(35, 0, 5), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, 0.05, 0.1)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -485,6 +522,15 @@ const TRACKS := {
 		[1.0, &"dash_punch_hit", EASE_IN], [1.4, &"dash_punch_over", EASE_OUT], [2.0, &"dash_punch_hit", EASE_IN_OUT],
 		[2.4, &"dash_punch_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# dash_punch while airborne (track_for): only the rush starts in the air,
+	# as a dive. Usually lands mid-lunge and blends into dash_punch; a whiff
+	# still airborne folds back into the jump tuck.
+	&"air_dash_punch": [
+		[0.0, &"air_dash_punch_load", EASE_OUT], [0.55, &"air_dash_punch_load", LINEAR],
+		[1.0, &"air_dash_punch_hit", EASE_IN], [1.4, &"air_dash_punch_over", EASE_OUT],
+		[2.0, &"air_dash_punch_hit", EASE_IN_OUT], [2.4, &"air_dash_punch_back", EASE_OUT],
+		[3.0, &"jump", EASE_IN_OUT],
+	],
 	&"belly_bump": [
 		[0.0, &"belly_bump_load", EASE_OUT], [0.6, &"belly_bump_load", LINEAR],
 		[1.0, &"belly_bump_hit", EASE_IN], [1.35, &"belly_bump_over", EASE_OUT], [2.0, &"belly_bump_hit", EASE_IN_OUT],
@@ -539,6 +585,14 @@ const TRACKS := {
 		[1.0, &"beam_shot", EASE_IN], [2.0, &"beam_shot", LINEAR], [2.85, &"beam_shot", LINEAR],
 		[3.0, &"idle", EASE_IN_OUT],
 	],
+	# beam while airborne (track_for): the move hangs in the air throughout,
+	# so the push is held as long as the ground one, then the arms drop and
+	# the knees fold back into the jump tuck the fall starts in.
+	&"air_beam": [
+		[0.0, &"air_beam_load", EASE_OUT], [0.75, &"air_beam_load", LINEAR],
+		[1.0, &"air_beam_shot", EASE_IN], [2.0, &"air_beam_shot", LINEAR], [2.8, &"air_beam_shot", LINEAR],
+		[2.92, &"air_beam_back", EASE_OUT], [3.0, &"jump", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -568,12 +622,16 @@ const CONTACTS := {
 	&"ki_blast_shot": [&"el_r", &"brawler_ki_blast_shot"],
 	&"air_ki_blast_shot": [&"el_r", &"brawler_ki_blast_shot"],
 	&"beam_shot": [&"el_r", &"brawler_beam_shot"],
+	&"air_beam_shot": [&"el_r", &"brawler_beam_shot"],
+	# The rush is the only move that dives from the air with this pose.
+	&"air_dash_punch_hit": [&"el_r", &"brawler_rush"],
 }
 ## Tracks with no limb contact (the belly hits; the get-up kick's hitbox is a
 ## ring around the body).
 const NO_CONTACT: Array[StringName] = [&"belly_bump", &"getup_kick"]
 ## Tracks played in the air: their key poses aren't held to the floor.
-const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast"]
+const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam",
+	&"air_dash_punch"]
 ## A move's track, played off the floor, is AIR_PREFIX + its pose when that
 ## track exists (track_for), else its own.
 const AIR_PREFIX := "air_"

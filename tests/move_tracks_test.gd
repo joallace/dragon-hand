@@ -24,6 +24,11 @@ const LIVE_TOLERANCE := 0.2
 ## Ki blast: frames after the spawn the shot pose is still held (u 2.0 of a
 ## 16-frame recovery keyed back at 2.45: ~7 frames).
 const BLAST_HOLD_FRAMES := 6
+## Live air specials: frames after the jump press the special is pressed
+## (well off the floor), and the most steps one case runs (the ultimate's
+## world freeze + 150 frames is the longest).
+const LIVE_AIR_PRESS := 6
+const LIVE_SPECIAL_STEPS := 400
 const MOVES_DIR := "res://data/moves/"
 
 var _failures := 0
@@ -385,63 +390,102 @@ func _test_live_jab() -> void:
 	d.queue_free()
 
 
-## Real match: a ki blast fired standing plays ki_blast, one fired mid-jump
-## its air variant, and the air palm is on the shot as it spawns.
+## Real match: each ki special fired standing plays its ground track, fired
+## mid-jump its air variant, and the hand is on the shot as it spawns (on
+## the hitbox for the rush).
 func _test_live_air_blast() -> void:
 	_check(MoveTracks.track_for(&"ki_blast", true) == &"air_ki_blast", "airborne ki blast picks air_ki_blast")
 	_check(MoveTracks.track_for(&"ki_blast", false) == &"ki_blast", "grounded ki blast keeps ki_blast")
+	_check(MoveTracks.track_for(&"beam", true) == &"air_beam", "airborne beam picks air_beam")
+	_check(MoveTracks.track_for(&"dash_punch", true) == &"air_dash_punch", "airborne rush picks air_dash_punch")
 	_check(MoveTracks.track_for(&"jab", true) == &"jab", "a move without an air variant keeps its track")
-	for airborne in [false, true]:
-		var cfg := MatchConfig.from_defaults()
-		cfg.round_time_seconds = 0
-		for i in 2:
-			var p := PlayerSlotConfig.new()
-			p.slot = i
-			p.input_kind = PlayerSlotConfig.InputKind.CPU
-			cfg.players.append(p)
-		var d := MatchDirector.new()
-		d.auto_step = false
-		add_child(d)
-		d.setup(cfg)
-		for i in 2:
-			d.sources[i] = ScriptedInput.new()
-		while d.phase != MatchDirector.Phase.FIGHT:
-			d.step()
-		for i in 2:
-			var pos := Vector3(0, 0, 3.0 if i == 0 else -3.0)  # out of close range
-			d.fighters[i].reset_for_round(Transform3D(Basis.looking_at(-pos.normalized()), pos))
-			(d.sources[i] as ScriptedInput).start_tick = d.tick + 1
-		var p1 := d.fighters[0]
-		var v1 := _visual_of(p1)
-		var src := d.sources[0] as ScriptedInput
-		if airborne:
-			src.press(0, B.JUMP).press(6, B.BLAST)
-		else:
-			src.press(0, B.BLAST)
-		var played := {}
-		var palm := INF
-		var air_at_spawn := false
-		for t in 40:
-			d.step()
-			v1.record()
-			v1._process(1.0 / 60.0)
-			var m := p1.current_move()
-			if m == null or m.spawn_kind != &"ki_blast":
-				continue
-			played[v1._move_track] = true
-			if p1.state_frame() == m.spawn_frame:
-				air_at_spawn = p1.is_airborne()
-			# Springs lag the thrust: best over the frames the shot pose is held.
-			if p1.state_frame() >= m.spawn_frame and p1.state_frame() <= m.spawn_frame + BLAST_HOLD_FRAMES:
-				var local := v1.global_transform.affine_inverse() * _effector(v1._joints, &"el_r")
-				palm = minf(palm, local.distance_to(_hitbox_local(m.spawn_move)))
-		var want := &"air_ki_blast" if airborne else &"ki_blast"
-		var label := "jumping" if airborne else "standing"
-		_check(air_at_spawn == airborne, "%s blast spawns %s" % [label, "in the air" if airborne else "grounded"])
-		_check(played.has(want) and (airborne or played.size() == 1),
-			"%s ki blast plays %s (%s)" % [label, want, played.keys()])
-		_check(palm <= LIVE_TOLERANCE, "%s ki blast palm on the shot as it spawns (%.3f m)" % [label, palm])
-		d.queue_free()
+	# [label, button, stick y (SPECIAL: 0 beam, -1 ultimate, 1 rush), move id,
+	# ground track, whole move held in the air when fired from a jump]
+	var cases := [
+		["ki blast", B.BLAST, 0.0, &"brawler_ki_blast", &"ki_blast", false],
+		["beam", B.SPECIAL, 0.0, &"brawler_beam", &"beam", true],
+		["ultimate", B.SPECIAL, -1.0, &"brawler_ultimate", &"beam", true],
+		["rush", B.SPECIAL, 1.0, &"brawler_rush", &"dash_punch", false],
+	]
+	for c: Array in cases:
+		for airborne in [false, true]:
+			_live_air_case(c, airborne)
+
+
+func _live_air_case(c: Array, airborne: bool) -> void:
+	var label := "%s %s" % ["jumping" if airborne else "standing", c[0]]
+	var btn: int = c[1]
+	var stick_y: float = c[2]
+	var move_id: StringName = c[3]
+	var ground: StringName = c[4]
+	var held_aloft: bool = c[5]
+	var cfg := MatchConfig.from_defaults()
+	cfg.round_time_seconds = 0
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.input_kind = PlayerSlotConfig.InputKind.CPU
+		cfg.players.append(p)
+	var d := MatchDirector.new()
+	d.auto_step = false
+	add_child(d)
+	d.setup(cfg)
+	for i in 2:
+		d.sources[i] = ScriptedInput.new()
+	while d.phase != MatchDirector.Phase.FIGHT:
+		d.step()
+	for i in 2:
+		var pos := Vector3(0, 0, 3.0 if i == 0 else -3.0)  # out of close range
+		d.fighters[i].reset_for_round(Transform3D(Basis.looking_at(-pos.normalized()), pos))
+		d.fighters[i].ki = d.fighters[i].ki_max()
+		(d.sources[i] as ScriptedInput).start_tick = d.tick + 1
+	var p1 := d.fighters[0]
+	var v1 := _visual_of(p1)
+	var src := d.sources[0] as ScriptedInput
+	var at := LIVE_AIR_PRESS if airborne else 0
+	if airborne:
+		src.press(0, B.JUMP)
+	src.stick(at, at + 2, Vector2(0, stick_y)).press(at, btn)
+	var played := {}
+	var hand := INF
+	var air_at_contact := false
+	var seen := false
+	for t in LIVE_SPECIAL_STEPS:
+		d.step()
+		v1.record()
+		v1._process(1.0 / 60.0)
+		var m := p1.current_move()
+		if m == null or m.id != move_id:
+			if seen:
+				break  # the move (and its air variant) is over
+			continue
+		seen = true
+		played[v1._move_track] = true
+		# Projectiles: the palm on the shot as it spawns, held a few frames;
+		# strikes (the rush): the fist on the hitbox over the active frames.
+		var shot := m.spawn_move != null
+		var contact := m.spawn_frame if shot else m.startup
+		var last := contact + (BLAST_HOLD_FRAMES if shot else m.active - 1)
+		var f := p1.state_frame()
+		if f == contact:
+			air_at_contact = p1.is_airborne()
+		# Springs lag the thrust: best over the frames the contact pose is held.
+		if f >= contact and f <= last:
+			var local := v1.global_transform.affine_inverse() * _effector(v1._joints, &"el_r")
+			hand = minf(hand, local.distance_to(_hitbox_local(m.spawn_move if shot else m)))
+	var want := MoveTracks.track_for(ground, airborne)
+	_check(seen, "%s starts" % label)
+	if airborne:
+		_check(want != ground, "%s has an air track" % label)
+	# The ki blast (stall) and rush (dive) may land before they end; the beams
+	# hang in the air the whole move. A standing one never leaves the floor.
+	var only_want := not airborne or held_aloft
+	_check(played.has(want) and (not only_want or played.size() == 1),
+		"%s plays %s (%s)" % [label, want, played.keys()])
+	if move_id != &"brawler_rush":
+		_check(air_at_contact == airborne, "%s fires %s" % [label, "in the air" if airborne else "grounded"])
+	_check(hand <= LIVE_TOLERANCE, "%s hand on the shot / hitbox (%.3f m)" % [label, hand])
+	d.queue_free()
 
 
 func _visual_of(f: Fighter) -> FighterVisual:

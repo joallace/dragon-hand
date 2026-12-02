@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _test_taj_mahal_build(Tuning.match_rules.arena_radius)
 	await _test_taj_mahal_build(biggest)
 	await _test_giza_build()
+	await _test_light_factors()
 	var stages := {
 		ArenaCatalog.BEACH_BAR: BeachArena,
 		ArenaCatalog.TIMES_SQUARE: TimesSquareArena,
@@ -132,6 +133,38 @@ func _test_layout(r: float) -> void:
 	check(BeachArena.shore_z(0.0, r) - b.swash_reach > cam, "r=%.1f: the water is beyond the camera's limit" % r)
 	check(BeachArena.shore_z(200.0, r) < BeachArena.shore_z(0.0, r)
 			and BeachArena.shore_z(-200.0, r) > BeachArena.shore_z(0.0, r), "r=%.1f: the bay curves" % r)
+
+
+## Arena.set_light_factors scales the stage's built sun / ambient / exposure
+## (the Compatibility correction, Arena header) and never compounds; every
+## stage's correction is a sane, positive multiplier.
+func _test_light_factors() -> void:
+	for id: StringName in ArenaCatalog.IDS:
+		var arena := Arena.create(id)
+		add_child(arena)
+		await get_tree().process_frame
+		var sun := arena.get_node("Sun") as DirectionalLight3D
+		var env := (arena.get_node("WorldEnvironment") as WorldEnvironment).environment
+		var k := arena.light_factors()
+		var base := Vector3(sun.light_energy / k.x, env.ambient_light_energy / k.y,
+				env.tonemap_exposure / k.z)
+		check(Arena.compatibility() or k == Vector3.ONE, "%s: no light correction off Compatibility" % id)
+		var look := arena.look()
+		for f: Vector3 in [look.compat_shadowed, look.compat_unshadowed]:
+			check(f.x > 0.0 and f.y > 0.0 and f.z > 0.0 and f.x <= 3.0 and f.y <= 3.0 and f.z <= 3.0,
+					"%s: compat light factors %s in (0, 3]" % [id, f])
+		var try := Vector3(0.5, 2.0, 1.5)
+		arena.set_light_factors(try)
+		arena.set_light_factors(try)
+		check(is_equal_approx(sun.light_energy, base.x * try.x)
+				and is_equal_approx(env.ambient_light_energy, base.y * try.y)
+				and is_equal_approx(env.tonemap_exposure, base.z * try.z),
+				"%s: light factors scale the built light, not compounding" % id)
+		arena.set_light_factors(Vector3.ONE)
+		check(is_equal_approx(sun.light_energy, base.x) and is_equal_approx(env.tonemap_exposure, base.z),
+				"%s: factors of one restore the built light" % id)
+		arena.queue_free()
+		await get_tree().process_frame
 
 
 func _test_build() -> void:

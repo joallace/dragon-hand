@@ -1,8 +1,9 @@
 class_name KiAura
 extends Node3D
 ## Ki charge aura around one fighter (presentation only; FighterVisual owns
-## it and calls update() every frame). Layers, all on shared materials
-## (FxMaterials.Fx) with per-instance tint/power, so a fighter adds no shader:
+## it and calls update() every frame). Layers, all on the shared effect
+## shaders (FxMaterials.Fx; tint/power on each mesh's own material), so a
+## fighter adds no shader:
 ## - an outer flame shell in the fighter's colour and a smaller, hotter
 ##   inner one (ki_aura.gdshader on a lathe mesh: wide at the waist, pointed
 ##   top, flame tongues licking upward),
@@ -37,16 +38,16 @@ func setup(tint: Color, body_scale: Vector3) -> void:
 	_inner.scale = Vector3(0.72, 0.8, 0.72)
 	_motes = MultiMeshInstance3D.new()
 	_motes.multimesh = _shared_motes()
-	_motes.material_override = FxMaterials.shared(FxMaterials.Fx.MOTES)
+	_motes.material_override = FxMaterials.material(FxMaterials.Fx.MOTES)
 	_motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_motes.set_instance_shader_parameter(&"fx_seed", fx_seed)
+	FxMaterials.param(_motes,&"fx_seed", fx_seed)
 	add_child(_motes)
 	_swirl = FxMaterials.sprite(FxMaterials.Shape.SWIRL, _tint, FxMaterials.Facing.NODE)
 	_swirl.basis = Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)) \
 			* Basis.from_scale(Vector3.ONE * v.aura_swirl_size)
 	_swirl.position.y = v.ground_bounce_height
-	_swirl.set_instance_shader_parameter(&"fx_spin", v.aura_swirl_spin)
-	_swirl.set_instance_shader_parameter(&"fx_seed", fx_seed)
+	FxMaterials.param(_swirl,&"fx_spin", v.aura_swirl_spin)
+	FxMaterials.param(_swirl,&"fx_seed", fx_seed)
 	_swirl.set_meta(FighterVisual.NO_AFTERIMAGE, true)
 	add_child(_swirl)
 	_apply()
@@ -77,22 +78,22 @@ func _apply(full: bool = false) -> void:
 	var v := Tuning.vfx
 	var c := _tint.lerp(Color.WHITE, 0.3) if full else _tint
 	var p := minf(_power, 1.0 + v.aura_burst)
-	_outer.set_instance_shader_parameter(&"fx_color", Color(c, v.aura_alpha))
-	_outer.set_instance_shader_parameter(&"fx_power", p)
-	_inner.set_instance_shader_parameter(&"fx_color", Color(c.lerp(Color.WHITE, 0.3), v.aura_alpha))
-	_inner.set_instance_shader_parameter(&"fx_power", p)
-	_motes.set_instance_shader_parameter(&"fx_color", Color(c.lerp(Color.WHITE, 0.4), 1.0))
-	_motes.set_instance_shader_parameter(&"fx_power", minf(p, 1.0))
-	_swirl.set_instance_shader_parameter(&"fx_color", Color(c, minf(p, 1.0) * 0.85))
+	FxMaterials.param(_outer,&"fx_color", Color(c, v.aura_alpha))
+	FxMaterials.param(_outer,&"fx_power", p)
+	FxMaterials.param(_inner,&"fx_color", Color(c.lerp(Color.WHITE, 0.3), v.aura_alpha))
+	FxMaterials.param(_inner,&"fx_power", p)
+	FxMaterials.param(_motes,&"fx_color", Color(c.lerp(Color.WHITE, 0.4), 1.0))
+	FxMaterials.param(_motes,&"fx_power", minf(p, 1.0))
+	FxMaterials.param(_swirl,&"fx_color", Color(c, minf(p, 1.0) * 0.85))
 	_swirl.scale = Vector3.ONE * v.aura_swirl_size * (0.6 + 0.4 * p)
 
 
 func _shell(fx_seed: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _flame_mesh()
-	mi.material_override = FxMaterials.shared(FxMaterials.Fx.AURA)
+	mi.material_override = FxMaterials.material(FxMaterials.Fx.AURA)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_instance_shader_parameter(&"fx_seed", fx_seed * 10.0)
+	FxMaterials.param(mi, &"fx_seed", fx_seed * 10.0)
 	mi.set_meta(FighterVisual.NO_AFTERIMAGE, true)  # aura flames aren't the body
 	add_child(mi)
 	return mi

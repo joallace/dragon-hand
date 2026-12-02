@@ -234,12 +234,7 @@ func _build_environment() -> void:
 	super()
 	var t := Tuning.arena_taj_mahal
 	var env: Environment = (get_node("WorldEnvironment") as WorldEnvironment).environment
-	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		_sun.light_energy *= t.compatibility_light_scale
-		env.ambient_light_energy *= t.compatibility_light_scale
-		env.tonemap_exposure *= t.compatibility_exposure_scale
-		return
-	env.ssr_enabled = t.ssr_enabled
+	env.ssr_enabled = t.ssr_enabled and not Arena.compatibility()  # no SSR there
 
 
 # --- layout (no nodes, so tests can check it against the play circle) ---------

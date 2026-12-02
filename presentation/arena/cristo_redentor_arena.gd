@@ -191,16 +191,6 @@ func _make_sky_material() -> Material:
 	return mat
 
 
-func _build_environment() -> void:
-	super()
-	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-		return
-	var scale := Tuning.arena_cristo_redentor.compatibility_light_scale
-	_sun.light_energy *= scale
-	var env: Environment = (get_node("WorldEnvironment") as WorldEnvironment).environment
-	env.ambient_light_energy *= scale
-
-
 # --- layout (no nodes, so tests can check it against the play circle) ---------
 
 ## Inner face of the balustrade: the octagon's apothem.

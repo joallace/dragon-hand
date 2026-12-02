@@ -12,6 +12,9 @@ extends Node
 ##                                (NET_PEER lines; tools/crossplay_e2e.sh)
 ##   ?tool=music&seconds=4        tools/music_check: the web music engine end
 ##                                to end (MUSIC_CHECK lines)
+##   ?tool=vfx&only=beam,fx       tools/vfx_preview in WebGL: screenshots as
+##                                base64 VFX_SHOT lines (web_tools.sh saves
+##                                them as JPEGs; run with HEADLESS=0)
 ## Both read the rest of the query as their `key=value` args (ToolArgs).
 ## Each tool ends with its own `... DONE` line (REPLAY_HASH DONE, NET_BENCH
 ## DONE) before calling quit().
@@ -21,6 +24,8 @@ const TOOLS := {
 	"bench": "res://tools/net_bench.tscn",
 	"net_peer": "res://tools/net_peer.tscn",
 	"music": "res://tools/music_check.tscn",
+	"vfx": "res://tools/vfx_preview.tscn",
+	"shader_probe": "res://tools/shader_probe.tscn",
 }
 
 

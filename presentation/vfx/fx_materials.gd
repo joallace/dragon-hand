@@ -7,11 +7,18 @@ extends RefCounted
 ## frees it once the last material using it goes away; an effect that brought
 ## its own material would recompile on every hit, teleport and blast (a frame
 ## hitch). So:
-## - The effect shaders (Fx: sprites, bursts, ki energy, aura, motes) are ONE shared
-##   ShaderMaterial each for the whole session (shared()). Everything that
-##   varies per effect (colour, shape, progress, flow...) is an `instance
-##   uniform`, set with GeometryInstance3D.set_instance_shader_parameter:
-##   no material is built per effect at all.
+## - The effect shaders (Fx: sprites, bursts, ki energy, aura, motes) are
+##   loaded once and kept alive for the session by one template
+##   ShaderMaterial each (shared()). Every effect mesh draws with its OWN
+##   ShaderMaterial on that same Shader (material(); a pooled mesh keeps
+##   it), and what varies per effect (colour, shape, progress, flow...) is a
+##   plain uniform on it, set with param(). Same Shader = same compiled
+##   variants, so a new material compiles nothing.
+##   Not `instance uniform`s: on the web build (Compatibility renderer on
+##   WebGL 2) instance uniform values come out zeroed or taken from another
+##   mesh once a few effects exist, so the ki blast drew black and auras,
+##   vanishes and rings didn't draw at all (tools/shader_probe.gd shows it;
+##   desktop, even desktop Compatibility, never did).
 ## - StandardMaterial3D effects (Kind: afterimage ghosts) keep a template of
 ##   every kind alive (its shader with it) and make() builds copies with the
 ##   template's exact flags, so they share that shader.
@@ -29,7 +36,7 @@ enum Kind {
 	TRANSLUCENT,  ## unshaded alpha, both faces (afterimages)
 }
 
-## Shared shader materials (session lifetime, per-effect values are instance uniforms).
+## Effect shaders (one template material each, session lifetime; meshes get their own from material()).
 enum Fx {
 	SPRITE,         ## any 2D effect shape on a quad (Shape, Facing), depth tested
 	BURST,          ## 3D effect mesh: hit flash spheres, debris chunks
@@ -75,8 +82,9 @@ static func template(kind: Kind) -> StandardMaterial3D:
 	return m
 
 
-## The one material every effect of `fx` uses (never modify it: set
-## instance uniforms on the mesh instead).
+## The session-lifetime template of `fx`: keeps its shader loaded and is
+## what warm_up() draws. Never put it on an effect mesh (read only: meshes
+## get their own from material()).
 static func shared(fx: Fx) -> ShaderMaterial:
 	var m: ShaderMaterial = _shared.get(fx)
 	if m == null:
@@ -84,6 +92,19 @@ static func shared(fx: Fx) -> ShaderMaterial:
 		m.shader = load(SHADER_PATHS[fx])
 		_shared[fx] = m
 	return m
+
+
+## A new material of `fx` for one effect mesh: the shared shader, defaults
+## for every uniform. Built with new (not duplicate(): ~15x slower on web).
+static func material(fx: Fx) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = shared(fx).shader
+	return m
+
+
+## Set uniform `name` of effect mesh `gi`'s own material (material()).
+static func param(gi: GeometryInstance3D, name: StringName, value: Variant) -> void:
+	(gi.material_override as ShaderMaterial).set_shader_parameter(name, value)
 
 
 ## The 1x1 quad every sprite draws on.
@@ -97,11 +118,11 @@ static func quad() -> QuadMesh:
 static func sprite(shape: Shape, color: Color, facing: Facing = Facing.CAMERA) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad()
-	mi.material_override = shared(Fx.SPRITE)
+	mi.material_override = material(Fx.SPRITE)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_instance_shader_parameter(&"fx_shape", shape)
-	mi.set_instance_shader_parameter(&"fx_facing", facing)
-	mi.set_instance_shader_parameter(&"fx_color", color)
+	param(mi, &"fx_shape", shape)
+	param(mi, &"fx_facing", facing)
+	param(mi, &"fx_color", color)
 	return mi
 
 

@@ -27,6 +27,7 @@ func _check(cond: bool, what: String) -> void:
 
 func _ready() -> void:
 	_test_shader_enums()
+	_test_no_instance_uniforms()
 	await _test_events()
 	await _test_aura()
 	await _test_projectile_visuals()
@@ -86,7 +87,7 @@ func _test_events() -> void:
 		var data := {"slot": victim.slot, "position": chest, "attacker_slot": 0, "heavy": true}
 		vfx._on_fighter_event(victim, kind, data)
 		_check(kind == &"perfect_dodge" or kind == &"dodge" or vfx.active_count() > 0, "%s plays an effect" % kind)
-		_check(_only_shared_materials(vfx), "%s only uses shared effect materials" % kind)
+		_check(_own_effect_materials(vfx), "%s gives each effect mesh its own material on a shared shader" % kind)
 		await _settle(vfx)
 	# A heavy hit is the busiest effect: replaying it must reuse the pool.
 	var before := vfx.get_child_count()
@@ -115,18 +116,39 @@ func _settle(vfx: VfxManager) -> void:
 	_check(vfx.active_count() == 0, "effects finish")
 
 
-func _only_shared_materials(root: Node) -> bool:
-	var shared: Array[Material] = []
+## Every effect mesh under `root` draws with its own ShaderMaterial on one of
+## the shared effect shaders (no shader per effect, so nothing compiles), and
+## no two meshes share a material: per-effect values are plain uniforms on
+## it, not instance uniforms (broken on the web build, see FxMaterials).
+func _own_effect_materials(root: Node) -> bool:
+	var shaders: Array[Shader] = []
+	var templates: Array[Material] = []
 	for fx: FxMaterials.Fx in FxMaterials.Fx.values():
-		shared.append(FxMaterials.shared(fx))
+		shaders.append(FxMaterials.shared(fx).shader)
+		templates.append(FxMaterials.shared(fx))
+	var seen := {}
 	for n in root.find_children("*", "GeometryInstance3D", true, false):
 		var gi := n as GeometryInstance3D
 		if gi.get_parent().name == "MaterialWarmUp" or gi.get_parent().name == "Afterimage" \
 				or gi.get_parent() is Skeleton3D:
 			continue
-		if not gi.material_override in shared:
+		var m := gi.material_override as ShaderMaterial
+		if m == null or not m.shader in shaders or m in templates or seen.has(m):
+			printerr("  effect mesh %s: material %s" % [gi.get_path(), gi.material_override])
 			return false
+		seen[m] = true
 	return true
+
+
+## Effect shaders take per-effect values as plain uniforms: `instance
+## uniform`s come out zeroed or swapped with another mesh's on the web build
+## (Compatibility on WebGL 2: a black ki blast, invisible auras / vanishes).
+func _test_no_instance_uniforms() -> void:
+	var dir := "res://presentation/vfx/shaders/"
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gdshader") or f.ends_with(".gdshaderinc"):
+			var code := FileAccess.get_file_as_string(dir + f)
+			_check(not code.contains("instance uniform"), "%s declares no instance uniform" % f)
 
 
 func _test_aura() -> void:
@@ -134,7 +156,7 @@ func _test_aura() -> void:
 	var aura := KiAura.new()
 	add_child(aura)
 	aura.setup(Color.ORANGE, Vector3.ONE)
-	_check(_only_shared_materials(aura), "aura uses only shared effect materials")
+	_check(_own_effect_materials(aura), "aura gives each effect mesh its own material on a shared shader")
 	var dt := 1.0 / 60.0
 	aura.update(dt, false, false, true)
 	_check(not aura.visible, "aura hidden before charging")
@@ -171,12 +193,12 @@ func _test_projectile_visuals() -> void:
 	blast.launch(f, blast_move, f.global_position + Vector3.UP, d.fighters[1].global_position + Vector3.UP)
 	await get_tree().process_frame
 	_check(blast.find_children("*", "KiBlastVisual", true, false).size() == 1, "ki blast has its visual")
-	_check(_only_shared_materials(blast), "ki blast uses only shared effect materials")
+	_check(_own_effect_materials(blast), "ki blast gives each effect mesh its own material on a shared shader")
 	var beam_move := f.def.move(f.def.super2).spawn_move
 	var beam := Beam.new()
 	d.spawn_entity(beam)
 	beam.fire(f, beam_move, 0)
 	await get_tree().process_frame
-	_check(_only_shared_materials(beam), "beam uses only shared effect materials")
+	_check(_own_effect_materials(beam), "beam gives each effect mesh its own material on a shared shader")
 	d.queue_free()
 	await get_tree().process_frame

@@ -177,10 +177,6 @@ extends ArenaTuning
 @export var fog_depth_begin: float = 160.0
 @export var fog_depth_curve: float = 2.6
 
-@export_group("Renderer")
-## Sun and ambient multiplier on the Compatibility renderer (the web build).
-@export var compatibility_light_scale: float = 0.7
-
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.72, 0.55)
 @export var cloud_shade: Color = Color(0.55, 0.42, 0.55)

@@ -144,10 +144,6 @@ extends ArenaTuning
 @export var spill_range: float = 60.0
 @export var spill_height: float = 14.0
 
-@export_group("Renderer")
-## Sun and ambient multiplier on the Compatibility renderer (the web build).
-@export var compatibility_light_scale: float = 0.8
-
 @export_group("Night sky")
 @export var city_glow: Color = Color(0.55, 0.28, 0.4)
 @export var cloud_lit: Color = Color(0.38, 0.24, 0.32)

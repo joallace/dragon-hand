@@ -121,10 +121,6 @@ extends ArenaTuning
 ## Share of the trees that are evergreen cones.
 @export_range(0.0, 1.0) var conifer_share: float = 0.3
 
-@export_group("Renderer")
-## Sun and ambient multiplier on the Compatibility renderer (the web build).
-@export var compatibility_light_scale: float = 0.7
-
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.86, 0.72)
 @export var cloud_shade: Color = Color(0.62, 0.5, 0.56)

@@ -7,9 +7,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, skip_vertex_transform, fo
 
 #include "res://presentation/vfx/shaders/fx_common.gdshaderinc"
 
-instance uniform vec4 fx_color : source_color = vec4(1.0);
-instance uniform float fx_power = 1.0;
-instance uniform float fx_seed = 0.0;
+uniform vec4 fx_color : source_color = vec4(1.0);
+uniform float fx_power = 1.0;
+uniform float fx_seed = 0.0;
 // Column the motes rise in (model space, m), their size (m) and speed (1/s).
 uniform float height = 2.6;
 uniform float radius_min = 0.35;

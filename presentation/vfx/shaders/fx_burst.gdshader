@@ -1,7 +1,7 @@
 // 3D effect meshes (hit flash spheres, debris chunks): cel bands by how
 // much a face looks at the camera (white-hot facing the camera, the tint,
 // a darker rim), dissolving through noise as fx_progress goes 0 -> 1. One
-// shared material; values per instance (VfxManager pools the meshes).
+// shader; each pooled mesh owns a material with its values (VfxManager).
 // fx_pull (m) slides the mesh toward the camera without changing its size
 // on screen, so a burst isn't swallowed by the body it hits but still hides
 // behind anyone standing in front.
@@ -10,12 +10,12 @@ render_mode unshaded, cull_back, depth_draw_never, skip_vertex_transform, fog_di
 
 #include "res://presentation/vfx/shaders/fx_common.gdshaderinc"
 
-instance uniform vec4 fx_color : source_color = vec4(1.0);
-instance uniform float fx_progress = 0.0;
-instance uniform float fx_seed = 0.0;
-instance uniform float fx_pull = 0.0;
+uniform vec4 fx_color : source_color = vec4(1.0);
+uniform float fx_progress = 0.0;
+uniform float fx_seed = 0.0;
+uniform float fx_pull = 0.0;
 // Field above which a face goes white-hot (> 1 = never: debris keeps its colour).
-instance uniform float fx_core = 0.62;
+uniform float fx_core = 0.62;
 
 varying vec3 v_local;
 

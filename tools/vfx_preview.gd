@@ -6,7 +6,8 @@ extends Node
 ## Needs a real window (no --headless):
 ##   godot res://tools/vfx_preview.tscn --resolution 1280x720 --fixed-fps 60 -- out=<dir>
 ##   [arena=beach_bar only=aura,blast distance=6]
-## Add `--rendering-method gl_compatibility` for the web renderer.
+## Add `--rendering-method gl_compatibility` for the web renderer; the real
+## WebGL build: `HEADLESS=0 tools/web_tools.sh tool=vfx [only=...]`.
 
 const B := InputFrame.Btn
 
@@ -98,6 +99,7 @@ func _run() -> void:
 			await _shots(String(kind), [2, 6, 12], false)
 			await _frames(40)
 		hub = hub  # silence unused
+	print("VFX_PREVIEW DONE %s" % RenderingServer.get_current_rendering_method())
 	get_tree().quit()
 
 
@@ -135,6 +137,12 @@ func _shots(name: String, at: Array, _sim := true) -> void:
 		await _frames(n - done)
 		done = n
 		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		if OS.has_feature("web"):
+			# No files out of a browser: the shot goes to the console as a
+			# base64 JPEG (tools/web_tools.sh tool=vfx decodes it).
+			print("VFX_SHOT %s_%02d %s" % [name, n, Marshalls.raw_to_base64(img.save_jpg_to_buffer(0.9))])
+			continue
 		var path := "%s/%s_%02d.png" % [_out, name, n]
-		var err := get_viewport().get_texture().get_image().save_png(path)
+		var err := img.save_png(path)
 		print("VFX_PREVIEW ", path, " ", error_string(err))

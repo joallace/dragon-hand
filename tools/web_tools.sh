@@ -8,6 +8,8 @@
 #   tools/web_tools.sh tool=net_peer role=guest code=ABCDEF signal=ws://127.0.0.1:18765
 #       one peer of a WebRTC match, NET_PEER lines (tools/crossplay_e2e.sh
 #       runs both peers and compares them)
+#   HEADLESS=0 tools/web_tools.sh tool=vfx [only=beam,fx]
+#       tools/vfx_preview in WebGL, shots to builds/web-tools/shots/ (SHOTS=)
 #   tools/web_tools.sh tool=music [seconds=4]
 #       tools/music_check: the web music engine end to end, MUSIC_CHECK lines
 #   NO_EXPORT=1 tools/web_tools.sh ...            # reuse builds/web-tools/
@@ -30,9 +32,19 @@ LOG="${LOG:-$OUT/chrome.log}"
 
 if [[ -z "${NO_EXPORT:-}" ]]; then
 	mkdir -p "$OUT"
-	timeout 300 "$GODOT" --headless --export-release "Web Tools" "$OUT/index.html" >"$OUT/export.log" 2>&1 \
+	# DEBUG=1: a debug export (script errors and warnings reach the console).
+	EXPORT_MODE=--export-release
+	[[ -n "${DEBUG:-}" ]] && EXPORT_MODE=--export-debug
+	timeout 300 "$GODOT" --headless "$EXPORT_MODE" "Web Tools" "$OUT/index.html" >"$OUT/export.log" 2>&1 \
 		|| { echo "export failed, see $OUT/export.log"; exit 1; }
 fi
+# Engine command line for the page (GODOT_CONFIG.args). tool=vfx defaults to
+# --fixed-fps 60: a screenshot stalls the browser for a while, and real time
+# would then run the sim and the effects past what the shot was meant to catch.
+ENGINE_ARGS="${ENGINE_ARGS-}"
+[[ -z "$ENGINE_ARGS" && "$*" == *tool=vfx* ]] && ENGINE_ARGS="--fixed-fps 60"
+ARGS_JSON="$(printf '%s\n' $ENGINE_ARGS | sed '/^$/d; s/.*/"&"/' | paste -sd, -)"
+sed -i -E "s/\"args\":\[[^]]*\]/\"args\":[$ARGS_JSON]/" "$OUT/index.html"
 QUERY="$(IFS='&'; echo "$*")"
 PROFILE="$(mktemp -d)"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$OUT" >"$OUT/serve.log" 2>&1 &
@@ -59,14 +71,23 @@ else
 		--enable-logging=stderr --v=0 --window-size=1280,720 \
 		"http://127.0.0.1:$PORT/index.html?$QUERY" >"$LOG" 2>&1 &
 fi
-DONE_RE='(REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK) DONE|WEB_TOOLS unknown'
+DONE_RE='(REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW) DONE|WEB_TOOLS unknown'
 for _ in $(seq "$LIMIT"); do
 	grep -qE "$DONE_RE" "$LOG" && break
 	sleep 1
 done
 # net_peer keeps feeding the far peer for a few seconds after DONE.
 [[ "$*" == *tool=net_peer* ]] && sleep 5
-grep -oE '(WEB_TOOLS|REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|SCRIPT ERROR|ERROR:).*' "$LOG" | sed 's/", source: .*//; s/"$//'
+grep -oE '(WEB_TOOLS|REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|SCRIPT ERROR|ERROR:).*' "$LOG" | sed 's/", source: .*//; s/"$//'
+# tool=vfx: each VFX_SHOT <name> <base64 jpeg> line -> $SHOTS/<name>.jpg.
+SHOTS="${SHOTS:-$OUT/shots}"
+if grep -q "VFX_SHOT " "$LOG"; then
+	mkdir -p "$SHOTS"
+	grep -oE 'VFX_SHOT [^ ]+ [A-Za-z0-9+/=]+' "$LOG" | while read -r _ name data; do
+		echo "$data" | base64 -d >"$SHOTS/$name.jpg"
+	done
+	echo "VFX_SHOT $(ls "$SHOTS" | wc -l) shots in $SHOTS"
+fi
 grep -q "REPLAY_HASH DONE MISMATCH\|NET_BENCH DONE FAIL\|NET_PEER DONE FAIL\|MUSIC_CHECK DONE FAIL" "$LOG" && exit 1
 grep -qE "$DONE_RE" "$LOG" || { echo "no DONE line within ${LIMIT}s, see $LOG"; exit 1; }
 exit 0

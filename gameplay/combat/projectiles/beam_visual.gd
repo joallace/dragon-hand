@@ -4,8 +4,8 @@ extends Node3D
 ## rebuilt every frame from the beam's public points(). Each segment is a
 ## white-hot core cylinder inside a ragged, streaming flame shell; the head
 ## is a bigger ball of the same, with spinning glints at the head and at the
-## hands. All on the shared effect materials (FxMaterials.Fx; per-instance
-## tint and flow), so a beam builds no material. Lives under the beam's
+## hands. All on the shared effect shaders (FxMaterials.Fx; tint and flow on
+## each mesh's own material), so a beam compiles no shader. Lives under the beam's
 ## SmoothedVisual, so points are placed relative to the beam's sim transform
 ## and ride the smoothed one. Never writes beam state.
 
@@ -95,16 +95,16 @@ func refresh() -> void:
 		var world_dir := (pts[i + 1] - pts[i]).normalized()
 		last_dir = world_dir
 		var flow := world_dir * v.beam_flow_speed
-		core.set_instance_shader_parameter(&"fx_flow", flow)
-		shell.set_instance_shader_parameter(&"fx_flow", flow)
+		FxMaterials.param(core, &"fx_flow", flow)
+		FxMaterials.param(shell, &"fx_flow", flow)
 	var head := to_local * pts[pts.size() - 1]
 	_head_core.position = head
 	_head_shell.position = head
 	_head_flare.position = head
 	_hand_flare.position = to_local * pts[0]
 	var head_flow := last_dir * v.beam_flow_speed
-	_head_core.set_instance_shader_parameter(&"fx_flow", head_flow)
-	_head_shell.set_instance_shader_parameter(&"fx_flow", head_flow)
+	FxMaterials.param(_head_core, &"fx_flow", head_flow)
+	FxMaterials.param(_head_shell, &"fx_flow", head_flow)
 
 
 func _seg_transform(x: Vector3, y: Vector3, z: Vector3, origin: Vector3) -> Transform3D:
@@ -119,13 +119,13 @@ func _part(mesh: Mesh, fx: FxMaterials.Fx) -> MeshInstance3D:
 	var v := Tuning.vfx
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = FxMaterials.shared(fx)
+	mi.material_override = FxMaterials.material(fx)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var shell := fx == FxMaterials.Fx.ENERGY_SHELL
-	mi.set_instance_shader_parameter(&"fx_color", _tint.lightened(0.15) if shell else _tint)
-	mi.set_instance_shader_parameter(&"fx_seed", _seed)
-	mi.set_instance_shader_parameter(&"fx_wobble", _radius * v.beam_wobble)
-	mi.set_instance_shader_parameter(&"fx_freq", v.energy_freq / maxf(_radius * 2.0, 0.25))
+	FxMaterials.param(mi, &"fx_color", _tint.lightened(0.15) if shell else _tint)
+	FxMaterials.param(mi, &"fx_seed", _seed)
+	FxMaterials.param(mi, &"fx_wobble", _radius * v.beam_wobble)
+	FxMaterials.param(mi, &"fx_freq", v.energy_freq / maxf(_radius * 2.0, 0.25))
 	add_child(mi)
 	return mi
 
@@ -134,8 +134,8 @@ func _flare(size: float) -> MeshInstance3D:
 	var v := Tuning.vfx
 	var mi := FxMaterials.sprite(FxMaterials.Shape.FLARE, Color(_tint.lightened(0.5), 0.95))
 	mi.scale = Vector3.ONE * size
-	mi.set_instance_shader_parameter(&"fx_spin", v.beam_flare_spin)
-	mi.set_instance_shader_parameter(&"fx_seed", _seed)
-	mi.set_instance_shader_parameter(&"fx_progress", 0.2)
+	FxMaterials.param(mi, &"fx_spin", v.beam_flare_spin)
+	FxMaterials.param(mi, &"fx_seed", _seed)
+	FxMaterials.param(mi, &"fx_progress", 0.2)
 	add_child(mi)
 	return mi

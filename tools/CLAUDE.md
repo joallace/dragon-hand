@@ -60,12 +60,26 @@ and frame data through the match springs, hitbox shown; keys listed on
 screen; `-- char= anim= frame= shot=<png>` for a screenshot).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
-cam=side only=aura,blast,beam,charge2,fx`).
+cam=side only=aura,blast,beam,charge2,fx`). In the WebGL build:
+`HEADLESS=0 tools/web_tools.sh tool=vfx` (shots land in
+`builds/web-tools/shots`; it runs with `--fixed-fps 60`, as screenshots stall
+the browser). `tools/shader_probe.tscn`: one green cell per shader feature
+the effects use (red / missing = broken on that renderer); the
+`instance uniform` cells fail on web on purpose, the effects don't use them
+(`HEADLESS=0 tools/web_tools.sh tool=shader_probe`, or desktop `-- out=<dir>`;
+`pad= late=1 hide=1 swap=1 objs=aura,blast,motes`).
 
 `tools/arena_preview.tscn`: screenshots a stage from fixed spots, or a CPU
 match on it with `match=1` (needs a window; add `--rendering-method
 gl_compatibility` for the web renderer): `godot res://tools/arena_preview.tscn
---resolution 1280x720 -- arena=beach_bar radius=18 out=<dir>`.
+--resolution 1280x720 -- arena=beach_bar radius=18 out=<dir>`; light checks
+(not saved): `shadows=0|1|2 tonemap=<n> sun=<x> ambient=<x>`.
+`tools/compat_light_fit.tscn` fits each stage's Compatibility light
+correction (ArenaTuning `compat_shadowed` / `compat_unshadowed`) to Forward+:
+`godot res://tools/compat_light_fit.tscn --resolution 1280x720 -- mode=ref
+out=<dir>`, then the same with `--rendering-method gl_compatibility` and
+`mode=fit [only=<id>]` (~4 min for all stages); copy the printed
+`COMPAT_FIT` vectors into `data/tuning/arena*.tres` by hand.
 `tools/stage_thumbnails.tscn` renders the picker's thumbnails
 (`assets/ui/stages/<id>.webp`, from `Arena.preview_shot()`; needs a window):
 `-- [only=<id> out=<dir>]`, then `--import`.
@@ -91,7 +105,8 @@ time (loads, bad/hanging songs, halt, the autoload reaching the audio
 output); desktop headless, or in a browser via `tools/web_tools.sh
 tool=music` (`CHROME=chromium|firefox`).
 
-`tools/web_tools.sh tool=replay|bench|net_peer|music ...` runs a tool in the WASM
+`tools/web_tools.sh tool=replay|bench|net_peer|music|vfx|shader_probe ...`
+(`DEBUG=1` debug export, `ENGINE_ARGS=` engine flags) runs a tool in the WASM
 build in headless Chrome and prints its console lines; `tools/crossplay_e2e.sh`
 plays desktop <-> browser WebRTC matches through the real signaling server and
 compares confirmed hashes (docs/web_online.md "Cross-play end-to-end check").

@@ -154,15 +154,15 @@ func _test_join_screen() -> void:
 	await pad_tap(0, JOY_BUTTON_A)
 	check(j.slots[2].type == Lobby.SlotType.CPU and j.focus_of(0) == 2 and (j._ui[2]["header"] as Label).text == "CPU",
 			"A seats a CPU there")
-	var cpu_level := j.slots[2].cpu_level
+	var cpu_level := j.model.level_of(j.slots[2].cpu_level)
 	var cpu_char := j.slots[0].char_index
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	await pad_tap(0, JOY_BUTTON_DPAD_LEFT)
 	check(j.slots[2].char_index != cpu_char or MenuHelpers.character_ids().size() < 2, "down, right: the CPU's fighter")
-	check(j.slots[2].cpu_level == maxi(cpu_level - 1, 0) and j.slots[0].char_index == cpu_char
-			and (j._ui[2]["level"] as Label).text.contains(Tuning.cpu.level_name(j.slots[2].cpu_level)),
+	check(j.model.level_of(j.slots[2].cpu_level) == maxi(cpu_level - 1, 0) and j.slots[0].char_index == cpu_char
+			and (j._ui[2]["level"] as Label).text.contains(Tuning.cpu.level_name(j.model.level_of(j.slots[2].cpu_level))),
 			"down, left: the CPU's level (P1's own fighter untouched)")
 	await pad_tap(0, JOY_BUTTON_X)
 	check(j.focus_of(0) == 3, "X again: the next seat")
@@ -193,6 +193,10 @@ func _test_join_screen() -> void:
 	check(j.slots[0].state == Lobby.SlotState.JOINED, "A in the options doesn't ready anyone")
 	j.model.rounds_to_win = mini(Tuning.match_rules.rounds_to_win + 1, 5)
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
+	check(j._options_item == Lobby.Row.CPU_LEVEL_ALL
+			and (j._row_labels[Lobby.Row.CPU_LEVEL_ALL] as Label).text.contains(Tuning.cpu.level_name(j.model.cpu_level_all)),
+			"down: the CPU level row (every CPU)")
+	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	check(j._options_item == Lobby.Row.TIMER, "down: the Timer row")
 	var opts := Tuning.match_rules.round_time_options
 	var inf_idx := opts.find(0)
@@ -201,6 +205,7 @@ func _test_join_screen() -> void:
 		await key_tap(KEY_RIGHT)
 		guard += 1
 	check(j.model.time_index == inf_idx, "timer can be set to infinite (keyboard arrows work too)")
+	await pad_tap(0, JOY_BUTTON_DPAD_UP)
 	await pad_tap(0, JOY_BUTTON_DPAD_UP)
 	await pad_tap(0, JOY_BUTTON_DPAD_UP)
 	check(j._options_item == Lobby.ACT_DONE, "up from the first row wraps to Done")
@@ -252,18 +257,23 @@ func _test_join_screen_cpu() -> void:
 	var cpu := j.cpu_slot()
 	check(cpu == 1 and j.slots[cpu].state == Lobby.SlotState.READY and j.focus_of(0) == cpu,
 			"X, A: a CPU seated in the next slot, ready")
-	var start_level := j.slots[cpu].cpu_level
-	check(start_level == Tuning.cpu.clamp_level(-1), "CPU level starts at the default")
+	var start_level := j.model.level_of(j.slots[cpu].cpu_level)
+	check(j.slots[cpu].cpu_level == LobbyModel.LEVEL_ALL and start_level == Tuning.cpu.clamp_level(-1)
+			and (j._ui[cpu]["level"] as Label).text.contains("(all)"),
+			"a new CPU follows the CPU level rule, at the default")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	check(j._focus[0]["row"] == Lobby.Row.CPU_CHARACTER and (j._ui[cpu]["character"] as Label).text.begins_with("<"),
 			"down: the CPU's fighter")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	check(j._focus[0]["row"] == Lobby.Row.CPU_LEVEL, "next row is CPU level")
 	await pad_tap(0, JOY_BUTTON_DPAD_LEFT)
-	check(j.slots[cpu].cpu_level == maxi(start_level - 1, 0), "left lowers the CPU level")
+	check(j.slots[cpu].cpu_level == maxi(start_level - 1, 0), "left lowers the CPU level (its own, now)")
 	for i in Tuning.cpu.level_count() + 2:
 		await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
 	check(j.slots[cpu].cpu_level == Tuning.cpu.level_count() - 1, "CPU level clamps at the top")
+	check(j.model.change_rule(Lobby.Row.CPU_LEVEL_ALL, -1) and j.slots[cpu].cpu_level == Tuning.cpu.level_count() - 1,
+			"the CPU level rule leaves an overridden CPU alone")
+	j.model.change_rule(Lobby.Row.CPU_LEVEL_ALL, 1)
 	check((j._ui[cpu]["level"] as Label).text.contains(Tuning.cpu.level_name(Tuning.cpu.level_count() - 1))
 			and (j._ui[cpu]["hint"] as PromptLabel).get_parsed_text() == Tuning.cpu.level_blurb(Tuning.cpu.level_count() - 1),
 			"the CPU's card shows the level name and what it means")
@@ -283,10 +293,26 @@ func _test_join_screen_cpu() -> void:
 		check(cfg.player_tag(1) == "CPU" and cfg.player_tag(0) == "P1", "player tags name the CPU")
 		var src := cfg.players[1].create_input_source() as CpuInput
 		check(src != null and src.brain.level == Tuning.cpu.level_count() - 1, "CPU input source built at that level")
-	LobbyModel._memory = {}
-	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
 	j.queue_free()
 	await frames(2)
+
+	# Change Setup after the match: the same seats come back, nobody ready.
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	Lobby.pending_players = true
+	var back := spawn(Game.SCENE_LOBBY) as Lobby
+	back.auto_start = false
+	await frames(3)
+	check(not Lobby.pending_players, "the lobby takes the pending players flag")
+	check(back.cpu_slot() == 1 and back.slots[1].cpu_level == Tuning.cpu.level_count() - 1,
+			"Change Setup: the CPU is seated again at its level")
+	var pad_kept := 0 in Input.get_connected_joypads()
+	check(back.slots[0].state == (Lobby.SlotState.JOINED if pad_kept else Lobby.SlotState.EMPTY) and not back.all_ready(),
+			"Change Setup: P1 is seated again (un-readied) only while its pad is connected")
+	back.queue_free()
+	await frames(2)
+	LobbyModel._memory = {}
+	LobbyModel._memory_level_all = -1
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
 
 
 func _test_join_screen_coop() -> void:

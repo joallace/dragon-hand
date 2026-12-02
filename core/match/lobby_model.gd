@@ -47,6 +47,17 @@ extends RefCounted
 ## edited through, the last empty slot (`ally_place`). Switching modes online
 ## packs the joined humans into the new layout's human slots in slot order
 ## (a peer whose slot no longer exists is left without one).
+##
+## CPU levels: `cpu_level_all` (the CPU_LEVEL_ALL rule) is the level of every
+## CPU (seated CPUs, co-op enemies, the co-op ally) that keeps LEVEL_ALL;
+## each one's own level row overrides it (`_step_level`: stepping from the
+## shared level makes an override, stepping back onto it follows it again).
+## `level_of` resolves a level for the MatchConfig.
+##
+## Memory (offline, `remember` / `restore`): the rules, picks and CPU seats
+## of the last visit per mode come back on the next one; with
+## `with_players` (back from a match: Change Setup) the joined players are
+## seated again too, un-readied, on the same devices.
 
 enum SlotType { HUMAN, CPU }
 enum SlotState { EMPTY, JOINED, READY }
@@ -55,7 +66,7 @@ enum Row {
 	CHARACTER, CPU_CHARACTER, CPU_LEVEL, ROUNDS, TIMER,
 	COOP_STRUCTURE, ENEMY_COUNT, WAVES, ENEMY_LEVEL, ENEMY_ROSTER,
 	ALLY, ALLY_LEVEL, ALLY_CHARACTER, FRIENDLY_FIRE, MODE,
-	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE
+	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE, CPU_LEVEL_ALL
 }  # SEAT and STAGE are unused (they keep the other rows' wire values; the
    # stage is picked on the stage picker, `set_stage`)
 
@@ -75,11 +86,15 @@ const MAX_ROUNDS := 5
 ## Slot.team: its own team (free for all), or an index into TEAM_NAMES.
 const TEAM_FFA := -1
 const TEAM_NAMES: PackedStringArray = ["A", "B"]
+## A CPU level that follows `cpu_level_all` (see the header).
+const LEVEL_ALL := -1
 
 ## Settings/characters remembered across visits (offline; Change Setup).
 static var _memory: Dictionary = {}
 ## Co-op run setup remembered across visits (separate from versus).
 static var _coop_memory: Dictionary = {}
+## The CPU level rule, remembered for both modes (-1: not set yet).
+static var _memory_level_all: int = -1
 
 class Slot:
 	var type: int = SlotType.HUMAN
@@ -92,8 +107,9 @@ class Slot:
 	var owner_peer: int = 0
 	var display_name: String = ""
 	var join_order: int = 0
-	## CPU slots: difficulty, an index into Tuning.cpu.level_names.
-	var cpu_level: int = Tuning.cpu.clamp_level(-1)
+	## CPU slots: difficulty, an index into Tuning.cpu.level_names, or
+	## LEVEL_ALL (the CPU level rule).
+	var cpu_level: int = LEVEL_ALL
 	## Team versus: TEAM_FFA or an index into TEAM_NAMES.
 	var team: int = TEAM_FFA
 	## Index into Tuning.colors.palette, or -1 until the player picks one
@@ -119,15 +135,18 @@ var coop_structure: int = Tuning.coop.default_structure
 var coop_enemy_count: int = Tuning.coop.default_enemy_count
 ## 1..max_wave_count, or max_wave_count + 1 = endless.
 var coop_waves: int = Tuning.coop.default_wave_count
-var coop_enemy_level: int = Tuning.cpu.clamp_level(-1)
+## A level or LEVEL_ALL, like the ally's.
+var coop_enemy_level: int = LEVEL_ALL
 ## 0 = random, else 1 + index into MenuHelpers.character_ids().
 var coop_roster: int = 0
 var coop_ally: bool = false
-var coop_ally_level: int = Tuning.cpu.clamp_level(-1)
+var coop_ally_level: int = LEVEL_ALL
 var coop_ally_char: int = 0
 var friendly_fire: bool = false
 ## Online team versus: guests can't change their team.
 var lock_teams: bool = false
+## Level of every CPU left on LEVEL_ALL (the CPU_LEVEL_ALL rule).
+var cpu_level_all: int = Tuning.cpu.clamp_level(-1)
 
 var _join_counter := 0
 
@@ -396,14 +415,14 @@ func rule_rows() -> Array[int]:
 		r.append_array([Row.COOP_STRUCTURE, Row.ENEMY_COUNT])
 		if coop_structure == CoopConfig.Structure.WAVES:
 			r.append(Row.WAVES)
-		r.append_array([Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ALLY])
+		r.append_array([Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ALLY])
 		if coop_ally:
 			r.append_array([Row.ALLY_LEVEL, Row.ALLY_CHARACTER])
 		r.append_array([Row.FRIENDLY_FIRE, Row.TIMER])
 		return r
 	if team_mode() and online:
 		r.append(Row.LOCK_TEAMS)
-	r.append_array([Row.ROUNDS, Row.TIMER])
+	r.append_array([Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER])  # RULE_ROWS order (Lobby)
 	return r
 
 
@@ -512,21 +531,40 @@ func change_rule(row: int, dir: int) -> bool:
 		Row.WAVES:
 			coop_waves = posmod(coop_waves - 1 + dir, Tuning.coop.max_wave_count + 1) + 1
 		Row.ENEMY_LEVEL:
-			coop_enemy_level = clampi(coop_enemy_level + dir, 0, Tuning.cpu.level_count() - 1)
+			coop_enemy_level = _step_level(coop_enemy_level, dir)
 		Row.ENEMY_ROSTER:
 			coop_roster = posmod(coop_roster + dir, n + 1)
 		Row.ALLY:
 			if not _toggle_ally():
 				return false
 		Row.ALLY_LEVEL:
-			coop_ally_level = clampi(coop_ally_level + dir, 0, Tuning.cpu.level_count() - 1)
+			coop_ally_level = _step_level(coop_ally_level, dir)
 		Row.ALLY_CHARACTER:
 			coop_ally_char = posmod(coop_ally_char + dir, maxi(n, 1))
 		Row.FRIENDLY_FIRE:
 			friendly_fire = not friendly_fire
+		Row.CPU_LEVEL_ALL:
+			cpu_level_all = clampi(cpu_level_all + dir, 0, Tuning.cpu.level_count() - 1)
 	unready_all()
 	fix_cursors()
 	return true
+
+
+## The level a CPU plays at: its own, or cpu_level_all for LEVEL_ALL.
+func level_of(level: int) -> int:
+	return cpu_level_all if level == LEVEL_ALL else Tuning.cpu.clamp_level(level)
+
+
+## A CPU's level row stepped by `dir`: from the shared level to an override
+## next to it, and back to LEVEL_ALL when it lands on the shared level.
+func _step_level(level: int, dir: int) -> int:
+	var to := clampi(level_of(level) + dir, 0, Tuning.cpu.level_count() - 1)
+	return LEVEL_ALL if to == cpu_level_all else to
+
+
+## A CPU's level from untrusted data: LEVEL_ALL or a valid level.
+static func clamp_seat_level(level: int) -> int:
+	return LEVEL_ALL if level < 0 else Tuning.cpu.clamp_level(level)
 
 
 ## Change one of slot `idx`'s seat rows by `dir` (-1 / 1). Returns false
@@ -545,14 +583,14 @@ func change_seat(idx: int, row: int, dir: int) -> bool:
 		Row.CPU_CHARACTER:
 			s.char_index = posmod(s.char_index + dir, n)
 		Row.CPU_LEVEL:
-			s.cpu_level = clampi(s.cpu_level + dir, 0, Tuning.cpu.level_count() - 1)
+			s.cpu_level = _step_level(s.cpu_level, dir)
 		Row.ALLY:
 			if not _toggle_ally():
 				return false
 		Row.ALLY_CHARACTER:
 			coop_ally_char = posmod(coop_ally_char + dir, n)
 		Row.ALLY_LEVEL:
-			coop_ally_level = clampi(coop_ally_level + dir, 0, Tuning.cpu.level_count() - 1)
+			coop_ally_level = _step_level(coop_ally_level, dir)
 	unready_all()
 	fix_cursors()
 	return true
@@ -761,7 +799,7 @@ func build_config(seed_value: int) -> MatchConfig:
 		match s.type:
 			SlotType.CPU:
 				p.input_kind = PlayerSlotConfig.InputKind.CPU
-				p.cpu_level = s.cpu_level
+				p.cpu_level = level_of(s.cpu_level)
 			_:
 				p.input_kind = PlayerSlotConfig.InputKind.LOCAL
 				p.device_kind = s.device_kind
@@ -804,10 +842,10 @@ func build_coop_config(seed_value: int) -> MatchConfig:
 	if coop_structure == CoopConfig.Structure.WAVES and not c.endless:
 		for i in coop_waves:
 			c.waves.append(WaveConfig.new())  # count 0 = c.enemy_count
-	c.enemy_level = coop_enemy_level
+	c.enemy_level = level_of(coop_enemy_level)
 	c.enemy_character = ids[coop_roster - 1] if coop_roster > 0 and coop_roster <= ids.size() else &""
 	c.ally_enabled = coop_ally
-	c.ally_level = coop_ally_level
+	c.ally_level = level_of(coop_ally_level)
 	c.ally_character = ids[clampi(coop_ally_char, 0, ids.size() - 1)]
 	if coop_ally:
 		var a := PlayerSlotConfig.new()
@@ -816,7 +854,7 @@ func build_coop_config(seed_value: int) -> MatchConfig:
 		a.color_index = ally_color()
 		a.character_id = c.ally_character
 		a.input_kind = PlayerSlotConfig.InputKind.CPU
-		a.cpu_level = coop_ally_level
+		a.cpu_level = c.ally_level
 		cfg.players.append(a)
 	cfg.coop = c
 	return cfg
@@ -835,6 +873,7 @@ func carry_rules_from(local: LobbyModel) -> void:
 	coop_ally = local.coop_ally
 	coop_ally_level = local.coop_ally_level
 	coop_ally_char = local.coop_ally_char
+	cpu_level_all = local.cpu_level_all
 	friendly_fire = local.friendly_fire
 	set_mode(MatchConfig.Mode.COOP if local.is_coop() and MatchConfig.Mode.COOP in modes() else MatchConfig.Mode.ONLINE)
 	time_index = local.time_index
@@ -855,7 +894,7 @@ func to_dict() -> Dictionary:
 		"pick": picking_stage,
 		"coop": [coop_structure, coop_enemy_count, coop_waves, coop_enemy_level, coop_roster,
 			coop_ally, coop_ally_level, coop_ally_char],
-		"ff": friendly_fire, "lock": lock_teams,
+		"ff": friendly_fire, "lock": lock_teams, "cpu_all": cpu_level_all,
 	}
 
 
@@ -881,7 +920,7 @@ func apply_dict(d: Dictionary) -> bool:
 			s.owner_peer = clampi(_int(sd, "owner", 0), 0, Transport.MAX_PEER_ID)
 			s.display_name = PlayerSlotConfig.sanitize_name(str(sd.get("name", "")))
 			s.join_order = _int(sd, "order", 0)
-			s.cpu_level = Tuning.cpu.clamp_level(_int(sd, "cpu_level", -1))
+			s.cpu_level = clamp_seat_level(_int(sd, "cpu_level", -1))
 			s.team = clampi(_int(sd, "team", TEAM_FFA), TEAM_FFA, TEAM_NAMES.size() - 1)
 			s.color_index = clampi(_int(sd, "color", -1), -1, Tuning.colors.count() - 1)
 		s.device_id = -1
@@ -896,13 +935,14 @@ func apply_dict(d: Dictionary) -> bool:
 		coop_structure = clampi(_int_at(c, 0, coop_structure), 0, CoopConfig.Structure.size() - 1)
 		coop_enemy_count = clampi(_int_at(c, 1, coop_enemy_count), 1, Tuning.coop.max_enemy_count)
 		coop_waves = clampi(_int_at(c, 2, coop_waves), 1, Tuning.coop.max_wave_count + 1)
-		coop_enemy_level = Tuning.cpu.clamp_level(_int_at(c, 3, coop_enemy_level))
+		coop_enemy_level = clamp_seat_level(_int_at(c, 3, coop_enemy_level))
 		coop_roster = clampi(_int_at(c, 4, coop_roster), 0, n)
 		coop_ally = c[5] == true
-		coop_ally_level = Tuning.cpu.clamp_level(_int_at(c, 6, coop_ally_level))
+		coop_ally_level = clamp_seat_level(_int_at(c, 6, coop_ally_level))
 		coop_ally_char = clampi(_int_at(c, 7, coop_ally_char), 0, n - 1)
 	friendly_fire = d.get("ff", friendly_fire) == true
 	lock_teams = d.get("lock", lock_teams) == true
+	cpu_level_all = Tuning.cpu.clamp_level(_int(d, "cpu_all", cpu_level_all))
 	return true
 
 
@@ -921,28 +961,38 @@ func remember() -> void:
 	var chars: Array[int] = []
 	var teams: Array[int] = []
 	var colors: Array[int] = []
+	var seats: Array[Dictionary] = []
 	for s in slots:
 		chars.append(s.char_index)
 		teams.append(s.team)
 		colors.append(s.color_index)
+		seats.append({"cpu": s.type == SlotType.CPU, "level": s.cpu_level,
+			"joined": s.type == SlotType.HUMAN and s.state != SlotState.EMPTY,
+			"kind": s.device_kind, "device": s.device_id})
+	_memory_level_all = cpu_level_all
 	if is_coop():
 		_coop_memory = {
 			"chars": chars, "colors": colors, "time": time_options[time_index], "structure": coop_structure,
 			"enemies": coop_enemy_count, "waves": coop_waves, "enemy_level": coop_enemy_level,
 			"roster": coop_roster, "ally": coop_ally, "ally_level": coop_ally_level,
 			"ally_char": coop_ally_char, "friendly_fire": friendly_fire, "stage": stage_index,
+			"seats": seats,
 		}
 		return
-	_memory = {"rounds": rounds_to_win, "time": time_options[time_index], "chars": chars, "colors": colors, "teams": teams, "stage": stage_index}
-	var cpu := cpu_slot()
-	if cpu >= 0:
-		_memory["cpu_level"] = slots[cpu].cpu_level
+	_memory = {"rounds": rounds_to_win, "time": time_options[time_index], "chars": chars, "colors": colors,
+		"teams": teams, "stage": stage_index, "seats": seats}
 
 
-func restore() -> void:
+## Bring back the last visit's setup (see the header). `with_players`: seat
+## the joined players again (back from a match); a pad's player only when
+## the pad is in `pads` (still connected).
+func restore(with_players := false, pads: PackedInt32Array = PackedInt32Array()) -> void:
+	if _memory_level_all >= 0:
+		cpu_level_all = Tuning.cpu.clamp_level(_memory_level_all)
 	var m := _coop_memory if is_coop() else _memory
 	if m.is_empty():
 		return
+	_restore_seats(m.get("seats", []), with_players, pads)
 	var t := time_options.find(int(m.get("time", -999)))
 	if t >= 0:
 		time_index = t
@@ -958,17 +1008,49 @@ func restore() -> void:
 		var teams: Array = m.get("teams", [])
 		for i in mini(teams.size(), slots.size()):
 			slots[i].team = clampi(int(teams[i]), TEAM_FFA, TEAM_NAMES.size() - 1)
-		rounds_to_win = int(m.get("rounds", rounds_to_win))
-		var cpu := cpu_slot()
-		if cpu >= 0 and m.has("cpu_level"):
-			slots[cpu].cpu_level = Tuning.cpu.clamp_level(int(m["cpu_level"]))
+		rounds_to_win = clampi(int(m.get("rounds", rounds_to_win)), MIN_ROUNDS, MAX_ROUNDS)
 		return
 	coop_structure = clampi(int(m.get("structure", coop_structure)), 0, CoopConfig.Structure.size() - 1)
 	coop_enemy_count = clampi(int(m.get("enemies", coop_enemy_count)), 1, Tuning.coop.max_enemy_count)
 	coop_waves = clampi(int(m.get("waves", coop_waves)), 1, Tuning.coop.max_wave_count + 1)
-	coop_enemy_level = Tuning.cpu.clamp_level(int(m.get("enemy_level", coop_enemy_level)))
+	coop_enemy_level = clamp_seat_level(int(m.get("enemy_level", coop_enemy_level)))
 	coop_roster = clampi(int(m.get("roster", coop_roster)), 0, n)
 	coop_ally = bool(m.get("ally", coop_ally))
-	coop_ally_level = Tuning.cpu.clamp_level(int(m.get("ally_level", coop_ally_level)))
+	coop_ally_level = clamp_seat_level(int(m.get("ally_level", coop_ally_level)))
 	coop_ally_char = clampi(int(m.get("ally_char", coop_ally_char)), 0, n - 1)
 	friendly_fire = bool(m.get("friendly_fire", friendly_fire))
+
+
+## CPU seats (and their levels) come back; joined players with
+## `with_players`, un-readied, in their old slots and join order.
+func _restore_seats(seats: Array, with_players: bool, pads: PackedInt32Array) -> void:
+	var keyboards := 0
+	for i in mini(seats.size(), slots.size()):
+		var seat: Variant = seats[i]
+		var s := slots[i]
+		if not seat is Dictionary or s.type != SlotType.HUMAN or s.state != SlotState.EMPTY:
+			continue
+		s.cpu_level = clamp_seat_level(int(seat.get("level", LEVEL_ALL)))
+		if seat.get("cpu", false) == true:
+			if not is_coop():
+				_toggle_cpu_seat(i)
+			continue
+		if not with_players or seat.get("joined", false) != true:
+			continue
+		var kind := int(seat.get("kind", Bindings.Kind.PAD))
+		var device := int(seat.get("device", -1))
+		if kind == Bindings.Kind.KEYBOARD:
+			keyboards += 1
+			if keyboards > Bindings.SLOT_COUNT:
+				continue
+		elif kind != Bindings.Kind.PAD or not device in pads:
+			continue
+		if joined_humans() >= human_capacity():
+			break
+		s.state = SlotState.JOINED
+		s.device_kind = kind
+		s.device_id = device if kind == Bindings.Kind.PAD else -1
+		s.cursor = Row.CHARACTER
+		_join_counter += 1
+		s.join_order = _join_counter
+	fix_cursors()

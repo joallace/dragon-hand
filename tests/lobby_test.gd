@@ -20,6 +20,8 @@ func _ready() -> void:
 	_test_model_teams()
 	_test_binding_profiles()
 	_test_model_carry_coop()
+	_test_model_cpu_levels()
+	_test_model_seat_memory()
 	_test_model_stage()
 	_test_rooms()
 	await _test_scene_hosting()
@@ -158,8 +160,8 @@ func _test_model_modes() -> void:
 	var g := o.join(Bindings.Kind.PAD, -1, 2, "Guest")
 	check(o.rows_for(g) == ([LobbyModel.Row.CHARACTER, LobbyModel.Row.COLOR, LobbyModel.Row.TEAM] as Array[int])
 			and o.rows_for(h) == o.rows_for(g), "every player picks their fighter, colour and team")
-	check(o.rule_rows() == ([LobbyModel.Row.LOCK_TEAMS, LobbyModel.Row.ROUNDS, LobbyModel.Row.TIMER] as Array[int]),
-			"online versus rules: lock teams, rounds, timer")
+	check(o.rule_rows() == ([LobbyModel.Row.LOCK_TEAMS, LobbyModel.Row.ROUNDS, LobbyModel.Row.CPU_LEVEL_ALL, LobbyModel.Row.TIMER] as Array[int]),
+			"online versus rules: lock teams, rounds, CPU level, timer (drawn order)")
 	o.command(g, LobbyModel.Cmd.CONFIRM)
 	o.command(h, LobbyModel.Cmd.CONFIRM)
 	o.change_rule(LobbyModel.Row.ROUNDS, 1)
@@ -238,7 +240,7 @@ func _test_model_online_coop() -> void:
 	check(cfg.players[1].display_name == o.slots[guests[1]].display_name and cfg.player_tag(1) == "G1",
 			"renumbered slots keep their names")
 	var ally := cfg.players[cfg.players.size() - 1]
-	check(ally.input_kind == PlayerSlotConfig.InputKind.CPU and ally.owner_peer == 0 and ally.cpu_level == o.coop_ally_level
+	check(ally.input_kind == PlayerSlotConfig.InputKind.CPU and ally.owner_peer == 0 and ally.cpu_level == o.level_of(o.coop_ally_level)
 			and cfg.coop.ally_enabled, "the CPU ally comes last, owned by nobody")
 
 	var copy := LobbyModel.new()
@@ -400,6 +402,93 @@ func _test_binding_profiles() -> void:
 	for n: Node in [pm, od]:
 		remove_child(n)
 		n.free()
+
+
+## The CPU level rule sets every CPU that hasn't its own level; a CPU's own
+## row overrides it and goes back to it when stepped onto the shared level.
+func _test_model_cpu_levels() -> void:
+	var top := Tuning.cpu.level_count() - 1
+	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	m.join(Bindings.Kind.PAD, 0)
+	m.change_seat(1, LobbyModel.Row.SEAT_TYPE, 1)
+	m.change_seat(2, LobbyModel.Row.SEAT_TYPE, 1)
+	check(LobbyModel.Row.CPU_LEVEL_ALL in m.rule_rows(), "versus has the CPU level rule")
+	check(m.slots[1].cpu_level == LobbyModel.LEVEL_ALL and m.slots[2].cpu_level == LobbyModel.LEVEL_ALL,
+			"new CPUs follow it")
+	m.cpu_level_all = 1
+	check(m.change_rule(LobbyModel.Row.CPU_LEVEL_ALL, 1) and m.cpu_level_all == 2, "the rule steps")
+	var cfg := m.build_config(1)
+	check(cfg.players[1].cpu_level == 2 and cfg.players[2].cpu_level == 2, "every following CPU plays at it")
+	m.change_seat(2, LobbyModel.Row.CPU_LEVEL, 1)
+	check(m.slots[2].cpu_level == 3, "a CPU's own row overrides it from the shared level")
+	m.change_rule(LobbyModel.Row.CPU_LEVEL_ALL, 1)
+	cfg = m.build_config(1)
+	check(cfg.players[1].cpu_level == 3 and m.slots[2].cpu_level == 3 and cfg.players[2].cpu_level == 3,
+			"changing the rule moves the followers, not the override")
+	m.change_seat(2, LobbyModel.Row.CPU_LEVEL, 1)
+	m.change_seat(2, LobbyModel.Row.CPU_LEVEL, -1)
+	check(m.slots[2].cpu_level == LobbyModel.LEVEL_ALL, "stepping onto the shared level follows it again")
+	for i in top + 2:
+		m.change_rule(LobbyModel.Row.CPU_LEVEL_ALL, 1)
+	check(m.cpu_level_all == top, "the rule clamps at the top")
+	var copy := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
+	m.change_seat(1, LobbyModel.Row.CPU_LEVEL, -1)
+	check(copy.apply_dict(m.to_dict()) and copy.cpu_level_all == top and copy.slots[2].cpu_level == LobbyModel.LEVEL_ALL
+			and copy.slots[1].cpu_level == top - 1 and copy.to_dict() == m.to_dict(), "the wire form keeps rule and overrides")
+
+	var co := LobbyModel.new(MatchConfig.Mode.COOP)
+	co.join(Bindings.Kind.KEYBOARD, -1)
+	co.coop_ally = true
+	co.cpu_level_all = 0
+	co.change_rule(LobbyModel.Row.ALLY_LEVEL, 1)
+	var cc := co.build_config(1)
+	check(LobbyModel.Row.CPU_LEVEL_ALL in co.rule_rows() and cc.coop.enemy_level == 0 and cc.coop.ally_level == 1
+			and cc.players[cc.players.size() - 1].cpu_level == 1, "co-op: enemies follow the rule, the ally overrides it")
+
+
+## Back from a match (Change Setup) the lobby seats the same CPUs and,
+## with_players, the same players (pads only while connected), un-readied.
+func _test_model_seat_memory() -> void:
+	var saved := [LobbyModel._memory, LobbyModel._coop_memory, LobbyModel._memory_level_all]
+	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	m.join(Bindings.Kind.PAD, 5)
+	m.join(Bindings.Kind.KEYBOARD, -1)
+	m.change_seat(2, LobbyModel.Row.SEAT_TYPE, 1)
+	m.change_seat(2, LobbyModel.Row.CPU_LEVEL, -1)
+	m.change_seat(3, LobbyModel.Row.SEAT_TYPE, 1)
+	m.change_rule(LobbyModel.Row.CPU_LEVEL_ALL, 1)
+	m.command(0, LobbyModel.Cmd.CONFIRM)
+	m.remember()
+
+	var plain := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	plain.restore()
+	check(plain.nobody_joined() and plain.slots[2].type == LobbyModel.SlotType.CPU
+			and plain.slots[3].type == LobbyModel.SlotType.CPU, "a plain visit brings the CPU seats back, no players")
+	check(plain.slots[2].cpu_level == m.slots[2].cpu_level and plain.slots[3].cpu_level == LobbyModel.LEVEL_ALL
+			and plain.cpu_level_all == m.cpu_level_all, "with their levels and the CPU level rule")
+
+	var back := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	back.restore(true, PackedInt32Array([5]))
+	check(back.slots[0].state == LobbyModel.SlotState.JOINED and back.slots[0].device_id == 5
+			and back.slots[1].state == LobbyModel.SlotState.JOINED and back.slots[1].device_kind == Bindings.Kind.KEYBOARD,
+			"with_players: the pad and keyboard players are seated again, un-readied")
+	check(back.slots[0].join_order < back.slots[1].join_order and back.build_config(1).players.size() == 4,
+			"in their join order, ready to build the same match")
+	var unplugged := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	unplugged.restore(true, PackedInt32Array())
+	check(unplugged.slots[0].state == LobbyModel.SlotState.EMPTY and unplugged.slots[1].state == LobbyModel.SlotState.JOINED,
+			"a pad that isn't connected any more leaves its slot open")
+
+	var co := LobbyModel.new(MatchConfig.Mode.COOP)
+	co.join(Bindings.Kind.PAD, 5)
+	co.join(Bindings.Kind.PAD, 6)
+	co.remember()
+	var co_back := LobbyModel.new(MatchConfig.Mode.COOP)
+	co_back.restore(true, PackedInt32Array([5, 6]))
+	check(co_back.joined_humans() == 2 and co_back.cpu_slot() < 0, "co-op: the players come back too")
+	LobbyModel._memory = saved[0]
+	LobbyModel._coop_memory = saved[1]
+	LobbyModel._memory_level_all = saved[2]
 
 
 func _test_model_carry_coop() -> void:

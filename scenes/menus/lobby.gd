@@ -79,7 +79,7 @@ const CMD_MODE_PREV := 102
 const CMD_MODE_NEXT := 103
 ## Every rule row, in the order the options screen lists them.
 const RULE_ROWS: Array[int] = [
-	Row.LOCK_TEAMS, Row.ROUNDS, Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.ENEMY_LEVEL,
+	Row.LOCK_TEAMS, Row.ROUNDS, Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL,
 	Row.ENEMY_ROSTER, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER, Row.FRIENDLY_FIRE, Row.TIMER]
 ## Action items of the options screen (after the rule rows; negative, so an
 ## item is either a Row or one of these).
@@ -91,6 +91,9 @@ const ACTIONS: Array[int] = [ACT_COPY, ACT_ROOM, ACT_DIRECT, ACT_DONE]
 
 ## Set before Game.goto(Game.SCENE_LOBBY) to choose the local mode.
 static var pending_mode: MatchConfig.Mode = MatchConfig.Mode.LOCAL_VERSUS
+## Set with pending_mode when coming back from a match (Change Setup): the
+## players who were joined are seated again (LobbyModel.restore).
+static var pending_players := false
 
 var model: LobbyModel
 ## Tests set this false to inspect match_requested without changing scene.
@@ -153,7 +156,8 @@ var _option_controls: Dictionary = {}
 func _ready() -> void:
 	MenuHelpers.setup_screen(self)
 	_local_model = LobbyModel.new(pending_mode)
-	_local_model.restore()
+	_local_model.restore(pending_players, PackedInt32Array(Input.get_connected_joypads()))
+	pending_players = false
 	model = Net.room.model if Net.room != null else _local_model
 	_build_ui()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
@@ -1502,8 +1506,9 @@ func _refresh_card(i: int) -> void:
 	var level: Label = ui["level"]
 	level.visible = is_ally or is_cpu
 	var level_cursor := _row_cursor(i, -1, Row.ALLY_LEVEL if is_ally else Row.CPU_LEVEL)
-	var cpu_level := model.coop_ally_level if is_ally else s.cpu_level
-	_set_row(level, Tuning.cpu.level_name(cpu_level), level_cursor, u.color_text_dim)
+	var own_level := model.coop_ally_level if is_ally else s.cpu_level
+	var cpu_level := model.level_of(own_level)
+	_set_row(level, level_text(own_level), level_cursor, u.color_text_dim)
 
 	var swatch: Label = ui["swatch"]
 	swatch.visible = joined_human
@@ -1595,7 +1600,7 @@ func _refresh_rules() -> void:
 			parts.append("Endless waves from %d" % model.coop_enemy_count)
 		else:
 			parts.append("%d waves of %d" % [model.coop_waves, model.coop_enemy_count])
-		parts.append(Tuning.cpu.level_name(model.coop_enemy_level))
+		parts.append(Tuning.cpu.level_name(model.level_of(model.coop_enemy_level)))
 		if model.friendly_fire:
 			parts.append("Friendly fire")
 		if time > 0:
@@ -1605,7 +1610,16 @@ func _refresh_rules() -> void:
 	else:
 		parts.append("First to %d" % model.rounds_to_win)
 		parts.append("Timer %s" % MenuHelpers.round_time_label(time))
+		if cpu_slot() >= 0:
+			parts.append("CPUs %s" % Tuning.cpu.level_name(model.cpu_level_all))
 	_rules_label.text = "  -  ".join(parts)
+
+
+## A CPU's level as its row shows it: the level name, marked "(all)" while it
+## follows the CPU level rule (LobbyModel.LEVEL_ALL).
+func level_text(level: int) -> String:
+	var shown := Tuning.cpu.level_name(model.level_of(level))
+	return "%s (all)" % shown if level == LobbyModel.LEVEL_ALL else shown
 
 
 ## Name and value of a rule row.
@@ -1626,15 +1640,17 @@ func _rule_text(r: int) -> Array:
 					str(model.coop_enemy_count)]
 		Row.WAVES:
 			return ["Waves", "Endless" if model.coop_endless() else str(model.coop_waves)]
+		Row.CPU_LEVEL_ALL:
+			return ["CPU level (all)", Tuning.cpu.level_name(model.cpu_level_all)]
 		Row.ENEMY_LEVEL:
-			return ["Enemy level", Tuning.cpu.level_name(model.coop_enemy_level)]
+			return ["Enemy level", level_text(model.coop_enemy_level)]
 		Row.ENEMY_ROSTER:
 			return ["Enemy roster", "Random" if model.coop_roster == 0
 					else MenuHelpers.character_name(ids[clampi(model.coop_roster - 1, 0, ids.size() - 1)])]
 		Row.ALLY:
 			return ["Ally", "CPU" if model.coop_ally else "None"]
 		Row.ALLY_LEVEL:
-			return ["Ally level", Tuning.cpu.level_name(model.coop_ally_level)]
+			return ["Ally level", level_text(model.coop_ally_level)]
 		Row.ALLY_CHARACTER:
 			return ["Ally fighter", MenuHelpers.character_name(ids[clampi(model.coop_ally_char, 0, ids.size() - 1)])]
 		Row.FRIENDLY_FIRE:

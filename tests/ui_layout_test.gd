@@ -184,7 +184,8 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 	for s in j.slots:
 		s.char_index = longest
 		s.cpu_level = low_level
-	j.model.coop_enemy_level = low_level
+	j.model.cpu_level_all = low_level
+	j.model.coop_enemy_level = LobbyModel.LEVEL_ALL  # "<level> (all)": the widest level text
 	j.model.coop_ally_level = low_level
 	j.model.coop_ally_char = longest
 	if m == MatchConfig.Mode.COOP:
@@ -198,7 +199,7 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 	elif m == MatchConfig.Mode.LOCAL_VERSUS:
 		# A CPU in a seat, named teams, and P1's cursor on it.
 		j.model.change_seat(2, Lobby.Row.SEAT_TYPE, 1)
-		j.model.slots[2].cpu_level = low_level
+		j.model.slots[2].cpu_level = LobbyModel.LEVEL_ALL
 		for s in j.slots:
 			s.team = 0
 			s.cursor = Lobby.Row.TEAM

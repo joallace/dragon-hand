@@ -163,8 +163,8 @@ there). Web song workers lose network/storage APIs but are not a true
 sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesized drums
 only (sample names warn; editor widgets like `slider()` aren't there);
 the synth approximates Strudel's sound, it is not its audio engine.
-Only Eiffel Tower and Giza went through the music pipeline; the other
-tracks predate it.
+Eiffel Tower, Giza, Taj Mahal, Beach Bar and Cristo Redentor went
+through the music pipeline; the other tracks predate it.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested

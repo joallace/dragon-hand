@@ -1,54 +1,152 @@
-// Taj Mahal stage: a fast gat in raag Yaman at golden hour. Tanpura
-// drone, tabla in drut teentaal, sitar on the tune, a bansuri in the
-// middle. D Yaman (D E F# G# A B C#), 150 BPM, 16-bar loop.
-// Strudel code (https://strudel.cc). One cycle = one bar = half a
-// teentaal cycle (eight beats, one per eighth note).
-// No chord changes: everything sits on the Sa-Pa drone.
-// Bars 9-12: the sitar rests and the bansuri sings.
-setcpm(150 / 4)
+// Taj Mahal stage: a fight on the riverside terrace at dusk. Stage colour:
+// the tanpura drone, tabla (the bayan's "ghe" bending up), a sitar with
+// meend slides and jhala, a bowed esraj. Fight skeleton: raag Bhairav's b2
+// and b6 over a D pedal, a growling bass, a 3-3-2 kick, the climax over a
+// 3-3-2-3-3-2 bass, a harmonium chopping the chords.
+// D Bhairav (D Eb F# G A Bb C#), 160 BPM.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Form, 32 bars, loops back to A:
+//   A 8      D  Eb/D  Gm/D  C#dim | (x2) over a D pedal (C# in bar 4); harmonium at bar 5
+//   B 8      Gm Eb D C#dim | Gm Eb Bb+ A7b9   esraj up high, sitar jhala, saws
+//   break 4  D drone, sitar alap on the Eb (the b2), tabla alone
+//   build 4  bass climbing G A Bb C#, tabla and snare rolls, riser
+//   A' 8     as A, the esraj answering the sitar
+setcpm(160 / 4)
 
-// Tanpura: Pa Sa Sa Sa(low), round and round.
+// Kick: 3-3-2 in the riff, 3-3-2-3-3-2 in sixteenths under the climax;
+// ducks orbit 2 (harmonium, tanpura, saws).
+$: arrange(
+  [8, s("sbd ~ ~ sbd ~ ~ sbd ~").gain(.8)],
+  [8, s("sbd ~ ~ sbd ~ ~ sbd ~ sbd ~ ~ sbd ~ ~ sbd ~").gain(1.1)],
+  [4, silence],
+  [4, s("<sbd*4 sbd*4 sbd*8 sbd*8>")],
+  [8, s("sbd ~ ~ sbd ~ ~ sbd [~ sbd]").gain(1)],
+).note("d1").decay(.4).pdecay(.06).duck(2).duckattack(.18).duckdepth(.5).postgain(.8)
+
+// Snare: a driven backbeat over the tabla; a roll in the build.
+$: arrange(
+  [8, s("~ sd ~ sd")],
+  [8, stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28))],
+  [4, silence],
+  [4, s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .75).slow(4))],
+  [8, s("~ sd ~ <sd sd sd [sd [sd sd]]>")],
+).shape(.45).lpf(6000).room(.2).roomsize(.8).postgain(.9)
+
+// Tabla, dayan: "na" on Sa, "tin" up on Pa, a tirakita run closing every
+// fourth bar; sixteenths in the climax, the solo in the break.
+const theka = note(`<
+  [d5 a5 a5 d5 d5 a5 a5 d5]!3
+  [d5 a5 [d5 d5 d5 d5] [a5 d5] [d5 d5 d5 d5] d5 [a5 a5] d5]>`)
+$: arrange(
+  [8, theka],
+  [8, note("[d5 a5 a5 d5]*4").gain("[1 .55 .7 .55]*4")],
+  [4, note(`<
+    [d5 ~ a5 d5 ~ a5 [d5 d5] a5]
+    [[d5 d5 d5 d5] a5 ~ a5 [d5 d5 d5 d5] a5 [a5 a5] d5]
+    [d5 ~ a5 d5 ~ a5 [d5 d5] a5]
+    [[d5 d5 d5 d5] [a5 a5 a5 a5] [d5 d5 d5 d5] [a5 d5 a5 d5]]>`)],
+  [4, note("<d5*8 d5*8 d5*16 [d5 a5]*8>").gain(saw.range(.5, 1).slow(4))],
+  [8, theka],
+).s("sine").fmi(1.4).fmh(2).penv(1).pdecay(.02)
+  .attack(.001).decay(.12).sustain(0).pan(.58).postgain(.7)
+
+// Tabla, bayan: the low "ghe", bending up as the palm presses the skin.
+$: arrange(
+  [8, note("d2 ~ ~ ~ ~ d2 ~ d2")],
+  [8, note("d2 ~ ~ d2 ~ d2 ~ d2")],
+  [4, note("<[d2 ~ ~ d2 ~ ~ d2 ~] [d2 ~ d2 ~ ~ d2 d2 ~]>")],
+  [4, silence],
+  [8, note("d2 ~ ~ ~ ~ d2 ~ d2")],
+).s("sine").penv(-5).pdecay(.2).attack(.003).decay(.35).sustain(0).pan(.42).gain(.85)
+
+// Manjira on the off beats, hats in sixteenths under the climax.
+$: arrange([16, note("[~ d7]*4")], [4, silence], [12, note("[~ d7]*4")])
+  .s("sine").fmi(3).fmh(1.41).attack(.001).decay(.2).sustain(0).pan(.7).gain(.13)
+$: arrange(
+  [8, s("hh*8").gain("[.3 .15]*4")],
+  [8, s("hh*16").gain("[.38 .14 .24 .14]*4")],
+  [4, silence],
+  [4, s("hh*16").gain(saw.range(.1, .35).slow(4))],
+  [8, s("hh*8").gain("[.3 .15]*4")],
+)
+$: arrange([8, s("<cr ~!7>")], [8, s("<cr ~!3>")], [4, s("<cr ~!3>")], [4, silence], [8, s("<cr ~!7>")]).gain(.45)
+
+// Tanpura: Pa Sa Sa Sa(low), the bed under everything; ducks on the kick.
 $: note("[a2 d3 d3 d2]").s("sawtooth").attack(.04).decay(1.2).sustain(.25).release(.8)
-  .lpf(1400).fmi(.3).room(.5).roomsize(3).gain(.3)
+  .lpf(1300).fmi(.3).room(.45).roomsize(2.5).gain(.3).orbit(2)
 
-// Tabla, dayan: "na" on Sa, "tin" up on Pa; a tirakita run every eighth bar.
-$: note(`<
-  [d5 a5 a5 d5 d5 a5 a5 d5]!7
-  [d5 a5 a5 d5 [d5 d5 d5 d5] [a5 d5] [d5 d5 d5 d5] d5]
->`).s("sine").fmi(1.4).fmh(2).attack(.001).decay(.14).sustain(0).pan(.55)
-  .gain("[.75 .5 .5 .7 .75 .5 .5 .7]")
+// Bass: a growl on the D pedal with Bhairav's Eb as its neighbour; the
+// fourth bar leans on C# (the leading tone) under the diminished chord.
+const pedal = note(`<
+  [d1 d1 d2 d1 eb1 d1 a1 d1] [d1 d1 d2 d1 eb2 d1 cs2 d1]
+  [d1 d1 d2 d1 eb1 d1 a1 bb1] [cs1 cs1 cs2 cs1 d1 eb1 g1 bb1]>`)
+$: arrange(
+  [8, pedal.gain(.75)],
+  [8, note("0 12 12 0 12 12 0 12 0 12 12 0 12 12 0 12")
+    .add(note("<31 27 26 25 31 27 34 33>")).gain(1.05)],
+  [4, note("d1").tremolosync(4).tremolodepth(.5).tremoloshape("sine").gain(.6)],
+  [4, note("<g1*8 a1*8 bb1*8 cs2*8>")],
+  [8, pedal.gain(.95)],
+).s("sawtooth").lpf(430).lpenv(3).lpdecay(.12).lpsustain(.25).resonance(9)
+  .shape(.35).decay(.18).sustain(.6).release(.05).postgain(1.4)
 
-// Tabla, bayan: the low "ghe" with a wobble, open in dha/dhin, silent in
-// the khali (tin tin ta ta).
-$: note("<[d2 d2 d2 d2 d2 d2 d2 d2] [d2 ~ ~ ~ ~ d2 d2 d2]>")
-  .s("sine").attack(.003).decay(.3).sustain(0).vib(3).vibmod(.35).pan(.45).gain(1.4)
+// Harmonium: the chords chopped in 3-3-2 over the pedal (D, Eb against D,
+// Gm, C#dim), joining at bar 5; a held Eb-D rub in the break.
+const harm = note("<[d3,fs3,a3,d4] [eb3,g3,bb3,eb4] [d3,g3,bb3,d4] [cs3,g3,bb3,e4]>")
+  .struct("x ~ ~ x ~ ~ x ~").gain("[.55 .45 .5]")
+$: arrange(
+  [8, harm.mask("<0!4 1!4>")],
+  [8, silence],
+  [4, note("[d3,eb3,a3]").struct("x ~ ~ ~").gain(.4)],
+  [4, note("[cs3,g3,bb3,e4]").struct("x*8").gain(saw.range(.2, .55).slow(4))],
+  [8, harm],
+).s("pulse").pw(.3).superimpose((x) => x.add(note(.12)))
+  .lpf(2200).hpf(180).attack(.012).decay(.1).sustain(.2).release(.04)
+  .shape(.15).pan(.38).room(.12).orbit(2).postgain(.6)
 
-// A kick under the sam and the halfway mark for weight.
-$: s("bd ~ ~ ~ bd ~ ~ ~").gain(.6)
+// Sitar: a thin, buzzy pluck sliding into each note (meend). The riff is one
+// shape climbing a step per chord; jhala in the climax (the melody against
+// the chikari strings' high D); an alap on the b2 in the break.
+const riff = note(`<
+  [d5 ~ eb5 fs5 ~ eb5 d5 ~] [eb5 ~ fs5 g5 ~ fs5 eb5 ~]
+  [g5 ~ a5 bb5 ~ a5 g5 fs5] [cs5 eb5 fs5 g5 bb5 g5 fs5 eb5]
+  [d6 ~ cs6 bb5 ~ a5 bb5 ~] [a5 ~ g5 fs5 ~ eb5 fs5 ~]
+  [g5 fs5 eb5 d5 eb5 fs5 g5 a5] [bb5 a5 g5 fs5 eb5 d5 cs5 ~]>`)
+$: arrange(
+  [8, riff],
+  [8, stack(
+    note("<[g5 ~ ~ bb5 ~ ~ a5 ~] [g5 ~ ~ bb5 ~ ~ eb5 ~] [fs5 ~ ~ a5 ~ ~ d6 ~] [cs6 ~ ~ bb5 ~ ~ g5 ~] [g5 ~ ~ bb5 ~ ~ a5 ~] [g5 ~ ~ bb5 ~ ~ eb5 ~] [fs5 ~ ~ bb5 ~ ~ d6 ~] [cs6 ~ ~ bb5 ~ ~ g5 ~]>"),
+    note("[~ d6 d6 d6]*4").gain(.38))],
+  [4, note("<[eb5@3 d5] [fs5@2 eb5 d5] [bb4@3 a4] [cs5@2 eb5 d5]>")],
+  [4, silence],
+  [8, riff],
+).s("pulse").pw(.12).fmi(.7).fmh(3).penv(-1.5).pdecay(.05)
+  .lpf(3600).lpenv(1.5).lpdecay(.12).resonance(6).shape(.3)
+  .attack(.002).decay(.25).sustain(.3).release(.15).vib(5).vibmod(.08)
+  .room(.25).delay(.15).postgain(.85)
 
-// Manjira: little cymbals on the off beats.
-$: note("[~ d7]*4").s("sine").fmi(3).fmh(1.41).attack(.001).decay(.25).sustain(0).pan(.7).gain(.14)
+// Esraj (bowed): soars over the climax, answers the sitar in A'; slides
+// into each note from below.
+$: arrange(
+  [8, silence],
+  [8, note("<[bb6@3 a6] [g6@2 bb6 d7] [fs7@3 eb7] [d7@2 cs7 bb6] [d7@3 eb7] [bb6@2 g6 bb6] [fs6@3 a6] [cs7@2 bb6 g6]>")],
+  [8, silence],
+  [8, note("<~ [fs6@3 ~] ~ [bb5@2 cs6 d6] ~ [eb6@3 ~] ~ [cs6@2 bb5 a5]>")],
+).s("sawtooth").penv(-2).pdecay(.09).attack(.05).decay(.3).sustain(.8).release(.2)
+  .lpf(3800).resonance(3).shape(.25).vib(5.5).vibmod(.22)
+  .room(.35).roomsize(1.5).postgain(.85)
 
-// Bass: a low pulse on Sa that climbs to Pa before the loop turns.
-$: note("<[d1 ~ ~ d1 ~ ~ d2 ~]!7 [d1 ~ ~ d1 a1 ~ a1 cs2]>")
-  .s("sawtooth").lpf(450).decay(.2).sustain(.3).release(.05).gain(.7)
+// Saws: the climax's wall, pumping on the kick; open up through the build.
+$: arrange(
+  [8, silence],
+  [8, note(`<[g3,bb3,d4] [eb3,bb3,g4] [d3,a3,fs4] [cs3,g3,bb3]
+    [g3,d4,bb4] [eb3,bb3,g4] [bb2,d3,fs3,bb3] [a2,cs3,g3,bb3]>`).lpf(2500)],
+  [4, silence],
+  [4, note("[cs3,g3,bb3,e4]").lpf(saw.range(500, 3500).slow(4))],
+  [8, silence],
+).s("supersaw").unison(7).detune(.25).spread(.8)
+  .attack(.04).sustain(.9).release(.25).gain(.7).orbit(2)
 
-// Sitar: buzzy, bright plucks with a quick echo.
-$: note(`<
-  [d5 ~ e5 fs5 ~ gs5 a5 ~]
-  [b5 a5 gs5 ~ fs5 e5 [fs5 gs5] a5]
-  [b5 ~ cs6 d6 ~ cs6 b5 a5]
-  [gs5 ~ fs5 e5 ~ ~ d5 ~]
-  [cs5 e5 fs5 ~ gs5 ~ fs5 e5]
-  [fs5 gs5 a5 b5 cs6 ~ d6 ~]
-  [[e6 d6] cs6 b5 a5 [b5 a5] gs5 fs5 e5]
-  [fs5 ~ e5 ~ d5 ~ ~ ~]
->`).mask("<1!8 0!4 1!4>")
-  .s("sawtooth").fmi(.8).lpf(3200).resonance(8).lpenv(1.5).lpdecay(.15)
-  .attack(.002).decay(.25).sustain(.25).release(.2).shape(.25)
-  .room(.3).delay(.2).delaytime(.2).delayfeedback(.3).gain(.45)
-
-// Bansuri: breathy bamboo flute, bars 9-12.
-$: note("<~!8 [a5@3 b5] [cs6@2 b5 a5] [gs5@3 fs5] [e5@2 [fs5 e5] d5] ~!4>")
-  .s("sine").noise(.15).attack(.05).decay(.3).sustain(.7).release(.2)
-  .vib(5).vibmod(.2).room(.5).roomsize(3).delay(.2).delaytime(.4).gain(.75)
+// Riser into A.
+$: arrange([20, silence], [4, s("pink").slow(4)], [8, silence])
+  .attack(5).sustain(1).release(.05).hpf(1200).gain(.35)

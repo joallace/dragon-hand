@@ -19,3 +19,5 @@ say which next to it.
 ## Takes waiting for a listen
 
 - `eiffel_tower/4-final`, `giza/4-final` (compare with `*/0-before`).
+- `taj_mahal/11-final`, `beach_bar/11-final`, `cristo_redentor/10-final`
+  (compare with `*/0-before`).

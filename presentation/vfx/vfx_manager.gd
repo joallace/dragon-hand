@@ -5,8 +5,9 @@ extends Node3D
 ## charge aura (KiAura), ki blasts (KiBlastVisual) and beams (BeamVisual)
 ## draw themselves; this adds the bursts around them.
 ##
-## Effects are pooled meshes on two shared shader materials, picked and
-## animated through instance uniforms: 3D bursts (FxMaterials.Fx.BURST:
+## Effects are pooled meshes on two shared effect shaders, picked and
+## animated through the uniforms of each mesh's own material (kept with
+## the pooled mesh, one per shader it has drawn): 3D bursts (FxMaterials.Fx.BURST:
 ## cel-banded flash spheres and debris chunks that dissolve) and sprites
 ## (FxMaterials.Fx.SPRITE: rings lying flat in the world, dust puffs, zip
 ## streaks, glints). So an effect builds no node, material or tween (on the
@@ -41,6 +42,9 @@ enum ScaleMode {
 ## One pooled effect mesh and its animation (Tween.interpolate_value curves).
 class Fx:
 	var mi: MeshInstance3D
+	## This mesh's own material per effect shader it has drawn with
+	## (FxMaterials.Fx -> ShaderMaterial), reused every time it comes back.
+	var mats: Dictionary = {}
 	var scale_mode := ScaleMode.QUAD
 	var t := 0.0
 	var duration := 1.0
@@ -231,7 +235,7 @@ func sparks(pos: Vector3, color: Color, count: int, duration: float) -> void:
 		var d := duration * randf_range(v.spark_life.x, v.spark_life.y)
 		var fx := burst(_chunk, ScaleMode.CHUNK, color, pos, Vector2(v.spark_size, v.spark_length),
 				Vector2(v.spark_size * 0.15, v.spark_length * 0.4), d, v.hit_pull, dir)
-		fx.mi.set_instance_shader_parameter(&"fx_core", v.spark_core)
+		FxMaterials.param(fx.mi, &"fx_core", v.spark_core)
 		fx.pos_to = pos + dir * v.spark_speed * d
 		fx.pos_trans = Tween.TRANS_CUBIC
 		fx.pos_ease = Tween.EASE_OUT
@@ -287,7 +291,7 @@ func dust(feet: Vector3, count: int, size_min: float, size_max: float, spread: f
 ## Spinning glint (ki flares, perfect dodges, counters).
 func glint(pos: Vector3, color: Color, size: float, duration: float) -> void:
 	var fx := sprite(Shape.FLARE, color, pos, Vector2.ONE * size, Vector2.ONE * size * 1.4, duration, Tuning.vfx.hit_pull)
-	fx.mi.set_instance_shader_parameter(&"fx_spin", Tuning.vfx.blast_flare_spin)
+	FxMaterials.param(fx.mi, &"fx_spin", Tuning.vfx.blast_flare_spin)
 	fx.size_trans = Tween.TRANS_BACK
 	fx.size_ease = Tween.EASE_OUT
 
@@ -318,6 +322,9 @@ func _director_fighter(f: Fighter, slot: int) -> Fighter:
 func _new_fx() -> Fx:
 	var fx := Fx.new()
 	fx.mi = FxMaterials.sprite(Shape.RING, Color.WHITE, Facing.CAMERA)
+	fx.mats[FxMaterials.Fx.SPRITE] = fx.mi.material_override
+	# Built now, not on the first hit (a heavy hit takes many pooled meshes).
+	fx.mats[FxMaterials.Fx.BURST] = FxMaterials.material(FxMaterials.Fx.BURST)
 	fx.mi.visible = false
 	add_child(fx.mi)
 	return fx
@@ -332,10 +339,10 @@ func sprite(shape: FxMaterials.Shape, color: Color, pos: Vector3, size_from: Vec
 		dir: Vector3 = Vector3.UP) -> Fx:
 	var fx := _take(FxMaterials.quad(), FxMaterials.Fx.SPRITE, ScaleMode.QUAD, pull)
 	var mi := fx.mi
-	mi.set_instance_shader_parameter(&"fx_shape", shape)
-	mi.set_instance_shader_parameter(&"fx_facing", facing)
-	mi.set_instance_shader_parameter(&"fx_dir", dir)
-	mi.set_instance_shader_parameter(&"fx_spin", 0.0)
+	FxMaterials.param(mi, &"fx_shape", shape)
+	FxMaterials.param(mi, &"fx_facing", facing)
+	FxMaterials.param(mi, &"fx_dir", dir)
+	FxMaterials.param(mi, &"fx_spin", 0.0)
 	return _start(fx, color, pos, size_from, size_to, duration)
 
 
@@ -350,16 +357,18 @@ func burst(mesh: Mesh, mode: ScaleMode, color: Color, pos: Vector3, size_from: V
 	return _start(fx, color, pos, size_from, size_to, duration)
 
 
-## A pooled mesh set up to draw `mesh` with the shared `material`.
+## A pooled mesh set up to draw `mesh` with its own material of `material`.
 func _take(mesh: Mesh, material: FxMaterials.Fx, mode: ScaleMode, pull: float) -> Fx:
 	var fx: Fx = _free.pop_back() if not _free.is_empty() else _new_fx()
 	var mi := fx.mi
 	mi.mesh = mesh
-	mi.material_override = FxMaterials.shared(material)
+	if not fx.mats.has(material):
+		fx.mats[material] = FxMaterials.material(material)
+	mi.material_override = fx.mats[material]
 	mi.basis = Basis.IDENTITY
-	mi.set_instance_shader_parameter(&"fx_seed", randf())
-	mi.set_instance_shader_parameter(&"fx_pull", pull)
-	mi.set_instance_shader_parameter(&"fx_core", Tuning.vfx.burst_core)
+	FxMaterials.param(mi, &"fx_seed", randf())
+	FxMaterials.param(mi, &"fx_pull", pull)
+	FxMaterials.param(mi, &"fx_core", Tuning.vfx.burst_core)
 	fx.scale_mode = mode
 	return fx
 
@@ -399,8 +408,8 @@ func _apply(fx: Fx) -> void:
 	var c := fx.color
 	if k > fx.fade_from:
 		c.a *= 1.0 - (k - fx.fade_from) / maxf(1.0 - fx.fade_from, 0.001)
-	mi.set_instance_shader_parameter(&"fx_color", c)
-	mi.set_instance_shader_parameter(&"fx_progress", k)
+	FxMaterials.param(mi, &"fx_color", c)
+	FxMaterials.param(mi, &"fx_progress", k)
 
 
 func _release(fx: Fx) -> void:

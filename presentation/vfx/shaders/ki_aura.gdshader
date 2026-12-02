@@ -8,9 +8,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_dis
 
 #include "res://presentation/vfx/shaders/fx_common.gdshaderinc"
 
-instance uniform vec4 fx_color : source_color = vec4(1.0);
-instance uniform float fx_power = 1.0;
-instance uniform float fx_seed = 0.0;
+uniform vec4 fx_color : source_color = vec4(1.0);
+uniform float fx_power = 1.0;
+uniform float fx_seed = 0.0;
 // Rise speed of the flame pattern (cycles/s).
 uniform float rise_speed = 1.6;
 // Tongues around the body.

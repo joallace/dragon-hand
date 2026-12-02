@@ -47,6 +47,14 @@ extends Resource
 @export var shadow_max_distance: float = 60.0
 @export var glow_enabled: bool = true
 
+@export_group("Compatibility renderer (web)")
+## Arena.set_light_factors on the Compatibility renderer: (sun energy,
+## ambient energy, tonemap exposure) multipliers that bring it back to the
+## Forward+ look, with the sun's shadows on / off (Arena header). Fitted per
+## stage by tools/compat_light_fit.tscn; ONE = no correction.
+@export var compat_shadowed: Vector3 = Vector3.ONE
+@export var compat_unshadowed: Vector3 = Vector3.ONE
+
 @export_group("Picker thumbnail")
 ## Arena.preview_shot (tools/stage_thumbnails): the camera's position and
 ## where it looks, in multiples of the arena radius.

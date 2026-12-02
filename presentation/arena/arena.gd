@@ -8,6 +8,15 @@ extends Node3D
 ## collider (top at y = 0) for any physics-based movement.
 ## Look is driven by Tuning.arena (data/tuning/arena.tres); the sun's shadows
 ## follow Settings > Graphics > Shadows.
+##
+## Light is tuned for Forward+ (desktop). The Compatibility renderer (always
+## the web build's) draws a shadowed light in extra passes blended in sRGB
+## rather than linear space (Godot issue #90259, documented, not a bug to
+## them), so a shadowed sun plus sky ambient comes out far brighter and
+## flatter, and differently with shadows off. There the sun energy, ambient
+## energy and tonemap exposure are multiplied by look().compat_shadowed /
+## compat_unshadowed (picked by the shadow setting, re-applied when it
+## changes), fitted to Forward+ by tools/compat_light_fit.tscn.
 
 const GROUND_SHADER := """
 shader_type spatial;
@@ -60,6 +69,12 @@ void fragment() {
 
 var radius: float = 0.0
 var _sun: DirectionalLight3D
+var _env: Environment
+## Sun energy, ambient energy and exposure as built (the Forward+ look),
+## before any renderer correction.
+var _sun_energy := 0.0
+var _ambient_energy := 0.0
+var _exposure := 1.0
 
 
 func _init() -> void:
@@ -91,6 +106,10 @@ func _ready() -> void:
 	if radius <= 0.0:
 		radius = Tuning.match_rules.arena_radius
 	_build_environment()
+	_sun_energy = _sun.light_energy
+	_ambient_energy = _env.ambient_light_energy
+	_exposure = _env.tonemap_exposure
+	_apply_renderer_light()
 	_build_ground()
 	_build_ring()
 	_build_scenery()
@@ -104,6 +123,39 @@ func _ready() -> void:
 func preview_shot() -> Array[Vector3]:
 	var r := radius if radius > 0.0 else Tuning.match_rules.arena_radius
 	return [look().preview_camera_factor * r, look().preview_look_factor * r]
+
+
+## Running on the Compatibility renderer (the web build's; see the header).
+static func compatibility() -> bool:
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+## (sun energy, ambient energy, exposure) multipliers this renderer and the
+## sun's shadow setting call for (ONE on Forward+ / Mobile).
+func light_factors() -> Vector3:
+	if not compatibility():
+		return Vector3.ONE
+	return look().compat_shadowed if _sun.shadow_enabled else look().compat_unshadowed
+
+
+## Light the stage at `k` x its built sun / ambient / exposure
+## (tools/compat_light_fit.tscn tries factors through this).
+## Fighters (toon.gdshader) take no ambient, so they keep the built sun:
+## the `toon_sun_scale` shader global undoes the sun factor for them.
+func set_light_factors(k: Vector3) -> void:
+	_sun.light_energy = _sun_energy * k.x
+	_env.ambient_light_energy = _ambient_energy * k.y
+	_env.tonemap_exposure = _exposure * k.z
+	RenderingServer.global_shader_parameter_set(&"toon_sun_scale",
+			1.0 / k.x if k.x > 0.0 else 1.0)
+
+
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set(&"toon_sun_scale", 1.0)
+
+
+func _apply_renderer_light() -> void:
+	set_light_factors(light_factors())
 
 
 ## The tuning this stage's sky and light read.
@@ -148,6 +200,7 @@ func _build_environment() -> void:
 	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
+	_env = env
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -165,6 +218,7 @@ func _build_environment() -> void:
 
 func _on_video_applied() -> void:
 	_sun.shadow_enabled = Settings.shadows_enabled()
+	_apply_renderer_light()
 
 
 func _build_ground() -> void:

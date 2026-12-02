@@ -132,10 +132,6 @@ extends ArenaTuning
 @export_group("Renderer")
 ## Screen-space reflections: the mausoleum in the canal (Forward+ / Mobile).
 @export var ssr_enabled: bool = true
-## Sun and ambient multiplier on the Compatibility renderer (the web build).
-@export var compatibility_light_scale: float = 0.6
-## Exposure multiplier there too: white marble clips sooner on that renderer.
-@export var compatibility_exposure_scale: float = 0.7
 
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.84, 0.7)

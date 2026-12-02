@@ -2,17 +2,18 @@
 // white-hot core with a tinted, dark-rimmed edge and streaming bright
 // bands) and ki_energy_shell (#define ENERGY_SHELL: translucent ragged flame
 // around it). Noise runs in world space, streaming along -fx_flow, so beam
-// segments join without seams. Per instance: tint, flow, wobble, seed.
+// segments join without seams. Per material (one per mesh): tint, flow,
+// wobble, seed.
 
 #include "res://presentation/vfx/shaders/fx_common.gdshaderinc"
 
-instance uniform vec4 fx_color : source_color = vec4(1.0);
+uniform vec4 fx_color : source_color = vec4(1.0);
 // Travel direction * stream speed (m/s); noise scrolls against it.
-instance uniform vec3 fx_flow = vec3(0.0);
+uniform vec3 fx_flow = vec3(0.0);
 // Shell only: vertex wobble (m) and noise frequency (1/m).
-instance uniform float fx_wobble = 0.05;
-instance uniform float fx_freq = 3.0;
-instance uniform float fx_seed = 0.0;
+uniform float fx_wobble = 0.05;
+uniform float fx_freq = 3.0;
+uniform float fx_seed = 0.0;
 
 varying vec3 v_world;
 

@@ -119,10 +119,6 @@ extends ArenaTuning
 @export var flame_core: Color = Color(1.0, 0.86, 0.4)
 @export var flame_tip: Color = Color(1.0, 0.34, 0.08)
 
-@export_group("Renderer")
-## Sun and ambient multiplier on the Compatibility renderer (the web build).
-@export var compatibility_light_scale: float = 0.7
-
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.94, 0.84)
 @export var cloud_shade: Color = Color(0.8, 0.7, 0.64)

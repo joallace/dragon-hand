@@ -5,6 +5,9 @@ extends Node3D
 ## web build's renderer draws.
 ##   godot res://tools/arena_preview.tscn --resolution 1280x720 -- arena=beach_bar radius=18 out=/some/dir
 ## `pixel=<n>` previews Settings > Graphics > Pixel look at n (not saved).
+## Light checks (not saved): `shadows=0|1|2` (Settings > Graphics > Shadows),
+## `tonemap=<Environment.ToneMapper>`, `sun=<x> ambient=<x>` (times the
+## stage's light, its renderer correction included: Arena.set_light_factors).
 
 const SETTLE_FRAMES := 12
 const MATCH_SHOTS := 3
@@ -16,6 +19,9 @@ func _ready() -> void:
 	var r := Tuning.match_rules.arena_radius
 	var out := "user://"
 	var in_match := false
+	var tonemap := -1
+	var sun_mult := 1.0
+	var ambient_mult := 1.0
 	for pair in ToolArgs.pairs():
 		var kv := pair.split("=", true, 1)
 		if kv.size() != 2:
@@ -26,12 +32,20 @@ func _ready() -> void:
 			"out": out = kv[1]
 			"match": in_match = kv[1] == "1"
 			"pixel": Settings.video.set_pixel_size(int(kv[1]))  # not saved
+			"shadows": Settings.video.set_shadow_quality(int(kv[1]))  # 0 off, 1 low, 2 high; not saved
+			"tonemap": tonemap = int(kv[1])  # Environment.ToneMapper over the arena's
+			"sun": sun_mult = kv[1].to_float()  # x the arena's sun energy (calibrating)
+			"ambient": ambient_mult = kv[1].to_float()  # x its ambient energy
 	if in_match:
 		_shoot_match(id, out)
 		return
 	var arena := Arena.create(id)
 	arena.radius = r
 	add_child(arena)
+	if tonemap >= 0:
+		var we := arena.get_node("WorldEnvironment") as WorldEnvironment
+		we.environment.tonemap_mode = tonemap as Environment.ToneMapper
+	arena.set_light_factors(arena.light_factors() * Vector3(sun_mult, ambient_mult, 1.0))
 	var cam := Camera3D.new()
 	cam.fov = Tuning.camera.fov_single
 	cam.far = Tuning.camera.far

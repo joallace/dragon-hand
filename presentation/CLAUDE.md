@@ -23,14 +23,31 @@ connected directly.
 
 ## vfx/
 
-Cel-shaded effects on a few shared ShaderMaterials (`FxMaterials.Fx`;
-per-effect values are `instance uniform`s, never a material per effect):
+Cel-shaded effects on a few shared Shaders (`FxMaterials.Fx`): each effect
+mesh owns a ShaderMaterial on its shader (`FxMaterials.material`, set with
+`FxMaterials.param`; pooled meshes keep one per Fx, no shader recompiles).
+Never `instance uniform`: the web build hands them zeroed / another mesh's
+values once several instances exist (black ki cores, invisible vanish;
+`tools/shader_probe.tscn` shows it, `tests/vfx_test` forbids them):
 `VfxManager` pools 3D bursts (flash spheres, debris, flat torus rings) and
 sprites (`FxMaterials.Shape` = `SHAPE_*` in `shaders/fx_sprite.gdshaderinc`,
 `tests/vfx_test` checks), `KiAura` (charge flames + motes), `KiBlastVisual`;
 `BeamVisual` uses the same energy shaders. Look them over with
 `tools/vfx_preview.tscn` (needs a window: `-- out=<dir> cam=side
-only=aura,blast,beam,charge2,fx`).
+only=aura,blast,beam,charge2,fx`; in the real WebGL build:
+`HEADLESS=0 tools/web_tools.sh tool=vfx`).
+
+## Web (Compatibility renderer) look
+
+Stage light is tuned on Forward+. Compatibility draws a shadowed sun in
+extra passes blended in sRGB (Godot #90259), far brighter and flatter, so
+`Arena` multiplies sun / ambient / exposure by the stage's
+`compat_shadowed` / `compat_unshadowed` (fitted with
+`tools/compat_light_fit.tscn`; refit after changing a stage's light or
+adding one). Fighters (`toon.gdshader`, no ambient) undo the sun factor
+through the `toon_sun_scale` shader global. Compare a stage on both
+renderers with `tools/arena_preview.tscn` (`--rendering-method
+gl_compatibility`).
 
 ## audio/
 

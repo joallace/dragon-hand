@@ -103,11 +103,6 @@ extends ArenaTuning
 @export var tower_height_back: float = 72.0
 @export var headland_x: float = -340.0
 
-@export_group("Renderer")
-## Sun and ambient multiplier on the Compatibility renderer (the web build),
-## which lights this bright stage far hotter than Forward+.
-@export var compatibility_light_scale: float = 0.62
-
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.95, 0.84)
 @export var cloud_shade: Color = Color(0.72, 0.6, 0.5)

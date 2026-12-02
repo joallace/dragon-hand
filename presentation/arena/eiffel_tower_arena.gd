@@ -275,10 +275,6 @@ func _build_environment() -> void:
 	env.fog_depth_begin = e.fog_depth_begin
 	env.fog_depth_end = Tuning.camera.far - FAR_MARGIN
 	env.fog_depth_curve = e.fog_depth_curve
-	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-		return
-	_sun.light_energy *= e.compatibility_light_scale
-	env.ambient_light_energy *= e.compatibility_light_scale
 
 
 # --- layout (no nodes, so tests can check it against the play circle) ---------

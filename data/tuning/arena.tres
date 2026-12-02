@@ -4,3 +4,4 @@
 
 [resource]
 script = ExtResource("1_gk2ni")
+compat_shadowed = Vector3(0.325, 1.05, 0.95)

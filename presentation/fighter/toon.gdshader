@@ -14,6 +14,10 @@ uniform float rim_strength = 0.35;
 uniform float rim_power = 3.0;
 uniform vec3 glow_color : source_color = vec3(1.0);
 uniform float glow_energy = 0.0;
+// Sun on fighters = the stage's built sun: undoes Arena.set_light_factors'
+// sun factor (a Compatibility fix for sun + sky ambient, which this shader
+// doesn't take).
+global uniform float toon_sun_scale;
 
 void fragment() {
 	int slot = clamp(int(UV.x * float(PALETTE_SIZE)), 0, PALETTE_SIZE - 1);
@@ -29,7 +33,7 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		// ATTENUATION is the shadow term here: shadowed = shade.
 		lit *= step(0.5, ATTENUATION);
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(shade_floor, 1.0, lit);
+		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(shade_floor, 1.0, lit) * toon_sun_scale;
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR / PI * lit * ATTENUATION;
 	}

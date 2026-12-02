@@ -314,10 +314,8 @@ func _build_environment() -> void:
 	# The night sky is too dark to light anything: the city's glow does.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = t.ambient_color
-	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		_sun.light_energy *= t.compatibility_light_scale
-		env.ambient_light_energy *= t.compatibility_light_scale
-		return
+	if Arena.compatibility():
+		return  # no screen spill lights there (per-object light passes)
 	for side: float in [-1.0, 1.0]:
 		var spill := OmniLight3D.new()
 		spill.name = "ScreenSpill"

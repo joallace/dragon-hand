@@ -163,10 +163,6 @@ extends ArenaTuning
 ])
 @export var coconut_color: Color = Color(0.42, 0.6, 0.2)
 
-@export_group("Renderer")
-## Sun and ambient multiplier on the Compatibility renderer (the web build).
-@export var compatibility_light_scale: float = 0.7
-
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.93, 0.82)
 @export var cloud_shade: Color = Color(0.66, 0.66, 0.74)

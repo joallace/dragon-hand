@@ -1,6 +1,6 @@
 // Body of the effect sprite shader (fx_sprite): one quad
-// draws any 2D effect shape, picked and animated per instance (instance
-// uniforms), so every pooled effect mesh shares one material and one shader.
+// draws any 2D effect shape, picked and animated by its material's uniforms
+// (each pooled effect mesh owns a material; they all share this one shader).
 // Shapes are cel-banded fields (white core, tint, dark rim) with hard
 // anti-aliased edges, matching the toon fighters. Needs the quad mesh
 // (QuadMesh, size 1x1) and render_mode skip_vertex_transform.
@@ -23,14 +23,14 @@ const int FACE_CAMERA = 0;  // billboard (node rotation ignored, scale kept)
 const int FACE_NODE = 1;    // the quad as placed (e.g. lying on the floor)
 const int FACE_AXIS = 2;    // long axis (local Y) along fx_dir, turned to the camera
 
-instance uniform vec4 fx_color : source_color = vec4(1.0);
-instance uniform float fx_progress = 0.0;
-instance uniform int fx_shape = 0;
-instance uniform int fx_facing = 0;
-instance uniform float fx_seed = 0.0;
-instance uniform float fx_spin = 0.0;
-instance uniform vec3 fx_dir = vec3(0.0, 1.0, 0.0);
-instance uniform float fx_pull = 0.0;
+uniform vec4 fx_color : source_color = vec4(1.0);
+uniform float fx_progress = 0.0;
+uniform int fx_shape = 0;
+uniform int fx_facing = 0;
+uniform float fx_seed = 0.0;
+uniform float fx_spin = 0.0;
+uniform vec3 fx_dir = vec3(0.0, 1.0, 0.0);
+uniform float fx_pull = 0.0;
 
 
 // Scaling view-space positions about the camera keeps their projection:

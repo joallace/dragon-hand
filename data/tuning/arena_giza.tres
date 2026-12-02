@@ -22,3 +22,5 @@ tonemap_mode = 3
 tonemap_exposure = 0.95
 shadow_max_distance = 70.0
 glow_enabled = false
+compat_shadowed = Vector3(0.375, 1.075, 0.95)
+compat_unshadowed = Vector3(0.825, 1.125, 1.125)

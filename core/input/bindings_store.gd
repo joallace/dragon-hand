@@ -109,6 +109,11 @@ var _maps: Array = []
 ## untouched by reset_defaults). Set through set_prompt_prefs().
 var prompt_device: PromptDevice = PromptDevice.AUTO
 var pad_style: PadStyle = PadStyle.AUTO
+## A second keyboard player (layout B) may join on this machine. Off by
+## default: one keyboard player only, always on layout A, so a stray ENTER
+## readies them instead of joining another player. Saved with the bindings,
+## untouched by reset_defaults; set through set_second_keyboard().
+var second_keyboard := false
 
 
 func _ready() -> void:
@@ -142,14 +147,17 @@ func actions_for(kind: Kind) -> Array[String]:
 ## player's device kind in player order: their player number while there is
 ## a profile for it (P1, P2), else pads the last profile and keyboard players
 ## the first keyboard layout no earlier keyboard player uses (the lobby lets
-## no more than SLOT_COUNT keyboard players join).
-static func profile_for(kinds: Array, i: int) -> int:
+## no more than `keyboard_layouts` keyboard players join; pass
+## Bindings.keyboard_layouts(): with 1 every keyboard player is layout A).
+static func profile_for(kinds: Array, i: int, keyboard_layouts: int = SLOT_COUNT) -> int:
 	if kinds[i] != Kind.KEYBOARD:
 		return mini(i, SLOT_COUNT - 1)
+	if keyboard_layouts <= 1:
+		return 0
 	var used: Array[int] = []
 	for j in i:
 		if kinds[j] == Kind.KEYBOARD:
-			used.append(profile_for(kinds, j))
+			used.append(profile_for(kinds, j, keyboard_layouts))
 	if i < SLOT_COUNT and not i in used:
 		return i
 	for p in SLOT_COUNT:
@@ -175,6 +183,15 @@ func set_prompt_prefs(device: PromptDevice, style: PadStyle) -> void:
 	prompts_changed.emit()
 
 
+## How many keyboard players may join on this machine (each its own layout).
+func keyboard_layouts() -> int:
+	return SLOT_COUNT if second_keyboard else 1
+
+
+func set_second_keyboard(on: bool) -> void:
+	second_keyboard = on
+
+
 func reset_defaults(slot: int) -> void:
 	_maps[slot] = [DEFAULT_PAD.duplicate(true), DEFAULT_KEYBOARD[slot].duplicate(true)]
 	changed.emit(slot)
@@ -190,6 +207,7 @@ func save_to_disk() -> void:
 				cfg.set_value(section, action, _maps[slot][kind][action])
 	cfg.set_value("prompts", "device", PromptDevice.find_key(prompt_device))
 	cfg.set_value("prompts", "pad_style", PadStyle.find_key(pad_style))
+	cfg.set_value("keyboard", "second_player", second_keyboard)
 	cfg.save(SAVE_PATH)
 
 
@@ -201,6 +219,7 @@ func load_from_disk() -> void:
 	# name, so reordering the enums can't misread them.
 	set_prompt_prefs(PromptDevice.get(str(cfg.get_value("prompts", "device", "")), PromptDevice.AUTO),
 			PadStyle.get(str(cfg.get_value("prompts", "pad_style", "")), PadStyle.AUTO))
+	set_second_keyboard(cfg.get_value("keyboard", "second_player", false) == true)
 	var version: int = cfg.get_value("meta", "version", 1)
 	if version < MIN_SAVE_VERSION:
 		return  # saved against old defaults; start fresh

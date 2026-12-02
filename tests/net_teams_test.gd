@@ -155,7 +155,12 @@ func _test_lobby() -> bool:
 	for p in _peers:
 		for d: Array in DEVICES[p.index]:
 			p.room.join_local(d[0], d[1])
+		if p == ann:
+			_check(ann.room.pending_count(DEVICES[1][0][0]) == 2 and ann.room.my_slots().is_empty(),
+					"Ann's two joins are pending until the host answers (the lobby's keyboard cap counts them)")
 		_pump(PUMP_FRAMES)
+	_check(ann.room.pending_count(Bindings.Kind.PAD) == 0 and ann.room.pending_count(Bindings.Kind.KEYBOARD) == 0,
+			"answered joins are no longer pending")
 	var hm := host.room.model
 	_check(hm.slots.size() == Tuning.net.max_fighters and hm.first_free_slot() < 0, "four players: the room is full")
 	_check(host.room.my_slots() == ([0] as Array[int]) and ann.room.my_slots() == ([1, 2] as Array[int])

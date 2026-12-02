@@ -113,7 +113,7 @@ func binding_profile(slot: int, me: int = -1) -> int:
 		if p.slot == slot:
 			at = kinds.size()
 		kinds.append(p.device_kind)
-	return Bindings.profile_for(kinds, at) if at >= 0 else 0
+	return Bindings.profile_for(kinds, at, Bindings.keyboard_layouts()) if at >= 0 else 0
 
 
 ## Slots whose camera should be rendered on this machine.

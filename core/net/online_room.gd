@@ -158,6 +158,15 @@ func is_pending(kind: int, device: int) -> bool:
 	return false
 
 
+## Devices of `kind` that asked for a slot and have none yet.
+func pending_count(kind: int) -> int:
+	var n := 0
+	for d: Array in _pending_devices:
+		if d[0] == kind:
+			n += 1
+	return n
+
+
 ## Slot of a local device, or -1.
 func slot_of_device(kind: int, device: int) -> int:
 	for slot: int in local_devices:

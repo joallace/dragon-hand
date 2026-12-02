@@ -355,6 +355,9 @@ func _test_binding_profiles() -> void:
 	check(Bindings.profile_for(kinds, 1) == 1 and Bindings.profile_for(kinds, 3) == 0
 			and Bindings.profile_for([Bindings.Kind.PAD, Bindings.Kind.PAD, Bindings.Kind.PAD], 2) == Bindings.SLOT_COUNT - 1,
 			"P2 keeps its profile; a later keyboard player takes the free layout, later pads the last profile")
+	check(Bindings.profile_for(kinds, 1, 1) == 0 and Bindings.profile_for(kinds, 0, 1) == 0
+			and Bindings.profile_for(kinds, 2, 1) == 1,
+			"one keyboard layout (second keyboard off): keyboard players are layout A, pads unchanged")
 	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
 	m.join(Bindings.Kind.PAD, 0)
 	m.join(Bindings.Kind.KEYBOARD, -1)
@@ -478,6 +481,25 @@ func _test_model_seat_memory() -> void:
 	unplugged.restore(true, PackedInt32Array())
 	check(unplugged.slots[0].state == LobbyModel.SlotState.EMPTY and unplugged.slots[1].state == LobbyModel.SlotState.JOINED,
 			"a pad that isn't connected any more leaves its slot open")
+
+	# Two keyboard players (second keyboard on), then the setting turned off:
+	# only the first comes back (one keyboard layout).
+	var kb2_saved := Bindings.second_keyboard
+	Bindings.set_second_keyboard(true)
+	var two := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	two.join(Bindings.Kind.KEYBOARD, -1)
+	two.join(Bindings.Kind.KEYBOARD, -1)
+	two.remember()
+	Bindings.set_second_keyboard(false)
+	var one := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	one.restore(true, PackedInt32Array())
+	check(one.joined_humans() == 1 and one.slots[0].device_kind == Bindings.Kind.KEYBOARD,
+			"second keyboard off: seat memory brings back one keyboard player, not two")
+	Bindings.set_second_keyboard(true)
+	var both := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	both.restore(true, PackedInt32Array())
+	check(both.joined_humans() == 2, "second keyboard on: both come back")
+	Bindings.set_second_keyboard(kb2_saved)
 
 	var co := LobbyModel.new(MatchConfig.Mode.COOP)
 	co.join(Bindings.Kind.PAD, 5)

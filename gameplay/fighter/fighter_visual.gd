@@ -363,6 +363,9 @@ var _anim_frame := 0.0
 var _anim_serial := -1
 ## StateTracks key being played (&"" when none).
 var _state_key := &""
+## MoveTracks track last sampled for the current move (its air variant off
+## the floor: MoveTracks.track_for).
+var _move_track := &""
 ## The completed idle pose (springs fall back to it), built once in _build.
 var _rest: Dictionary = {}
 ## Where the last hit taken landed (HitZone): picks the hitstun pose.
@@ -510,7 +513,10 @@ func _track_pose(m: MoveData) -> Dictionary:
 		_anim_frame = at
 	# Clamped to the current tick so a frame moved back (rollback) is followed.
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
-	return MoveTracks.sample(m.pose, MoveTracks.timeline_u(m, _anim_frame), POSES[&"idle"])
+	# Off the floor, a move with an air variant plays that (checked per frame:
+	# landing during recovery blends into the grounded track through the springs).
+	_move_track = MoveTracks.track_for(m.pose, _fighter.is_airborne())
+	return MoveTracks.sample(_move_track, MoveTracks.timeline_u(m, _anim_frame), POSES[&"idle"])
 
 
 ## Idle life added to the target: breathing (chest, shoulders, a small bob)

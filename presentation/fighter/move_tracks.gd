@@ -384,6 +384,23 @@ const KEY_POSES := {
 		&"sh_l": Vector3(40, 0, -20), &"el_l": Vector3(110, 0, 0), &"sh_r": Vector3(87, 0, 27),
 		&"el_r": Vector3(5, 0, 0), &"hip_l": Vector3(25, 0, -5), &"kn_l": Vector3(-30, 0, 0),
 		&"hip_r": Vector3(-20, 10, 5), &"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.068, -0.04)},
+	# --- air_ki_blast: ki_blast fired mid-jump. Legs tucked, leaning back with
+	# the off hand aimed at the target and the throwing hand cocked behind the
+	# head, then the chest pitches over the palm as it stabs down-forward (the
+	# shot aims down from the air), the off arm yanked back and the rear leg
+	# kicked out straight; the body recoils back off the shot (root z) ---
+	&"air_ki_blast_load": {&"torso": Vector3(15, -45, 0), &"head": Vector3(-10, 38, 0),
+		&"sh_l": Vector3(80, 0, -10), &"el_l": Vector3(25, 0, 0), &"sh_r": Vector3(-45, 0, 35),
+		&"el_r": Vector3(115, 0, 0), &"hip_l": Vector3(95, 0, -8), &"kn_l": Vector3(-125, 0, 0),
+		&"hip_r": Vector3(70, 0, 8), &"kn_r": Vector3(-115, 0, 0), &"root": Vector3(0, 0.0, 0.05)},
+	&"air_ki_blast_shot": {&"torso": Vector3(-32, 35, 0), &"head": Vector3(24, -28, 0),
+		&"sh_l": Vector3(-55, 0, -40), &"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(108, 0, 38),
+		&"el_r": Vector3(0, 0, 0), &"hip_l": Vector3(95, 0, -8), &"kn_l": Vector3(-120, 0, 0),
+		&"hip_r": Vector3(-40, 0, 10), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, 0.12, 0.22)},
+	&"air_ki_blast_back": {&"torso": Vector3(-6, 12, 0), &"head": Vector3(4, -10, 0),
+		&"sh_l": Vector3(30, 0, -35), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(55, 0, 20),
+		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(75, 0, -5), &"kn_l": Vector3(-105, 0, 0),
+		&"hip_r": Vector3(35, 0, 5), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, 0.05, 0.1)},
 	# --- beam: hands cupped at the hip, then both palms out, held ---
 	&"beam_load": {&"torso": Vector3(-4, 60, 0), &"head": Vector3(4, -50, 0), &"sh_l": Vector3(40, 0, 40),
 		&"el_l": Vector3(110, 0, 0), &"sh_r": Vector3(-30, 0, 20), &"el_r": Vector3(100, 0, 0),
@@ -507,6 +524,15 @@ const TRACKS := {
 		[1.0, &"ki_blast_shot", EASE_IN], [2.0, &"ki_blast_shot", LINEAR],
 		[2.45, &"ki_blast_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# ki_blast while airborne (track_for): the shot held a few frames of the
+	# air stall so the throw reads, then back into the jump tuck the fall
+	# continues in instead of the standing idle.
+	&"air_ki_blast": [
+		[0.0, &"air_ki_blast_load", EASE_OUT], [0.65, &"air_ki_blast_load", LINEAR],
+		[1.0, &"air_ki_blast_shot", EASE_IN], [2.0, &"air_ki_blast_shot", LINEAR],
+		[2.2, &"air_ki_blast_shot", LINEAR], [2.6, &"air_ki_blast_back", EASE_OUT],
+		[3.0, &"jump", EASE_IN_OUT],
+	],
 	# Palms held out while the beam streams (most of the long recovery).
 	&"beam": [
 		[0.0, &"beam_load", EASE_OUT], [0.75, &"beam_load", LINEAR],
@@ -540,13 +566,17 @@ const CONTACTS := {
 	&"duck_kick_hit": [&"kn_r", &"brawler_duck_kick"],
 	# Projectiles: the palm on the shot's spawn point.
 	&"ki_blast_shot": [&"el_r", &"brawler_ki_blast_shot"],
+	&"air_ki_blast_shot": [&"el_r", &"brawler_ki_blast_shot"],
 	&"beam_shot": [&"el_r", &"brawler_beam_shot"],
 }
 ## Tracks with no limb contact (the belly hits; the get-up kick's hitbox is a
 ## ring around the body).
 const NO_CONTACT: Array[StringName] = [&"belly_bump", &"getup_kick"]
 ## Tracks played in the air: their key poses aren't held to the floor.
-const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick"]
+const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast"]
+## A move's track, played off the floor, is AIR_PREFIX + its pose when that
+## track exists (track_for), else its own.
+const AIR_PREFIX := "air_"
 const FIST_OFFSET := Vector3(0, -0.08, 0)
 const FOOT_OFFSET := Vector3(0, -0.04, -0.06)
 
@@ -561,6 +591,16 @@ static func effector(joints: Dictionary, limb: StringName) -> Vector3:
 
 static func has_track(pose: StringName) -> bool:
 	return TRACKS.has(pose)
+
+
+## Track played for a move with `pose`: its air variant while `airborne`
+## (a ki blast fired mid-jump), else the pose's own track.
+static func track_for(pose: StringName, airborne: bool) -> StringName:
+	if airborne:
+		var air := StringName(AIR_PREFIX + String(pose))
+		if TRACKS.has(air):
+			return air
+	return pose
 
 
 ## Timeline position of `frame` (may be fractional) in `m`: 0..1 startup,

@@ -4,7 +4,7 @@
 # reference, measures both, checks the harmony, and rebuilds the listening
 # page builds/music_preview/index.html.
 #   tools/music/pipeline.sh <song> [take-label]     # song = data/music/<song>.strudel or a path
-# Env: SECONDS_LONG (default 48), LAYERS=1 (also each $: block alone),
+# Env: SECONDS_LONG (default: one LOOP_BARS=32 loop at the song's tempo), LAYERS=1 (also each $: block alone),
 #      ABLATE=1 (the mix without each block, and how the moods move: slow,
 #      about 40 s per block), NO_REF=1 (skip rustel), NO_MOOD=1 (skip the
 #      mood models), GODOT, RUSTEL.
@@ -12,9 +12,21 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
 RUSTEL="${RUSTEL:-$(command -v rustel || echo "$HOME/.rustel/bin/rustel")}"
-LENGTH="${SECONDS_LONG:-48}"
 SONG="$1"
 [[ -f "$SONG" ]] || SONG="$ROOT/data/music/$1.strudel"
+# Default length: one whole loop (LOOP_BARS cycles, from the song's setcpm /
+# setcps), so the analysis reaches A'; 48 s when the tempo can't be read.
+LENGTH="${SECONDS_LONG:-$(python3 - "$SONG" "${LOOP_BARS:-32}" <<'PY'
+import re, sys
+text, bars = open(sys.argv[1]).read(), float(sys.argv[2])
+m = re.search(r"^\s*setcp([ms])\(([\d\s.+\-*/()]+)\)", text, re.M)
+if not m:
+    print(48)
+else:
+    rate = eval(m.group(2), {"__builtins__": {}})  # arithmetic only (regex above)
+    print(round(bars * 60.0 / rate if m.group(1) == "m" else bars / rate, 2))
+PY
+)}"
 NAME="$(basename "$SONG" .strudel)"
 TAKE="${2:-$(date +%m%d-%H%M)}"
 OUT="$ROOT/builds/music_preview/$NAME/$TAKE"

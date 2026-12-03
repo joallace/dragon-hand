@@ -10,3 +10,4 @@ native/strudel/.build/
 
 # Strudel bundle build dependencies (npm ci in native/strudel/js)
 native/strudel/js/node_modules/
+tools/music/__pycache__/

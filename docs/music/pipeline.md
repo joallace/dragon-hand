@@ -57,8 +57,9 @@ Optional: `rustel` (`~/.rustel/bin/rustel`) for the reference render.
    is audible, does not clip).
 
 Other options: `LAYERS=1` (each block alone, under "Layers alone" on the
-page), `SECONDS_LONG=` (render length, default 48 s: a 32-bar loop at
-150-192 BPM is 40-51 s), `NO_REF=1`, `NO_MOOD=1`. Single tools:
+page), `SECONDS_LONG=` (render length; default one whole loop, `LOOP_BARS`
+= 32 bars at the song's `setcpm` / `setcps`: 40 s at 192 BPM, 59 s at
+130; 48 s if the tempo can't be read), `NO_REF=1`, `NO_MOOD=1`. Single tools:
 `tools/music_render.tscn -- song= seconds= out= events= solo=2,3 mute=1`,
 `tools/music/analyze.py a.wav b.wav --labels a,b --cps 0.8`,
 `tools/music/harmony.py events.json`.

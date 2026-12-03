@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 
 NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 FIRST_DRUM_SOURCE = 16  # synth.h: sources from SYN_SRC_BD up are drums
+NOISE_SOURCES = {4, 5, 6}  # synth.h: SYN_SRC_WHITE, PINK, BROWN (unpitched)
 CLASH_CLASSES = {1, 11}
 STRONG_BEATS = (0, 2)  # of 4 per bar
 ONSET_TOLERANCE = 0.02  # seconds
@@ -39,7 +40,7 @@ def main():
         data = json.load(f)
     cps = float(data["cps"])
     notes = [e for e in data["events"]
-             if e["src"] < FIRST_DRUM_SOURCE and e["midi"] > 0 and e["gain"] >= MIN_GAIN]
+             if e["src"] < FIRST_DRUM_SOURCE and e["src"] not in NOISE_SOURCES and e["midi"] > 0 and e["gain"] >= MIN_GAIN]
     if not notes:
         print("no pitched notes")
         return

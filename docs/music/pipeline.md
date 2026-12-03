@@ -40,6 +40,10 @@ Optional: `rustel` (`~/.rustel/bin/rustel`) for the reference render.
 4. **Compare with the targets** in style.md. If the reference render is off
    in the same way as ours, it is the composition; if only ours is, it is
    the synth (`native/strudel/src/synth.c`).
+   **Loudness** (`lufs`): the master compressor follows the mix's peaks at
+   3:1 above -6 dBFS, so raising a few layers hardly moves it (on Beach Bar
+   +3 dB on three leads gave +0.3 LUFS); scale every layer by the same
+   factor instead (x1.4 on every layer: -16.2 -> -14.9).
 5. **Find the culprit** when a mood is off: `ABLATE=1 tools/music/pipeline.sh
    ...` renders the mix without each `$:` block and prints how each mood
    moves (`ablation.txt`). On Eiffel Tower it showed the handclap backbeat

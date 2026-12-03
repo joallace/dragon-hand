@@ -23,9 +23,3 @@ say which next to it.
   make it "a little more fighty, but without losing its original
   character". -> rewritten from the stage-music-2 version, its band kept
   note for note, the fight added under it (briefs.md).
-
-## Takes waiting for a listen
-
-- `eiffel_tower/4-saw-reeds` (compare with `eiffel_tower/0-original`, the
-  stage-music-2 track).
-- `giza/4-final` (compare with `giza/0-before`).

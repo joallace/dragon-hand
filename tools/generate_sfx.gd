@@ -173,6 +173,21 @@ const PRESETS := {
 	"wave_clear": {"wave_type": SINE, "base_freq": 0.42, "env_sustain": 0.2,
 			"env_decay": 0.4, "env_punch": 0.35, "arp_speed": 0.5, "arp_mod": 0.45,
 			"hpf_freq": 0.05},
+	# --- results screen -------------------------------------------------------
+	# Someone won: a brassy "ta-DAAA", the first note then up a fifth
+	# (arp_mod 0.6 = period x0.68), held with a late vibrato; fuller and
+	# longer (~1.8 s) than the match_win blip just before it.
+	"results_victory": {"wave_type": SAW, "base_freq": 0.27, "env_attack": 0.02,
+			"env_sustain": 0.55, "env_decay": 0.7, "env_punch": 0.35,
+			"arp_speed": 0.42, "arp_mod": 0.6, "vib_strength": 0.12, "vib_speed": 0.3,
+			"pha_offset": 0.1, "lpf_freq": 0.75, "lpf_resonance": 0.2},
+	# Nobody won (a draw, a wiped run): a muffled "wah-wahhh", a step down
+	# (arp_mod -0.16 = period x1.26, about a major third) sliding lower, with
+	# a slow trombone wobble.
+	"results_defeat": {"wave_type": SAW, "base_freq": 0.24, "freq_ramp": -0.08,
+			"env_attack": 0.03, "env_sustain": 0.5, "env_decay": 0.6,
+			"arp_speed": 0.42, "arp_mod": -0.16, "vib_strength": 0.25, "vib_speed": 0.29,
+			"lpf_freq": 0.42, "lpf_resonance": 0.35},
 	# --- menus ----------------------------------------------------------------
 	"ui_move": {"wave_type": SQUARE, "base_freq": 0.5, "env_sustain": 0.05,
 			"env_decay": 0.14, "hpf_freq": 0.15},

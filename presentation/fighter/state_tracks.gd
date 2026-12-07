@@ -11,6 +11,10 @@ extends RefCounted
 ## States without a track use FighterVisual.pose_id_for as before.
 ## A state may also have one track per character, "<state>_<character id>"
 ## (the taunts); characters without one play the plain "<state>" track.
+## Optional "sfx": sound cues [t, Sfx name] or [t, name, pitch] (t < 1, in
+## order) that a preview playing the track reports as it passes them
+## (FighterVisual.preview_cue; the results screen plays them). In a match
+## MatchSfx owns the sounds: the cues are ignored there.
 
 const E_IN := MoveTracks.EASE_IN
 const E_OUT := MoveTracks.EASE_OUT
@@ -102,13 +106,13 @@ const TRACKS := {
 		[0.38, &"victory_fist", E_OUT], [0.55, &"victory_fist", LIN],
 		[0.63, &"victory_pump", E_IN], [0.7, &"victory_fist", E_OUT],
 		[0.78, &"victory_pump", E_IN], [0.85, &"victory_fist", E_OUT], [1.0, &"victory_fist", LIN],
-	]},
+	], "sfx": [[0.3, &"swing_heavy"], [0.55, &"swing_light"], [0.7, &"swing_light"]]},
 	# Titan: lifts a fist before its face, squeezes it, folds its arms.
 	&"victory_titan": {"frames": &"victory_frames", "keys": [
 		[0.0, &"idle", LIN], [0.22, &"victory_titan_fist", E_IN_OUT], [0.36, &"victory_titan_fist", LIN],
 		[0.44, &"victory_titan_clench", E_IN], [0.56, &"victory_titan_clench", LIN],
 		[0.76, &"taunt_titan_cross", E_IN_OUT], [1.0, &"taunt_titan_cross", LIN],
-	]},
+	], "sfx": [[0.06, &"swing_heavy", 0.8], [0.44, &"throw", 0.8], [0.6, &"swing_light", 0.85]]},
 	# Bulk: wide stance, both fists thrown up and shaken, the double-biceps roar.
 	&"victory_bulk": {"frames": &"victory_frames", "keys": [
 		[0.0, &"idle", LIN], [0.1, &"taunt_bulk_wide", E_OUT], [0.18, &"taunt_bulk_wide", LIN],
@@ -116,7 +120,7 @@ const TRACKS := {
 		[0.44, &"victory_bulk_shake", E_IN_OUT], [0.5, &"victory_bulk_raise", E_IN_OUT],
 		[0.56, &"victory_bulk_shake", E_IN_OUT], [0.62, &"victory_bulk_raise", E_IN_OUT],
 		[0.68, &"victory_bulk_raise", LIN], [0.84, &"taunt_bulk_roar", E_IN_OUT], [1.0, &"taunt_bulk_roar", LIN],
-	]},
+	], "sfx": [[0.1, &"ground_bounce", 1.2], [0.18, &"swing_heavy"], [0.68, &"swing_heavy", 0.75]]},
 	# Sprite: a hop with a pirouette, then a cheer, waving.
 	&"victory_sprite": {"frames": &"victory_frames", "keys": [
 		[0.0, &"idle", LIN], [0.07, &"taunt_sprite_load", E_OUT], [0.11, &"taunt_sprite_load", LIN],
@@ -125,7 +129,7 @@ const TRACKS := {
 		[0.54, &"victory_sprite_wave", E_IN_OUT], [0.62, &"victory_sprite_cheer", E_IN_OUT],
 		[0.7, &"victory_sprite_wave", E_IN_OUT], [0.78, &"victory_sprite_cheer", E_IN_OUT],
 		[1.0, &"victory_sprite_cheer", LIN],
-	]},
+	], "sfx": [[0.11, &"jump"], [0.3, &"ground_bounce", 1.6], [0.36, &"swing_light", 1.15]]},
 	# Defeat (everyone; a draw too): rocked back, the knees give (onto the
 	# toes, then the floor), falls forward onto the hands, one fist pounds the
 	# floor; held head down.
@@ -134,7 +138,7 @@ const TRACKS := {
 		[0.3, &"defeat_buckle", E_IN], [0.36, &"defeat_knees", LIN], [0.48, &"defeat_knees", LIN],
 		[0.58, &"defeat_orz", E_IN], [0.66, &"defeat_orz", LIN],
 		[0.76, &"defeat_pound_load", E_OUT], [0.84, &"defeat_orz", E_IN], [1.0, &"defeat_orz", LIN],
-	]},
+	], "sfx": [[0.36, &"knockdown"], [0.58, &"ground_bounce", 1.35], [0.84, &"hit_heavy", 0.8]]},
 }
 
 
@@ -218,6 +222,11 @@ static func frames_of(key: StringName, tuning: FighterTuning) -> int:
 	if v == null:
 		v = Tuning.anim.get(f)
 	return maxi(int(v) if v != null else 1, 1)
+
+
+## `key`'s sound cues ([t, name] or [t, name, pitch]; empty without any).
+static func cues_of(key: StringName) -> Array:
+	return TRACKS[key].get("sfx", [])
 
 
 ## Pose dictionary of `key` at state frame `frame` (fractional ok).

@@ -1,11 +1,11 @@
 extends Node
 ## Headless test for the walk cycle (WalkGait) on every character: planted
 ## feet stay put on the ground while the body walks over them (forward,
-## backpedal, side skips, diagonals, reversals, speed changes, stops) and no
+## backpedal, side steps, diagonals, reversals, speed changes, stops) and no
 ## foot jumps from one frame to the next; the cadence follows each
 ## character's step length and walk speed; forward steps land heel first,
-## backpedal steps toes first; a side skip leads with the foot on the travel
-## side and keeps the boots apart; stopping settles the feet into the stance
+## backpedal steps toes first; walking sideways the feet alternate, the
+## trailing one crossing over in front without touching; stopping settles the feet into the stance
 ## before the walk fades; and on the drawn body (FighterVisual.drive_walk)
 ## the leg IK puts the ankles on the footfalls with no boot in the floor.
 ##   godot --headless res://tests/walk_gait_test.tscn
@@ -39,6 +39,14 @@ const STEP_LIFT := 0.03
 ## planted foot this share of a cycle short of lifting off.
 const HITCH_SPEED_RATIO := 0.1
 const HITCH_SHORT_OF_LIFT := 0.02
+## Walking sideways: landings at least this share of a cycle apart (a hop
+## lands both feet together), and the trailing foot crossing at least this
+## many leg lengths past the leading one.
+const MIN_SIDE_LANDING_GAP := 0.4
+const CROSS_LEGS := 0.1
+## A body overlay angle jumping (deg in one frame) beyond POP_RATIO times its
+## neighbours plus this.
+const BODY_POP_FLOOR_DEG := 1.0
 
 var _ok := true
 
@@ -58,7 +66,7 @@ func _ready() -> void:
 		_test_hitch(id, def)
 		_test_cadence(id, def)
 		_test_heel_toe(id, def)
-		_test_side_skip(id, def)
+		_test_side_cross(id, def)
 		_test_settle(id, def)
 		_test_body(id, def)
 	print("WALK GAIT TEST %s" % ("PASS" if _ok else "FAIL"))
@@ -225,37 +233,84 @@ func _test_heel_toe(id: StringName, def: CharacterDef) -> void:
 			id, "backpedal" if back else "forward", "toes" if back else "heel", worst])
 
 
-## Skipping sideways at full speed: the foot on the travel side lands first
-## and the trailing one closes in just after it; the boots stay apart.
-func _test_side_skip(id: StringName, def: CharacterDef) -> void:
+## Walking sideways at full speed is a crossover step, not a hop: the feet
+## land one after the other (half a cycle apart, no two together), the
+## trailing foot crosses past the leading one by at least
+## CROSS_LEGS x the leg length, and the boots never overlap: side by side,
+## the crossing one is a boot length + side_step_gap ahead.
+func _test_side_cross(id: StringName, def: CharacterDef) -> void:
 	var v := _walk_speed(def)
 	var g0 := _new_gait(def)
-	var min_gap := (2.0 * g0.foot_half_width + Tuning.anim.side_step_gap) * def.body_scale.x
+	var leg := FighterVisual.HIP_HEIGHT * def.body_scale.y
+	var boot_x := 2.0 * g0.foot_half_width * def.body_scale.x
+	var boot_z := (g0.heel_z - g0.toe_z + Tuning.anim.side_step_gap) * def.body_scale.z
 	for side in [1.0, -1.0]:
 		var g := _new_gait(def)
-		var what := "%s skip %s" % [id, "right" if side > 0.0 else "left"]
+		var what := "%s side walk %s" % [id, "right" if side > 0.0 else "left"]
 		var run := _walk(def, g, [[WARMUP + 2.0, Vector2(side * v, 0)]], what)
-		var lead := WalkGait.RIGHT if side > 0.0 else WalkGait.LEFT
 		var cycle_time := g.cycle_length() / v
-		var lead_first := 0
-		var trail_first := 0
+		var shortest := INF
+		var same_foot := 0
 		var last := [-1.0, -1]
 		for l: Array in run["landings"]:
-			if float(l[0]) > WARMUP and int(last[1]) >= 0 and int(l[1]) != int(last[1]):
-				var gap := (float(l[0]) - float(last[0])) / cycle_time
-				if gap < 0.5:
-					if int(last[1]) == lead:
-						lead_first += 1
-					else:
-						trail_first += 1
+			if float(l[0]) > WARMUP and int(last[1]) >= 0:
+				if int(l[1]) == int(last[1]):
+					same_foot += 1
+				shortest = minf(shortest, (float(l[0]) - float(last[0])) / cycle_time)
 			last = l
-		_check(lead_first > 3 and trail_first == 0,
-			"%s: lead foot lands first (%d skips led, %d trailed)" % [what, lead_first, trail_first])
-		var closest := INF
+		_check(same_foot == 0 and shortest >= MIN_SIDE_LANDING_GAP,
+			"%s: feet alternate (closest landings %.2f of a cycle apart, %d same-foot repeats)" % [
+				what, shortest, same_foot])
+		var trail := WalkGait.LEFT if side > 0.0 else WalkGait.RIGHT
+		var crossed := -INF
+		var touching := ""
 		for fr: Array in run["frames"]:
-			if float(fr[0]) > WARMUP:
-				closest = minf(closest, (fr[2] as Vector3).x - (fr[1] as Vector3).x)
-		_check(closest >= min_gap - 0.005, "%s: boots apart (closest %.3f, want %.3f)" % [what, closest, min_gap])
+			if float(fr[0]) <= WARMUP:
+				continue
+			var pt: Vector3 = fr[1 + trail]
+			var pl: Vector3 = fr[2 - trail]
+			crossed = maxf(crossed, (pt.x - pl.x) * side)
+			if absf(pt.x - pl.x) < boot_x and pl.z - pt.z < boot_z - 0.005:
+				touching = "at %.2fs: %.3f apart sideways, crossing boot %.3f ahead (want %.3f)" % [
+					float(fr[0]), absf(pt.x - pl.x), pl.z - pt.z, boot_z]
+		_check(crossed >= CROSS_LEGS * leg,
+			"%s: the legs cross (trailing foot %.3f m past the lead, want %.3f)" % [what, crossed, CROSS_LEGS * leg])
+		_check(touching == "", "%s: boots pass without touching (%s)" % [what, touching])
+	_test_side_reverse_body(id, def)
+
+
+## Side walk right, then left: the body overlay (pelvis turn, chest twist,
+## arm swing) changes smoothly through the reversal, no one-frame jump
+## (the same POP_* rule as the feet, on each joint's angles in degrees).
+func _test_side_reverse_body(id: StringName, def: CharacterDef) -> void:
+	var v := _walk_speed(def)
+	var g := _new_gait(def)
+	var joints: Array[StringName] = [&"spin", &"chest", &"sh_l", &"sh_r"]
+	var series := {}
+	for j in joints:
+		series[j] = PackedFloat32Array()
+	for leg: Array in [[WARMUP, Vector2(v, 0)], [WARMUP, Vector2(-v, 0)]]:
+		for f in roundi(float(leg[0]) / DT):
+			g.advance(leg[1] * DT, 0.0, DT, true, true, 0.0, _rest(def, 0), _rest(def, 1))
+			var over := g.body_overlay()
+			for j in joints:
+				series[j].append(0.0)
+				var cur: Vector3 = over.get(j, Vector3.ZERO)
+				series[j][series[j].size() - 1] = cur.x + cur.y + cur.z
+	for j in joints:
+		var s: PackedFloat32Array = series[j]
+		var d := PackedFloat32Array()
+		for k in range(1, s.size()):
+			d.append(absf(s[k] - s[k - 1]))
+		var worst := ""
+		for k in range(POP_WINDOW, d.size() - POP_WINDOW):
+			var near := 0.0
+			for m in range(k - POP_WINDOW, k + POP_WINDOW + 1):
+				if m != k:
+					near = maxf(near, d[m])
+			if d[k] > POP_RATIO * near + BODY_POP_FLOOR_DEG:
+				worst = "frame %d: %.2f deg, %.2f at most around it" % [k + 1, d[k], near]
+		_check(worst == "", "%s side walk reversal: %s turns smoothly (%s)" % [id, j, worst])
 
 
 ## Stopping: the feet settle into the stance (each within

@@ -9,8 +9,8 @@ extends Node
 ## state track, STATE_CELLS samples over its length.
 ## `walk=right|left|forward|back` draws one walk cycle instead (the walk at
 ## the character's walk speed, FighterVisual.drive_walk, WALK_CELLS samples
-## over one cycle from the left foot's landing; view=front shows a side skip
-## best).
+## over one cycle from the left foot's landing; view=front shows a side walk's
+## crossover best).
 ## Cells: u = 0 (load) .. 1 (contact, first active frame) .. 2 (recovery) .. 3.
 
 const US: Array[float] = [0.0, 0.5, 0.8, 1.0, 1.35, 2.0, 2.35, 2.7, 3.0]

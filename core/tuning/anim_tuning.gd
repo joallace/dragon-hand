@@ -60,7 +60,7 @@ extends Resource
 ## a change of speed; 1/s): higher follows at once but can jerk the foot,
 ## lower lands it off its spot.
 @export var walk_aim_rate: float = 20.0
-## Changing rhythm (walk <-> side skip), the right foot's cycle runs at most
+## Feet out of step (a walk resuming mid-swing), the right foot's cycle runs at most
 ## walk_rhythm_max_rate faster or slower than the left's, closing
 ## walk_rhythm_gain times the gap (share of a cycle) per cycle walked.
 @export var walk_rhythm_gain: float = 4.0
@@ -79,8 +79,8 @@ extends Resource
 @export_range(90.0, 180.0) var walk_reverse_deg: float = 107.0
 ## Shortest settle step (stopping), as a share of a full-speed swing's time.
 @export_range(0.1, 1.0) var walk_settle_min_share: float = 0.35
-## Side steps: the boots never get closer than this (rig units, sole edge
-## to sole edge).
+## Side steps: the crossing boot passes at least this far ahead of the
+## other (rig units, heel to toe).
 @export var side_step_gap: float = 0.05
 
 @export_group("Turn in place")

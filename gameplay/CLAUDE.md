@@ -43,7 +43,8 @@ travels. Its footfalls go on the legs by IK (`_walk_legs`, before
 step length, duty, lift and body motion are a `GaitStyle`: the Brawler's
 in `Tuning.anim.gait`, overrides in the `gait` key of its
 `generate_moves.gd` profile. `tests/walk_gait_test` holds planted feet,
-cadence, heel/toe, side-skip order and reach on every body. Authoring and viewing tools
+cadence, heel/toe, the side walk's crossover (alternating feet, legs
+crossing, boots passing) and reach on every body. Authoring and viewing tools
 (`pose_fit`, `pose_sheet`, `anim_viewer`): `tools/CLAUDE.md`;
 `tests/move_tracks_test` holds contacts and planted feet.
 

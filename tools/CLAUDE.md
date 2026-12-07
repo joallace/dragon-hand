@@ -61,7 +61,7 @@ one walk cycle at the character's walk speed). Check by eye with
 taunt / victory / defeat / state tracks / walk (each way, slow, start /
 stop; switching walks plays the turn) / moves on its own body and frame
 data through the match springs, hitbox shown; keys listed on screen;
-`-- char= anim= frame= shot=<png>` for a screenshot, `anim="walk:skip
+`-- char= anim= frame= shot=<png>` for a screenshot, `anim="walk:side
 right"`).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>

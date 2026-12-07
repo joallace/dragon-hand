@@ -6,7 +6,7 @@ extends Node
 ## `anim`: "taunt" / "victory" / "defeat" (the character's own track if it
 ## has one), a state track ("charge"), "move:<id without the
 ## character prefix>" ("move:jab1"), "pose:<name>" or "walk:<name>"
-## ("walk:skip right"). `view=front|side|back|above|3/4` picks the camera
+## ("walk:side right"). `view=front|side|back|above|3/4` picks the camera
 ## preset. `frame=<n>` starts paused on that frame; `shot=<file.png>` saves
 ## a screenshot and quits.
 ## Lists, per character: its taunt, its results-screen victory and defeat,
@@ -57,8 +57,8 @@ const FONT_SIZE := 14
 ## WALK_GO_FRAMES, then stands WALK_STOP_FRAMES; the others loop their
 ## timeline over WALK_LOOP_FRAMES.
 const WALKS: Array[Array] = [
-	["forward", Vector2(0, 1)], ["back", Vector2(0, -1)], ["skip right", Vector2(1, 0)],
-	["skip left", Vector2(-1, 0)], ["forward right", Vector2(0.7071, 0.7071)],
+	["forward", Vector2(0, 1)], ["back", Vector2(0, -1)], ["side right", Vector2(1, 0)],
+	["side left", Vector2(-1, 0)], ["forward right", Vector2(0.7071, 0.7071)],
 	["back left", Vector2(-0.7071, -0.7071)], ["forward slow", Vector2(0, 0.35)],
 ]
 const WALK_START_STOP := "start / stop"

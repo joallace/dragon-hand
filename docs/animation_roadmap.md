@@ -59,10 +59,12 @@ fixed walk overlay. The cycle advances with the distance the drawn body
 travels, and leg IK holds the planted feet on the ground while the body
 passes over them. It walks forward (heel strike, toe off), backpedals (the
 same played backward: toes first, shorter quicker steps, leaning back, guard
-up) and skips sideways (step-together that becomes a hop at speed, boots
-never crossing). Each character has its own step length, cadence and body
-motion (`GaitStyle`, `CharacterDef.gait`: the Titan's heavy strides, the
-Bulk's waddle, the Sprite's springy hops). Feel checks:
+up) and crosses over sideways (the trailing foot crosses in front of the
+lead one, a boot length ahead so the boots pass, the pelvis turning with
+it; it replaced a step-together skip that read as a bunny hop). Each
+character has its own step length, cadence and body motion (`GaitStyle`,
+`CharacterDef.gait`: the Titan's heavy strides, the Bulk's waddle on feet
+under the hips, the Sprite's springy steps). Feel checks:
 `tools/anim_viewer.tscn` walk entries, `tools/pose_sheet.tscn walk=`.
 Open: turning in place still plays `turn_overlay` (pivot steps by angle),
 not footfalls from the gait. Stopping mid-swing, the foot restarts its

@@ -15,9 +15,11 @@ extends Resource
 @export var step_legs: float = 1.05
 ## Backpedal steps, times the forward step (shorter = quicker).
 @export var back_step_scale: float = 0.8
-## One sideways step (a skip: lead foot out, trailing foot in) at full walk
-## speed, in leg lengths.
-@export var side_step_legs: float = 0.8
+## One sideways step at full walk speed, in leg lengths. Sideways the feet
+## alternate like walking forward (a crossover step): the lead foot steps
+## out, the trailing one crosses over in front of it, then the lead foot
+## uncrosses out again.
+@export var side_step_legs: float = 1.0
 ## Below full speed a step shrinks with (speed / walk speed)^this (0 = same
 ## step at any speed, 1 = same cadence), but not under min_step_ratio of
 ## the full step.
@@ -28,23 +30,21 @@ extends Resource
 ## walk (speed -> 0) blends toward slow_duty (both feet down a while).
 @export_range(0.1, 0.9) var duty: float = 0.38
 @export_range(0.1, 0.9) var back_duty: float = 0.45
-@export_range(0.1, 0.9) var side_duty: float = 0.24
+@export_range(0.1, 0.9) var side_duty: float = 0.34
 @export_range(0.1, 0.9) var slow_duty: float = 0.6
-## Skipping sideways at full speed, the trailing foot lands this share of a
-## cycle after the leading one (a gallop: both push off together, then a
-## hop); walking slowly sideways it lands half a cycle later (step-together).
-## Capped at the duty, so the trailing foot lands before the leading one lifts.
-@export_range(0.0, 0.5) var side_lag: float = 0.12
-## Sideways the legs are carried along with the body early in their swing
-## (exponent on the swing's progress; 1 = an even arc, lower = the trailing
-## foot closes in right after push-off instead of trailing behind, out of
-## the leg's reach at speed). 0.5 and up: the foot still leaves the floor
-## without a jerk.
-@export_range(0.5, 1.0) var side_swing_exp: float = 0.75
 ## Feet apart while walking (centers, rig units), how far behind the hips
 ## the strides are centered (rig units; push-off reaches further back than
 ## the landing reaches forward), and the toes turned out.
 @export var stance_width: float = 0.34
+## Feet apart sideways while walking sideways (centers, rig units): narrower
+## than stance_width, so the crossing foot lands past the other one. The
+## crossing (trailing) foot also walks a boot length + side_step_gap ahead
+## of the other, so the boots pass without touching.
+@export var side_stance_width: float = 0.16
+## Share of that stagger the crossing foot walks ahead of the stance; the
+## other foot takes the rest behind it. Toward half and under, a foot set far
+## back tips its shin over the boot (the trouser cuff into the floor).
+@export_range(0.0, 1.0) var side_cross_ahead: float = 0.7
 @export var stance_back: float = 0.04
 @export var toe_out_deg: float = 6.0
 
@@ -53,7 +53,7 @@ extends Resource
 ## times back_lift_scale backpedaling and side_lift_scale side-stepping.
 @export var lift: float = 0.13
 @export var back_lift_scale: float = 0.6
-@export var side_lift_scale: float = 0.5
+@export var side_lift_scale: float = 0.7
 ## Walking forward the boot lands heel first, toes up heel_strike_deg, and
 ## pushes off from its toes, heel up toe_off_deg (backpedaling the reverse:
 ## toes first, heel last). heel_roll / toe_roll = share of the stance spent
@@ -82,6 +82,9 @@ extends Resource
 ## chest twists back against it.
 @export var hip_yaw_deg: float = 9.0
 @export var twist_deg: float = 8.0
+## Walking sideways the pelvis turns toward the crossing foot as it crosses
+## over and back as the legs open (the chest stays on the target).
+@export var side_hip_yaw_deg: float = 16.0
 ## Lean into the walk at full speed: forward, back when backpedaling, into
 ## the side step.
 @export var lean_deg: float = 9.0

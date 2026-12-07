@@ -31,7 +31,9 @@ Plan: `docs/animation_roadmap.md`. Attacks are `MoveTracks` keyframes on the
 move's startup/active/recovery, states `StateTracks` (also the results
 screen's victory, one per character like the taunts, and the shared
 defeat: not fighter states, previews play them with
-`FighterVisual.preview_play_track`, boots grounded), every pose completed by
+`FighterVisual.preview_play_track`, boots grounded; a track's optional
+"sfx" cues are reported by `preview_cue`, never played by the visual),
+every pose completed by
 `FighterVisual.complete_pose` (chest twist, flat feet) and sprung
 (`Tuning.anim`). On this rig torso/head +X tilts BACK. Feet:
 `FighterVisual.ground_feet` (leg IK, last thing each frame) keeps boots

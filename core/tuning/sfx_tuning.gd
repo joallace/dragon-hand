@@ -36,6 +36,10 @@ extends Resource
 	&"ki_charge_start": -4.0,
 	&"beam_fire": -2.0,
 	&"ko": 2.0,
+	# Results stings: filtered saws, ~6 dB under match_win's RMS at the same
+	# peak; a little up to sit over the menu music.
+	&"results_victory": 3.0,
+	&"results_defeat": 2.0,
 	&"timer_tick": -6.0,
 	&"ui_move": -8.0,
 	&"ui_confirm": -4.0,

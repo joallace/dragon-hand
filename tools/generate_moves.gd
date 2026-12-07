@@ -464,6 +464,16 @@ func _profiles() -> Array[Dictionary]:
 				"sway_distance": 1.4, "backflip_distance": 2.4, "attack_track_turn_deg": 300.0,
 				"knockback_taken_mult": 0.9,
 			},
+			# Long, slow, heavy strides: knees bent, the body dropping hard on
+			# each footfall, heavy arms swinging low.
+			"gait": {
+				"step_legs": 0.84, "side_step_legs": 0.78, "duty": 0.47, "slow_duty": 0.62,
+				"side_duty": 0.28, "lift": 0.16, "heel_strike_deg": 20.0, "toe_off_deg": 22.0,
+				"crouch": 0.12, "side_crouch": 0.13, "bounce": 0.035, "bounce_sharpness": 2.5,
+				"bounce_low_at": 0.35, "sway": 0.025, "roll_deg": 3.0, "hip_yaw_deg": 12.0,
+				"twist_deg": 11.0, "lean_deg": 6.0, "arm_swing_deg": 9.0, "elbow_pump_deg": 4.0,
+				"arm_drop_deg": 15.0, "stance_width": 0.36,
+			},
 			"moves": {},
 		},
 		{  # Fat bruiser (God Hand): most health, shrugs off launches and jabs
@@ -480,6 +490,17 @@ func _profiles() -> Array[Dictionary]:
 				"max_health": 1170.0, "walk_speed": 4.2, "dash_speed": 12.0, "jump_velocity": 6.2,
 				"body_height": 1.85, "body_radius": 0.6, "duck_height": 1.2, "lying_height": 0.5,
 				"sway_distance": 1.2, "backflip_distance": 2.0, "knockback_taken_mult": 0.65,
+			},
+			# Short, wide waddle: toes out, low feet, rolling from foot to foot
+			# with the arms held out.
+			"gait": {
+				"step_legs": 0.64, "back_step_scale": 0.85, "side_step_legs": 0.7, "duty": 0.56,
+				"back_duty": 0.58, "side_duty": 0.45, "slow_duty": 0.65, "stance_width": 0.52,
+				"toe_out_deg": 20.0, "lift": 0.07, "heel_strike_deg": 8.0, "toe_off_deg": 14.0,
+				"crouch": 0.06, "side_crouch": 0.08, "bounce": 0.02, "bounce_sharpness": 1.6,
+				"bounce_low_at": 0.5, "sway": 0.07, "roll_deg": 7.0, "hip_yaw_deg": 4.0,
+				"twist_deg": 5.0, "lean_deg": 3.0, "arm_swing_deg": 8.0, "elbow_pump_deg": 4.0,
+				"arm_out_deg": 28.0,
 			},
 			"moves": {
 				"dash_punch": {"pose": &"belly_bump", "hitbox_radius": 0.75, "knockback": Vector3(0, 3.5, 8.0)},
@@ -500,6 +521,15 @@ func _profiles() -> Array[Dictionary]:
 				"sway_distance": 1.9, "backflip_distance": 3.3, "knockback_taken_mult": 1.2,
 				"teleport_cost_bars": 0.75, "teleport_max_per_combo": 3, "charge_hold_frames": 10,
 				"ki_charge_per_frame": 100.0 / 62.0,
+			},
+			# Quick, springy, light: long bounding steps for its size, high
+			# knees, arms pumping; a quick shuffle sideways (short legs).
+			"gait": {
+				"step_legs": 1.25, "side_step_legs": 1.0, "duty": 0.3, "back_duty": 0.38,
+				"side_duty": 0.18, "slow_duty": 0.55, "stance_width": 0.3, "lift": 0.2,
+				"heel_strike_deg": 12.0, "toe_off_deg": 34.0, "crouch": 0.07, "bounce": 0.045,
+				"bounce_sharpness": 0.8, "sway": 0.01, "roll_deg": 1.0, "lean_deg": 12.0,
+				"back_lean_deg": 2.0, "arm_swing_deg": 32.0, "elbow_pump_deg": 22.0,
 			},
 			"moves": {},
 		},
@@ -528,6 +558,7 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.belly_radius = p.get("belly_radius", 0.0)
 	d.model_path = p.get("model", "")
 	d.health_bars = p.get("health_bars", 0)
+	d.gait = p.get("gait", {}).duplicate()
 	d.moves = moves
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)

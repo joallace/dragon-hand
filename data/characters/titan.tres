@@ -53,6 +53,30 @@ color = Color(0.55, 0.3, 0.75, 1)
 body_scale = Vector3(1.12, 1.25, 1.12)
 model_path = "res://assets/models/fighter_titan.glb"
 health_bars = 3
+gait = {
+"arm_drop_deg": 15.0,
+"arm_swing_deg": 9.0,
+"bounce": 0.035,
+"bounce_low_at": 0.35,
+"bounce_sharpness": 2.5,
+"crouch": 0.12,
+"duty": 0.47,
+"elbow_pump_deg": 4.0,
+"heel_strike_deg": 20.0,
+"hip_yaw_deg": 12.0,
+"lean_deg": 6.0,
+"lift": 0.16,
+"roll_deg": 3.0,
+"side_crouch": 0.13,
+"side_duty": 0.28,
+"side_step_legs": 0.78,
+"slow_duty": 0.62,
+"stance_width": 0.36,
+"step_legs": 0.84,
+"sway": 0.025,
+"toe_off_deg": 22.0,
+"twist_deg": 11.0
+}
 tagline = "Long-reach striker"
 difficulty = 2
 traits = PackedStringArray("Longest reach, hardest hits", "Slow swings, a big target")

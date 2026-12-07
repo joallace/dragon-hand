@@ -5,18 +5,23 @@ extends Node
 ##   godot res://tools/anim_viewer.tscn --resolution 1280x720 -- [char=sprite anim=taunt]
 ## `anim`: "taunt" / "victory" / "defeat" (the character's own track if it
 ## has one), a state track ("charge"), "move:<id without the
-## character prefix>" ("move:jab1") or "pose:<name>". `view=front|side|
-## back|above|3/4` picks the camera preset. `frame=<n>` starts
-## paused on that frame; `shot=<file.png>` saves a screenshot and quits.
+## character prefix>" ("move:jab1"), "pose:<name>" or "walk:<name>"
+## ("walk:skip right"). `view=front|side|back|above|3/4` picks the camera
+## preset. `frame=<n>` starts paused on that frame; `shot=<file.png>` saves
+## a screenshot and quits.
 ## Lists, per character: its taunt, its results-screen victory and defeat,
-## the other state tracks (StateTracks,
-## lengths from its tuning), its moves that have a MoveTracks track (its own
+## the other state tracks (StateTracks, lengths from its tuning), its walk
+## (WALKS: each way at its walk speed, FighterVisual.drive_walk with the
+## floor running under it; switching between walks plays the change of
+## direction; "start / stop" walks and settles), its moves that have a
+## MoveTracks track (its own
 ## startup/active/recovery; the hitbox shows as a sphere, solid while live),
 ## and every static / key pose. State overlays that are code, not keys
-## (backflip and get-up spins, walk cycle, charge shake), are not shown.
-## Keys: Space play/pause, Left/Right step a frame (pauses), Up/Down
-## animation, Q/E character, R restart, L loop, K springs, H hitbox,
-## C camera preset, -/= speed. Drag to orbit, wheel to zoom.
+## (backflip and get-up spins, charge shake), are not shown.
+## Keys: Space play/pause, Left/Right step a frame (pauses; a walk only
+## steps forward), Up/Down animation, Q/E character, R restart, L loop,
+## K springs, H hitbox, C camera preset, -/= speed. Drag to orbit, wheel to
+## zoom.
 
 ## Idle frames played after an animation ends (the return to stance), then
 ## it loops.
@@ -47,8 +52,21 @@ const HITBOX_LIVE_COLOR := Color(1.0, 0.15, 0.1, 0.6)
 const HEADER_COLOR := Color(0.95, 0.8, 0.4)
 const PANEL_WIDTH := 320.0
 const FONT_SIZE := 14
+## Walk entries: [label, travel (fighter space: x = right, y = forward) in
+## the character's walk speeds]. WALK_START_STOP walks forward
+## WALK_GO_FRAMES, then stands WALK_STOP_FRAMES; the others loop their
+## timeline over WALK_LOOP_FRAMES.
+const WALKS: Array[Array] = [
+	["forward", Vector2(0, 1)], ["back", Vector2(0, -1)], ["skip right", Vector2(1, 0)],
+	["skip left", Vector2(-1, 0)], ["forward right", Vector2(0.7071, 0.7071)],
+	["back left", Vector2(-0.7071, -0.7071)], ["forward slow", Vector2(0, 0.35)],
+]
+const WALK_START_STOP := "start / stop"
+const WALK_GO_FRAMES := 60
+const WALK_STOP_FRAMES := 60
+const WALK_LOOP_FRAMES := 120
 
-enum Kind { HEADER, STATE, MOVE, POSE }
+enum Kind { HEADER, STATE, MOVE, POSE, WALK }
 
 var _chars: Array[StringName] = []
 var _char_i := 0
@@ -112,6 +130,14 @@ func _process(delta: float) -> void:
 	if _visual == null or _entry_i < 0:
 		return
 	var e := _entries[_entry_i]
+	if e["kind"] == Kind.WALK:
+		if _playing:
+			_walk_frame(e, delta * SPEEDS[_speed_i])
+		_hitbox.visible = false
+		_timeline.set_value_no_signal(_frame)
+		_update_info(e)
+		_update_camera()
+		return
 	var total := _length(e) + TAIL_FRAMES
 	if _playing and e["kind"] != Kind.POSE:
 		_frame += delta * TICK_HZ * SPEEDS[_speed_i]
@@ -171,6 +197,10 @@ func _build_entries() -> void:
 	for key: StringName in StateTracks.TRACKS:
 		if key not in own:
 			_add(Kind.STATE, String(key), key, null, String(key))
+	_header("Walk (%.1f m/s)" % _tuning.walk_speed)
+	for w: Array in WALKS:
+		_add_walk(w[0], w[1])
+	_add_walk(WALK_START_STOP, Vector2(0, 1))
 	_header("Moves (%s frame data)" % _def.display_name)
 	var prefix := String(_def.id) + "_"
 	for m in _def.moves:
@@ -205,16 +235,35 @@ func _add(kind: Kind, label: String, key: StringName, m: MoveData, match_id: Str
 	_entries.append({"kind": kind, "label": "  " + label, "key": key, "move": m, "match": match_id})
 
 
+## A walk entry going `travel` (WALKS).
+func _add_walk(label: String, travel: Vector2) -> void:
+	_entries.append({"kind": Kind.WALK, "label": "  " + label, "key": &"", "move": null,
+		"match": "walk:" + label, "travel": travel})
+
+
 func _select(i: int) -> void:
 	if i < 0 or i >= _entries.size() or _entries[i]["kind"] == Kind.HEADER:
 		return
+	var from_walk: bool = _entry_i >= 0 and _entry_i < _entries.size() and _entries[_entry_i]["kind"] == Kind.WALK
 	_entry_i = i
 	_list.select(i)
 	_list.ensure_current_is_visible.call_deferred()
 	_frame = 0.0
 	_playing = true
 	_timeline.max_value = _length(_entries[i]) + TAIL_FRAMES
+	if from_walk and _entries[i]["kind"] == Kind.WALK:
+		return  # walk to walk: the walk turns to the new way
+	_visual.gait().reset()
 	_visual.snap_to_pose(FighterVisual.POSES[&"idle"])
+
+
+## Walk entry `e` on for `dt` seconds (slowed by the speed setting).
+func _walk_frame(e: Dictionary, dt: float) -> void:
+	_frame = fmod(_frame + dt * TICK_HZ, float(_length(e)))
+	var travel: Vector2 = e["travel"]
+	if e["match"] == "walk:" + WALK_START_STOP and _frame >= WALK_GO_FRAMES:
+		travel = Vector2.ZERO
+	_visual.drive_walk(travel * _tuning.walk_speed, dt)
 
 
 ## Next / previous selectable entry.
@@ -234,6 +283,10 @@ func _length(e: Dictionary) -> int:
 		Kind.MOVE:
 			var m: MoveData = e["move"]
 			return m.startup + m.active + m.recovery
+		Kind.WALK:
+			if e["match"] == "walk:" + WALK_START_STOP:
+				return WALK_GO_FRAMES + WALK_STOP_FRAMES
+			return WALK_LOOP_FRAMES
 	return 1
 
 
@@ -277,6 +330,12 @@ func _update_hitbox(e: Dictionary) -> void:
 
 func _update_info(e: Dictionary) -> void:
 	var at := "static pose" if e["kind"] == Kind.POSE else "frame %d / %d%s" % [int(_frame), _length(e), _phase(e)]
+	if e["kind"] == Kind.WALK:
+		var g := _visual.gait()
+		var cycle := g.cycle_length()
+		at = "step %.2f m, %.1f steps/s, duty %.2f, phase L %.2f R %.2f%s" % [cycle * 0.5,
+			2.0 * g.speed / maxf(cycle, 1e-3), g.current_duty(), g.local_phase(WalkGait.LEFT),
+			g.local_phase(WalkGait.RIGHT), "" if g.mode() == WalkGait.Mode.WALK else "  (stopping)"]
 	_info.text = "%s — %s\n%s\nspeed x%s   %s   springs %s   loop %s   hitbox %s   view %s" % [
 		_def.display_name, String(e["label"]).strip_edges(), at,
 		SPEEDS[_speed_i], "playing" if _playing else "paused", _on(_springs), _on(_loop),
@@ -312,7 +371,11 @@ func _key(k: Key) -> void:
 			_playing = not _playing
 		KEY_LEFT, KEY_RIGHT:
 			_playing = false
-			_frame = clampf(floorf(_frame) + (1.0 if k == KEY_RIGHT else -1.0), 0.0, _timeline.max_value)
+			if _entries[_entry_i]["kind"] == Kind.WALK:
+				if k == KEY_RIGHT:  # a walk can't run backward
+					_walk_frame(_entries[_entry_i], 1.0 / TICK_HZ)
+			else:
+				_frame = clampf(floorf(_frame) + (1.0 if k == KEY_RIGHT else -1.0), 0.0, _timeline.max_value)
 		KEY_UP:
 			_step_entry(-1)
 		KEY_DOWN:

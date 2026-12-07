@@ -36,7 +36,14 @@ defeat: not fighter states, previews play them with
 (`Tuning.anim`). On this rig torso/head +X tilts BACK. Feet:
 `FighterVisual.ground_feet` (leg IK, last thing each frame) keeps boots
 out of the floor, so don't fix sinking with root offsets;
-`tests/fighter_feet_test` checks every body. Authoring and viewing tools
+`tests/fighter_feet_test` checks every body. Walk:
+`presentation/fighter/WalkGait` advances by the distance the drawn body
+travels. Its footfalls go on the legs by IK (`_walk_legs`, before
+`ground_feet`), and its body overlay goes on the joints. A character's
+step length, duty, lift and body motion are a `GaitStyle`: the Brawler's
+in `Tuning.anim.gait`, overrides in the `gait` key of its
+`generate_moves.gd` profile. `tests/walk_gait_test` holds planted feet,
+cadence, heel/toe, side-skip order and reach on every body. Authoring and viewing tools
 (`pose_fit`, `pose_sheet`, `anim_viewer`): `tools/CLAUDE.md`;
 `tests/move_tracks_test` holds contacts and planted feet.
 

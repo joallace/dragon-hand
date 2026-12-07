@@ -17,6 +17,9 @@ const SKIP_PROPS: Array[String] = [
 	# CharacterDef's lobby text (presentation only): rewording it must not
 	# split peers or invalidate replays.
 	"tagline", "difficulty", "traits",
+	# The walk's style (CharacterDef's overrides and AnimTuning's base; the
+	# sim never reads it): retuning a walk must not either.
+	"gait",
 ]
 
 

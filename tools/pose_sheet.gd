@@ -7,9 +7,10 @@ extends Node
 ## `char=bulk` draws that character's body (model, colour, body_scale).
 ## `track=<StateTracks key>` (a taunt, "victory_titan", "defeat") draws that
 ## state track, STATE_CELLS samples over its length.
-## `walk=right|left|forward|back` draws one walk cycle instead (idle stance +
-## FighterVisual.walk_overlay, WALK_CELLS samples; view=front shows a side
-## step best).
+## `walk=right|left|forward|back` draws one walk cycle instead (the walk at
+## the character's walk speed, FighterVisual.drive_walk, WALK_CELLS samples
+## over one cycle from the left foot's landing; view=front shows a side skip
+## best).
 ## Cells: u = 0 (load) .. 1 (contact, first active frame) .. 2 (recovery) .. 3.
 
 const US: Array[float] = [0.0, 0.5, 0.8, 1.0, 1.35, 2.0, 2.35, 2.7, 3.0]
@@ -23,6 +24,12 @@ const WALK_DIRS := {
 	"right": Vector2(1, 0), "left": Vector2(-1, 0), "forward": Vector2(0, 1), "back": Vector2(0, -1),
 }
 const WALK_CELLS := 8
+## Seconds walked before the strip (the start-up steps done), the walk's
+## frame step (s), and at most this many seconds waiting for the left foot
+## to land.
+const WALK_WARMUP := 1.0
+const WALK_DT := 1.0 / 60.0
+const WALK_SYNC_MAX := 2.0
 ## Cells of a `track=` strip (first and last frame included).
 const STATE_CELLS := 11
 const LOOK_AT := Vector3(0, 0.95, -0.35)
@@ -115,21 +122,38 @@ func _state_strip(key: StringName, view: String, out: String) -> void:
 	print("POSE_SHEET ", ProjectSettings.globalize_path(path))
 
 
-## One walk cycle going `dir_name` (WALK_DIRS), WALK_CELLS samples.
+## One walk cycle going `dir_name` (WALK_DIRS) at the character's walk
+## speed, WALK_CELLS samples spread over the cycle from the left foot's
+## landing.
 func _walk_strip(dir_name: String, view: String, out: String) -> void:
 	if not WALK_DIRS.has(dir_name):
 		printerr("pose_sheet: unknown walk=%s (have %s)" % [dir_name, WALK_DIRS.keys()])
 		return
 	_cam.position = VIEWS[view]
 	_cam.look_at(LOOK_AT)
+	var d := _visual.preview_def
+	var speed := d.build_tuning(Tuning.fighter).walk_speed if d != null else Tuning.fighter.walk_speed
+	var vel: Vector2 = WALK_DIRS[dir_name] * speed
+	var g := _visual.gait()
+	g.reset()
+	var t := 0.0
+	while t < WALK_WARMUP:
+		_visual.drive_walk(vel, WALK_DT)
+		t += WALK_DT
+	var was := g.planted(WalkGait.LEFT)
+	t = 0.0
+	while t < WALK_SYNC_MAX and not (g.planted(WalkGait.LEFT) and not was):
+		was = g.planted(WalkGait.LEFT)
+		_visual.drive_walk(vel, WALK_DT)
+		t += WALK_DT
+	var per_cell := g.cycle_length() / speed / WALK_CELLS
 	var strip := Image.create(CELL.x * WALK_CELLS, CELL.y, false, Image.FORMAT_RGBA8)
 	for i in WALK_CELLS:
-		var pose := FighterVisual.rest_pose()
-		var over := FighterVisual.walk_overlay(i / float(WALK_CELLS), WALK_DIRS[dir_name])
-		for j: StringName in over:
-			pose[j] = (pose[j] as Vector3) + (over[j] as Vector3)
-		_apply(pose)
 		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
+		var left := per_cell
+		while left > 0.0:
+			_visual.drive_walk(vel, minf(WALK_DT, left))
+			left -= WALK_DT
 	var path := "%s/walk_%s_%s.png" % [out, dir_name, view]
 	strip.save_png(path)
 	print("POSE_SHEET ", ProjectSettings.globalize_path(path))

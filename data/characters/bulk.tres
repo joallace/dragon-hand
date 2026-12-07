@@ -54,6 +54,33 @@ body_scale = Vector3(1.45, 1.02, 1.4)
 belly_radius = 0.3
 model_path = "res://assets/models/fighter_bulk.glb"
 health_bars = 4
+gait = {
+"arm_out_deg": 28.0,
+"arm_swing_deg": 8.0,
+"back_duty": 0.58,
+"back_step_scale": 0.85,
+"bounce": 0.02,
+"bounce_low_at": 0.5,
+"bounce_sharpness": 1.6,
+"crouch": 0.06,
+"duty": 0.56,
+"elbow_pump_deg": 4.0,
+"heel_strike_deg": 8.0,
+"hip_yaw_deg": 4.0,
+"lean_deg": 3.0,
+"lift": 0.07,
+"roll_deg": 7.0,
+"side_crouch": 0.08,
+"side_duty": 0.45,
+"side_step_legs": 0.7,
+"slow_duty": 0.65,
+"stance_width": 0.52,
+"step_legs": 0.64,
+"sway": 0.07,
+"toe_off_deg": 14.0,
+"toe_out_deg": 20.0,
+"twist_deg": 5.0
+}
 tagline = "Armoured bruiser"
 difficulty = 2
 traits = PackedStringArray("Heavies take a hit and keep going", "Slowest mover, widest target")

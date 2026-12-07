@@ -1,8 +1,9 @@
 extends Node
 ## Headless test for the drawn fighter's feet and turning in place
 ## (FighterVisual.ground_feet, turn_overlay): on every character's own body,
-## no boot sinks into the floor in any standing pose, through the walk and
-## the turn steps; standing still both boots plant; airborne feet are left
+## no boot sinks into the floor in any standing pose, through the walk
+## (drive_walk, every way, and stopping) and the turn steps; standing still
+## both boots plant; airborne feet are left
 ## alone; and a real fighter turning in free roam (stick mostly sideways,
 ## so it creeps forward) plays the turn steps, not the walk stride, with
 ## its feet out of the floor every frame.
@@ -25,6 +26,14 @@ const TURN_TICKS := 90
 const TURN_STICK := Vector2(1.0, 0.12)
 ## A turn step lifts a boot at least this high (m) at some point.
 const STEP_LIFT := 0.02
+## Frames walked each way on every body (then it stops and settles, within
+## STOP_FRAMES_MAX).
+const WALK_FRAMES := 60
+const STOP_FRAMES_MAX := 300
+## Slow drawn frames (a weak web device, ~7 fps): sim ticks per frame, and
+## frames drawn walking straight that way.
+const SLOW_FRAME_TICKS := 9
+const SLOW_FRAMES := 8
 
 var _ok := true
 
@@ -76,13 +85,8 @@ func _test_overlay_math() -> void:
 		c = FighterVisual.turn_phase_step(c, 0.0, dt)
 	_check(is_equal_approx(c, 0.5), "stopped mid-step: the step finishes (%.3f)" % c)
 	var walk := Tuning.fighter.walk_speed
-	_check(FighterVisual.stride_amount(walk, walk) == 1.0, "full speed walk: full stride")
-	_check(FighterVisual.stride_amount(walk * 0.1, walk) < 0.3, "creeping: small stride")
-	# Forward stride: boots stay flat (ankle cancels hip + knee pitch).
-	var fwd := FighterVisual.walk_overlay(0.25, Vector2(0, 1))
-	for sfx in ["_l", "_r"]:
-		var sum := _d(fwd, StringName("hip" + sfx)).x + _d(fwd, StringName("kn" + sfx)).x + _d(fwd, StringName("an" + sfx)).x
-		_check(is_zero_approx(sum), "forward stride keeps the %s boot flat (%.2f)" % [sfx, sum])
+	_check(WalkGait.stride_amount(walk, walk) == 1.0, "full speed walk: full stride")
+	_check(WalkGait.stride_amount(walk * 0.1, walk) < 0.3, "creeping: small stride")
 
 
 func _test_static(id: StringName, v: FighterVisual) -> void:
@@ -96,11 +100,19 @@ func _test_static(id: StringName, v: FighterVisual) -> void:
 			_check(maxf(feet[0], feet[1]) <= PLANT_TOLERANCE,
 				"%s %s: both boots planted (%.3f, %.3f)" % [id, pose, feet[0], feet[1]])
 	var worst := INF
-	for i in 24:
-		for dir in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 1).normalized()]:
-			_snap_over(v, FighterVisual.walk_overlay(i / 24.0, dir))
-			_ground(v, false)
+	var dt := 1.0 / 60.0
+	var speed := v.preview_def.build_tuning(Tuning.fighter).walk_speed
+	for dir: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 1).normalized()]:
+		for i in WALK_FRAMES:
+			v.drive_walk(dir * speed, dt)
 			worst = minf(worst, _lowest(v))
+		var stop := 0
+		while v.gait().weight > 0.0 and stop < STOP_FRAMES_MAX:
+			v.drive_walk(Vector2.ZERO, dt)
+			worst = minf(worst, _lowest(v))
+			stop += 1
+		_check(v.gait().weight == 0.0, "%s walk %s: stopped, the walk fades out" % [id, dir])
+	for i in 24:
 		for dir in [1.0, -1.0]:
 			_snap_over(v, FighterVisual.turn_overlay(i / 24.0, dir))
 			_ground(v, false)
@@ -140,7 +152,7 @@ func _test_free_roam_turn() -> void:
 	var v := f.get_node("Visual") as FighterVisual
 	var src := d.sources[0] as ScriptedInput
 	src.start_tick = d.tick + 1
-	src.stick(0, TURN_TICKS, TURN_STICK).stick(TURN_TICKS, TURN_TICKS * 2, Vector2(0, 1))
+	src.stick(0, TURN_TICKS, TURN_STICK).stick(TURN_TICKS, TURN_TICKS * 3, Vector2(0, 1))
 	f._free_roam = true
 	var lowest := INF
 	var lifted := 0.0
@@ -152,7 +164,7 @@ func _test_free_roam_turn() -> void:
 			var feet := _feet(v)
 			lowest = minf(lowest, minf(feet[0], feet[1]))
 			lifted = maxf(lifted, maxf(feet[0], feet[1]))
-			max_walk = maxf(max_walk, v._walk_amount)
+			max_walk = maxf(max_walk, v.gait().weight)
 			max_turn = maxf(max_turn, v._turn_amount)
 	print("free roam turn: state %s turn %.2f walk %.2f lowest %.3f lifted %.3f" % [
 		f.current_state_name(), max_turn, max_walk, lowest, lifted])
@@ -166,9 +178,19 @@ func _test_free_roam_turn() -> void:
 		if t > 40:
 			var feet := _feet(v)
 			lowest = minf(lowest, minf(feet[0], feet[1]))
-	_check(v._walk_amount > 0.9 and v._turn_amount < 0.05,
-		"walking straight: stride back, steps gone (walk %.2f turn %.2f)" % [v._walk_amount, v._turn_amount])
+	_check(v.gait().weight > 0.9 and v._turn_amount < 0.05,
+		"walking straight: stride back, steps gone (walk %.2f turn %.2f)" % [v.gait().weight, v._turn_amount])
 	_check(lowest >= -SINK_TOLERANCE, "walking: feet out of the floor (lowest %.3f)" % lowest)
+	# Slow frames: a frame spanning several ticks of walking is no snap (round
+	# reset, teleport), the walk carries on.
+	var weight := INF
+	for frame in SLOW_FRAMES:
+		for t in SLOW_FRAME_TICKS:
+			d.step()
+			v.record()
+		v._process(SLOW_FRAME_TICKS / float(Tuning.match_rules.tick_rate))
+		weight = minf(weight, v.gait().weight)
+	_check(weight > 0.9, "slow frames (%d ticks each): the walk carries on (weight %.2f)" % [SLOW_FRAME_TICKS, weight])
 	d.queue_free()
 
 

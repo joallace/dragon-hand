@@ -20,7 +20,7 @@ const STANDING: Array[StringName] = [
 	&"hitstun", &"hitstun_body", &"hitstun_low",
 ]
 const FOOT_TOLERANCE := 0.12
-## Planted foot during the walk overlay (idle stance on top: no sinking).
+## Planted foot during the walk (no sinking, no floating).
 const WALK_FOOT_TOLERANCE := 0.05
 ## Highest point (m) a duck pose may reach: the original single duck pose's
 ## (the primitive rig's head can't get under FighterTuning.duck_height).
@@ -159,64 +159,47 @@ func _test_duck_variants() -> void:
 	_check(FighterVisual.pose_id_for(&"sway_l", &"dodge", 0, t, 1) == &"sway_l", "sways keep their pose")
 
 
-## The walk overlay: strafing plays a side step (lead leg out first, the
-## trailing leg closing in, a lean into the step), forward walking a stride
-## with no hip spread, the planted foot staying on the floor throughout.
+## The walk on the posed model (FighterVisual.drive_walk; the steps
+## themselves: tests/walk_gait_test): the planted foot stays on the floor and
+## the stepping one lifts, walking forward the feet pass each other,
+## sideways the body leans into the skip; stopped, the walk fades out.
 func _test_walk() -> void:
-	var fwd := FighterVisual.walk_overlay(0.25, Vector2(0, 1))
-	_check(is_zero_approx(_d(fwd, &"hip_l").z) and is_zero_approx(_d(fwd, &"hip_r").z), "forward walk: no hip spread")
-	_check(_d(fwd, &"hip_l").x > 0.0 and _d(fwd, &"hip_r").x < 0.0, "forward walk: legs swing apart")
-	_check(is_equal_approx(FighterVisual.side_step_weight(Vector2(1, 1)), 0.5), "diagonal blends half and half")
-	_check(FighterVisual.walk_overlay(0.3, Vector2(1, 0), 0.0).values().all(func(v: Vector3) -> bool: return v.is_zero_approx()),
-		"faded-out walk adds nothing")
-	# Reversing forward <-> back never passes through a side step.
-	var cur := Vector2(0, 1)
-	var worst := 0.0
-	for i in 30:
-		cur = FighterVisual.blend_walk_dir(cur, Vector2(0, -1), 0.15)
-		worst = maxf(worst, FighterVisual.side_step_weight(cur))
-	_check(worst < 0.01, "walk forward -> back: no side step on the way (weight %.2f)" % worst)
-	for i in 60:
-		cur = FighterVisual.blend_walk_dir(cur, Vector2(1, 0), 0.15)
-	_check(FighterVisual.side_step_weight(cur) > 0.99 and cur.x > 0.0, "walk -> strafe right turns into the side step")
-	for side in [1.0, -1.0]:
-		var dir := Vector2(side, 0)
-		var lead := "_r" if side > 0.0 else "_l"
-		var trail := "_l" if side > 0.0 else "_r"
-		var what := "side step %s" % ("right" if side > 0.0 else "left")
-		var opening := FighterVisual.walk_overlay(0.25, dir)
-		var closing := FighterVisual.walk_overlay(0.75, dir)
-		var apart := FighterVisual.walk_overlay(0.5, dir)
-		_check(_d(opening, StringName("hip" + lead)).x > 0.0 and is_zero_approx(_d(opening, StringName("hip" + trail)).x),
-			"%s: lead leg lifts first" % what)
-		_check(_d(closing, StringName("hip" + trail)).x > 0.0 and is_zero_approx(_d(closing, StringName("hip" + lead)).x),
-			"%s: trailing leg lifts second" % what)
-		_check(_d(apart, &"hip_l").z < 0.0 and _d(apart, &"hip_r").z > 0.0, "%s: hips spread outward" % what)
-		_check(signf(_d(apart, &"torso").z) == -side, "%s: leans into the step" % what)
-		_check(is_zero_approx(_d(apart, &"hip_l").x) and is_zero_approx(_d(apart, &"hip_r").x), "%s: feet down mid-step" % what)
-		for c in [0.0, 0.25, 0.5, 0.75]:
-			_apply_walk(c, dir)
-			var planted := trail if c < 0.5 else lead
-			var stepping := lead if c < 0.5 else trail
-			var low_planted := _lowest(_visual._joints[StringName("hip" + planted)])
-			var low_stepping := _lowest(_visual._joints[StringName("hip" + stepping)])
-			print("%s @%.2f planted y %.3f, stepping y %.3f" % [what, c, low_planted, low_stepping])
-			_check(absf(low_planted) <= WALK_FOOT_TOLERANCE, "%s @%.2f planted foot on the floor (y %.3f)" % [what, c, low_planted])
-			if c == 0.25 or c == 0.75:
-				_check(low_stepping > low_planted + 0.02, "%s @%.2f stepping foot lifted (y %.3f)" % [what, c, low_stepping])
-
-
-func _d(over: Dictionary, j: StringName) -> Vector3:
-	return over.get(j, Vector3.ZERO)
-
-
-## Idle stance with the walk overlay at `cycles` going `dir` on top, snapped.
-func _apply_walk(cycles: float, dir: Vector2) -> void:
-	var pose := FighterVisual.rest_pose()
-	var over := FighterVisual.walk_overlay(cycles, dir)
-	for j: StringName in over:
-		pose[j] = (pose[j] as Vector3) + (over[j] as Vector3)
-	_visual.snap_to_pose(pose)
+	var dt := 1.0 / 60.0
+	var v := Tuning.fighter.walk_speed
+	for dir: Vector2 in [Vector2(0, 1), Vector2(1, 0), Vector2(-1, 0)]:
+		var what := "walk %s" % dir
+		var worst_planted := 0.0
+		var lifted := 0.0
+		var behind := Vector2(INF, -INF)  # left foot behind the right (m): least, most
+		var lean := 0.0
+		var t := 0.0
+		while t < 1.5:
+			_visual.drive_walk(dir * v, dt)
+			t += dt
+			if t < 0.5:
+				continue
+			var g := _visual.gait()
+			for i in 2:
+				var low := _lowest(_visual._joints[FighterVisual.LEG_JOINTS[i][0]])
+				if g.planted(i):
+					worst_planted = maxf(worst_planted, absf(low))
+				else:
+					lifted = maxf(lifted, low)
+			var dz := g.ground_spot(WalkGait.LEFT).z - g.ground_spot(WalkGait.RIGHT).z
+			behind = Vector2(minf(behind.x, dz), maxf(behind.y, dz))
+			lean += (g.body_overlay()[&"torso"] as Vector3).z
+		print("%s: planted foot within %.3f of the floor, stepping foot up to %.3f" % [what, worst_planted, lifted])
+		_check(worst_planted <= WALK_FOOT_TOLERANCE, "%s: planted foot on the floor (%.3f)" % [what, worst_planted])
+		_check(lifted > 0.02, "%s: stepping foot lifted (%.3f)" % [what, lifted])
+		if dir.x == 0.0:
+			_check(behind.x < 0.0 and behind.y > 0.0, "%s: the feet pass each other" % what)
+		else:
+			_check(signf(lean) == -dir.x, "%s: leans into the skip" % what)
+		var stop := 0.0
+		while stop < 1.5:
+			_visual.drive_walk(Vector2.ZERO, dt)
+			stop += dt
+		_check(_visual.gait().weight == 0.0, "%s: stopped, the walk fades out" % what)
 
 
 ## Exact highest world-space y of every primitive mesh under `node`.

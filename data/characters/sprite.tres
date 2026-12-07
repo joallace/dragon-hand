@@ -53,6 +53,27 @@ color = Color(0.9, 0.75, 0.2, 1)
 body_scale = Vector3(0.78, 0.8, 0.78)
 model_path = "res://assets/models/fighter_sprite.glb"
 health_bars = 2
+gait = {
+"arm_swing_deg": 32.0,
+"back_duty": 0.38,
+"back_lean_deg": 2.0,
+"bounce": 0.045,
+"bounce_sharpness": 0.8,
+"crouch": 0.07,
+"duty": 0.3,
+"elbow_pump_deg": 22.0,
+"heel_strike_deg": 12.0,
+"lean_deg": 12.0,
+"lift": 0.2,
+"roll_deg": 1.0,
+"side_duty": 0.18,
+"side_step_legs": 1.0,
+"slow_duty": 0.55,
+"stance_width": 0.3,
+"step_legs": 1.25,
+"sway": 0.01,
+"toe_off_deg": 34.0
+}
 tagline = "Fast but fragile"
 difficulty = 3
 traits = PackedStringArray("Cheap teleports, quick ki", "Short reach, flies far when hit")

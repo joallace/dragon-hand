@@ -14,11 +14,13 @@ extends SmoothedVisual
 ## carry momentum, overshoot and settle instead of easing to a dead stop.
 ## Targets: a keyframed track on the move's own timeline for attacks that
 ## have one (MoveTracks), else the named POSES; idle breathing / weight
-## shift are added to the target, the walk (walk_overlay: a stride forward /
-## back, a side step strafing, blended by direction; its stride shrinks at
-## a creep), turning in place (turn_overlay: pivot steps, the body leading
-## the turn) and head follow-through on top.
+## shift are added to the target, turning in place (turn_overlay: pivot
+## steps, the body leading the turn) and head follow-through on top.
 ## Hits taken kick the springs (hit reactions).
+## The walk is WalkGait (presentation/fighter): the feet step where the drawn
+## body travels (forward jog, backpedal, side skip; each character's
+## GaitStyle), leg IK puts the ankles on its footfalls (_walk_legs) and its
+## body overlay bobs, sways and swings the arms (_update_walk).
 ## Last, ground_feet holds each boot out of the floor with a two-bone leg IK
 ## (and plants both boots standing still), so poses, springs, overlays and
 ## reactions never sink a foot, whatever leg lengths they add up to.
@@ -43,6 +45,11 @@ const WRIST_AT := Vector3(0, -0.22, 0)
 const HIP_AT := Vector3(0.12, 0, 0)
 const THIGH := 0.46
 const ANKLE_AT := Vector3(0, -0.42, 0)
+## Hip joints' height above the body's origin (the floor at rest): the leg
+## length WalkGait's step lengths are measured in.
+const HIP_HEIGHT := 0.95
+## Leg joints per leg ([0] = left): hip, knee, ankle.
+const LEG_JOINTS: Array[Array] = [[&"hip_l", &"kn_l", &"an_l"], [&"hip_r", &"kn_r", &"an_r"]]
 ## Spring channel of the body offset (POSES' "root").
 const ROOT := &"root"
 ## States lying on / rising off the floor: no spring overshoot through it.
@@ -507,12 +514,11 @@ var _time: float = 0.0
 ## Seconds this fighter has been KO'd (co-op enemy fade-out).
 var _ko_time: float = 0.0
 var _fade: float = 0.0
-## Walk overlay: stride phase (cycles), smoothed fighter-space direction
-## (unit, x = right, y = forward) and fade (0..1, in at a walk's start, out
-## when it stops in IDLE).
-var _walk_cycles: float = 0.0
-var _walk_dir: Vector2 = Vector2(0, 1)
-var _walk_amount: float = 0.0
+## The walk cycle, and the drawn transform it measured last frame (the
+## body's travel and turn since then drive it; _walk_seen = there is one).
+var _gait := WalkGait.new()
+var _walk_from := Transform3D()
+var _walk_seen := false
 ## Turn in place (turn_overlay): drawn yaw last frame (rad, NAN = none
 ## yet), filtered yaw rate (rad/s, + = turning left), step phase (cycles)
 ## and fade (0..1).
@@ -566,8 +572,9 @@ func _process(delta: float) -> void:
 	_update_walk(delta)
 	_update_turn(delta)
 	_apply_procedural()
+	_walk_legs()
 	if st not in GROUNDED_STATES:
-		ground_feet(st in PLANTED_STATES and _walk_amount <= 0.0 and _turn_amount <= 0.0)
+		ground_feet(st in PLANTED_STATES and _gait.weight <= 0.0 and _turn_amount <= 0.0)
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
@@ -740,6 +747,24 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
 		FighterModel.sync_pose(_skeleton, _rig)
 
 
+## Tools and tests without a Fighter: one frame of the walk going `velocity`
+## (fighter space, m/s: x = right, y = forward) and turning `turn_rate`
+## (rad/s, + = left) on the idle pose, the body held in place (the floor
+## runs under it, a treadmill). Zero velocity stops: the feet settle into
+## the stance, then the walk fades.
+func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0) -> void:
+	var a := Tuning.anim
+	_springs.step(_rest, _rest, delta, a.spring_hz, a.spring_damping, a.max_substep, a.max_substeps)
+	for j in JOINTS:
+		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
+	_body.position = _springs.value(ROOT) * _body.scale.y
+	_drive_gait(velocity * delta, turn_rate * delta, delta, velocity != Vector2.ZERO, true)
+	_walk_legs()
+	ground_feet(false)
+	if _skeleton != null:
+		FighterModel.sync_pose(_skeleton, _rig)
+
+
 ## Wrists trail the forearm's swing, then catch up (a snap at the end).
 func _apply_wrist_lag() -> void:
 	var a := Tuning.anim
@@ -807,118 +832,104 @@ func fade_amount() -> float:
 	return _fade
 
 
-## Walk direction, fade and stride phase this frame (from the fighter's
-## velocity), then the walk overlay on the joints. A direction change turns
-## the stride over walk_blend_rate rather than snapping; a stop fades it out.
+## The walk (WalkGait) this frame, from the drawn body's travel and turn
+## since the last one: the cycle advances, then its body overlay (bob, sway,
+## pelvis turn, lean, arm swing) goes on the joints. The legs follow after
+## every other overlay (_walk_legs).
 func _update_walk(delta: float) -> void:
 	var a := Tuning.anim
+	var g := global_transform
+	var moved := Vector2.ZERO
+	var turned := 0.0
+	if _walk_seen:
+		var b := _walk_from.basis.orthonormalized()
+		var d := g.origin - _walk_from.origin
+		moved = Vector2(d.dot(b.x), -d.dot(b.z))
+		turned = wrapf(_yaw_of(g.basis) - _yaw_of(b), -PI, PI)
+		# walk_snap_distance per sim tick the frame spans: a slow frame (a
+		# weak web device) covers several ticks of walking.
+		var ticks := maxf(1.0, delta * Tuning.match_rules.tick_rate)
+		if moved.length() > a.walk_snap_distance * ticks or absf(turned) > deg_to_rad(a.turn_snap_deg):
+			_gait.reset()  # a snap (round reset, teleport), not a step
+			moved = Vector2.ZERO
+			turned = 0.0
+	_walk_from = g
+	_walk_seen = true
 	var st := _fighter.current_state_name()
-	var k := 1.0 - exp(-a.walk_blend_rate * delta)
-	if st == &"walk":
-		var v := _fighter.walk_direction()
-		if v.length_squared() > 1e-6:
-			var d := v.normalized()
-			_walk_dir = blend_walk_dir(d, d, 1.0) if _walk_amount <= 0.0 else blend_walk_dir(_walk_dir, d, k)
-		_walk_amount = lerpf(_walk_amount, stride_amount(v.length(), _fighter.tuning.walk_speed), k)
-	elif st == &"idle":
-		_walk_amount = lerpf(_walk_amount, 0.0, k)
-		if _walk_amount < 0.01:
-			_walk_amount = 0.0
-	else:
-		_walk_amount = 0.0
-	if _walk_amount <= 0.0:
+	_gait.walk_speed = _fighter.tuning.walk_speed
+	_drive_gait(moved, turned, delta, st == &"walk", st == &"idle")
+
+
+## Heading (rad, + = turned left) of a fighter's basis.
+static func _yaw_of(b: Basis) -> float:
+	return atan2(b.z.x, b.z.z)
+
+
+## One frame of the walk (WalkGait.advance; the pose's own ankles are where
+## it starts from and settles onto), then its body overlay on the joints.
+func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool) -> void:
+	var pelvis := _pelvis()
+	var ground_from_body := _ground_frame().affine_inverse() * _body.global_transform
+	_gait.advance(moved, turned, delta, walking, settle, _turn_amount,
+			ground_from_body * _ankle(0, pelvis).origin, ground_from_body * _ankle(1, pelvis).origin)
+	var w := _gait.weight
+	if w <= 0.0:
 		return
-	var hz := lerpf(a.walk_cycle_hz, a.side_step_hz, side_step_weight(_walk_dir))
-	_walk_cycles = fmod(_walk_cycles + delta * hz, 1.0)
-	var over := walk_overlay(_walk_cycles, _walk_dir, _walk_amount)
+	var over := _gait.body_overlay()
 	for j: StringName in over:
+		var d := (over[j] as Vector3) * w
 		if j == ROOT:
-			_body.position += (over[j] as Vector3) * _body.scale.y
+			_body.position += d * _body.scale.y
 		else:
-			(_joints[j] as Node3D).rotation_degrees += over[j] as Vector3
+			(_joints[j] as Node3D).rotation_degrees += d
 
 
-## Smoothed walk direction: `cur` turned toward `want` by `k` (0..1). Folded
-## onto y >= 0 (the overlay only uses |y|), so reversing forward <-> back
-## doesn't swing through a sideways heading (a stray side step).
-static func blend_walk_dir(cur: Vector2, want: Vector2, k: float) -> Vector2:
-	var c := Vector2(cur.x, absf(cur.y))
-	var w := Vector2(want.x, absf(want.y))
-	return Vector2.from_angle(lerp_angle(c.angle(), w.angle(), k))
+## The walk's feet on the legs, after every overlay (ground_feet still runs
+## after it): leg IK puts each ankle on its WalkGait footfall, the boot at
+## its angle and the knee over the toes, blended with the pose by the walk's
+## weight. Not while the body flips (spin X/Z).
+func _walk_legs() -> void:
+	var w := _gait.weight
+	if w <= 0.0:
+		return
+	var spin: Node3D = _joints[&"spin"]
+	if not (is_zero_approx(spin.rotation.x) and is_zero_approx(spin.rotation.z)):
+		return
+	var pelvis := _pelvis()
+	var body_from_ground := _body.global_transform.affine_inverse() * _ground_frame()
+	for i in 2:
+		var f := _gait.foot(i, body_from_ground)
+		var cur := _ankle(i, pelvis)
+		_reach_leg(i, pelvis, cur.origin.lerp(f.origin, w), cur.basis.orthonormalized().slerp(f.basis, w), w)
 
 
-## Share (0..1) of a walk going `dir` (fighter space) played as a side step;
-## the rest is the forward/back stride.
-static func side_step_weight(dir: Vector2) -> float:
-	var ax := absf(dir.x)
-	var sum := ax + absf(dir.y)
-	return ax / sum if sum > 1e-6 else 0.0
+## WalkGait's ground space: the drawn fighter's frame on the floor (world
+## y = 0) under it.
+func _ground_frame() -> Transform3D:
+	var g := global_transform
+	return Transform3D(g.basis.orthonormalized(), Vector3(g.origin.x, 0.0, g.origin.z))
 
 
-## The walk at stride phase `cycles` (fractions of a cycle) going `dir`
-## (fighter space: x = strafe right, y = forward), times `amount`: joint ->
-## rotation delta (deg) and ROOT -> body offset (m, before body scale), added
-## on top of the sprung pose. Forward/back: legs swing, arms against them, the
-## chest counter-twists, the body dips at each footfall. Sideways: the stance
-## stays square to the target; over the first half of a cycle the leading
-## leg steps out (thigh and knee lift) as the hips spread, over the second
-## the trailing leg closes in, the body leaning into the step. Diagonals
-## blend the two by side_step_weight.
-static func walk_overlay(cycles: float, dir: Vector2, amount := 1.0) -> Dictionary:
-	var a := Tuning.anim
-	var out := {}
-	var ws := side_step_weight(dir) * amount
-	var wf := amount - ws
-	var ph := cycles * TAU
-	var sn := sin(ph)
-	if wf > 0.0:
-		var sw := sn * a.walk_stride_deg
-		_add(out, &"hip_l", Vector3(sw, 0, 0) * wf)
-		_add(out, &"hip_r", Vector3(-sw, 0, 0) * wf)
-		_add(out, &"kn_l", Vector3(-maxf(-sw, 0.0), 0, 0) * wf)
-		_add(out, &"kn_r", Vector3(-maxf(sw, 0.0), 0, 0) * wf)
-		# Boots kept flat as the legs swing (as complete_pose does), so the
-		# trailing leg's toe doesn't dig into the floor.
-		_add(out, &"an_l", Vector3(-(sw - maxf(-sw, 0.0)), 0, 0) * wf)
-		_add(out, &"an_r", Vector3(-(-sw - maxf(sw, 0.0)), 0, 0) * wf)
-		_add(out, &"sh_l", Vector3(-sn * a.walk_arm_swing_deg, 0, 0) * wf)
-		_add(out, &"sh_r", Vector3(sn * a.walk_arm_swing_deg, 0, 0) * wf)
-		_add(out, &"torso", Vector3(0, sn * a.walk_torso_twist_deg, 0) * wf)
-		_add(out, ROOT, Vector3(0, -absf(sn) * a.walk_bob, 0) * wf)
-	if ws > 0.0:
-		var side := 1.0 if dir.x >= 0.0 else -1.0
-		var spread := 0.5 - 0.5 * cos(ph)
-		var lead := &"_r" if side > 0.0 else &"_l"
-		for sfx: StringName in [&"_l", &"_r"]:
-			# Hip roll outward: -Z on the left leg, +Z on the right.
-			var outward := -1.0 if sfx == &"_l" else 1.0
-			var lift := maxf(sn, 0.0) if sfx == lead else maxf(-sn, 0.0)
-			lift *= a.side_step_lift_deg
-			var hip := Vector3(lift, 0, outward * spread * a.side_step_spread_deg)
-			var knee := Vector3(-2.0 * lift, 0, 0)
-			_add(out, StringName("hip" + sfx), hip * ws)
-			_add(out, StringName("kn" + sfx), knee * ws)
-			# Boot kept flat as the knee lifts (as complete_pose does).
-			_add(out, StringName("an" + sfx), Vector3(lift, 0, 0) * ws)
-		_add(out, &"torso", Vector3(0, -side * a.side_step_twist_deg, -side * a.side_step_lean_deg) * ws)
-		_add(out, &"head", Vector3(0, 0, side * a.side_step_lean_deg * a.side_step_head_keep) * ws)
-		_add(out, &"sh_l", Vector3(sn * a.side_step_arm_deg, 0, 0) * ws)
-		_add(out, &"sh_r", Vector3(-sn * a.side_step_arm_deg, 0, 0) * ws)
-		_add(out, ROOT, Vector3(0, -spread * a.side_step_bob, 0) * ws)
-	return out
+## The pelvis (the hips' parent) in body space, as the joints stand now.
+func _pelvis() -> Transform3D:
+	var torso: Node3D = _joints[&"torso"]
+	return _body.global_transform.affine_inverse() * (torso.get_parent() as Node3D).global_transform
+
+
+## Leg `i`'s ankle (0 = left) in body space, as the joints stand now.
+func _ankle(i: int, pelvis: Transform3D) -> Transform3D:
+	var leg: Array = LEG_JOINTS[i]
+	return pelvis * (_joints[leg[0]] as Node3D).transform * (_joints[leg[1]] as Node3D).transform \
+			* (_joints[leg[2]] as Node3D).transform
+
+
+## The walk's state (tests and tools read it).
+func gait() -> WalkGait:
+	return _gait
 
 
 static func _add(d: Dictionary, key: StringName, v: Vector3) -> void:
 	d[key] = (d.get(key, Vector3.ZERO) as Vector3) + v
-
-
-## Stride share (0..1) of a walk at `speed` for a character walking at
-## `walk_speed`: full from Tuning.anim.walk_full_stride_speed_ratio of it up,
-## shrinking below, so creeping (a stick barely pushed while turning) doesn't
-## play a full stride.
-static func stride_amount(speed: float, walk_speed: float) -> float:
-	var full := walk_speed * Tuning.anim.walk_full_stride_speed_ratio
-	return clampf(speed / maxf(full, 1e-3), 0.0, 1.0)
 
 
 ## Turning in place (Tuning.anim "Turn in place"): the drawn body's yaw
@@ -949,8 +960,9 @@ func _update_turn(delta: float) -> void:
 	_turn_dir = lerpf(_turn_dir, signf(_turn_rate), 1.0 - exp(-a.walk_blend_rate * delta))
 	# Locked on, a walk's yaw is the strafe circling the target: no lead
 	# then (the chest and head stay on the target). Free roam leans in.
-	var lead := _turn_amount * (1.0 if _fighter.is_free_roaming() else 1.0 - _walk_amount)
-	var over := turn_overlay(_turn_cycles, _turn_dir, _turn_amount * (1.0 - _walk_amount), lead)
+	var walk := _gait.weight
+	var lead := _turn_amount * (1.0 if _fighter.is_free_roaming() else 1.0 - walk)
+	var over := turn_overlay(_turn_cycles, _turn_dir, _turn_amount * (1.0 - walk), lead)
 	for j: StringName in over:
 		if j == ROOT:
 			_body.position += (over[j] as Vector3) * _body.scale.y
@@ -1014,9 +1026,7 @@ static func turn_overlay(cycles: float, dir: float, steps := 1.0, lead := 1.0) -
 func ground_feet(plant: bool) -> void:
 	if _skeleton == null:
 		return
-	if _sole_points.is_empty():
-		for sfx in ["_l", "_r"]:
-			_sole_points.append(FighterModel.support_points(_skeleton, _skeleton.find_bone("an" + sfx)))
+	_ensure_soles()
 	var spin: Node3D = _joints[&"spin"]
 	# Flips (spin X/Z) tip the legs over; a Y spin (the get-up strike's
 	# sweep) leaves the floor contact as it is.
@@ -1024,8 +1034,7 @@ func ground_feet(plant: bool) -> void:
 		return
 	var g := _body.global_transform
 	var floor_y := (g.affine_inverse() * Vector3(g.origin.x, 0.0, g.origin.z)).y
-	var torso: Node3D = _joints[&"torso"]
-	var pelvis := _body.global_transform.affine_inverse() * (torso.get_parent() as Node3D).global_transform
+	var pelvis := _pelvis()
 	for i in 2:
 		# A pass is exact for a hinge knee; a knee with twist/roll (or a
 		# straight leg, where the reach clamps) lands close, so refine.
@@ -1042,24 +1051,40 @@ func _sole_low(i: int, ankle: Transform3D) -> float:
 	return low
 
 
+## Boot support points per leg, looked up once (needs the model).
+func _ensure_soles() -> void:
+	if not _sole_points.is_empty() or _skeleton == null:
+		return
+	for sfx in ["_l", "_r"]:
+		_sole_points.append(FighterModel.support_points(_skeleton, _skeleton.find_bone("an" + sfx)))
+
+
 ## One IK pass on leg `i` (ground_feet); false when the boot needed none.
 func _ground_leg(i: int, pelvis: Transform3D, floor_y: float, plant: bool) -> bool:
 	if _sole_points[i].is_empty():
 		return false
-	var sfx := "_l" if i == 0 else "_r"
-	var hip: Node3D = _joints[StringName("hip" + sfx)]
-	var kn: Node3D = _joints[StringName("kn" + sfx)]
-	var an: Node3D = _joints[StringName("an" + sfx)]
-	var th := pelvis * hip.transform
-	var tk := th * kn.transform
-	var ta := tk * an.transform
+	var ta := _ankle(i, pelvis)
 	var gap := _sole_low(i, ta) - floor_y
 	if gap >= 0.0 and (not plant or gap > Tuning.anim.foot_plant_height):
 		return false
 	if absf(gap) < GROUND_EPSILON:
 		return false
-	var foot := tk.basis * an.basis  # the boot's angle, kept
-	var target := ta.origin - Vector3(0, gap, 0)
+	_reach_leg(i, pelvis, ta.origin - Vector3(0, gap, 0), ta.basis)  # the boot keeps its angle
+	return true
+
+
+## Two-bone IK on leg `i` (body space): the knee bends so the ankle reaches
+## `target` (as far as the leg reaches), the thigh re-aims at it and, by
+## `knee_turn` (0..1), rolls about the hip-ankle line until the knee bends
+## toward the boot's toes; the boot ends at `boot`.
+func _reach_leg(i: int, pelvis: Transform3D, target: Vector3, boot: Basis, knee_turn := 0.0) -> void:
+	var leg: Array = LEG_JOINTS[i]
+	var hip: Node3D = _joints[leg[0]]
+	var kn: Node3D = _joints[leg[1]]
+	var an: Node3D = _joints[leg[2]]
+	var th := pelvis * hip.transform
+	var tk := th * kn.transform
+	var ta := tk * an.transform
 	var h := th.origin
 	var l1 := tk.origin.distance_to(h)
 	var l2 := ta.origin.distance_to(tk.origin)
@@ -1074,10 +1099,17 @@ func _ground_leg(i: int, pelvis: Transform3D, floor_y: float, plant: bool) -> bo
 	var to := (target - h).normalized()
 	if from.dot(to) < 0.999999:
 		th.basis = Basis(Quaternion(from, to)) * th.basis
-		hip.basis = (pelvis.basis.inverse() * th.basis).orthonormalized()
-		tk = th * kn.transform
-	an.basis = (tk.basis.inverse() * foot).orthonormalized()
-	return true
+	if knee_turn > 0.0:
+		# The knee hinges about the thigh's X: square it to the plane of the
+		# hip-ankle line and the toes.
+		var hinge := th.basis.x
+		hinge -= to * hinge.dot(to)
+		var want := to.cross(boot * Vector3.FORWARD)
+		if hinge.length_squared() > 1e-6 and want.length_squared() > 1e-6:
+			th.basis = Basis(to, hinge.signed_angle_to(want, to) * knee_turn) * th.basis
+	hip.basis = (pelvis.basis.inverse() * th.basis).orthonormalized()
+	tk = th * kn.transform
+	an.basis = (tk.basis.inverse() * boot).orthonormalized()
 
 
 ## Inner knee angle (rad) of a leg with thigh `l1` and shin `l2` whose hip
@@ -1333,6 +1365,7 @@ func _build() -> void:
 		_build_primitives(tint, d)
 	if d != null:
 		_body.scale = d.body_scale
+	_setup_gait(d)
 	_build_shadow()
 	_aura = KiAura.new()
 	add_child(_aura)
@@ -1347,6 +1380,22 @@ func _build() -> void:
 	_idle_phase = randf() / maxf(Tuning.anim.breath_hz, 0.01)
 
 
+## The walk for this character: its GaitStyle, walk speed (a Fighter's is
+## read again every frame), body and boots.
+func _setup_gait(d: CharacterDef) -> void:
+	var base := Tuning.anim.gait
+	var style := d.build_gait(base) if d != null else base
+	var speed := Tuning.fighter.walk_speed
+	if _fighter != null and _fighter.tuning != null:
+		speed = _fighter.tuning.walk_speed
+	elif d != null:
+		speed = d.build_tuning(Tuning.fighter).walk_speed
+	_gait.setup(style, speed, _body.scale, HIP_HEIGHT * _body.scale.y)
+	_ensure_soles()
+	if not _sole_points.is_empty():
+		_gait.set_boot(_sole_points[0])
+
+
 ## The body model a character wears: its own when it loads, else the shared one.
 static func model_path_for(d: CharacterDef) -> String:
 	if d != null and FighterModel.available(d.model_path):
@@ -1357,9 +1406,9 @@ static func model_path_for(d: CharacterDef) -> String:
 ## Joint nodes (no meshes): spin pivots around the hips so backflips and
 ## knockdowns rotate the whole body.
 func _build_rig() -> void:
-	var spin := _joint(&"spin", _body, Vector3(0, 0.95, 0))
-	var hips := _node(&"hips", spin, Vector3(0, -0.95, 0))
-	var pelvis := _node(&"pelvis", hips, Vector3(0, 0.95, 0))
+	var spin := _joint(&"spin", _body, Vector3(0, HIP_HEIGHT, 0))
+	var hips := _node(&"hips", spin, Vector3(0, -HIP_HEIGHT, 0))
+	var pelvis := _node(&"pelvis", hips, Vector3(0, HIP_HEIGHT, 0))
 	var torso := _joint(&"torso", pelvis, Vector3.ZERO)
 	var chest := _joint(&"chest", torso, CHEST_AT)
 	_joint(&"head", chest, HEAD_AT)

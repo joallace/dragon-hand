@@ -55,11 +55,14 @@ Animation tools (rules in `gameplay/CLAUDE.md`): `tools/pose_fit.tscn`
 (headless: floor offset + hitbox contact per pose; `mode=fit` solves a limb
 onto a move's hitbox) and `tools/pose_sheet.tscn` (needs a window: pose
 strips as PNG; `track=<StateTracks key> char=<id>` for a taunt / victory /
-defeat). Check by eye with `tools/anim_viewer.tscn` (needs a window:
-pick a character and play its taunt / victory / defeat / state tracks /
-moves on its own body and frame data through the match springs, hitbox
-shown; keys listed on screen; `-- char= anim= frame= shot=<png>` for a
-screenshot).
+defeat; `-- char=titan walk=forward|back|right|left view=side|front` draws
+one walk cycle at the character's walk speed). Check by eye with
+`tools/anim_viewer.tscn` (needs a window: pick a character and play its
+taunt / victory / defeat / state tracks / walk (each way, slow, start /
+stop; switching walks plays the turn) / moves on its own body and frame
+data through the match springs, hitbox shown; keys listed on screen;
+`-- char= anim= frame= shot=<png>` for a screenshot, `anim="walk:skip
+right"`).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
 cam=side only=aura,blast,beam,charge2,fx`). In the WebGL build:

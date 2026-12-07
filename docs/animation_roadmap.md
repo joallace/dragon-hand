@@ -53,3 +53,18 @@ wrist snap on punches, ankle roll on pivots. `visual_pose_test` /
 Foot planting (two-bone IK on the legs so planted feet don't skate while
 turning or lunging), head look-at on the target, hitstop shake on the
 victim, landing squash, ki aura pulse with the breathing.
+
+Walk (done): `WalkGait` (`presentation/fighter/walk_gait.gd`) replaced the
+fixed walk overlay. The cycle advances with the distance the drawn body
+travels, and leg IK holds the planted feet on the ground while the body
+passes over them. It walks forward (heel strike, toe off), backpedals (the
+same played backward: toes first, shorter quicker steps, leaning back, guard
+up) and skips sideways (step-together that becomes a hop at speed, boots
+never crossing). Each character has its own step length, cadence and body
+motion (`GaitStyle`, `CharacterDef.gait`: the Titan's heavy strides, the
+Bulk's waddle, the Sprite's springy hops). Feel checks:
+`tools/anim_viewer.tscn` walk entries, `tools/pose_sheet.tscn walk=`.
+Open: turning in place still plays `turn_overlay` (pivot steps by angle),
+not footfalls from the gait. Stopping mid-swing, the foot restarts its
+step toward the stance from rest (a one-frame slowdown), and a reversal
+of a step that was itself re-aimed can drop the boot a little.

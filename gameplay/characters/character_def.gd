@@ -21,6 +21,9 @@ extends Resource
 ## more bars, 5 kept for bosses); 0 = from max health by
 ## Tuning.hud.health_per_bar.
 @export var health_bars: int = 0
+## How it walks (presentation only): GaitStyle property name -> value, on
+## top of Tuning.anim.gait (the Brawler's walk). Empty = that walk.
+@export var gait: Dictionary = {}
 @export_group("Lobby info")
 ## Presentation only (the lobby's character preview): one line on how the
 ## character plays, how hard it is to pick up (1 = start here, see
@@ -81,6 +84,32 @@ func move(move_id: StringName) -> MoveData:
 		if m.id == move_id:
 			return m
 	return null
+
+
+## `base` (Tuning.anim.gait), or a private copy with this character's gait
+## overrides applied.
+func build_gait(base: GaitStyle) -> GaitStyle:
+	if gait.is_empty():
+		return base
+	for key in unknown_gait_keys():
+		push_error("CharacterDef %s: gait key %s is no GaitStyle property" % [id, key])
+	var g: GaitStyle = base.duplicate()
+	for key: Variant in gait:
+		g.set(StringName(key), gait[key])
+	return g
+
+
+## Keys of `gait` GaitStyle doesn't have (a misspelled key would quietly
+## leave that part of the walk the Brawler's).
+func unknown_gait_keys() -> Array[String]:
+	var known := {}
+	for p in GaitStyle.new().get_property_list():
+		known[String(p["name"])] = true
+	var out: Array[String] = []
+	for key: Variant in gait:
+		if not known.has(String(key)):
+			out.append(String(key))
+	return out
 
 
 ## Shared tuning, or a private copy with this character's overrides applied.

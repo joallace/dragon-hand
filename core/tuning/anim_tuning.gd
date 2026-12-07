@@ -40,33 +40,48 @@ extends Resource
 @export var defeat_frames: int = 120
 
 @export_group("Walk")
-## Arms swing against the legs, the chest counter-twists, the body bobs
-## twice per stride.
-@export var walk_arm_swing_deg: float = 16.0
-@export var walk_torso_twist_deg: float = 6.0
-@export var walk_bob: float = 0.025
-## Forward/back stride (hip swing) and cycles per second.
-@export var walk_stride_deg: float = 25.0
-@export var walk_cycle_hz: float = 2.2
-## How fast the stride follows a change of walk direction and fades in/out
-## when a walk starts/stops (1/s; higher = snappier).
+## The walk cycle (WalkGait): how each character steps is its GaitStyle,
+## this one (the Brawler's) with the character's CharacterDef.gait
+## overrides on top. The feet step where the drawn body actually travels,
+## so every speed, stick tilt and body keeps its feet planted.
+@export var gait: GaitStyle = GaitStyle.new()
+## How fast the walk turns its stride axis, lean and heel-toe roll toward a
+## new direction of travel (1/s; higher = snappier).
 @export var walk_blend_rate: float = 10.0
-## Side step (strafing, stance kept toward the target): the leading leg
-## steps out lifting its knee, the trailing leg closes in lifting its own;
-## both hips spread at most side_step_spread_deg. Cycles per second.
-@export var side_step_hz: float = 2.0
-@export var side_step_spread_deg: float = 16.0
-## Thigh raise of the stepping leg (the knee bends twice that).
-@export var side_step_lift_deg: float = 28.0
-## Lean into the step (the head stays level by side_step_head_keep of it),
-## chest turned slightly toward the travel side.
-@export var side_step_lean_deg: float = 7.0
-@export var side_step_head_keep: float = 0.7
-@export var side_step_twist_deg: float = 8.0
-## Guard hands bob against the steps.
-@export var side_step_arm_deg: float = 5.0
-## The body dips while the feet are apart.
-@export var side_step_bob: float = 0.03
+## How fast the walk fades in at a walk's start and out at its end (1/s).
+## The feet start from where they stand and settle back into the stance
+## before it fades, so this only hides the boots turning to and from their
+## walk angles: quick, but no one-frame pop of the legs.
+@export var walk_fade_rate: float = 30.0
+## Stopping in IDLE: a planted foot further than this (m) from its spot in
+## the stance steps into it before the walk fades.
+@export var walk_settle_distance: float = 0.08
+## How fast a foot in the air re-aims when its landing spot moves (a turn,
+## a change of speed; 1/s): higher follows at once but can jerk the foot,
+## lower lands it off its spot.
+@export var walk_aim_rate: float = 20.0
+## Changing rhythm (walk <-> side skip), the right foot's cycle runs at most
+## walk_rhythm_max_rate faster or slower than the left's, closing
+## walk_rhythm_gain times the gap (share of a cycle) per cycle walked.
+@export var walk_rhythm_gain: float = 4.0
+@export var walk_rhythm_max_rate: float = 0.5
+## Smoothing of the measured walking speed (1/s), and the share of the
+## character's walk speed under which the walk fades out (stopped, pushing
+## against a wall).
+@export var walk_speed_smoothing: float = 12.0
+@export_range(0.0, 0.5) var walk_min_speed_ratio: float = 0.06
+## A drawn move longer than this per sim tick the frame spans (m) is a snap
+## (round reset, teleport), not a step.
+@export var walk_snap_distance: float = 0.75
+## Travel turning more than this (deg) off the walk's axis reverses the walk
+## (each foot plays its step backward); a smaller turn swings the axis round,
+## so a right-angle change of direction never reverses it.
+@export_range(90.0, 180.0) var walk_reverse_deg: float = 107.0
+## Shortest settle step (stopping), as a share of a full-speed swing's time.
+@export_range(0.1, 1.0) var walk_settle_min_share: float = 0.35
+## Side steps: the boots never get closer than this (rig units, sole edge
+## to sole edge).
+@export var side_step_gap: float = 0.05
 
 @export_group("Turn in place")
 ## Turning without walking (free roam stick turns, a quick turn, locked-on
@@ -92,9 +107,9 @@ extends Resource
 @export var turn_head_lead_deg: float = 16.0
 @export var turn_bob: float = 0.02
 @export var turn_arm_deg: float = 6.0
-## A walk slower than this share of the character's walk speed shrinks its
-## stride (and gives the rest to the turn steps), so creeping while
-## turning doesn't play a full stride.
+## Creeping while turning (slower than this share of the character's walk
+## speed) hands the legs over to the turn steps in proportion; walking
+## straight keeps the walk at any speed (its steps just get shorter).
 @export_range(0.05, 1.0) var walk_full_stride_speed_ratio: float = 0.5
 
 @export_group("Feet")

@@ -61,6 +61,12 @@ extends CombatEntity
 ##   &"taunt"          {}                             (taunt started)
 ##   &"taunt_done"     {ki}                           (taunt finished, ki paid)
 ##   &"ground_bounce"  {position}                     (bounced off the floor)
+##   &"land"           {position, body: bool}         (came down from the air:
+##                                                     on its feet, or body =
+##                                                     knocked down / KO'd /
+##                                                     downed, lying flat; a
+##                                                     slam's bounce is
+##                                                     ground_bounce instead)
 ##   &"stagger"        {position}                     (perfect-ducked attacker,
 ##                                                     or stunned by a charge strike)
 ##   &"charge_start"   {button}                       (held LIGHT/HEAVY -> charge strike)
@@ -2595,6 +2601,9 @@ func _apply_motion() -> void:
 
 
 func _on_land() -> void:
+	var body := state == State.KNOCKDOWN or state == State.KO or state == State.DOWNED or state == State.OUT
+	if not (body and _bounce_pending):  # the bounce sounds as ground_bounce
+		event.emit(&"land", {"slot": slot, "position": global_position, "body": body})
 	match state:
 		State.JUMP:
 			_enter(State.IDLE)

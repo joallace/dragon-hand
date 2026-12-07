@@ -64,24 +64,25 @@ func bus_for(id: StringName) -> StringName:
 	return t.ui_bus if String(id).begins_with(t.ui_sound_prefix) or id in t.ui_sounds else t.bus
 
 
-## Play a one-shot. Returns the voice (or null if muted/missing).
-func play(id: StringName, pitch: float = 1.0) -> AudioStreamPlayer:
+## Play a one-shot, `volume_db` over its mix volume. Returns the voice (or
+## null if muted/missing).
+func play(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> AudioStreamPlayer:
 	var s: AudioStream = _streams.get(id)
 	if s == null or not Tuning.sfx.enabled:
 		return null
 	var p := _free_voice()
 	p.stream = s
 	p.bus = bus_for(id)
-	p.volume_db = volume_for(id)
+	p.volume_db = volume_for(id) + volume_db
 	p.pitch_scale = maxf(pitch, 0.01)
 	p.play()
 	return p
 
 
 ## play() with a small random pitch variation (Tuning.sfx.pitch_jitter).
-func play_varied(id: StringName, pitch: float = 1.0) -> AudioStreamPlayer:
+func play_varied(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> AudioStreamPlayer:
 	var j := Tuning.sfx.pitch_jitter
-	return play(id, pitch * randf_range(1.0 - j, 1.0 + j))
+	return play(id, pitch * randf_range(1.0 - j, 1.0 + j), volume_db)
 
 
 ## Start a looping sound under `key` (no-op if that key is already playing).

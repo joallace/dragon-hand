@@ -54,7 +54,12 @@ gl_compatibility`).
 `Sfx` autoload (play by sound name, voice pool, keyed loops, menu focus
 blip) and `MatchSfx` (fighter events/states + director signals -> sounds).
 Mix volumes in `data/tuning/sfx.tres`; menu sounds play on the UI bus, the
-rest on SFX.
+rest on SFX. Footsteps come from the drawn walk (`WalkGait.foot_down` ->
+`FighterVisual.footstep`), not the sim: `step_<surface>` per stage
+(`Tuning.sfx.arena_surfaces`; a new stage or surface needs its
+`step_`/`land_` sounds, `tests/footstep_sfx_test` checks), shifted by
+`footstep_weight` per character and capped by a token bucket
+(`footstep_max_per_second` / `footstep_burst`; web cost).
 
 `audio/music.gd`: `Music` autoload, songs written in Strudel code as on
 strudel.cc (`data/music/*.strudel`; `play(code)` / `play_file` / `stop`,

@@ -38,6 +38,11 @@ extends RefCounted
 ## Ground space: the drawn fighter's frame on the floor, in m: x = right,
 ## -z = forward, y = up from the floor. Fighter space = Vector2(right,
 ## forward). Body space = FighterVisual's body node (rig units).
+##
+## foot_down(i) fires each time foot `i` comes down from a swing (walking or
+## settling; footstep sounds), never for a hitch's re-plant.
+
+signal foot_down(foot: int)
 
 enum Mode { OFF, WALK, SETTLE, FADE }
 
@@ -424,6 +429,7 @@ func _land(i: int) -> void:
 	_spot_yaw[i] = _rest_yaw(i)
 	_swinging[i] = false
 	_progress[i] = 0.0
+	foot_down.emit(i)
 
 
 ## Swinging feet re-aim at their landing spot (Tuning.anim.walk_aim_rate:

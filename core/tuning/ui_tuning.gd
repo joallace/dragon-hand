@@ -264,17 +264,41 @@ extends Resource
 ## by Tuning.hud.text_team_join): "P1 & P3 WIN!".
 @export var results_text_team_winner: String = "%s WIN!"
 ## Co-op stats table: min width of the row-label column / each player column,
-## gaps between cells, and the tallest it may get before it scrolls.
+## gaps between cells, and the tallest it may get before it scrolls (less
+## when the screen has no room left for it, down to the min).
 @export var results_label_col_width: int = 230
 @export var results_player_col_width: int = 190
 @export var results_table_h_gap: int = 18
 @export var results_table_v_gap: int = 0
 @export var results_table_max_height: int = 260
+@export var results_table_min_height: int = 120
 ## Inner padding of the stats panel.
 @export var results_panel_padding: int = 10
 ## Online co-op: the Retry / Lobby / Save replay / Leave buttons go in a grid
 ## this many columns wide (under the stats table).
 @export var results_online_coop_button_columns: int = 2
+## Fighter lineup (a LobbyLineup: each fighter of the match plays its
+## victory or defeat, StateTracks.result_key). Versus: a strip between the
+## headline and the score line, its height a share of the screen's (min px),
+## a column per fighter this wide (px). Co-op: inside the stats card, each
+## fighter over its own column (height share, min px).
+@export var results_lineup_height_ratio: float = 0.34
+@export var results_lineup_min_height: float = 140.0
+@export var results_lineup_slot_width: float = 360.0
+@export var results_coop_lineup_height_ratio: float = 0.2
+@export var results_coop_lineup_min_height: float = 100.0
+## Lineup camera: the world height it shows and the height it looks at (m;
+## the tallest victory pose fits, no ki aura to leave room for), and each
+## fighter's turn toward the centre (deg).
+@export var results_lineup_view_height: float = 2.75
+@export var results_lineup_look_y: float = 1.25
+@export var results_lineup_turn_deg: float = 20.0
+## Seconds after the screen opens before the animations start (past the
+## first frames' load hitch, so they play from their first frame).
+@export var results_lineup_delay: float = 0.35
+## Local co-op: Retry / Change Setup / Main Menu side by side (one row under
+## the stats, leaving room for the fighters), each this wide (px).
+@export var results_coop_button_width: float = 300.0
 
 @export_group("Online screens")
 ## Settings and join-online screens: gap between the title, rows and footer.

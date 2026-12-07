@@ -86,7 +86,7 @@ func _test_overlay_math() -> void:
 
 
 func _test_static(id: StringName, v: FighterVisual) -> void:
-	for pose in STANDING + StateTracks.taunt_poses(true):
+	for pose in STANDING + StateTracks.taunt_poses(true) + StateTracks.result_poses(true):
 		v.snap_to_pose(FighterVisual.POSES[pose])
 		_ground(v, pose in PLANTED)
 		var feet := _feet(v)

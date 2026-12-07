@@ -14,6 +14,10 @@ tabs Graphics / Audio / Controls / Online, pages in
 `scenes/menus/settings/`; display changes are debounced then confirmed with
 a revert countdown; also a pause-menu overlay with the Online page locked),
 controls rebinding (`ControlsScreen`, embedded as the Controls tab),
-results (online: rematch votes, lobby, save replay).
+results (the match's fighters in a `LobbyLineup` with its own framing play
+their victory or defeat once and hold it, `StateTracks.result_key`; versus
+under the headline in tally order, co-op inside the stats card over each
+player's column, the table taking the room left; online: rematch votes,
+lobby, save replay; `tools/results_shot.tscn` screenshots each outcome).
 
 Widgets, skin, fonts and button legends: `ui/CLAUDE.md`.

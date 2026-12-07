@@ -4,13 +4,21 @@ extends SubViewportContainer
 ## fighter standing over its own card, in its slot's colour. Picking a
 ## fighter makes it show off a move (Tuning.ui.lineup_showcase_roles); a
 ## ready player powers up (ki charge + aura); CPUs and the co-op ally idle.
-## Presentation only: FighterVisuals in preview mode (no Fighter, no sim).
+## The results screen reuses it: each fighter of the match plays its victory
+## or defeat (play_track). Presentation only: FighterVisuals in preview mode
+## (no Fighter, no sim).
 ##
 ## One viewport for every slot (cheaper than one per card, on web too). Its
 ## camera is orthographic with a fixed height, so slot i's fighter stands at
 ## the centre of the i-th of `count` equal columns: the cards below share
 ## the row's width the same way.
 
+## Framing: the world height the orthographic camera shows (m), the height
+## it looks at (the strip's middle) and how far each fighter turns toward
+## the centre (deg). The lobby's (Tuning.ui lineup_*) unless given to new().
+var view_height: float
+var look_y: float
+var turn_deg: float
 var _viewport: SubViewport
 var _camera: Camera3D
 ## Per slot: {"anchor": Node3D, "visual": FighterVisual or null, "id",
@@ -18,7 +26,13 @@ var _camera: Camera3D
 var _slots: Array[Dictionary] = []
 
 
-func _init() -> void:
+## Non-positive `p_view_height` / `p_look_y`, negative `p_turn_deg`: the
+## lobby's framing.
+func _init(p_view_height := 0.0, p_look_y := 0.0, p_turn_deg := -1.0) -> void:
+	var u := UiTheme.tuning()
+	view_height = p_view_height if p_view_height > 0.0 else u.lineup_view_height
+	look_y = p_look_y if p_look_y > 0.0 else u.lineup_look_y
+	turn_deg = p_turn_deg if p_turn_deg >= 0.0 else u.lineup_turn_deg
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_viewport = SubViewport.new()
@@ -47,11 +61,11 @@ func _build_world() -> void:
 	_camera = Camera3D.new()
 	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	_camera.size = u.lineup_view_height
-	# Tilted down, aimed at lineup_look_y over the fighters' line (z = 0).
+	_camera.size = view_height
+	# Tilted down, aimed at look_y over the fighters' line (z = 0).
 	# Presentation only: plain trig is fine here.
 	var pitch := deg_to_rad(u.lineup_camera_pitch_deg)
-	_camera.position = Vector3(0, u.lineup_look_y + u.lineup_camera_distance * sin(pitch),
+	_camera.position = Vector3(0, look_y + u.lineup_camera_distance * sin(pitch),
 			u.lineup_camera_distance * cos(pitch))
 	_camera.rotation_degrees.x = -u.lineup_camera_pitch_deg
 	_camera.current = true
@@ -78,9 +92,10 @@ func set_slot_count(n: int) -> void:
 
 
 ## Slot `i` stands as character `id` in `color`; `ready` powers it up. A
-## new character shows off a move; a new colour rebuilds the same one (body,
-## aura and fallback primitives all take their tint when built).
-func show_slot(i: int, id: StringName, color: Color, ready: bool) -> void:
+## new character shows off a move (unless `showcase` is off); a new colour
+## rebuilds the same one (body, aura and fallback primitives all take their
+## tint when built).
+func show_slot(i: int, id: StringName, color: Color, ready: bool, showcase := true) -> void:
 	if i < 0 or i >= _slots.size():
 		return
 	var s := _slots[i]
@@ -99,11 +114,19 @@ func show_slot(i: int, id: StringName, color: Color, ready: bool) -> void:
 		s["visual"] = v
 		s["id"] = id
 		s["color"] = color
-		var m := showcase_move(d)
+		var m := showcase_move(d) if showcase else null
 		if m != null and new_id:
 			v.preview_play(m)
 	s["ready"] = ready
 	v.preview_set_charging(ready)
+
+
+## The fighter in slot `i` plays StateTracks track `key` once, then holds
+## its last key (FighterVisual.preview_play_track). No fighter: nothing.
+func play_track(i: int, key: StringName) -> void:
+	var v := visual_of(i)
+	if v != null:
+		v.preview_play_track(key)
 
 
 ## Nobody stands in slot `i` (an empty seat).
@@ -147,16 +170,15 @@ func _layout() -> void:
 	var n := _slots.size()
 	if n == 0:
 		return
-	var u := UiTheme.tuning()
 	var aspect := size.x / size.y if size.y > 0.0 else 1.0
-	var width := u.lineup_view_height * aspect
+	var width := view_height * aspect
 	for i in n:
 		var k := (i + 0.5) / n - 0.5
 		var anchor: Node3D = _slots[i]["anchor"]
 		anchor.position = Vector3(k * width, 0, 0)
 		# Model forward is -Z: 180 faces the camera, +turn faces +X (centre
 		# for the left half).
-		var turn := 0.0 if n == 1 or is_zero_approx(k) else (u.lineup_turn_deg if k < 0.0 else -u.lineup_turn_deg)
+		var turn := 0.0 if n == 1 or is_zero_approx(k) else (turn_deg if k < 0.0 else -turn_deg)
 		anchor.rotation_degrees = Vector3(0, 180.0 + turn, 0)
 		var v: FighterVisual = _slots[i]["visual"]
 		if v != null:

@@ -25,6 +25,13 @@ const WALK_FOOT_TOLERANCE := 0.05
 ## Highest point (m) a duck pose may reach: the original single duck pose's
 ## (the primitive rig's head can't get under FighterTuning.duck_height).
 const DUCK_MAX_TOP := 1.25
+## Results-screen kneeling poses (FighterVisual.RESULT_KNEELING): the parts
+## that rest on the floor (knees, and the hands holding the body up).
+const KNEEL_CONTACTS := {
+	&"defeat_knees": [&"kn_l", &"kn_r"],
+	&"defeat_orz": [&"kn_l", &"kn_r", &"el_l", &"el_r"],
+	&"defeat_pound_load": [&"kn_l", &"kn_r", &"el_l"],
+}
 ## Static attack poses that must have a "<pose>_windup" for their startup
 ## (the get-up strike's track keys them).
 const NEEDS_WINDUP: Array[StringName] = [&"getup_kick"]
@@ -68,17 +75,33 @@ func _ready() -> void:
 			var low := _lowest(_visual._joints[j])
 			print("%s %s lowest point y = %.3f" % [id, j, low])
 			_check(absf(low) <= FOOT_TOLERANCE, "%s %s hand on the floor (lowest y %.3f)" % [id, j, low])
+	_test_kneeling()
 	_test_states_resolve()
 	_test_move_poses()
 	_test_duck_variants()
 	_test_walk()
-	for id in STANDING + StateTracks.taunt_poses(true):
+	for id in STANDING + StateTracks.taunt_poses(true) + StateTracks.result_poses(true):
 		_apply(id)
 		var low := _lowest(_visual._body)
 		print("%s lowest point y = %.3f" % [id, low])
 		_check(absf(low) <= FOOT_TOLERANCE, "%s feet on the floor (lowest y %.3f)" % [id, low])
 	print("VISUAL POSE TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
+
+
+## Defeated on the knees (results screen): nothing sinks into the floor and
+## every contact part (KNEEL_CONTACTS) touches it.
+func _test_kneeling() -> void:
+	_check(KNEEL_CONTACTS.keys() == FighterVisual.RESULT_KNEELING, "every kneeling pose lists its contacts")
+	for id: StringName in FighterVisual.RESULT_KNEELING:
+		_apply(id)
+		var low := _lowest(_visual._body)
+		print("%s lowest point y = %.3f" % [id, low])
+		_check(absf(low) <= GROUND_TOLERANCE, "%s rests on the floor (lowest y %.3f)" % [id, low])
+		for j: StringName in KNEEL_CONTACTS.get(id, []):
+			var part := _lowest(_visual._joints[j])
+			print("%s %s lowest point y = %.3f" % [id, j, part])
+			_check(absf(part) <= GROUND_TOLERANCE, "%s %s on the floor (lowest y %.3f)" % [id, j, part])
 
 
 ## Every pose Fighter.current_pose() can report outside ATTACK maps to a

@@ -5,6 +5,8 @@ extends Node
 ##   godot res://tools/pose_sheet.tscn --resolution 320x240 -- out=<dir> [only=jab] [view=side|front34]
 ## `poses=guard,duck,...` instead draws those static poses in one strip;
 ## `char=bulk` draws that character's body (model, colour, body_scale).
+## `track=<StateTracks key>` (a taunt, "victory_titan", "defeat") draws that
+## state track, STATE_CELLS samples over its length.
 ## `walk=right|left|forward|back` draws one walk cycle instead (idle stance +
 ## FighterVisual.walk_overlay, WALK_CELLS samples; view=front shows a side
 ## step best).
@@ -21,6 +23,8 @@ const WALK_DIRS := {
 	"right": Vector2(1, 0), "left": Vector2(-1, 0), "forward": Vector2(0, 1), "back": Vector2(0, -1),
 }
 const WALK_CELLS := 8
+## Cells of a `track=` strip (first and last frame included).
+const STATE_CELLS := 11
 const LOOK_AT := Vector3(0, 0.95, -0.35)
 const BACKGROUND := Color(0.75, 0.8, 0.85)
 const FLOOR_COLOR := Color(0.45, 0.5, 0.45)
@@ -55,6 +59,9 @@ func _ready() -> void:
 		if args.has("poses"):
 			await _static_strip(args["poses"].split(","), view, out)
 			continue
+		if args.has("track"):
+			await _state_strip(StringName(args["track"]), view, out)
+			continue
 		for pose: StringName in MoveTracks.TRACKS:
 			if args.has("only") and StringName(args["only"]) != pose:
 				continue
@@ -79,6 +86,31 @@ func _static_strip(names: PackedStringArray, view: String, out: String) -> void:
 		_apply(MoveTracks.pose_of(StringName(names[i])))
 		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
 	var path := "%s/poses_%s.png" % [out, view]
+	strip.save_png(path)
+	print("POSE_SHEET ", ProjectSettings.globalize_path(path))
+
+
+## One StateTracks track (a taunt, "victory_titan", "defeat"...), STATE_CELLS
+## samples evenly over its length (the character's tuning), boots grounded
+## as the game draws them (FighterVisual.ground_feet: a sinking knee bends
+## out of the floor; don't fix what's left of a sink with root offsets).
+func _state_strip(key: StringName, view: String, out: String) -> void:
+	if not StateTracks.TRACKS.has(key):
+		printerr("pose_sheet: unknown track=%s (have %s)" % [key, StateTracks.TRACKS.keys()])
+		return
+	_cam.position = VIEWS[view]
+	_cam.look_at(LOOK_AT)
+	var d := _visual.preview_def
+	var tuning := d.build_tuning(Tuning.fighter) if d != null else Tuning.fighter
+	var frames := StateTracks.frames_of(key, tuning)
+	var strip := Image.create(CELL.x * STATE_CELLS, CELL.y, false, Image.FORMAT_RGBA8)
+	for i in STATE_CELLS:
+		_apply(StateTracks.sample(key, float(i) / (STATE_CELLS - 1) * frames, tuning, FighterVisual.POSES[&"idle"]))
+		_visual.ground_feet(false)
+		if _visual._skeleton != null:
+			FighterModel.sync_pose(_visual._skeleton, _visual._rig)
+		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
+	var path := "%s/%s_%s.png" % [out, key, view]
 	strip.save_png(path)
 	print("POSE_SHEET ", ProjectSettings.globalize_path(path))
 

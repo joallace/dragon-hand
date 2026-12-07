@@ -128,8 +128,8 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
 - `pose_fit`, `pose_sheet` (window), `anim_viewer` (window) — animation.
 - `vfx_preview`, `arena_preview`, `stage_thumbnails` (window) — effects /
   stage screenshots, stage picker thumbnails.
-- `character_portraits`, `lobby_shot` (window) — lobby portraits, lobby
-  screenshots.
+- `character_portraits`, `lobby_shot`, `results_shot` (window) — lobby
+  portraits, lobby / results screenshots.
 - `compat_light_fit` (window), `shader_probe` — web (Compatibility) light
   correction per stage, renderer feature check for the effect shaders.
 - `music_render`, `music_check` — Strudel songs offline / engine end to end.

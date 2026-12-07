@@ -33,6 +33,12 @@ extends Resource
 @export var weight_shift_hz: float = 0.21
 @export var weight_shift_deg: float = 2.5
 
+@export_group("Results screen")
+## Length (frames at 60 Hz) of the victory / defeat each fighter plays once
+## on the results screen before holding its last pose (StateTracks).
+@export var victory_frames: int = 120
+@export var defeat_frames: int = 120
+
 @export_group("Walk")
 ## Arms swing against the legs, the chest counter-twists, the body bobs
 ## twice per stride.

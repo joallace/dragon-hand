@@ -324,9 +324,120 @@ const POSES := {
 	&"taunt_sprite_point": {&"torso": Vector3(2, 25, 0), &"head": Vector3(8, -20, 12),
 		&"sh_l": Vector3(15, 0, -40), &"el_l": Vector3(100, 0, 0),
 		&"sh_r": Vector3(90, 0, 0), &"el_r": Vector3(0, 0, 0)},
+	# --- results screen (StateTracks victory / defeat; preview only) ----------
+	# Victory (Brawler, and any character without its own): head down,
+	# gathering, then a fist thrust at the sky, pumped twice, held up.
+	&"victory_gather": {&"torso": Vector3(-14, 0, 0), &"head": Vector3(-22, 0, 0),
+		&"sh_l": Vector3(20, 0, -18), &"el_l": Vector3(100, 0, 0),
+		&"sh_r": Vector3(20, 0, 18), &"el_r": Vector3(100, 0, 0),
+		&"hip_l": Vector3(25, 0, -8), &"kn_l": Vector3(-40, 0, 0),
+		&"hip_r": Vector3(20, 0, 8), &"kn_r": Vector3(-40, 0, 0), &"root": Vector3(0, -0.075, 0)},
+	&"victory_fist": {&"torso": Vector3(12, -10, 0), &"head": Vector3(22, 5, 0),
+		&"sh_l": Vector3(15, 0, -25), &"el_l": Vector3(95, 0, 0),
+		&"sh_r": Vector3(172, 0, 12), &"el_r": Vector3(10, 0, 0),
+		&"hip_l": Vector3(8, 0, -8), &"kn_l": Vector3(-10, 0, 0),
+		&"hip_r": Vector3(-6, 0, 8), &"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.028, 0)},
+	&"victory_pump": {&"torso": Vector3(2, -15, 0), &"head": Vector3(10, 5, 0),
+		&"sh_l": Vector3(15, 0, -25), &"el_l": Vector3(95, 0, 0),
+		&"sh_r": Vector3(95, 0, 45), &"el_r": Vector3(125, 0, 0),
+		&"hip_l": Vector3(15, 0, -8), &"kn_l": Vector3(-22, 0, 0),
+		&"hip_r": Vector3(0, 0, 8), &"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.041, 0)},
+	# Titan: lifts a fist before its face and squeezes it, then folds its
+	# arms (taunt_titan_cross) and looks down at the loser.
+	&"victory_titan_fist": {&"torso": Vector3(8, 12, 0), &"head": Vector3(-6, -14, 0),
+		&"sh_l": Vector3(10, 0, -15), &"el_l": Vector3(30, 0, 0),
+		&"sh_r": Vector3(75, -12, 12), &"el_r": Vector3(110, 0, 0),
+		&"hip_l": Vector3(6, 0, -10), &"kn_l": Vector3(-6, 0, 0),
+		&"hip_r": Vector3(-4, 0, 10), &"kn_r": Vector3(-6, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"victory_titan_clench": {&"torso": Vector3(4, 14, 0), &"head": Vector3(-10, -16, 0),
+		&"sh_l": Vector3(14, 0, -22), &"el_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(68, -8, 16), &"el_r": Vector3(126, 0, 0),
+		&"hip_l": Vector3(6, 0, -10), &"kn_l": Vector3(-6, 0, 0),
+		&"hip_r": Vector3(-4, 0, 10), &"kn_r": Vector3(-6, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	# Bulk: both fists overhead, shaken, then the double-biceps roar
+	# (taunt_bulk_roar).
+	&"victory_bulk_raise": {&"torso": Vector3(18, 0, 0), &"head": Vector3(30, 0, 0),
+		&"sh_l": Vector3(165, 0, -25), &"el_l": Vector3(25, 0, 0),
+		&"sh_r": Vector3(165, 0, 25), &"el_r": Vector3(25, 0, 0),
+		&"hip_l": Vector3(8, 0, -16), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(8, 0, 16), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.057, 0)},
+	&"victory_bulk_shake": {&"torso": Vector3(12, 0, 0), &"head": Vector3(24, 0, 0),
+		&"sh_l": Vector3(150, 0, -35), &"el_l": Vector3(50, 0, 0),
+		&"sh_r": Vector3(150, 0, 35), &"el_r": Vector3(50, 0, 0),
+		&"hip_l": Vector3(14, 0, -16), &"kn_l": Vector3(-38, 0, 0),
+		&"hip_r": Vector3(14, 0, 16), &"kn_r": Vector3(-38, 0, 0), &"root": Vector3(0, -0.08, 0)},
+	# Sprite: a hop with a pirouette (spin a full turn; every key after it
+	# keeps the turn, so nothing unwinds), then a cheer: one arm up waving,
+	# a hand on the hip, a heel kicked up.
+	&"victory_sprite_spin_hop": {&"torso": Vector3(-4, 0, 0), &"head": Vector3(8, 0, 0),
+		&"sh_l": Vector3(30, 0, 25), &"el_l": Vector3(130, 0, 0),
+		&"sh_r": Vector3(30, 0, -25), &"el_r": Vector3(130, 0, 0),
+		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-45, 0, 0),
+		&"hip_r": Vector3(10, 0, 5), &"kn_r": Vector3(-40, 0, 0),
+		&"spin": Vector3(0, 180, 0), &"root": Vector3(0, 0.14, 0)},
+	&"victory_sprite_land": {&"torso": Vector3(-10, 0, 0), &"head": Vector3(6, 0, 0),
+		&"sh_l": Vector3(-25, 0, -15), &"el_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(-25, 0, 15), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(35, 0, -5), &"kn_l": Vector3(-60, 0, 0),
+		&"hip_r": Vector3(30, 0, 5), &"kn_r": Vector3(-55, 0, 0),
+		&"spin": Vector3(0, 360, 0), &"root": Vector3(0, -0.124, 0)},
+	&"victory_sprite_cheer": {&"torso": Vector3(5, 10, 12), &"head": Vector3(10, -10, -8),
+		&"sh_l": Vector3(-15, 0, -40), &"el_l": Vector3(95, 0, 0),
+		&"sh_r": Vector3(170, 0, 20), &"el_r": Vector3(20, 0, 0),
+		&"hip_l": Vector3(2, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-15, 0, 6), &"kn_r": Vector3(-80, 0, 0),
+		&"spin": Vector3(0, 360, 0), &"root": Vector3(0, -0.023, 0)},
+	&"victory_sprite_wave": {&"torso": Vector3(5, 10, 8), &"head": Vector3(10, -10, -4),
+		&"sh_l": Vector3(-15, 0, -40), &"el_l": Vector3(95, 0, 0),
+		&"sh_r": Vector3(165, 0, 45), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(2, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-15, 0, 6), &"kn_r": Vector3(-80, 0, 0),
+		&"spin": Vector3(0, 360, 0), &"root": Vector3(0, -0.023, 0)},
+	# Defeat (everyone): rocked back, the knees give, falls forward onto the
+	# hands, head hung; one fist pounds the floor.
+	&"defeat_reel": {&"torso": Vector3(14, 0, 6), &"head": Vector3(22, 0, 10),
+		&"sh_l": Vector3(-8, 0, -18), &"el_l": Vector3(15, 0, 0),
+		&"sh_r": Vector3(-5, 0, 22), &"el_r": Vector3(20, 0, 0),
+		&"hip_l": Vector3(20, 0, -6), &"kn_l": Vector3(-38, 0, 0),
+		&"hip_r": Vector3(5, 0, 6), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.038, 0)},
+	# The knees give: sunk forward onto the toes (explicit ankles), on the way
+	# to the floor.
+	&"defeat_buckle": {&"torso": Vector3(-4, 0, 4), &"head": Vector3(-20, 0, 6),
+		&"sh_l": Vector3(5, 0, -14), &"el_l": Vector3(15, 0, 0),
+		&"sh_r": Vector3(5, 0, 16), &"el_r": Vector3(18, 0, 0),
+		&"hip_l": Vector3(40, 0, -6), &"kn_l": Vector3(-100, 0, 0), &"an_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(40, 0, 6), &"kn_r": Vector3(-100, 0, 0), &"an_r": Vector3(-20, 0, 0),
+		&"root": Vector3(0, -0.19, 0)},
+	# On the knees the toes point back (explicit ankles): the boots lie on
+	# their tops instead of digging in.
+	&"defeat_knees": {&"torso": Vector3(-12, 0, 0), &"head": Vector3(-35, 0, 0),
+		&"sh_l": Vector3(8, 0, -8), &"el_l": Vector3(12, 0, 0),
+		&"sh_r": Vector3(8, 0, 8), &"el_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(12, 0, -6), &"kn_l": Vector3(-102, 0, 0), &"an_l": Vector3(-80, 0, 0),
+		&"hip_r": Vector3(12, 0, 6), &"kn_r": Vector3(-102, 0, 0), &"an_r": Vector3(-80, 0, 0),
+		&"root": Vector3(0, -0.381, 0)},
+	&"defeat_orz": {&"torso": Vector3(-72, 0, 0), &"head": Vector3(-42, 0, 0),
+		&"sh_l": Vector3(72, 0, -8), &"el_l": Vector3(10, 0, 0),
+		&"sh_r": Vector3(72, 0, 8), &"el_r": Vector3(10, 0, 0),
+		&"hip_l": Vector3(10, 0, -6), &"kn_l": Vector3(-100, 0, 0), &"an_l": Vector3(-80, 0, 0),
+		&"hip_r": Vector3(10, 0, 6), &"kn_r": Vector3(-100, 0, 0), &"an_r": Vector3(-80, 0, 0),
+		&"root": Vector3(0, -0.378, 0)},
+	# The fist goes up over the head (shoulder past 180: the slam back to
+	# defeat_orz arcs forward, not back through the body).
+	&"defeat_pound_load": {&"torso": Vector3(-70, -10, 0), &"head": Vector3(-30, 0, 0),
+		&"sh_l": Vector3(70, 0, -8), &"el_l": Vector3(10, 0, 0),
+		&"sh_r": Vector3(205, 0, 25), &"el_r": Vector3(60, 0, 0),
+		&"hip_l": Vector3(10, 0, -6), &"kn_l": Vector3(-100, 0, 0), &"an_l": Vector3(-80, 0, 0),
+		&"hip_r": Vector3(10, 0, 6), &"kn_r": Vector3(-100, 0, 0), &"an_r": Vector3(-80, 0, 0),
+		&"root": Vector3(0, -0.378, 0)},
 }
 ## Taunt key poses off the floor (floor tests skip them).
 const TAUNT_AIRBORNE: Array[StringName] = [&"taunt_sprite_hop"]
+## Results-screen key poses (StateTracks victory / defeat) off the floor, and
+## those on the knees (knees and hands on the floor, not the boots; held,
+## only the head breathes).
+const RESULT_AIRBORNE: Array[StringName] = [&"victory_sprite_spin_hop"]
+const RESULT_KNEELING: Array[StringName] = [&"defeat_knees", &"defeat_orz", &"defeat_pound_load"]
 ## Duck low pose per Fighter.duck_variant() (Fighter.DUCK_VARIANTS long).
 const DUCK_POSES: Array[StringName] = [&"duck", &"duck_curl", &"duck_wide"]
 ## Get-up strike (pose &"getup_kick"): body turns this much over the
@@ -342,7 +453,9 @@ var _fighter: Fighter
 var preview_def: CharacterDef
 ## Preview (no Fighter) that animates by itself: idle breathing, a move
 ## played with preview_play, a ki charge with preview_set_charging (the
-## lobby's lineup). Off = a still rig posed with snap_to_pose (tools).
+## lobby's lineup), a state track played then held with preview_play_track
+## (the results screen's victory / defeat). Off = a still rig posed with
+## snap_to_pose (tools).
 var preview_live := false
 ## Body colour of a preview (alpha 0 = preview_def's own); set before
 ## adding the visual to the tree (body and aura take it when built).
@@ -350,6 +463,11 @@ var preview_tint := Color(0, 0, 0, 0)
 var _preview_move: MoveData
 var _preview_frame := 0.0
 var _preview_charging := false
+## StateTracks key played by preview_play_track (&"" = none), its clock
+## (frames) and the tuning its length is read from (preview_def's).
+var _preview_track := &""
+var _preview_track_frame := 0.0
+var _preview_tuning: FighterTuning
 var _joints: Dictionary = {}  # StringName -> Node3D
 ## Joint angles (deg) and the root offset (m), sprung toward the target.
 var _springs := PoseSprings.new()
@@ -527,13 +645,18 @@ func _with_idle_motion(pose: Dictionary) -> Dictionary:
 	return _add_idle_motion(pose)
 
 
-func _add_idle_motion(pose: Dictionary) -> Dictionary:
+func _add_idle_motion(pose: Dictionary, body := true) -> Dictionary:
 	var a := Tuning.anim
 	var t := _time + _idle_phase
 	var b := sin(t * TAU * a.breath_hz)
 	var w := sin(t * TAU * a.weight_shift_hz)
 	var out := pose.duplicate()
 	var idle: Dictionary = POSES[&"idle"]
+	if not body:
+		# Resting on its knees and hands: they stay on the floor, only the
+		# head breathes.
+		out[&"head"] = (pose.get(&"head", idle[&"head"]) as Vector3) + Vector3(b * a.breath_deg, 0, w * a.weight_shift_deg)
+		return out
 	out[&"torso"] = (pose.get(&"torso", idle[&"torso"]) as Vector3) + Vector3(b * a.breath_deg, 0, w * a.weight_shift_deg)
 	out[&"head"] = (pose.get(&"head", idle[&"head"]) as Vector3) - Vector3(b * a.breath_deg, 0, w * a.weight_shift_deg)
 	out[&"sh_l"] = (pose.get(&"sh_l", idle[&"sh_l"]) as Vector3) - Vector3(0, 0, b * a.breath_deg)
@@ -1097,6 +1220,25 @@ func _bounce_reaction() -> void:
 func preview_play(m: MoveData) -> void:
 	_preview_move = m
 	_preview_frame = 0.0
+	_preview_track = &""
+
+
+## Play StateTracks track `key` once (StateTracks.result_key: a victory or
+## defeat), then hold its last key, breathing, until another preview_play /
+## preview_play_track. Unknown keys are ignored.
+func preview_play_track(key: StringName) -> void:
+	if not StateTracks.TRACKS.has(key):
+		return
+	_preview_move = null
+	_preview_track = key
+	_preview_track_frame = 0.0
+	# Per play: preview_def may have changed since the last one.
+	_preview_tuning = preview_def.build_tuning(Tuning.fighter) if preview_def != null else Tuning.fighter
+
+
+## The track preview_play_track started (&"" = none), playing or held.
+func preview_track() -> StringName:
+	return _preview_track
 
 
 ## Hold the ki charge pose with the aura burning (until set off again).
@@ -1104,8 +1246,10 @@ func preview_set_charging(on: bool) -> void:
 	_preview_charging = on
 
 
+## A move, or a track not yet on its held last key, is playing.
 func preview_is_playing() -> bool:
-	return _preview_move != null
+	return _preview_move != null or (_preview_track != &""
+			and _preview_track_frame < StateTracks.frames_of(_preview_track, _preview_tuning))
 
 
 ## _process without a Fighter: the same springs, toward the preview's target.
@@ -1114,8 +1258,12 @@ func _preview_process(delta: float) -> void:
 	var a := Tuning.anim
 	var idle: Dictionary = POSES[&"idle"]
 	var m := _preview_move
+	# Frames of move / track this frame: real time, but no more than the
+	# match's physics catches up in one frame, so a hitch (the first frames
+	# compile shaders) never skips half an animation.
+	var step := minf(delta * Engine.physics_ticks_per_second, Engine.max_physics_steps_per_frame)
 	if m != null:
-		_preview_frame += delta * Engine.physics_ticks_per_second
+		_preview_frame += step
 		if _preview_frame >= m.startup + m.active + m.recovery:
 			_preview_move = null
 			m = null
@@ -1125,6 +1273,15 @@ func _preview_process(delta: float) -> void:
 		pose = MoveTracks.sample(m.pose, MoveTracks.timeline_u(m, _preview_frame), idle)
 	elif m != null:
 		pose = complete_pose(POSES.get(m.pose, idle))
+	elif _preview_track != &"":
+		# Played on the track springs, then held on the last key, breathing.
+		var length := StateTracks.frames_of(_preview_track, _preview_tuning)
+		_preview_track_frame = minf(_preview_track_frame + step, length)
+		pose = StateTracks.sample(_preview_track, _preview_track_frame, _preview_tuning, idle)
+		_tracked = _preview_track_frame < length
+		if not _tracked:
+			var held: StringName = (StateTracks.TRACKS[_preview_track]["keys"] as Array)[-1][1]
+			pose = _add_idle_motion(pose, held not in RESULT_KNEELING)
 	elif _preview_charging:
 		pose = complete_pose(POSES[&"charge"])
 	else:
@@ -1137,10 +1294,14 @@ func _preview_process(delta: float) -> void:
 	_body.position = _springs.value(ROOT) * _body.scale.y
 	_apply_head_lag()
 	_apply_wrist_lag()
+	if m == null and _preview_track != &"":
+		# A track sinks to its knees (the defeat): boots stay out of the floor
+		# on the way down, as in a match (only lifted: a hop leaves them).
+		ground_feet(false)
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
-	_aura.update(delta, _preview_charging and m == null, true, _body.visible)
+	_aura.update(delta, _preview_charging and m == null and _preview_track == &"", true, _body.visible)
 
 
 # --- construction -------------------------------------------------------------

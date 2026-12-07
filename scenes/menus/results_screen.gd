@@ -13,6 +13,14 @@ extends Control
 ## stats table with one column per team-0 player (rows RunStats.ROWS, from
 ## "stats", see presentation/run_stats.gd).
 ##
+## The fighters (lineup_entries) stand in a LobbyLineup, each in its slot's
+## colour, and after Tuning.ui.results_lineup_delay play their victory (the
+## winning team, a cleared run) or defeat (everyone else, a draw, a wiped
+## run) once, then hold its last pose (StateTracks.result_key). Versus: a
+## strip under the headline, a column per fighter in the tally's order.
+## Co-op: inside the stats card, each fighter over its own column; the
+## local buttons go side by side to leave the room.
+##
 ## Online (the config is_online(); SPEC_ONLINE.md §10.6, §13) the buttons are
 ## Rematch (this peer's vote in Net.room; the host starts it once every human
 ## of the last match voted, and Net turns that into the match), Lobby (host
@@ -35,6 +43,13 @@ var _table: GridContainer  # co-op only
 var _table_scroll: ScrollContainer  # co-op only
 var _col: VBoxContainer
 var _t := 0.0
+## The fighters (null when there are none: no contest), the track each
+## plays (by lineup slot) and whether they started. Co-op: the lineup sits
+## after _lineup_spacer, over the stats columns.
+var _lineup: LobbyLineup
+var _lineup_tracks: Array[StringName] = []
+var _lineup_started := false
+var _lineup_spacer: Control
 # Online only.
 var _online := false
 var _lobby_btn: Button
@@ -73,6 +88,9 @@ func _ready() -> void:
 		# A coloured headline sits on a lacquer drop, not the title's jade.
 		_headline.add_theme_color_override("font_shadow_color", u.color_outline)
 	col.add_child(_headline)
+	var entries := lineup_entries(res)
+	if not is_coop(res) and not entries.is_empty():
+		col.add_child(_make_lineup(entries, cfg))
 
 	if is_coop(res):
 		_tally = MenuHelpers.label(coop_team_text(res), &"", HORIZONTAL_ALIGNMENT_CENTER)
@@ -81,21 +99,33 @@ func _ready() -> void:
 	_tally.add_theme_color_override("font_color", u.color_text)
 	col.add_child(_tally)
 	if is_coop(res) and cfg != null:
-		col.add_child(_build_stats_panel(res, cfg))
+		col.add_child(_build_stats_panel(res, cfg, entries))
 
 	_online = cfg != null and cfg.is_online()
 	if _online:
 		_build_online(res)
 	else:
 		_rematch_btn = MenuHelpers.button("Retry" if is_coop(res) else "Rematch", _on_rematch, cfg == null)
-		_list = MenuHelpers.vlist([
+		var buttons: Array = [
 			_rematch_btn,
 			MenuHelpers.button("Change Setup", _on_change_setup),
 			MenuHelpers.button("Main Menu", _on_main_menu),
-		])
+		]
+		if is_coop(res):
+			# Side by side under the stats: the fighters take the height.
+			var row := HBoxContainer.new()
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			row.add_theme_constant_override("separation", u.list_separation)
+			for b: Button in buttons:
+				b.custom_minimum_size.x = u.results_coop_button_width
+				row.add_child(b)
+			_list = row
+		else:
+			_list = MenuHelpers.vlist(buttons)
 		col.add_child(_list)
 	add_child(MenuHelpers.centered(col))
-	_fit_table()
+	resized.connect(_relayout)
+	_relayout()
 	MenuHelpers.focus_first(_list)
 	# The host already took the room back before this screen loaded.
 	if _online and Net.room != null and Net.room.phase == OnlineRoom.Phase.LOBBY:
@@ -183,7 +213,7 @@ static func stat_text(stats: Dictionary, slot: int, key: String) -> String:
 	return str(int(rec[key]))
 
 
-func _build_stats_panel(res: Dictionary, cfg: MatchConfig) -> Control:
+func _build_stats_panel(res: Dictionary, cfg: MatchConfig, entries: Array[Dictionary]) -> Control:
 	var u := UiTheme.tuning()
 	var stats: Dictionary = res.get("stats", {})
 	_table = GridContainer.new()
@@ -207,8 +237,11 @@ func _build_stats_panel(res: Dictionary, cfg: MatchConfig) -> Control:
 		var name_cell := _add_cell(String(row[1]), &"", u.results_label_col_width)
 		name_cell.add_theme_color_override("font_color", u.color_text_dim)
 		for p in cfg.players:
-			_add_cell(stat_text(stats, p.slot, String(row[0])), &"", u.results_player_col_width,
+			var stat := _add_cell(stat_text(stats, p.slot, String(row[0])), &"", u.results_player_col_width,
 					HORIZONTAL_ALIGNMENT_CENTER)
+			# Never wider than its column (tags and names wrap): every player
+			# column stays results_player_col_width, under its fighter.
+			stat.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	_table_scroll = ScrollContainer.new()
 	_table_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -217,7 +250,21 @@ func _build_stats_panel(res: Dictionary, cfg: MatchConfig) -> Control:
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 		margin.add_theme_constant_override(side, u.results_panel_padding)
-	margin.add_child(_table_scroll)
+	if entries.is_empty():
+		margin.add_child(_table_scroll)
+	else:
+		# The fighters over their columns: past a spacer as wide as the row
+		# labels (sized by _fit_table), then the table.
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		_lineup_spacer = Control.new()
+		row.add_child(_lineup_spacer)
+		row.add_child(_make_lineup(entries, cfg))
+		var stack := VBoxContainer.new()
+		stack.add_theme_constant_override("separation", 0)
+		stack.add_child(row)
+		stack.add_child(_table_scroll)
+		margin.add_child(stack)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelBox"
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -226,12 +273,99 @@ func _build_stats_panel(res: Dictionary, cfg: MatchConfig) -> Control:
 
 
 ## Size the scroll box to the table (themed, so once in the tree), capped at
-## results_table_max_height; taller tables scroll.
+## results_table_max_height and at the height the rest of the screen leaves
+## (not below results_table_min_height); taller tables scroll. The co-op
+## lineup starts half a column gap past the row labels and spans the player
+## columns, so each fighter's column centre is its stats column's.
 func _fit_table() -> void:
 	if _table == null:
 		return
+	var u := UiTheme.tuning()
 	var need := _table.get_combined_minimum_size()
-	_table_scroll.custom_minimum_size = Vector2(need.x, minf(need.y, UiTheme.tuning().results_table_max_height))
+	# Control invalidates cached minimum sizes up its parents at once, so the
+	# column's minimum already counts the lineup's latest height.
+	var others := _col.get_combined_minimum_size().y - _table_scroll.get_combined_minimum_size().y
+	var room := maxf(size.y - others, u.results_table_min_height) if size.y > 0.0 else INF
+	_table_scroll.custom_minimum_size = Vector2(need.x, minf(need.y, minf(u.results_table_max_height, room)))
+	if _lineup_spacer == null:
+		return
+	var label_w := 0.0
+	for i in range(0, _table.get_child_count(), _table.columns):
+		label_w = maxf(label_w, (_table.get_child(i) as Control).get_combined_minimum_size().x)
+	_lineup_spacer.custom_minimum_size.x = label_w + u.results_table_h_gap * 0.5
+	_lineup.custom_minimum_size.x = need.x - label_w
+
+
+## The screen changed size: the lineup first (its height is a share of the
+## screen's), then the table takes the room left.
+func _relayout() -> void:
+	_size_lineup()
+	_fit_table()
+
+
+## The lineup's height (a share of the screen's, at least a minimum) and, in
+## versus, its width (a column per fighter, at most the screen's). Co-op:
+## the stats come first, so with the whole table (up to its max height) the
+## lineup gets what the screen has left, between its minimum and its share.
+func _size_lineup() -> void:
+	if _lineup == null:
+		return
+	var u := UiTheme.tuning()
+	if _lineup_spacer == null:
+		_lineup.custom_minimum_size = Vector2(minf(_lineup.slot_count() * u.results_lineup_slot_width, size.x),
+				maxf(u.results_lineup_min_height, size.y * u.results_lineup_height_ratio))
+		return
+	var need := _table.get_combined_minimum_size()
+	_table_scroll.custom_minimum_size = Vector2(need.x, minf(need.y, u.results_table_max_height))
+	var others := _col.get_combined_minimum_size().y - _lineup.get_combined_minimum_size().y
+	var share := size.y * u.results_coop_lineup_height_ratio
+	_lineup.custom_minimum_size.y = maxf(u.results_coop_lineup_min_height, minf(share, size.y - others))
+
+
+## The fighters (lineup_entries) standing, idle until _start_lineup.
+func _make_lineup(entries: Array[Dictionary], cfg: MatchConfig) -> LobbyLineup:
+	var u := UiTheme.tuning()
+	_lineup = LobbyLineup.new(u.results_lineup_view_height, u.results_lineup_look_y, u.results_lineup_turn_deg)
+	_lineup.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lineup.set_slot_count(entries.size())
+	_lineup_tracks.clear()
+	for i in entries.size():
+		var e := entries[i]
+		_lineup.show_slot(i, e["id"], cfg.color_of(e["slot"]), false, false)
+		_lineup_tracks.append(StateTracks.result_key(e["won"], e["id"]))
+	return _lineup
+
+
+## Every fighter plays its victory / defeat.
+func _start_lineup() -> void:
+	_lineup_started = true
+	for i in _lineup_tracks.size():
+		_lineup.play_track(i, _lineup_tracks[i])
+
+
+## The fighters the results show, in order: versus = the tally's teams (the
+## lowest slot's team first, teammates by slot), co-op = config.players (the
+## stats columns). Each {"slot": int, "id": StringName, "won": bool}: won =
+## on the winning team (versus) or the run was cleared (co-op); a draw, a
+## wiped run: nobody. No config: none.
+static func lineup_entries(res: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var cfg := res.get("config") as MatchConfig
+	if cfg == null:
+		return out
+	if is_coop(res):
+		var cleared := coop_cleared(res)
+		for p in cfg.players:
+			out.append({"slot": p.slot, "id": p.character_id, "won": cleared})
+		return out
+	var winner: int = int(res.get("winner_slot", -1))
+	var won: Array[int] = []
+	if winner >= 0:
+		won = team_slots(cfg, winner)
+	for team: Array[int] in teams(cfg):
+		for s in team:
+			out.append({"slot": s, "id": cfg.players[_player_index(cfg, s)].character_id, "won": s in won})
+	return out
 
 
 func _add_cell(text: String, variation: StringName, min_width: int,
@@ -321,6 +455,8 @@ static func _player_index(cfg: MatchConfig, slot: int) -> int:
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _lineup != null and not _lineup_started and _t >= UiTheme.tuning().results_lineup_delay:
+		_start_lineup()
 	if _headline.size.x > 0.0:
 		_headline.pivot_offset = _headline.size * 0.5
 		var u := UiTheme.tuning()
@@ -514,6 +650,7 @@ func _on_peer_departed(_peer: int, _peer_name_text: String) -> void:
 	if Net.room != null:
 		_status_label.text = "\n".join(match_end_lines(Game.last_result, Net.room.departed))
 		_status_label.visible = not _status_label.text.is_empty()
+		_fit_table()
 	_refresh_online()
 
 

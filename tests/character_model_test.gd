@@ -65,7 +65,7 @@ func _test_floor(id: StringName, d: CharacterDef, v: FighterVisual) -> void:
 		_apply(v, pose)
 		var low := _lowest(v)
 		_check(absf(low) <= GROUND_TOLERANCE * d.body_scale.y, "%s %s rests on the floor (lowest y %.3f)" % [id, pose, low])
-	for pose in STANDING + StateTracks.taunt_poses(true):
+	for pose in STANDING + StateTracks.taunt_poses(true) + StateTracks.result_poses(true):
 		_apply(v, pose)
 		var low := _lowest(v)
 		_check(absf(low) <= FOOT_TOLERANCE * d.body_scale.y, "%s %s feet on the floor (lowest y %.3f)" % [id, pose, low])

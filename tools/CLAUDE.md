@@ -54,10 +54,12 @@ fixes done and open web/mobile optimizations: `docs/web_performance.md`.
 Animation tools (rules in `gameplay/CLAUDE.md`): `tools/pose_fit.tscn`
 (headless: floor offset + hitbox contact per pose; `mode=fit` solves a limb
 onto a move's hitbox) and `tools/pose_sheet.tscn` (needs a window: pose
-strips as PNG). Check by eye with `tools/anim_viewer.tscn` (needs a window:
-pick a character and play its taunt / state tracks / moves on its own body
-and frame data through the match springs, hitbox shown; keys listed on
-screen; `-- char= anim= frame= shot=<png>` for a screenshot).
+strips as PNG; `track=<StateTracks key> char=<id>` for a taunt / victory /
+defeat). Check by eye with `tools/anim_viewer.tscn` (needs a window:
+pick a character and play its taunt / victory / defeat / state tracks /
+moves on its own body and frame data through the match springs, hitbox
+shown; keys listed on screen; `-- char= anim= frame= shot=<png>` for a
+screenshot).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
 cam=side only=aura,blast,beam,charge2,fx`). In the WebGL build:
@@ -88,6 +90,9 @@ the same way (`assets/ui/portraits/<id>.webp`, head and shoulders of a
 preview FighterVisual, transparent; needs a window): `-- [only=<id>
 out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
 (needs a window): `-- out=<dir> [only=versus2,versus4,coop,options]`;
+`tools/results_shot.tscn` the results screen per outcome at a few moments
+of the victory / defeat animations (needs a window): `-- out=<dir>
+[only=versus,ffa,teams,draw,coop,wipe,online_coop at=0.5,1.4,3.5]`;
 `tests/ui_layout_test` checks the fit headless.
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=

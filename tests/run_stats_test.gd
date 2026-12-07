@@ -174,8 +174,14 @@ func _test_results_screen(res: Dictionary) -> void:
 	for c in get_children():
 		c.queue_free()
 	Game.last_result = res
+	# At the base viewport's size: the screen sizes its fighters and table to
+	# the room it has (the headless root window is not that size).
+	var vp := SubViewport.new()
+	vp.size = Vector2i(BASE_VIEWPORT)
+	vp.gui_disable_input = true
+	add_child(vp)
 	var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
-	add_child(r)
+	vp.add_child(r)
 	for i in 4:
 		await get_tree().process_frame
 	_check(r._table != null and r._table.columns == 4, "co-op results: stats table with a column per player")
@@ -190,9 +196,9 @@ func _test_results_screen(res: Dictionary) -> void:
 	_check(need.x <= BASE_VIEWPORT.x and need.y <= BASE_VIEWPORT.y,
 			"results column fits the base viewport %s (needs %s)" % [BASE_VIEWPORT, need])
 	_check(r._table_scroll.size.y >= r._table.size.y, "3-player table needs no scrolling")
-	_check(get_viewport().gui_get_focus_owner() == r._rematch_btn and r._rematch_btn.text == "Retry",
+	_check(vp.gui_get_focus_owner() == r._rematch_btn and r._rematch_btn.text == "Retry",
 			"Retry focused")
-	r.queue_free()
+	vp.queue_free()
 	Game.last_result = {}
 	await get_tree().process_frame
 

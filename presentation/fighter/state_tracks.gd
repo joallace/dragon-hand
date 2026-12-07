@@ -3,7 +3,8 @@ extends RefCounted
 ## Keyframed non-attack states (presentation only): like MoveTracks, but on
 ## the state's own frame count. A track is keyed by the fighter's
 ## current_pose() (dodge kinds) or state name, runs over `frames` state
-## frames (a FighterTuning property name, or an int), and its keys are
+## frames (a FighterTuning property name, an AnimTuning one for the
+## presentation-only tracks, or an int), and its keys are
 ## [t, pose, ease] with t = 0..1 of that length (MoveTracks.sample, so
 ## the same ease conventions; poses from FighterVisual.POSES / KEY_POSES).
 ## Past t = 1 the last key holds (loops like the charge stay on it).
@@ -17,8 +18,12 @@ const E_IN_OUT := MoveTracks.EASE_IN_OUT
 const LIN := MoveTracks.LINEAR
 
 ## States with per-character tracks (key_for only builds "<state>_<id>" for
-## these: no per-frame string work for the others).
-const PER_CHARACTER: Array[StringName] = [&"taunt"]
+## these: no per-frame string work for the others). VICTORY / DEFEAT are not
+## fighter states: the results screen plays them on preview visuals
+## (result_key, FighterVisual.preview_play_track).
+const PER_CHARACTER: Array[StringName] = [&"taunt", &"victory", &"defeat"]
+const VICTORY := &"victory"
+const DEFEAT := &"defeat"
 
 const TRACKS := {
 	# Sways: drop under the blow fast, ride it, rise back into stance.
@@ -87,6 +92,49 @@ const TRACKS := {
 		[0.8, &"taunt_sprite_lounge_l", E_IN_OUT], [0.83, &"taunt_sprite_lounge_l", LIN],
 		[0.88, &"taunt_sprite_point", E_OUT], [1.0, &"taunt_sprite_point", LIN],
 	]},
+	# Results screen (not fighter states: preview visuals play them once,
+	# then hold the last key, breathing). Victory, one per character like the
+	# taunts; each ends on a pose it can hold. Brawler, and any character
+	# without its own: head down gathering, a fist thrust at the sky, two fist
+	# pumps, held up.
+	&"victory": {"frames": &"victory_frames", "keys": [
+		[0.0, &"idle", LIN], [0.12, &"victory_gather", E_IN_OUT], [0.3, &"victory_gather", LIN],
+		[0.38, &"victory_fist", E_OUT], [0.55, &"victory_fist", LIN],
+		[0.63, &"victory_pump", E_IN], [0.7, &"victory_fist", E_OUT],
+		[0.78, &"victory_pump", E_IN], [0.85, &"victory_fist", E_OUT], [1.0, &"victory_fist", LIN],
+	]},
+	# Titan: lifts a fist before its face, squeezes it, folds its arms.
+	&"victory_titan": {"frames": &"victory_frames", "keys": [
+		[0.0, &"idle", LIN], [0.22, &"victory_titan_fist", E_IN_OUT], [0.36, &"victory_titan_fist", LIN],
+		[0.44, &"victory_titan_clench", E_IN], [0.56, &"victory_titan_clench", LIN],
+		[0.76, &"taunt_titan_cross", E_IN_OUT], [1.0, &"taunt_titan_cross", LIN],
+	]},
+	# Bulk: wide stance, both fists thrown up and shaken, the double-biceps roar.
+	&"victory_bulk": {"frames": &"victory_frames", "keys": [
+		[0.0, &"idle", LIN], [0.1, &"taunt_bulk_wide", E_OUT], [0.18, &"taunt_bulk_wide", LIN],
+		[0.3, &"victory_bulk_raise", E_OUT], [0.38, &"victory_bulk_raise", LIN],
+		[0.44, &"victory_bulk_shake", E_IN_OUT], [0.5, &"victory_bulk_raise", E_IN_OUT],
+		[0.56, &"victory_bulk_shake", E_IN_OUT], [0.62, &"victory_bulk_raise", E_IN_OUT],
+		[0.68, &"victory_bulk_raise", LIN], [0.84, &"taunt_bulk_roar", E_IN_OUT], [1.0, &"taunt_bulk_roar", LIN],
+	]},
+	# Sprite: a hop with a pirouette, then a cheer, waving.
+	&"victory_sprite": {"frames": &"victory_frames", "keys": [
+		[0.0, &"idle", LIN], [0.07, &"taunt_sprite_load", E_OUT], [0.11, &"taunt_sprite_load", LIN],
+		[0.2, &"victory_sprite_spin_hop", E_OUT], [0.3, &"victory_sprite_land", E_IN],
+		[0.36, &"victory_sprite_land", LIN], [0.46, &"victory_sprite_cheer", E_OUT],
+		[0.54, &"victory_sprite_wave", E_IN_OUT], [0.62, &"victory_sprite_cheer", E_IN_OUT],
+		[0.7, &"victory_sprite_wave", E_IN_OUT], [0.78, &"victory_sprite_cheer", E_IN_OUT],
+		[1.0, &"victory_sprite_cheer", LIN],
+	]},
+	# Defeat (everyone; a draw too): rocked back, the knees give (onto the
+	# toes, then the floor), falls forward onto the hands, one fist pounds the
+	# floor; held head down.
+	&"defeat": {"frames": &"defeat_frames", "keys": [
+		[0.0, &"idle", LIN], [0.1, &"defeat_reel", E_OUT], [0.24, &"defeat_reel", LIN],
+		[0.3, &"defeat_buckle", E_IN], [0.36, &"defeat_knees", LIN], [0.48, &"defeat_knees", LIN],
+		[0.58, &"defeat_orz", E_IN], [0.66, &"defeat_orz", LIN],
+		[0.76, &"defeat_pound_load", E_OUT], [0.84, &"defeat_orz", E_IN], [1.0, &"defeat_orz", LIN],
+	]},
 }
 
 
@@ -107,34 +155,69 @@ static func key_for(state_name: StringName, pose: StringName,
 	return &""
 
 
+## The results-screen track for a fighter of `character` that won (VICTORY)
+## or lost / drew (DEFEAT): its own "<state>_<id>" if any, else the plain one.
+static func result_key(won: bool, character: StringName = &"") -> StringName:
+	var state := VICTORY if won else DEFEAT
+	return key_for(state, state, Fighter.DodgeKind.DODGE, character)
+
+
+## Every track of a PER_CHARACTER state: the plain one and each character's own.
+static func tracks_of(state: StringName) -> Array[StringName]:
+	var out: Array[StringName] = []
+	var prefix := String(state) + "_"
+	for key: StringName in TRACKS:
+		if key == state or String(key).begins_with(prefix):
+			out.append(key)
+	return out
+
+
 ## Every taunt track: the plain one and each character's own.
 static func taunt_tracks() -> Array[StringName]:
-	var out: Array[StringName] = []
-	for key: StringName in TRACKS:
-		if key == &"taunt" or String(key).begins_with("taunt_"):
-			out.append(key)
+	return tracks_of(&"taunt")
+
+
+## Every results-screen track (victories, then defeats).
+static func result_tracks() -> Array[StringName]:
+	var out := tracks_of(VICTORY)
+	out.append_array(tracks_of(DEFEAT))
 	return out
 
 
 ## Poses keyed by the taunt tracks (idle aside); `grounded_only` leaves out
 ## FighterVisual.TAUNT_AIRBORNE (floor tests).
 static func taunt_poses(grounded_only := false) -> Array[StringName]:
+	return _poses_of(taunt_tracks(), FighterVisual.TAUNT_AIRBORNE if grounded_only else [])
+
+
+## Poses keyed by the results-screen tracks (idle aside); `grounded_only`
+## leaves out FighterVisual.RESULT_AIRBORNE (floor tests).
+static func result_poses(grounded_only := false) -> Array[StringName]:
+	return _poses_of(result_tracks(), FighterVisual.RESULT_AIRBORNE if grounded_only else [])
+
+
+## Every pose `tracks` key, once each, idle and `skip` (pose names) aside.
+static func _poses_of(tracks: Array[StringName], skip: Array) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for key in taunt_tracks():
+	for key in tracks:
 		for k: Array in TRACKS[key]["keys"]:
 			var p: StringName = k[1]
-			if p == &"idle" or p in out or (grounded_only and p in FighterVisual.TAUNT_AIRBORNE):
+			if p == &"idle" or p in out or p in skip:
 				continue
 			out.append(p)
 	return out
 
 
-## Length in frames of `key`'s track for `tuning`.
+## Length in frames of `key`'s track for `tuning` (a property it doesn't
+## have is read from Tuning.anim: the results screen's tracks).
 static func frames_of(key: StringName, tuning: FighterTuning) -> int:
 	var f: Variant = TRACKS[key]["frames"]
 	if f is int:
 		return maxi(f, 1)
-	return maxi(int(tuning.get(f)) if tuning != null else 1, 1)
+	var v: Variant = tuning.get(f) if tuning != null else null  # null: not a property
+	if v == null:
+		v = Tuning.anim.get(f)
+	return maxi(int(v) if v != null else 1, 1)
 
 
 ## Pose dictionary of `key` at state frame `frame` (fractional ok).

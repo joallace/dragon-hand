@@ -3,11 +3,13 @@ extends Node
 ## any of its animations through the same springs as a match
 ## (FighterVisual.drive_pose), on that character's own body and frame data.
 ##   godot res://tools/anim_viewer.tscn --resolution 1280x720 -- [char=sprite anim=taunt]
-## `anim`: "taunt", a state track ("charge"), "move:<id without the
+## `anim`: "taunt" / "victory" / "defeat" (the character's own track if it
+## has one), a state track ("charge"), "move:<id without the
 ## character prefix>" ("move:jab1") or "pose:<name>". `view=front|side|
 ## back|above|3/4` picks the camera preset. `frame=<n>` starts
 ## paused on that frame; `shot=<file.png>` saves a screenshot and quits.
-## Lists, per character: its taunt and the other state tracks (StateTracks,
+## Lists, per character: its taunt, its results-screen victory and defeat,
+## the other state tracks (StateTracks,
 ## lengths from its tuning), its moves that have a MoveTracks track (its own
 ## startup/active/recovery; the hitbox shows as a sphere, solid while live),
 ## and every static / key pose. State overlays that are code, not keys
@@ -160,11 +162,14 @@ func _load_character(id: StringName, keep: String) -> void:
 
 func _build_entries() -> void:
 	_entries.clear()
-	_header("Taunt + states")
-	var taunt := StateTracks.key_for(&"taunt", &"taunt", Fighter.DodgeKind.DODGE, _def.id)
-	_add(Kind.STATE, "taunt  (%s)" % taunt, taunt, null, "taunt")
+	_header("Taunt, results + states")
+	var own: Array[StringName] = []  # every per-character track (one entry each state)
+	for state: StringName in StateTracks.PER_CHARACTER:
+		var key := StateTracks.key_for(state, state, Fighter.DodgeKind.DODGE, _def.id)
+		_add(Kind.STATE, "%s  (%s)" % [state, key], key, null, String(state))
+		own.append_array(StateTracks.tracks_of(state))
 	for key: StringName in StateTracks.TRACKS:
-		if key not in StateTracks.taunt_tracks():
+		if key not in own:
 			_add(Kind.STATE, String(key), key, null, String(key))
 	_header("Moves (%s frame data)" % _def.display_name)
 	var prefix := String(_def.id) + "_"

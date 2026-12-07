@@ -44,6 +44,7 @@ func _ready() -> void:
 	_test_all_moves_tracked()
 	_test_state_tracks()
 	_test_taunts()
+	_test_result_tracks()
 	_test_timeline()
 	_test_springs()
 	_visual.queue_free()
@@ -137,7 +138,7 @@ func _test_state_tracks() -> void:
 	for key: StringName in StateTracks.TRACKS:
 		var tr: Dictionary = StateTracks.TRACKS[key]
 		var f: Variant = tr["frames"]
-		_check(f is int or f in Tuning.fighter, "state track %s: length %s exists" % [key, f])
+		_check(f is int or f in Tuning.fighter or f in Tuning.anim, "state track %s: length %s exists" % [key, f])
 		var prev := -1.0
 		var ok := true
 		for k: Array in tr["keys"]:
@@ -189,6 +190,53 @@ func _test_taunts() -> void:
 			_apply(FighterVisual.POSES[k[1]])
 			var low := _lowest()
 			_check(absf(low - ref) <= FLOOR_TOLERANCE, "%s key %s feet planted (lowest %.3f)" % [key, k[1], low])
+
+
+## Results screen tracks: every roster character has a victory of its own
+## (no two share one), everyone the shared defeat, unknown characters the
+## plain ones; no frame of any sinks under idle's floor with the boots
+## grounded as the preview plays them (FighterVisual.ground_feet: the
+## defeat's knees fold through the floor otherwise; its kneeling keys touch
+## it, tests/visual_pose_test), the standing keys keep the feet planted, and
+## each ends held on its last pose.
+func _test_result_tracks() -> void:
+	var seen := {}  # keys array -> character
+	for id in CharacterRegistry.ids():
+		var key := StateTracks.result_key(true, id)
+		if not _check(StateTracks.TRACKS.has(key), "%s has a victory track (%s)" % [id, key]):
+			continue
+		var s := str(StateTracks.TRACKS[key]["keys"])
+		_check(not seen.has(s), "%s's victory is its own (not %s's)" % [id, seen.get(s, "")])
+		seen[s] = id
+		_check(StateTracks.result_key(false, id) == StateTracks.DEFEAT, "%s plays the shared defeat" % id)
+	_check(StateTracks.result_key(true, &"nobody") == StateTracks.VICTORY,
+		"a character without its own victory plays the plain one")
+	_check(StateTracks.result_key(false) == StateTracks.DEFEAT, "no character: the plain defeat")
+	_check(StateTracks.result_tracks().size() == CharacterRegistry.ids().size() + 1,
+		"result tracks: one victory per character + the defeat (%s)" % [StateTracks.result_tracks()])
+	_apply(FighterVisual.POSES[&"idle"])
+	var ref := _lowest()
+	for key in StateTracks.result_tracks():
+		var frames := StateTracks.frames_of(key, Tuning.fighter)
+		var lowest := INF
+		var n := 60
+		for i in n + 1:
+			_apply(StateTracks.sample(key, float(i) / n * frames, Tuning.fighter, FighterVisual.POSES[&"idle"]))
+			_visual.ground_feet(false)
+			if _visual._skeleton != null:
+				FighterModel.sync_pose(_visual._skeleton, _visual._rig)
+			lowest = minf(lowest, _lowest())
+		_check(lowest >= ref - FLOOR_TOLERANCE, "%s never sinks into the floor (lowest %.3f, idle %.3f)"
+			% [key, lowest, ref])
+		var keys: Array = StateTracks.TRACKS[key]["keys"]
+		for k: Array in keys:
+			if k[1] in FighterVisual.RESULT_AIRBORNE or k[1] in FighterVisual.RESULT_KNEELING:
+				continue
+			_apply(MoveTracks.pose_of(k[1]))
+			var low := _lowest()
+			_check(absf(low - ref) <= FLOOR_TOLERANCE, "%s key %s feet planted (lowest %.3f)" % [key, k[1], low])
+		_check(float(keys[-1][0]) == 1.0 and keys[-2][1] == keys[-1][1],
+			"%s ends held on its last pose (%s)" % [key, keys[-1][1]])
 
 
 ## Real match: each fighter's visual plays its own character's taunt.

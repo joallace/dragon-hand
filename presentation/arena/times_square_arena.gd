@@ -266,8 +266,8 @@ const LAMP_HEIGHT := 7.5
 const LAMP_ARM := 2.4
 const SIGNAL_HEIGHT := 4.6
 const FACADE_DEPTH := 30.0
-const CAR_SIZE := Vector3(1.9, 1.5, 4.8)
-const BUS_LENGTH := 12.0
+const CAR_SIZE := RoadTraffic.CAR_SIZE
+const BUS_LENGTH := RoadTraffic.BUS_LENGTH
 const BOOTH_DEPTH := 2.4
 const CART_SIZE := Vector3(1.9, 1.0, 1.0)
 const MAST_HEIGHT := 14.0
@@ -618,8 +618,8 @@ func _build_traffic() -> void:
 					if taxi:
 						taxi_signs.append([xf, Color.WHITE])
 				x += t.car_spacing + _rng.randf_range(0.0, 2.0)
-	_batch("Cars", _car_mesh(), cars)
-	_batch("Buses", _bus_mesh(), buses)
+	_batch("Cars", RoadTraffic.car_mesh(), cars)
+	_batch("Buses", RoadTraffic.bus_mesh(), buses)
 	_glow_batch("CarLights", _car_glow_mesh(CAR_SIZE.z), lights)
 	_glow_batch("BusLights", _car_glow_mesh(BUS_LENGTH), bus_lights)
 	_glow_batch("TaxiSigns", _taxi_sign_mesh(), taxi_signs)
@@ -936,42 +936,6 @@ static func _signal_glow_mesh() -> ArrayMesh:
 			m.box(Transform3D(Basis(Vector3.UP, 0.0 if sz > 0.0 else PI), Vector3(0.0, y, sz * 0.16)),
 					Vector3(0.2, 0.2, 0.01), colors[i])
 	m.block(Vector3(0.0, 2.6, 0.0), Vector3(0.3, 0.3, 0.32), Color(1.0, 0.45, 0.1))
-	return m.commit()
-
-
-## A sedan facing +Z, tinted by the instance colour (taxi yellow or paint).
-static func _car_mesh() -> ArrayMesh:
-	var m := PropMesh.new()
-	var s := CAR_SIZE
-	var c := Color.WHITE
-	var dark := Color(0.06, 0.06, 0.07)
-	var glass := Color(0.12, 0.14, 0.17)
-	m.block(Vector3(0.0, 0.55, 0.0), Vector3(s.x, 0.6, s.z), c)
-	m.block(Vector3(0.0, 1.12, -0.2), Vector3(s.x * 0.86, 0.55, s.z * 0.5), glass)
-	m.block(Vector3(0.0, 1.41, -0.2), Vector3(s.x * 0.84, 0.05, s.z * 0.46), c)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			m.rod(Vector3(sx * s.x * 0.5 - sx * 0.12, 0.33, sz * s.z * 0.32), Vector3(sx * s.x * 0.5 + sx * 0.02, 0.33, sz * s.z * 0.32),
-					0.33, 0.33, 10, dark)
-	m.block(Vector3(0.0, 0.3, s.z * 0.5 + 0.03), Vector3(s.x, 0.16, 0.08), dark)
-	m.block(Vector3(0.0, 0.3, -s.z * 0.5 - 0.03), Vector3(s.x, 0.16, 0.08), dark)
-	return m.commit()
-
-
-## A city bus facing +Z, tinted by the instance colour.
-static func _bus_mesh() -> ArrayMesh:
-	var m := PropMesh.new()
-	var l := BUS_LENGTH
-	var c := Color.WHITE
-	m.block(Vector3(0.0, 1.75, 0.0), Vector3(2.55, 2.9, l), c)
-	m.block(Vector3(0.0, 0.45, 0.0), Vector3(2.5, 0.5, l * 0.98), Color(0.85, 0.85, 0.85))
-	var glass := Color(0.1, 0.12, 0.16)
-	for sx: float in [-1.0, 1.0]:
-		m.block(Vector3(sx * 1.28, 2.1, -0.4), Vector3(0.02, 1.0, l * 0.8), glass)
-		for sz: float in [-1.0, 1.0]:
-			m.rod(Vector3(sx * 1.15, 0.5, sz * l * 0.32), Vector3(sx * 1.3, 0.5, sz * l * 0.32), 0.5, 0.5, 10,
-					Color(0.06, 0.06, 0.07))
-	m.block(Vector3(0.0, 2.0, l * 0.5 + 0.01), Vector3(2.3, 1.4, 0.02), glass)
 	return m.commit()
 
 

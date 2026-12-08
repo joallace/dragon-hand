@@ -9,7 +9,9 @@ inside it; `BeachArena`, `TimesSquareArena` (night, LED screens = one
 MultiMesh, pattern in INSTANCE_CUSTOM; fictional brands from tuning) on
 `PropArena` + `PropMesh`: repeated props are MultiMeshes of one
 vertex-coloured mesh; `PropArena.placements` keeps their transforms for
-tests, the headless renderer drops them), split-screen `ViewLayout` (2 side
+tests, the headless renderer drops them; `RoadTraffic`: car/bus meshes
+and moving traffic driven by TIME in its vertex shader, INSTANCE_CUSTOM =
+start x, lane z, speed, `position_at` mirrors it for tests), split-screen `ViewLayout` (2 side
 by side, 3-4 in a 2x2 grid), `FighterCamera`, HUD, VFX, pause menu.
 
 Observes signals only, through `MatchEventHub` (SPEC_ONLINE.md §9): the

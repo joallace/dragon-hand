@@ -40,6 +40,14 @@ extends Resource
 	&"ui_move": -8.0,
 	&"ui_confirm": -4.0,
 	&"ui_back": -5.0,
+	&"step_stone": -14.0,
+	&"step_sand": -13.0,
+	&"step_wood": -13.0,
+	&"land_stone": -7.0,
+	&"land_sand": -6.0,
+	&"land_wood": -6.0,
+	&"body_fall": -2.0,
+	&"wakeup": -8.0,
 }
 ## Simultaneous one-shot voices; the oldest is cut when all are busy.
 @export var voices: int = 16
@@ -55,6 +63,37 @@ extends Resource
 ## Hit pitch rises this much per combo hit, up to combo_pitch_max.
 @export var combo_pitch_step: float = 0.015
 @export var combo_pitch_max: float = 0.25
+
+@export_group("Footsteps")
+## The floor each stage (ArenaCatalog id) sounds like: walk footsteps play
+## step_<surface>, landing on the feet land_<surface>. Unlisted stages use
+## default_surface. Every surface needs both sounds in data/sfx/.
+@export var arena_surfaces: Dictionary[StringName, StringName] = {
+	&"default": &"stone",
+	&"beach_bar": &"sand",
+	&"times_square": &"stone",
+	&"great_wall": &"stone",
+	&"eiffel_tower": &"wood",
+	&"cristo_redentor": &"stone",
+	&"taj_mahal": &"stone",
+	&"giza": &"sand",
+}
+@export var default_surface: StringName = &"stone"
+## How heavy each character (CharacterDef.id) sounds on its feet: footsteps,
+## landings and body falls shift by Vector2(semitones, dB). Unlisted = 0.
+@export var footstep_weight: Dictionary[StringName, Vector2] = {
+	&"brawler": Vector2(0.0, 0.0),
+	&"titan": Vector2(-2.5, 1.5),
+	&"bulk": Vector2(-3.5, 2.0),
+	&"sprite": Vector2(3.0, -3.0),
+}
+## Footstep budget, all fighters together (a token bucket): on average at
+## most footstep_max_per_second, footstep_burst at once (two fighters
+## stepping together both sound; a 1v1 never runs out). A full co-op field
+## walking would otherwise play dozens a second, and each Sfx.play costs
+## ~1 ms on web (docs/web_performance.md). Steps over budget are dropped.
+@export var footstep_max_per_second: float = 16.0
+@export var footstep_burst: float = 3.0
 
 @export_group("Loops")
 @export var loop_fade_out: float = 0.12

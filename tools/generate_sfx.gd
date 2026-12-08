@@ -83,6 +83,37 @@ const PRESETS := {
 	"dodge": {"wave_type": NOISE, "base_freq": 0.6, "freq_ramp": -0.1,
 			"env_attack": 0.12, "env_sustain": 0.08, "env_decay": 0.28,
 			"lpf_freq": 0.45, "lpf_ramp": -0.2, "hpf_freq": 0.3},
+	# Footsteps, one per stage surface (Tuning.sfx.arena_surfaces): a short
+	# tap each walk footfall. Stone: a dry click with a low knock under it.
+	"step_stone": {"wave_type": NOISE, "base_freq": 0.34, "freq_ramp": -0.2,
+			"env_sustain": 0.06, "env_decay": 0.2, "env_punch": 0.5,
+			"lpf_freq": 0.55, "hpf_freq": 0.08},
+	# Sand: a soft, muffled crunch, slower in and out.
+	"step_sand": {"wave_type": NOISE, "base_freq": 0.62, "freq_ramp": -0.1,
+			"env_attack": 0.07, "env_sustain": 0.07, "env_decay": 0.22,
+			"lpf_freq": 0.3, "lpf_resonance": 0.1, "hpf_freq": 0.12},
+	# Wood planking: a hollow, slightly tonal knock.
+	"step_wood": {"wave_type": SQUARE, "base_freq": 0.2, "freq_ramp": -0.25, "duty": 0.5,
+			"env_sustain": 0.05, "env_decay": 0.2, "env_punch": 0.6,
+			"lpf_freq": 0.32, "lpf_resonance": 0.5, "hpf_freq": 0.02},
+	# Landing a jump on both feet: the surface's step, heavier and longer.
+	"land_stone": {"wave_type": NOISE, "base_freq": 0.2, "freq_ramp": -0.2,
+			"env_sustain": 0.08, "env_decay": 0.3, "env_punch": 0.6,
+			"lpf_freq": 0.45, "hpf_freq": 0.03},
+	"land_sand": {"wave_type": NOISE, "base_freq": 0.5, "freq_ramp": -0.15,
+			"env_attack": 0.06, "env_sustain": 0.1, "env_decay": 0.32,
+			"lpf_freq": 0.24, "lpf_resonance": 0.15, "hpf_freq": 0.05},
+	"land_wood": {"wave_type": SQUARE, "base_freq": 0.14, "freq_ramp": -0.2, "duty": 0.5,
+			"env_sustain": 0.06, "env_decay": 0.3, "env_punch": 0.7,
+			"lpf_freq": 0.26, "lpf_resonance": 0.55, "hpf_freq": 0.01},
+	# A knocked-down body hitting the floor flat: a dull thud, duller than
+	# the slam's ground_bounce.
+	"body_fall": {"wave_type": NOISE, "base_freq": 0.1, "freq_ramp": -0.12,
+			"env_sustain": 0.12, "env_decay": 0.38, "env_punch": 0.55, "lpf_freq": 0.18},
+	# Getting up: a quick scuff, cloth and feet on the floor.
+	"wakeup": {"wave_type": NOISE, "base_freq": 0.45, "freq_ramp": 0.12,
+			"env_attack": 0.12, "env_sustain": 0.1, "env_decay": 0.3,
+			"lpf_freq": 0.4, "lpf_ramp": 0.1, "hpf_freq": 0.15},
 	"perfect_dodge": {"wave_type": SINE, "base_freq": 0.62, "env_sustain": 0.05,
 			"env_decay": 0.4, "env_punch": 0.4, "arp_speed": 0.55, "arp_mod": 0.5,
 			"vib_strength": 0.05, "vib_speed": 0.6, "pha_offset": 0.05},

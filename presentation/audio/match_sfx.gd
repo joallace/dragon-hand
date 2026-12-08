@@ -21,11 +21,25 @@ extends Node
 ## sounds, an enemy's &"entry" plays enemy_entry, waves after the first play
 ## wave_start, wave clears before the last wave_clear, run_ended plays
 ## match_win / time_up; loops of fighters leaving the match stop.
+## Footsteps: each fighter's FighterVisual.footstep (a walk footfall, drawn
+## from the visual, so never rolled back) plays the stage's step_<surface>
+## (Tuning.sfx.arena_surfaces); &"land" plays land_<surface> on the feet or
+## body_fall lying flat, &"wakeup" its get-up scuff. Steps, landings and
+## falls shift by the character's weight (Tuning.sfx.footstep_weight).
+
+## Every sound this plays, as it plays it (tests).
+signal played(id: StringName)
 
 var director: MatchDirector
 var hub: MatchEventHub
 
 var _last_seconds := -2
+## FighterVisual instance id -> true once its footstep is connected.
+var _feet_heard: Dictionary = {}
+## Footstep budget: tokens left, refilled since _step_usec (Time usec of
+## the last footfall heard; -1 = none yet, the bucket starts full).
+var _step_tokens := 0.0
+var _step_usec := -1
 
 
 func _init() -> void:
@@ -50,8 +64,78 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if director == null:
 		return
+	_listen_to_feet()
 	_sync_charge_loops()
 	_sync_timer()
+
+
+## The floor stage `arena_id` sounds like (Tuning.sfx.arena_surfaces).
+static func surface_for(arena_id: StringName) -> StringName:
+	var t := Tuning.sfx
+	return t.arena_surfaces.get(arena_id, t.default_surface)
+
+
+static func step_sound(surface: StringName) -> StringName:
+	return StringName("step_" + String(surface))
+
+
+static func land_sound(surface: StringName) -> StringName:
+	return StringName("land_" + String(surface))
+
+
+## Vector2(semitones, dB) a character's feet and falls shift by
+## (Tuning.sfx.footstep_weight; zero unlisted or without a def).
+static func weight_offset(def: CharacterDef) -> Vector2:
+	if def == null:
+		return Vector2.ZERO
+	return Tuning.sfx.footstep_weight.get(def.id, Vector2.ZERO)
+
+
+func _surface() -> StringName:
+	var cfg := director.config if director != null else null
+	return surface_for(cfg.arena_id if cfg != null else &"")
+
+
+## Fighters (co-op enemies too) join over the match: hook each one's visual
+## once, the first frame it is there.
+func _listen_to_feet() -> void:
+	for f in director.fighters:
+		if not is_instance_valid(f):
+			continue
+		var v := f.get_node_or_null("Visual") as FighterVisual
+		if v == null or _feet_heard.has(v.get_instance_id()):
+			continue
+		_feet_heard[v.get_instance_id()] = true
+		v.footstep.connect(_on_footstep.bind(f))
+
+
+## A walk footfall, if the footstep budget has room (Tuning.sfx
+## footstep_max_per_second / footstep_burst, all fighters together).
+func _on_footstep(_foot: int, f: Fighter) -> void:
+	if not is_instance_valid(f):
+		return
+	var t := Tuning.sfx
+	var now := Time.get_ticks_usec()
+	if _step_usec < 0:
+		_step_tokens = t.footstep_burst
+	else:
+		_step_tokens = minf(_step_tokens + (now - _step_usec) * 1e-6 * t.footstep_max_per_second, t.footstep_burst)
+	_step_usec = now
+	if _step_tokens < 1.0:
+		return
+	_step_tokens -= 1.0
+	_play_weighted(f, step_sound(_surface()))
+
+
+## play_varied() shifted by `f`'s footstep weight.
+func _play_weighted(f: Fighter, id: StringName) -> void:
+	var w := weight_offset(f.def if is_instance_valid(f) else null)
+	_play(id, pow(2.0, w.x / 12.0), w.y)
+
+
+func _play(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	Sfx.play_varied(id, pitch, volume_db)
+	played.emit(id)
 
 
 ## Ki charge loop = "fighter is in &"charge" now": state entries are muted
@@ -117,8 +201,12 @@ func _on_entity_removed(e: SimEntity) -> void:
 		Sfx.stop_loop(e)
 
 
-func _on_fighter_event(_f: Fighter, kind: StringName, data: Dictionary) -> void:
+func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 	match kind:
+		&"land":
+			_play_weighted(f, &"body_fall" if data.get("body", false) else land_sound(_surface()))
+		&"wakeup":
+			_play(&"wakeup")
 		&"hit":
 			var t := Tuning.sfx
 			var combo: int = data.get("combo", 0)

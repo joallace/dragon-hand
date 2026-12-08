@@ -13,7 +13,8 @@ extends RefCounted
 ## `Arena.create`, then its picker thumbnail (PREVIEW_DIR/<id>.webp) with
 ## `godot res://tools/stage_thumbnails.tscn -- only=<id>` and `--import`
 ## (a stage without one shows a placeholder; tests/stage_picker_test
-## asks for it).
+## asks for it), and its floor's footstep surface in
+## Tuning.sfx.arena_surfaces (else it sounds like default_surface).
 
 const DEFAULT: StringName = &"default"
 const BEACH_BAR: StringName = &"beach_bar"

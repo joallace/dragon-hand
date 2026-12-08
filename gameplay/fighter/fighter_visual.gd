@@ -29,6 +29,10 @@ extends SmoothedVisual
 ## forward (toward -Z = toward the opponent); the torso and head point up,
 ## so +X tilts them BACK; torso +Y turns the chest left. Angles in degrees.
 
+## A walk footfall: foot `foot` (WalkGait.LEFT / RIGHT) came down
+## (WalkGait.foot_down; MatchSfx plays the stage's footstep).
+signal footstep(foot: int)
+
 const JOINTS: Array[StringName] = [
 	&"torso", &"chest", &"head", &"sh_l", &"el_l", &"wr_l", &"sh_r", &"el_r", &"wr_r",
 	&"hip_l", &"kn_l", &"an_l", &"hip_r", &"kn_r", &"an_r", &"spin",
@@ -537,6 +541,8 @@ var _sole_points: Array[PackedVector3Array] = []
 
 func _ready() -> void:
 	_fighter = get_parent() as Fighter
+	if not _gait.foot_down.is_connected(footstep.emit):
+		_gait.foot_down.connect(footstep.emit)
 	_build()
 	if _fighter:
 		_fighter.event.connect(_on_event)

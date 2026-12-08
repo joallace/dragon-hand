@@ -293,10 +293,14 @@ func _test_second_keyboard() -> void:
 	check(j.slots[1].state == Lobby.SlotState.EMPTY, "off: Enter again joins nobody else")
 	check(j.slots[0].state == Lobby.SlotState.READY, "off: it readies the keyboard player, like J")
 	await key_tap(KEY_ENTER)
-	check(j.slots[1].state == Lobby.SlotState.EMPTY and j.slots[0].state == Lobby.SlotState.READY,
-			"off: Enter while ready changes nothing")
+	check(j.slots[1].type == Lobby.SlotType.CPU and j.slots[0].state == Lobby.SlotState.READY and j.all_ready(),
+			"off: Enter while ready and alone seats a CPU opponent (still ready)")
+	await key_tap(KEY_ENTER)
+	check(j.slots.filter(func(s: LobbyModel.Slot) -> bool: return s.type == Lobby.SlotType.CPU).size() == 1,
+			"off: Enter with the CPU seated adds no other")
 	await key_tap(KEY_ESCAPE)
 	check(j.slots[0].state == Lobby.SlotState.JOINED, "Esc un-readies")
+	j.change_seat(1, Lobby.Row.SEAT_TYPE, 1)  # take it out: slot 1 is for the second keyboard below
 	var light: Dictionary = Bindings.get_binding(0, Bindings.Kind.KEYBOARD, "LIGHT")
 	await key_tap(light["i"])
 	check(j.slots[0].state == Lobby.SlotState.READY, "J readies the same way")

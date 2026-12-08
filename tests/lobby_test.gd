@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_model_online_coop()
 	_test_model_online_mode_switch()
 	_test_model_teams()
+	_test_model_lone_confirm()
 	_test_binding_profiles()
 	_test_model_carry_coop()
 	_test_model_cpu_levels()
@@ -350,6 +351,50 @@ func _test_model_teams() -> void:
 
 ## Four local players (pads + keyboards, a slot gap) read the Bindings
 ## profiles the lobby showed them, and a real local match runs with them.
+## Local versus: a lone ready player's A / ENTER seats a CPU opponent (they
+## stay ready, so the match can start); never once anyone else is seated.
+func _test_model_lone_confirm() -> void:
+	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	var a := m.join(Bindings.Kind.PAD, 0)
+	check(m.command(a, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_READY and m.cpu_slot() < 0,
+			"the first A readies, no CPU yet")
+	var ev := m.command(a, LobbyModel.Cmd.CONFIRM)
+	var cpu := m.cpu_slot()
+	check(ev == LobbyModel.EV_SEAT and cpu >= 0 and cpu != a and m.slots[a].state == LobbyModel.SlotState.READY,
+			"A again while alone seats a CPU and keeps the player ready")
+	check(m.all_ready(), "player + CPU can start")
+	check(m.command(a, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_NONE and m.slots.filter(
+			func(s: LobbyModel.Slot) -> bool: return s.type == LobbyModel.SlotType.CPU).size() == 1,
+			"A with a CPU seated adds no other")
+	# On a named team, the CPU fights for another side (the empty slot may remember team A).
+	var t := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	var p := t.join(Bindings.Kind.PAD, 0)
+	t.slots[p].team = 0
+	for s in t.slots:
+		s.team = 0
+	t.command(p, LobbyModel.Cmd.CONFIRM)
+	check(t.command(p, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_SEAT and t.teams_ok() and t.all_ready(),
+			"a CPU seated for a team-A player is on another team")
+	# Another human joined: A does nothing more.
+	var h := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	var h1 := h.join(Bindings.Kind.PAD, 0)
+	h.join(Bindings.Kind.PAD, 1)
+	h.command(h1, LobbyModel.Cmd.CONFIRM)
+	check(h.command(h1, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_NONE and h.cpu_slot() < 0,
+			"with another player joined, A while ready seats no CPU")
+	# Co-op and online keep A as it was.
+	var co := LobbyModel.new(MatchConfig.Mode.COOP)
+	var c1 := co.join(Bindings.Kind.PAD, 0)
+	co.command(c1, LobbyModel.Cmd.CONFIRM)
+	check(co.command(c1, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_NONE and co.cpu_slot() < 0,
+			"co-op: A while ready seats nothing")
+	var on := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
+	var o1 := on.join(Bindings.Kind.PAD, 0, Transport.HOST_PEER)
+	on.command(o1, LobbyModel.Cmd.CONFIRM)
+	check(on.command(o1, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_NONE and on.cpu_slot() < 0,
+			"online: a lone host's A while ready seats nothing (a guest may be on the way)")
+
+
 func _test_binding_profiles() -> void:
 	var kinds := [Bindings.Kind.PAD, Bindings.Kind.KEYBOARD, Bindings.Kind.PAD, Bindings.Kind.KEYBOARD]
 	check(Bindings.profile_for(kinds, 1) == 1 and Bindings.profile_for(kinds, 3) == 0

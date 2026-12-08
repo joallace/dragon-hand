@@ -45,9 +45,24 @@ extends Resource
 ## overrides on top. The feet step where the drawn body actually travels,
 ## so every speed, stick tilt and body keeps its feet planted.
 @export var gait: GaitStyle = GaitStyle.new()
-## How fast the walk turns its stride axis, lean and heel-toe roll toward a
+## How fast the walk turns its lean and heel-toe roll toward a
 ## new direction of travel (1/s; higher = snappier).
 @export var walk_blend_rate: float = 10.0
+## How fast the stride axis itself (where the steps are laid out) turns
+## toward the travel (1/s). Quicker than walk_blend_rate: an axis lagging a
+## turn lays every landing spot off the path, and circling quickly the feet
+## sweep round after spots that keep moving.
+@export var walk_axis_rate: float = 40.0
+## Walking round a curve (circling the opponent, W A S D in turn): the
+## travel's heading is smoothed at walk_curve_rate (1/s) and the footfalls
+## are laid along the curve it bends, at most walk_curve_max_deg ahead, so
+## they land under the body, not on a wider circle outside it.
+@export var walk_curve_rate: float = 8.0
+@export var walk_curve_max_deg: float = 90.0
+## A walk turning this much per cycle (deg) keeps its full stance: the side
+## walk's narrow crossover stance is for a straight strafe only, circling
+## would otherwise bunch the feet together.
+@export var walk_turn_stance_deg: float = 90.0
 ## How fast the walk fades in at a walk's start and out at its end (1/s).
 ## The feet start from where they stand and settle back into the stance
 ## before it fades, so this only hides the boots turning to and from their

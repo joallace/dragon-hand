@@ -7,9 +7,14 @@ extends RefCounted
 ## out along the stride axis, the smoothed direction of travel), so the
 ## footfalls keep up with any speed, stick tilt, turn or character and a
 ## planted foot never slides. Turning, the axis lags the travel: a swing
-## keeps re-aiming while its landing spot is far off, and a planted foot the
-## body has left too far behind lifts off early (a catch step), so the legs
-## never splay (Tuning.anim walk_aim_slack, walk_max_reach).
+## keeps re-aiming while its landing spot is far off (less and less as it
+## comes down, so it never sweeps the floor), and a planted foot the body has
+## left too far behind lifts off early (a catch step), so the legs never
+## splay (Tuning.anim walk_aim_slack, walk_max_reach). Walking round a curve
+## (circling), the landing spots are laid along the curve the travel bends,
+## and the side walk's narrow crossover stance stays for a straight strafe,
+## so the feet stay under the body instead of gliding round a wider circle
+## (walk_curve_*, walk_turn_stance_deg).
 ##
 ## A planted foot's spot stays put on the ground (carried back and turned
 ## against the body's own motion every frame) while the body passes over it,
@@ -142,6 +147,13 @@ var _stagger := 0.0
 ## right one, going left): a reversal swaps the stagger and the pelvis turn
 ## over a few frames, not at once.
 var _cross_side := 0.0
+## The travel's smoothed heading (fighter space, unit) and how fast it bends
+## (rad per m, + = left): landing spots are laid along that curve, and a
+## walk turning this way keeps its stance (Tuning.anim walk_curve_*).
+var _heading := Vector2(0, 1)
+var _curve := 0.0
+## 0..1: how much the walk is turning (a quarter turn per cycle = 1).
+var _turning := 0.0
 ## One swing at full speed (s) and the ground it covers (m, a cycle): the
 ## pace of settle steps.
 var _swing_time := 0.2
@@ -226,7 +238,17 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 		if dir != Vector2.ZERO:
 			if axis.dot(dir) < cos(deg_to_rad(a.walk_reverse_deg)):
 				_mirror()
-			axis = Vector2.from_angle(lerp_angle(axis.angle(), dir.angle(), k))
+				_heading = dir
+				_curve = 0.0
+			else:
+				# How the travel bends (rad per m), from a smoothed heading:
+				# a circle turns it steadily, one turn spreads over a moment.
+				var k_curve := 1.0 - exp(-a.walk_curve_rate * delta)
+				var was := _heading
+				_heading = Vector2.from_angle(lerp_angle(_heading.angle(), dir.angle(), k_curve))
+				_curve = wrapf(_heading.angle() - was.angle(), -PI, PI) / maxf(travel, 1e-6)
+			var k_axis := 1.0 - exp(-a.walk_axis_rate * delta)
+			axis = Vector2.from_angle(lerp_angle(axis.angle(), dir.angle(), k_axis))
 			fwd = lerpf(fwd, dir.y, k)
 			lat = lerpf(lat, dir.x, k)
 			_cross_side = lerpf(_cross_side, signf(dir.x), k)
@@ -275,6 +297,8 @@ func _start(dir: Vector2) -> void:
 				_rebase(i)
 	_mode = Mode.WALK
 	axis = dir
+	_heading = dir
+	_curve = 0.0
 	_derive()
 	var u := Vector3(axis.x, 0.0, -axis.y)
 	var anchor := LEFT
@@ -446,7 +470,10 @@ func _land(i: int) -> void:
 ## a turn or a change of speed moves it), less and less as they come down
 ## (a foot about to land is committed to its spot), but only while the aim
 ## is within Tuning.anim.walk_aim_slack of it: a turn late in the swing
-## still pulls the foot round instead of landing it off to the side.
+## still pulls the foot round instead of landing it off to the side. Coming
+## down, that pull fades with the foot's height (sin of the arc), so a foot
+## never sweeps along the floor onto a moved spot; what is left over the
+## catch step takes up (_overreach).
 func _chase_aims(delta: float) -> void:
 	var a := Tuning.anim
 	var k := 1.0 - exp(-a.walk_aim_rate * delta)
@@ -455,8 +482,11 @@ func _chase_aims(delta: float) -> void:
 		if _swinging[i]:
 			var to := _target(i)
 			var d := Vector2(to.x - _aim[i].x, to.z - _aim[i].z).length()
-			var commit := _ease(_shape(i)) * minf(1.0, slack / maxf(d, 1e-6))
-			_aim[i] = _aim[i].lerp(to, k * (1.0 - commit))
+			var s := _shape(i)
+			var free := 1.0 - _ease(s) * minf(1.0, slack / maxf(d, 1e-6))
+			if s > 0.5:
+				free *= sin(PI * s)
+			_aim[i] = _aim[i].lerp(to, k * free)
 
 
 ## How far along its arc swinging foot `i` is (0..1).
@@ -506,8 +536,13 @@ func _derive() -> void:
 	_land_at = 0.5 * _duty
 	# Sideways: a narrower stance (the trailing foot crosses over) and the
 	# crossing foot a boot length + side_step_gap ahead, so the boots pass.
-	_width = lerpf(st.stance_width, st.side_stance_width, _side) * body_scale.x
-	_stagger = (heel_z - toe_z + Tuning.anim.side_step_gap) * body_scale.z * _side
+	# Only a strafe: circling, the direction passes sideways for a moment and
+	# the feet keep the stance (else they bunch up and glide round outside).
+	var a := Tuning.anim
+	_turning = clampf(absf(_curve) * _cycle / deg_to_rad(a.walk_turn_stance_deg), 0.0, 1.0)
+	var strafe := _side * (1.0 - _turning)
+	_width = lerpf(st.stance_width, st.side_stance_width, strafe) * body_scale.x
+	_stagger = (heel_z - toe_z + a.side_step_gap) * body_scale.z * strafe
 	var lift_scale := lerpf(1.0, st.back_lift_scale, back) * lerpf(1.0, st.side_lift_scale, _side)
 	_lift = st.lift * lift_scale * sqrt(step / maxf(full_step, 1e-3))
 
@@ -562,7 +597,23 @@ func _rest_yaw(i: int) -> float:
 func _target(i: int) -> Vector3:
 	if _mode == Mode.SETTLE:
 		return Vector3(_rest[i].x, 0.0, _rest[i].z)
-	return _neutral(i) + _stride * (_land_at + 1.0 - local_phase(i))
+	return _neutral(i) + _ahead(_cycle * (_land_at + 1.0 - local_phase(i)))
+
+
+## Where the body will be after `dist` more m of travel (ground space): along
+## the stride axis, bending with the travel's curve (at most
+## Tuning.anim.walk_curve_max_deg), so a circling walk's footfalls land on
+## its circle, not outside it.
+func _ahead(dist: float) -> Vector3:
+	var bend := clampf(_curve * dist, -deg_to_rad(Tuning.anim.walk_curve_max_deg),
+		deg_to_rad(Tuning.anim.walk_curve_max_deg))
+	var d := axis * dist
+	if absf(bend) > 1e-4:
+		# The chord of an arc of length `dist` turning `bend`: half the bend
+		# off the axis, sin(b/2)/(b/2) as long.
+		var half := 0.5 * bend
+		d = Vector2.from_angle(axis.angle() + half) * dist * sin(half) / half
+	return Vector3(d.x, 0.0, -d.y)
 
 
 ## Foot `i` on the floor now (ground space): its spot, or along its swing.

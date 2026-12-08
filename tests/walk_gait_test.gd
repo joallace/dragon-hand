@@ -54,6 +54,21 @@ const BODY_POP_FLOOR_DEG := 1.0
 ## longest (the feet stopped stepping while the body glided on).
 const TURN_REACH_LEGS := 1.25
 const TURN_GAP_RATIO := 1.1
+## Nor does a swinging boot sweep the floor: under SCUFF_HEIGHT (m) it covers
+## at most SCUFF_RATIO times the ground a straight walk's does in one swing
+## (circling quickly it swept 4-5 times as far, re-aiming at moving spots).
+const SCUFF_HEIGHT := 0.02
+const SCUFF_RATIO := 2.0
+## Circling, the feet stay under the body: their midpoint sits on average at
+## most this many leg lengths toward the outside of the curve (footfalls laid
+## along a straight line put them on a wider circle, 0.34-0.73). The travel
+## heading for "outside" is smoothed by HEADING_SMOOTHING per frame.
+const CURVE_OUTWARD_LEGS := 0.2
+const HEADING_SMOOTHING := 0.1
+## Seconds per turn of the quick stick circle: as fast as W A S D at a key
+## every 0.15 s with the diagonal between (a tighter circle than that, only a
+## stick spun round can make).
+const QUICK_CIRCLE := 0.8
 ## A straight walk never lifts a foot this share of a cycle before its duty
 ## (the catch step, Tuning.anim.walk_max_reach, is for turns only).
 const EARLY_LIFT_SHARE := 0.02
@@ -105,13 +120,21 @@ func _rest(def: CharacterDef, i: int) -> Vector3:
 ## zero velocity = stopped in IDLE, settling) and checks every frame that
 ## planted feet stay put on the ground and no foot jumps. Returns the run:
 ## "landings" ([time, foot] each), per frame "frames" ([time, left spot,
-## right spot] ground space), and after the warm-up "reach" (furthest a foot
-## got from under its hip, m) and "early" (lift-offs EARLY_LIFT_SHARE of a
-## cycle or more before the duty).
+## right spot] ground space), "outward" (while the travel bends, how far
+## the feet's midpoint sits outside the body on average, toward the outside
+## of the curve, m), and after the warm-up "reach" (furthest a foot
+## got from under its hip, m), "early" (lift-offs EARLY_LIFT_SHARE of a
+## cycle or more before the duty) and "scuff" (the most ground one swing
+## covered with the boot under SCUFF_HEIGHT, m: a foot sweeping the floor).
 func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Dictionary:
 	var hip_x := 0.5 * g.style.stance_width * def.body_scale.x
 	var reach := 0.0
 	var early := 0
+	var scuff := 0.0
+	var low_run: Array[float] = [0.0, 0.0]
+	var heading := Vector2.ZERO
+	var outward_sum := 0.0
+	var outward_n := 0
 	var body := Vector3.ZERO
 	var t := 0.0
 	var landings := []
@@ -131,6 +154,17 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 			t += DT
 			var on := g.mode() != WalkGait.Mode.OFF
 			frames.append([t, g.ground_spot(0), g.ground_spot(1)])
+			if vel != Vector2.ZERO:
+				var was_heading := heading
+				heading = vel.normalized() if heading == Vector2.ZERO \
+					else heading.slerp(vel.normalized(), HEADING_SMOOTHING)  # det-ok: test, not sim
+				var bend := signf(was_heading.cross(heading))
+				if on and t > WARMUP and bend != 0.0:
+					var pl := g.ground_spot(0)
+					var pr := g.ground_spot(1)
+					var mid := Vector2(pl.x + pr.x, -(pl.z + pr.z)) * 0.5
+					outward_sum += mid.dot(Vector2(heading.y, -heading.x) * bend)
+					outward_n += 1
 			for i in 2:
 				var w := body + g.ground_spot(i)
 				var planted := g.planted(i)
@@ -147,6 +181,11 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 				if on and t > WARMUP:
 					var p := g.ground_spot(i)
 					reach = maxf(reach, Vector2(p.x - hip_x * (-1.0 if i == 0 else 1.0), p.z).length())
+					if planted:
+						low_run[i] = 0.0
+					elif step >= 0.0 and g._swing_height(i) * def.body_scale.y < SCUFF_HEIGHT:
+						low_run[i] += Vector2(w.x - prev[i].x, w.z - prev[i].z).length()
+						scuff = maxf(scuff, low_run[i])
 				steps[i].append(step)
 				prev[i] = w
 				was_planted[i] = planted
@@ -167,7 +206,8 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 				worst_pop = "foot %d at %.2fs: %.3f m, %.3f at most around it" % [i, (k + 1) * DT, s[k], near]
 	_check(drift <= PLANTED_DRIFT, "%s: planted feet stay put (drift %.5f m/frame)" % [what, drift])
 	_check(pops == 0, "%s: no foot jumps (%d, e.g. %s)" % [what, pops, worst_pop])
-	return {"landings": landings, "frames": frames, "reach": reach, "early": early}
+	return {"landings": landings, "frames": frames, "reach": reach, "early": early, "scuff": scuff,
+		"outward": outward_sum / outward_n if outward_n > 0 else 0.0}
 
 
 ## Every direction, a reversal, a speed change and a stop: feet planted,
@@ -338,21 +378,33 @@ func _test_side_reverse_body(id: StringName, def: CharacterDef) -> void:
 ## Walking with turns at full speed: diagonals swapping sides (left-right,
 ## forward-back, both), W A S D round in a circle (with and without the
 ## diagonal of two keys held between) and a stick swept round. Feet stay
-## planted with no jumps (_walk), within TURN_REACH_LEGS of their hips, and
-## keep stepping as often as walking straight; a straight walk never takes
-## a catch step.
+## planted with no jumps (_walk), within TURN_REACH_LEGS of their hips, keep
+## stepping as often as walking straight, and don't sweep the floor (also
+## circling quickly: a key every 0.15 s, the stick round in QUICK_CIRCLE s,
+## the pace of those keys); a
+## straight walk never takes a catch step.
 func _test_turns(id: StringName, def: CharacterDef) -> void:
 	var v := _walk_speed(def)
 	var leg := FighterVisual.HIP_HEIGHT * def.body_scale.y
 	var d := sqrt(0.5) * v
 	var straight_gap := 0.0
+	var straight_scuff := 0.0
 	for dir in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0)]:
 		var r := _turn_run(def, [[WARMUP + 3.0, dir * v]], "%s straight %s" % [id, dir])
 		straight_gap = maxf(straight_gap, r[1])
+		straight_scuff = maxf(straight_scuff, r[3])
 		_check(r[2] == 0, "%s straight %s: no catch step (%d early lift-offs)" % [id, dir, r[2]])
 	var keys := [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]
 	var plans := {"diagonal left-right": [], "diagonal forward-back": [], "diagonal mixed": [],
-		"WASD": [], "WASD no overlap": [], "stick circle": []}
+		"WASD": [], "WASD no overlap": [], "stick circle": [], "quick WASD": [], "quick stick circle": []}
+	for k in 30:
+		var a: Vector2 = keys[k % 4]
+		plans["quick WASD"].append([0.15, a * v])
+		plans["quick WASD"].append([0.05, (a + keys[(k + 1) % 4]).normalized() * v])
+	var quick := Vector2(0, v)
+	for k in roundi(4.0 / DT):
+		plans["quick stick circle"].append([DT, quick])
+		quick = quick.rotated(TAU * DT / QUICK_CIRCLE)  # det-ok: test input, not sim
 	for k in 12:
 		var hold := 0.25 + 0.05 * (k % 3)
 		plans["diagonal left-right"].append([hold, Vector2(d if k % 2 == 0 else -d, d)])
@@ -376,11 +428,16 @@ func _test_turns(id: StringName, def: CharacterDef) -> void:
 			what, r[0] / leg, TURN_REACH_LEGS])
 		_check(r[1] <= TURN_GAP_RATIO * straight_gap, "%s: keeps stepping (%.2f s between footfalls, straight %.2f)" % [
 			what, r[1], straight_gap])
+		_check(r[3] <= SCUFF_RATIO * straight_scuff, "%s: no boot sweeping the floor (%.3f m low in one swing, straight %.3f)" % [
+			what, r[3], straight_scuff])
+		if not name.begins_with("diagonal"):
+			_check(r[4] <= CURVE_OUTWARD_LEGS * leg, "%s: feet under the body, not on a wider circle (%.2f legs outside, want <= %.2f)" % [
+				what, r[4] / leg, CURVE_OUTWARD_LEGS])
 
 
 ## Walks `plan` (_walk's checks) and returns [farthest a foot got from under
 ## its hip (m), longest wait between footfalls after the warm-up (s), lift-offs
-## earlier than the duty].
+## earlier than the duty, longest scuff (m), feet outside the curve (m)].
 func _turn_run(def: CharacterDef, plan: Array, what: String) -> Array:
 	var run := _walk(def, _new_gait(def), plan, what)
 	var last := WARMUP
@@ -394,7 +451,7 @@ func _turn_run(def: CharacterDef, plan: Array, what: String) -> Array:
 	for leg: Array in plan:
 		end += float(leg[0])
 	gap = maxf(gap, end - last)
-	return [run["reach"], gap, run["early"]]
+	return [run["reach"], gap, run["early"], run["scuff"], run["outward"]]
 ## walk_settle_distance of its spot, a step at most each), then it fades.
 func _test_settle(id: StringName, def: CharacterDef) -> void:
 	var v := _walk_speed(def)

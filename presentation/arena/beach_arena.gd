@@ -26,6 +26,10 @@ uniform float shore_bend = 0.001;
 uniform float grass_z = -44.0;
 uniform float grass_depth = 12.0;
 uniform float promenade_width = 9.0;
+uniform float road_width = 13.0;
+uniform float road_lanes = 4.0;
+uniform vec4 road_mark : source_color;
+uniform vec4 road_centre : source_color;
 uniform float swash_reach = 2.5;
 uniform float swash_speed = 0.5;
 uniform float wet_width = 3.5;
@@ -34,6 +38,11 @@ uniform float breaker_speed = 0.05;
 varying vec3 world_pos;
 
 //NOISE
+// Coverage of a painted line `w` wide at distance d from its middle, `aa`
+// metres a pixel: thinner than a pixel, it fades instead of shimmering.
+float paint_line(float d, float w, float aa) {
+	return clamp((w * 0.5 + aa * 0.5 - d) / aa, 0.0, 1.0) * min(1.0, w / aa);
+}
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -65,6 +74,22 @@ void fragment() {
 	float on_walk = 1.0 - smoothstep(-0.2, 0.2, land + grass_depth);
 	c = mix(c, promenade.rgb, on_walk);
 	c = mix(c, promenade.rgb * 0.45, 1.0 - smoothstep(-0.2, 0.2, land + grass_depth + promenade_width));
+
+	// The avenue's paint: edge lines, dashed lanes, the double centre line.
+	float r = -(land + grass_depth + promenade_width);  // metres into the road
+	float aa = max(fwidth(r), 0.001);  // outside the branch: derivatives need uniform control flow
+	if (r > -1.0 && r < road_width + 1.0) {
+		float lane_w = road_width / road_lanes;
+		float mid = road_width * 0.5;
+		float edges = paint_line(min(abs(r - 0.3), abs(r - road_width + 0.3)), 0.12, aa);
+		float centre = paint_line(abs(abs(r - mid) - 0.13), 0.1, aa);
+		float to_lane = abs(fract(r / lane_w + 0.5) - 0.5) * lane_w;
+		float dash = step(fract(p.x / 9.0), 0.35) * step(0.5 * lane_w, abs(r - mid)) * step(0.5 * lane_w, r)
+				* step(r, road_width - 0.5 * lane_w);
+		float lanes = paint_line(to_lane, 0.12, aa) * dash;
+		c = mix(c, road_mark.rgb, max(edges, lanes) * 0.85);
+		c = mix(c, road_centre.rgb, centre * 0.85);
+	}
 
 	// The sea, skipped on dry land.
 	float water = smoothstep(-0.25, 0.25, d + swash);
@@ -211,6 +236,43 @@ static func bar_z(play_radius: float) -> float:
 	return -(play_radius + Tuning.arena_beach.bar_gap)
 
 
+## The avenue's sea-side kerb at x = 0 (carry it along the bay with land_z).
+static func road_z(play_radius: float) -> float:
+	var b := Tuning.arena_beach
+	return -(play_radius + b.grass_gap + b.grass_depth + b.promenade_width)
+
+
+## Lane centre at x = 0; lane 0 runs along the promenade.
+static func lane_z(play_radius: float, lane: int) -> float:
+	var b := Tuning.arena_beach
+	return road_z(play_radius) - b.road_width / b.road_lanes * (lane + 0.5)
+
+
+## Vehicles on the avenue: [RoadTraffic custom, paint, is_bus]. The sea-side
+## half of the lanes heads +X, the rest -X; one speed per lane, so the gaps
+## laid out here hold forever, the wrap's included.
+static func traffic(play_radius: float, rng: RandomNumberGenerator) -> Array:
+	var b := Tuning.arena_beach
+	var out: Array = []
+	var loop := b.traffic_loop
+	for lane in b.road_lanes:
+		var heading := 1.0 if lane * 2 < b.road_lanes else -1.0
+		var speed := RoadTraffic.seamless_speed(
+				heading * rng.randf_range(b.traffic_speed_min, b.traffic_speed_max), loop)
+		var back := -loop + rng.randf_range(0.0, b.traffic_gap_max)
+		while true:
+			var bus := rng.randf() < b.traffic_bus_chance
+			var length := RoadTraffic.BUS_LENGTH if bus else RoadTraffic.CAR_SIZE.z
+			# Room for this one and the smallest gap back round to the first.
+			if back + length + b.traffic_gap_min > loop:
+				break
+			var colors := b.traffic_bus_colors if bus else b.traffic_car_colors
+			out.append([RoadTraffic.custom(back + length * 0.5, lane_z(play_radius, lane), speed),
+					colors[rng.randi() % colors.size()], bus])
+			back += length + rng.randf_range(b.traffic_gap_min, b.traffic_gap_max)
+	return out
+
+
 ## Table positions (x, z): arcs facing the bar.
 static func table_spots(play_radius: float) -> PackedVector2Array:
 	var b := Tuning.arena_beach
@@ -251,8 +313,11 @@ func _build_ground() -> void:
 	mat.shader = sh
 	for key: String in ["sand_light", "sand_dark", "sand_wet", "water_shallow", "water_deep", "water_glint",
 			"swash_reach", "swash_speed", "wet_width", "breaker_spacing", "breaker_speed", "shore_bend",
-			"grass_depth", "promenade_width"]:
+			"grass_depth", "promenade_width", "road_width"]:
 		mat.set_shader_parameter(key, b.get(key))
+	mat.set_shader_parameter("road_lanes", float(b.road_lanes))
+	mat.set_shader_parameter("road_mark", b.road_mark_color)
+	mat.set_shader_parameter("road_centre", b.road_centre_color)
 	mat.set_shader_parameter("grass", b.grass_color)
 	mat.set_shader_parameter("promenade", b.promenade_color)
 	mat.set_shader_parameter("foam", b.foam_color)
@@ -305,6 +370,7 @@ func _build_scenery() -> void:
 	_build_umbrellas()
 	_build_palms()
 	_build_city()
+	_build_traffic()
 
 
 func _build_tables() -> void:
@@ -429,6 +495,33 @@ func _build_city() -> void:
 	hm.scale = HEADLAND_SIZE
 	hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(hm)
+
+
+## Cars and buses up and down the avenue, moved by RoadTraffic's shader.
+func _build_traffic() -> void:
+	var b := Tuning.arena_beach
+	var loop := b.traffic_loop
+	var mat := RoadTraffic.material(loop, b.shore_bend)
+	var items: Array = [[], []]
+	for v: Array in traffic(radius, _rng):
+		items[1 if v[2] else 0].append([v[0], v[1]])
+	# The lanes swing by bend * loop^2 across the bay.
+	var swing := b.shore_bend * loop * loop
+	var near := road_z(radius) + RoadTraffic.BUS_LENGTH
+	var far := road_z(radius) - b.road_width - RoadTraffic.BUS_LENGTH
+	var bounds := AABB(Vector3(-loop - RoadTraffic.BUS_LENGTH, 0.0, far - swing),
+			Vector3((loop + RoadTraffic.BUS_LENGTH) * 2.0, 4.0, near - far + swing * 2.0))
+	var meshes: Array[ArrayMesh] = [RoadTraffic.car_mesh(), RoadTraffic.bus_mesh()]
+	var names: Array[String] = ["Cars", "Buses"]
+	for i in 2:
+		if items[i].is_empty():
+			continue
+		var placed: Array = []
+		for item: Array in items[i]:
+			var at := RoadTraffic.position_at(item[0], 0.0, loop, b.shore_bend)
+			placed.append(Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)))
+		placements[names[i]] = placed
+		_props.add_child(RoadTraffic.batch(names[i], meshes[i], items[i], mat, bounds))
 
 
 func _build_bar() -> void:

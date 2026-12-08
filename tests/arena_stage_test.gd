@@ -133,6 +133,69 @@ func _test_layout(r: float) -> void:
 	check(BeachArena.shore_z(0.0, r) - b.swash_reach > cam, "r=%.1f: the water is beyond the camera's limit" % r)
 	check(BeachArena.shore_z(200.0, r) < BeachArena.shore_z(0.0, r)
 			and BeachArena.shore_z(-200.0, r) > BeachArena.shore_z(0.0, r), "r=%.1f: the bay curves" % r)
+	_test_beach_traffic(r)
+
+
+## The avenue's traffic as RoadTraffic's shader draws it, sampled over two
+## minutes: on its lane in the road, beyond the camera, both ways, and never
+## closer than traffic_gap_min to the vehicle ahead (wrap included).
+func _test_beach_traffic(r: float) -> void:
+	var b := Tuning.arena_beach
+	var rng := RandomNumberGenerator.new()
+	rng.seed = b.scenery_seed
+	var vehicles := BeachArena.traffic(r, rng)
+	var loop := b.traffic_loop
+	var heads := {}
+	var buses := 0
+	for v: Array in vehicles:
+		heads[signf((v[0] as Color).b)] = true
+		buses += 1 if v[2] else 0
+	check(vehicles.size() >= 30 and heads.size() == 2,
+			"r=%.1f: %d vehicles (%d buses) on the avenue, both ways" % [r, vehicles.size(), buses])
+	var cam := r + Tuning.camera.radius_margin
+	var on_road := true
+	var clear_of_camera := true
+	var spaced := true
+	var moving := true
+	for step in 25:
+		var t := step * 4.7
+		var by_lane := {}
+		for v: Array in vehicles:
+			var c: Color = v[0]
+			var at := RoadTraffic.position_at(c, t, loop, b.shore_bend)
+			var into := BeachArena.land_z(at.x, BeachArena.road_z(r)) - at.y
+			if into < 1.0 or into > b.road_width - 1.0:
+				on_road = false
+			if at.length() - RoadTraffic.BUS_LENGTH * 0.5 <= cam:
+				clear_of_camera = false
+			var length := RoadTraffic.BUS_LENGTH if v[2] else RoadTraffic.CAR_SIZE.z
+			var lane: Array = by_lane.get(c.g, [])
+			lane.append(Vector2(at.x, length))
+			by_lane[c.g] = lane
+			var later := RoadTraffic.position_at(c, t + 0.1, loop, b.shore_bend)
+			var dx := fposmod(later.x - at.x + loop, 2.0 * loop) - loop
+			if signf(dx) != signf(c.b) or absf(absf(dx) - absf(c.b) * 0.1) > 0.01:
+				moving = false
+		for lane: Array in by_lane.values():
+			lane.sort_custom(func(a: Vector2, b2: Vector2) -> bool: return a.x < b2.x)
+			for i in lane.size():
+				var a: Vector2 = lane[i]
+				var n: Vector2 = lane[(i + 1) % lane.size()]
+				var span := fposmod(n.x - a.x, 2.0 * loop) if lane.size() > 1 else 2.0 * loop
+				if span - (a.y + n.y) * 0.5 < b.traffic_gap_min - 0.01:
+					spaced = false
+	check(on_road, "r=%.1f: traffic stays in its lanes on the avenue" % r)
+	check(clear_of_camera, "r=%.1f: traffic stays beyond the camera's limit" % r)
+	check(spaced, "r=%.1f: vehicles keep their gaps, round the wrap too" % r)
+	check(moving, "r=%.1f: vehicles move at their lane's speed and heading" % r)
+	var rollover := float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
+	var seamless := true
+	for v: Array in vehicles:
+		var before := RoadTraffic.position_at(v[0], 7.0, loop, b.shore_bend)
+		var after := RoadTraffic.position_at(v[0], 7.0 + rollover, loop, b.shore_bend)
+		if absf(fposmod(after.x - before.x + loop, 2.0 * loop) - loop) > 0.05:
+			seamless = false
+	check(seamless, "r=%.1f: TIME's rollover is a whole number of loops: no jump" % r)
 
 
 ## Arena.set_light_factors scales the stage's built sun / ambient / exposure
@@ -173,8 +236,15 @@ func _test_build() -> void:
 	add_child(arena)
 	await get_tree().process_frame
 	var props := arena.get_node("Props")
-	for node_name: String in ["Tables", "Chairs", "Umbrellas", "Palms", "Towers", "Bar", "Rope"]:
+	for node_name: String in ["Tables", "Chairs", "Umbrellas", "Palms", "Towers", "Bar", "Rope", "Cars"]:
 		check(props.has_node(node_name), "stage has its %s" % node_name)
+	var traffic := props.get_node("Cars") as MultiMeshInstance3D
+	check(traffic.material_override is ShaderMaterial and traffic.multimesh.use_custom_data
+			and traffic.multimesh.custom_aabb.size.x > Tuning.arena_beach.traffic_loop * 2.0,
+			"cars are driven by the traffic shader, bounded over the whole loop")
+	var beach := arena as BeachArena
+	var built: int = beach.placements["Cars"].size() + beach.placements.get("Buses", []).size()
+	check(built >= 30, "the built stage has %d vehicles on the avenue" % built)
 	check(arena.has_node("FloorBody"), "stage has the floor collider")
 	check(arena.has_node("Sun") and arena.has_node("WorldEnvironment"), "stage has its light and sky")
 	var chairs := props.get_node("Chairs") as MultiMeshInstance3D

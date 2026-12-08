@@ -23,6 +23,12 @@ extends ArenaTuning
 ## How far the grass runs before the promenade.
 @export var grass_depth: float = 12.0
 @export var promenade_width: float = 9.0
+## The avenue past the promenade, its lanes split between the two directions
+## (driving on the right: +X on the sea side).
+@export var road_width: float = 13.0
+@export var road_lanes: int = 4
+@export var road_mark_color: Color = Color(0.88, 0.86, 0.8)
+@export var road_centre_color: Color = Color(0.9, 0.7, 0.15)
 @export var rope_height: float = 0.75
 @export var rope_stake_spacing: float = 3.2
 
@@ -102,6 +108,25 @@ extends ArenaTuning
 @export var tower_height_front: float = 10.0
 @export var tower_height_back: float = 72.0
 @export var headland_x: float = -340.0
+
+@export_group("Traffic")
+## Cars drive from -loop to +loop along x and wrap: past the far plane at
+## the +X end, inside the headland at the -X end.
+@export var traffic_loop: float = 430.0
+## Per lane, all vehicles in a lane at one speed, so they never close up.
+@export var traffic_speed_min: float = 8.0
+@export var traffic_speed_max: float = 14.0
+## Bumper to bumper, between vehicles in a lane.
+@export var traffic_gap_min: float = 12.0
+@export var traffic_gap_max: float = 70.0
+@export_range(0.0, 1.0) var traffic_bus_chance: float = 0.08
+@export var traffic_car_colors: PackedColorArray = PackedColorArray([
+	Color(0.84, 0.84, 0.82), Color(0.84, 0.84, 0.82), Color(0.66, 0.67, 0.69), Color(0.12, 0.12, 0.13),
+	Color(0.62, 0.1, 0.1), Color(0.14, 0.24, 0.45), Color(0.35, 0.36, 0.38),
+])
+@export var traffic_bus_colors: PackedColorArray = PackedColorArray([
+	Color(0.95, 0.75, 0.15), Color(0.2, 0.45, 0.75),
+])
 
 @export_group("Clouds")
 @export var cloud_lit: Color = Color(1.0, 0.95, 0.84)

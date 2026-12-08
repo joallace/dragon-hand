@@ -496,12 +496,14 @@ func _profiles() -> Array[Dictionary]:
 			"gait": {
 				# Feet about under the hips, toes barely out (the knees bend over
 				# the toes): the waddle is the hips and torso rolling over each
-				# foot, not a squat on wide-splayed legs.
+				# foot, not a squat on wide-splayed legs. Kept small (sway and
+				# roll scale with his wide body): more reads as swinging side to
+				# side walking forward and back.
 				"step_legs": 0.64, "back_step_scale": 0.85, "side_step_legs": 0.8, "duty": 0.56,
 				"back_duty": 0.58, "side_duty": 0.45, "slow_duty": 0.65, "stance_width": 0.3,
 				"side_stance_width": 0.2, "toe_out_deg": 7.0, "lift": 0.08, "heel_strike_deg": 8.0,
 				"toe_off_deg": 14.0, "crouch": 0.02, "side_crouch": 0.03, "bounce": 0.02,
-				"bounce_sharpness": 1.6, "bounce_low_at": 0.5, "sway": 0.06, "roll_deg": 6.0, "hip_yaw_deg": 4.0,
+				"bounce_sharpness": 1.6, "bounce_low_at": 0.5, "sway": 0.03, "roll_deg": 3.5, "hip_yaw_deg": 4.0,
 				"twist_deg": 5.0, "lean_deg": 3.0, "arm_swing_deg": 8.0, "elbow_pump_deg": 4.0,
 				"arm_out_deg": 28.0,
 			},

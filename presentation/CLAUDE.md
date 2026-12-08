@@ -34,7 +34,7 @@ sprites (`FxMaterials.Shape` = `SHAPE_*` in `shaders/fx_sprite.gdshaderinc`,
 `tests/vfx_test` checks), `KiAura` (charge flames + motes), `KiBlastVisual`;
 `BeamVisual` uses the same energy shaders. Look them over with
 `tools/vfx_preview.tscn` (needs a window: `-- out=<dir> cam=side
-only=aura,blast,beam,charge2,fx`; in the real WebGL build:
+only=aura,blast,beam,charge2,fx,fall`; in the real WebGL build:
 `HEADLESS=0 tools/web_tools.sh tool=vfx`).
 
 ## Web (Compatibility renderer) look

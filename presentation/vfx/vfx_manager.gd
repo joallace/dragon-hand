@@ -21,7 +21,7 @@ extends Node3D
 ## still covers them.
 ##
 ## Handled events: &"hit" {position, heavy, blocked, attacker_slot},
-## &"perfect_dodge", &"dodge", &"teleport" / &"vanish" / &"reappear"
+## &"perfect_dodge", &"dodge", &"land" (body only: fall dust), &"teleport" / &"vanish" / &"reappear"
 ## {position}, &"guard_break", &"ko", &"ultimate_start", &"push_off",
 ## &"counter_guard", &"throw", &"throw_break", &"ground_bounce",
 ## &"taunt_done", &"ki_blast", &"beam". Blocked hits are tinted by
@@ -145,6 +145,11 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"dodge":
 			if not f.is_airborne() and data.get("kind", &"") != &"air_tech":
 				dust(f.global_position, v.dodge_dust_count, v.dodge_dust_size, v.dodge_dust_size)
+		&"land":
+			if data.get("body", false):
+				var feet := hub.event_position(f, data, 0.0)
+				fall_dust(Vector3(feet.x, 0.0, feet.z), -f.global_basis.z,
+						f.def.body_scale if f.def != null else Vector3.ONE)
 		&"teleport", &"vanish", &"reappear":
 			var p := hub.event_position(f, data, 0.0) + Vector3.UP
 			zip(p, v.teleport_color, v.teleport_flash_size, v.teleport_duration)
@@ -275,17 +280,42 @@ func dust(feet: Vector3, count: int, size_min: float, size_max: float, spread: f
 	var phase := randf() * TAU
 	for i in count:
 		var a := phase + TAU * i / maxf(count, 1)
-		var out := Vector3(cos(a), 0.0, sin(a))
-		var s := randf_range(size_min, size_max)
-		var at := feet + out * s * 0.3 + Vector3.UP * s * 0.35
-		var fx := sprite(Shape.PUFF, v.dust_color, at, Vector2.ONE * s, Vector2.ONE * s * v.dust_grow,
-				v.dust_duration * randf_range(0.8, 1.2))
-		fx.pos_to = at + out * spread + Vector3.UP * s * 0.3
-		fx.pos_trans = Tween.TRANS_QUAD
-		fx.pos_ease = Tween.EASE_OUT
-		fx.size_trans = Tween.TRANS_QUAD
-		fx.size_ease = Tween.EASE_OUT
-		fx.fade_from = 1.0
+		_puff(feet, Vector3(cos(a), 0.0, sin(a)), randf_range(size_min, size_max), spread)
+
+
+## Dust kicked up along a body falling flat at `feet` (knockdown, KO,
+## downed): the dodge's puffs spread over the body's length along `axis`
+## (its facing; the body lies centred on the feet, pivoted at the hips) and
+## thrown out to either side, all sized by the character's `body_scale`.
+func fall_dust(feet: Vector3, axis: Vector3, body_scale: Vector3) -> void:
+	var v := Tuning.vfx
+	axis = Vector3(axis.x, 0.0, axis.z)
+	axis = axis.normalized() if axis.length_squared() > 0.0001 else Vector3.FORWARD
+	var side := axis.cross(Vector3.UP)
+	var width := (body_scale.x + body_scale.z) * 0.5
+	var length := v.fall_dust_length * body_scale.y
+	var count := maxi(1, roundi(v.fall_dust_count * body_scale.y))
+	for i in count:
+		var along := (float(i) + randf_range(0.25, 0.75)) / count - 0.5
+		var lr := 1.0 if i % 2 == 0 else -1.0
+		var out := (side * lr + axis * along).normalized()
+		var s := randf_range(v.fall_dust_size.x, v.fall_dust_size.y) * width
+		_puff(feet + axis * along * length, out, s, v.fall_dust_spread * width)
+
+
+## One dust puff of size `s` near `at`, drifting `spread` m along `out`
+## (horizontal, unit) as it grows and fades.
+func _puff(at: Vector3, out: Vector3, s: float, spread: float) -> void:
+	var v := Tuning.vfx
+	var from := at + out * s * 0.3 + Vector3.UP * s * 0.35
+	var fx := sprite(Shape.PUFF, v.dust_color, from, Vector2.ONE * s, Vector2.ONE * s * v.dust_grow,
+			v.dust_duration * randf_range(0.8, 1.2))
+	fx.pos_to = from + out * spread + Vector3.UP * s * 0.3
+	fx.pos_trans = Tween.TRANS_QUAD
+	fx.pos_ease = Tween.EASE_OUT
+	fx.size_trans = Tween.TRANS_QUAD
+	fx.size_ease = Tween.EASE_OUT
+	fx.fade_from = 1.0
 
 
 ## Spinning glint (ki flares, perfect dodges, counters).

@@ -60,6 +60,16 @@ extends Resource
 ## Puffs at the feet when a dodge starts on the ground.
 @export var dodge_dust_count: int = 3
 @export var dodge_dust_size: float = 0.35
+## Puffs along the body when a fighter falls flat (knocked down, KO'd,
+## downed): spread over fall_dust_length (m along its facing, centred on
+## it: the body lies pivoted at the hips), thrown sideways by
+## fall_dust_spread (m). Lengths and puff sizes are before body_scale
+## (length by its height, size and spread by its width); the count grows
+## with the length.
+@export var fall_dust_count: int = 6
+@export var fall_dust_size: Vector2 = Vector2(0.4, 0.55)
+@export var fall_dust_length: float = 1.5
+@export var fall_dust_spread: float = 0.5
 
 @export_group("Perfect dodge")
 @export var afterimage_color: Color = Color(0.5, 0.9, 1.0, 0.5)

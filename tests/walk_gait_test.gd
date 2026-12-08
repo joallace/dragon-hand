@@ -47,6 +47,16 @@ const CROSS_LEGS := 0.1
 ## A body overlay angle jumping (deg in one frame) beyond POP_RATIO times its
 ## neighbours plus this.
 const BODY_POP_FLOOR_DEG := 1.0
+## Walking with turns (diagonals swapping sides, W A S D in a circle): no
+## foot further than this many leg lengths from under its hip (the legs
+## splayed to 1.5-2.5 when the stride axis lagged the turn), and no wait
+## between footfalls longer than TURN_GAP_RATIO times a straight walk's
+## longest (the feet stopped stepping while the body glided on).
+const TURN_REACH_LEGS := 1.25
+const TURN_GAP_RATIO := 1.1
+## A straight walk never lifts a foot this share of a cycle before its duty
+## (the catch step, Tuning.anim.walk_max_reach, is for turns only).
+const EARLY_LIFT_SHARE := 0.02
 
 var _ok := true
 
@@ -67,6 +77,7 @@ func _ready() -> void:
 		_test_cadence(id, def)
 		_test_heel_toe(id, def)
 		_test_side_cross(id, def)
+		_test_turns(id, def)
 		_test_settle(id, def)
 		_test_body(id, def)
 	print("WALK GAIT TEST %s" % ("PASS" if _ok else "FAIL"))
@@ -93,9 +104,14 @@ func _rest(def: CharacterDef, i: int) -> Vector3:
 ## Walks `g` through `plan` ([seconds, velocity (fighter space, m/s)] legs;
 ## zero velocity = stopped in IDLE, settling) and checks every frame that
 ## planted feet stay put on the ground and no foot jumps. Returns the run:
-## "landings" ([time, foot] each), and per frame "frames" ([time, left
-## spot, right spot] ground space).
+## "landings" ([time, foot] each), per frame "frames" ([time, left spot,
+## right spot] ground space), and after the warm-up "reach" (furthest a foot
+## got from under its hip, m) and "early" (lift-offs EARLY_LIFT_SHARE of a
+## cycle or more before the duty).
 func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Dictionary:
+	var hip_x := 0.5 * g.style.stance_width * def.body_scale.x
+	var reach := 0.0
+	var early := 0
 	var body := Vector3.ZERO
 	var t := 0.0
 	var landings := []
@@ -125,6 +141,12 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 						drift = maxf(drift, step)
 					if planted and not was_planted[i]:
 						landings.append([t, i])
+					if t > WARMUP and was_planted[i] and not planted \
+							and g.local_phase(i) < g.current_duty() - EARLY_LIFT_SHARE:
+						early += 1
+				if on and t > WARMUP:
+					var p := g.ground_spot(i)
+					reach = maxf(reach, Vector2(p.x - hip_x * (-1.0 if i == 0 else 1.0), p.z).length())
 				steps[i].append(step)
 				prev[i] = w
 				was_planted[i] = planted
@@ -145,7 +167,7 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 				worst_pop = "foot %d at %.2fs: %.3f m, %.3f at most around it" % [i, (k + 1) * DT, s[k], near]
 	_check(drift <= PLANTED_DRIFT, "%s: planted feet stay put (drift %.5f m/frame)" % [what, drift])
 	_check(pops == 0, "%s: no foot jumps (%d, e.g. %s)" % [what, pops, worst_pop])
-	return {"landings": landings, "frames": frames}
+	return {"landings": landings, "frames": frames, "reach": reach, "early": early}
 
 
 ## Every direction, a reversal, a speed change and a stop: feet planted,
@@ -313,7 +335,66 @@ func _test_side_reverse_body(id: StringName, def: CharacterDef) -> void:
 		_check(worst == "", "%s side walk reversal: %s turns smoothly (%s)" % [id, j, worst])
 
 
-## Stopping: the feet settle into the stance (each within
+## Walking with turns at full speed: diagonals swapping sides (left-right,
+## forward-back, both), W A S D round in a circle (with and without the
+## diagonal of two keys held between) and a stick swept round. Feet stay
+## planted with no jumps (_walk), within TURN_REACH_LEGS of their hips, and
+## keep stepping as often as walking straight; a straight walk never takes
+## a catch step.
+func _test_turns(id: StringName, def: CharacterDef) -> void:
+	var v := _walk_speed(def)
+	var leg := FighterVisual.HIP_HEIGHT * def.body_scale.y
+	var d := sqrt(0.5) * v
+	var straight_gap := 0.0
+	for dir in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0)]:
+		var r := _turn_run(def, [[WARMUP + 3.0, dir * v]], "%s straight %s" % [id, dir])
+		straight_gap = maxf(straight_gap, r[1])
+		_check(r[2] == 0, "%s straight %s: no catch step (%d early lift-offs)" % [id, dir, r[2]])
+	var keys := [Vector2(0, 1), Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]
+	var plans := {"diagonal left-right": [], "diagonal forward-back": [], "diagonal mixed": [],
+		"WASD": [], "WASD no overlap": [], "stick circle": []}
+	for k in 12:
+		var hold := 0.25 + 0.05 * (k % 3)
+		plans["diagonal left-right"].append([hold, Vector2(d if k % 2 == 0 else -d, d)])
+		plans["diagonal forward-back"].append([hold, Vector2(d, d if k % 2 == 0 else -d)])
+		plans["diagonal mixed"].append([0.2 + 0.07 * (k % 4),
+			Vector2(-d if k % 2 else d, d) * (1.0 if k % 4 < 2 else -1.0)])
+	for k in 16:
+		var a: Vector2 = keys[k % 4]
+		var b: Vector2 = keys[(k + 1) % 4]
+		plans["WASD"].append([0.3, a * v])
+		plans["WASD"].append([0.08, (a + b).normalized() * v])
+		plans["WASD no overlap"].append([0.35, a * v])
+	var turn := Vector2(0, v)
+	for k in roundi(4.0 / DT):
+		plans["stick circle"].append([DT, turn])
+		turn = turn.rotated(TAU / 90.0)  # det-ok: test input, not sim
+	for name: String in plans:
+		var what := "%s %s" % [id, name]
+		var r := _turn_run(def, plans[name], what)
+		_check(r[0] <= TURN_REACH_LEGS * leg, "%s: feet within reach (%.2f legs from the hip, want <= %.2f)" % [
+			what, r[0] / leg, TURN_REACH_LEGS])
+		_check(r[1] <= TURN_GAP_RATIO * straight_gap, "%s: keeps stepping (%.2f s between footfalls, straight %.2f)" % [
+			what, r[1], straight_gap])
+
+
+## Walks `plan` (_walk's checks) and returns [farthest a foot got from under
+## its hip (m), longest wait between footfalls after the warm-up (s), lift-offs
+## earlier than the duty].
+func _turn_run(def: CharacterDef, plan: Array, what: String) -> Array:
+	var run := _walk(def, _new_gait(def), plan, what)
+	var last := WARMUP
+	var gap := 0.0
+	var end := 0.0
+	for l: Array in run["landings"]:
+		var at := float(l[0])
+		if at > WARMUP:
+			gap = maxf(gap, at - last)
+			last = at
+	for leg: Array in plan:
+		end += float(leg[0])
+	gap = maxf(gap, end - last)
+	return [run["reach"], gap, run["early"]]
 ## walk_settle_distance of its spot, a step at most each), then it fades.
 func _test_settle(id: StringName, def: CharacterDef) -> void:
 	var v := _walk_speed(def)

@@ -60,6 +60,16 @@ extends Resource
 ## a change of speed; 1/s): higher follows at once but can jerk the foot,
 ## lower lands it off its spot.
 @export var walk_aim_rate: float = 20.0
+## A swing commits to its landing spot as it comes down only while its aim
+## is within this many leg lengths of the spot the gait wants now; a turn
+## moving the spot further keeps re-aiming it to the end (otherwise it lands
+## off to the side of the new direction and the legs splay).
+@export var walk_aim_slack: float = 0.1
+## A planted foot further than this many leg lengths from its spot under the
+## hips (the body turned away from it mid-stance) lifts off at once, a catch
+## step, instead of staying down for its whole stance and stretching the leg.
+## Steady walks never reach it (tests/walk_gait_test: no early lift-off).
+@export var walk_max_reach: float = 0.6
 ## Feet out of step (a walk resuming mid-swing), the right foot's cycle runs at most
 ## walk_rhythm_max_rate faster or slower than the left's, closing
 ## walk_rhythm_gain times the gap (share of a cycle) per cycle walked.

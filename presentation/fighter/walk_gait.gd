@@ -2,10 +2,14 @@ class_name WalkGait
 extends RefCounted
 ## The walk cycle FighterVisual plays (presentation only, never read by the
 ## sim). The feet step where the drawn body actually goes: the cycle (two
-## steps) advances with the distance the body travels along the stride axis
-## (its smoothed direction of travel) over the cycle's length (GaitStyle step
-## lengths at this speed and direction), so the footfalls keep up with any
-## speed, stick tilt or character and a planted foot never slides.
+## steps) advances with the distance the body travels over the cycle's length
+## (GaitStyle step lengths at this speed and direction; the steps are laid
+## out along the stride axis, the smoothed direction of travel), so the
+## footfalls keep up with any speed, stick tilt, turn or character and a
+## planted foot never slides. Turning, the axis lags the travel: a swing
+## keeps re-aiming while its landing spot is far off, and a planted foot the
+## body has left too far behind lifts off early (a catch step), so the legs
+## never splay (Tuning.anim walk_aim_slack, walk_max_reach).
 ##
 ## A planted foot's spot stays put on the ground (carried back and turned
 ## against the body's own motion every frame) while the body passes over it,
@@ -230,7 +234,9 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 				back = lerpf(back, 1.0 if dir.y < 0.0 else 0.0, k)
 		_roll = lerpf(_roll, 1.0, k)
 		_derive()
-		_step(minf(maxf(moved.dot(axis), 0.0) / _cycle, MAX_FRAME_PHASE))
+		# The whole travel, not its share along the axis: the axis lags a
+		# turn, and the cadence carries on through it (the feet keep up).
+		_step(minf(travel / _cycle, MAX_FRAME_PHASE))
 		_chase_aims(delta)
 	else:
 		_roll = lerpf(_roll, 0.0, k)
@@ -407,9 +413,16 @@ func _foot_step(i: int, wrapped: bool) -> void:
 		# step lands (the feet skip ahead with the hitch, never a step).
 		_spot[i] = _neutral(i) + _stride * (_land_at - psi)
 		_spot_yaw[i] = _rest_yaw(i)
-	elif psi >= _duty:
+	elif psi >= _duty or _overreach(i):
 		_lift_off(i)
 		_lift_psi[i] = psi
+
+
+## Planted foot `i` left too far from its spot under the hips (the body
+## turned away mid-stance): it steps now (Tuning.anim.walk_max_reach).
+func _overreach(i: int) -> bool:
+	var off := _spot[i] - _neutral(i)
+	return Vector2(off.x, off.z).length() > Tuning.anim.walk_max_reach * leg
 
 
 func _lift_off(i: int) -> void:
@@ -431,12 +444,19 @@ func _land(i: int) -> void:
 
 ## Swinging feet re-aim at their landing spot (Tuning.anim.walk_aim_rate:
 ## a turn or a change of speed moves it), less and less as they come down
-## (a foot about to land is committed to its spot).
+## (a foot about to land is committed to its spot), but only while the aim
+## is within Tuning.anim.walk_aim_slack of it: a turn late in the swing
+## still pulls the foot round instead of landing it off to the side.
 func _chase_aims(delta: float) -> void:
-	var k := 1.0 - exp(-Tuning.anim.walk_aim_rate * delta)
+	var a := Tuning.anim
+	var k := 1.0 - exp(-a.walk_aim_rate * delta)
+	var slack := a.walk_aim_slack * leg
 	for i in 2:
 		if _swinging[i]:
-			_aim[i] = _aim[i].lerp(_target(i), k * (1.0 - _ease(_shape(i))))
+			var to := _target(i)
+			var d := Vector2(to.x - _aim[i].x, to.z - _aim[i].z).length()
+			var commit := _ease(_shape(i)) * minf(1.0, slack / maxf(d, 1e-6))
+			_aim[i] = _aim[i].lerp(to, k * (1.0 - commit))
 
 
 ## How far along its arc swinging foot `i` is (0..1).

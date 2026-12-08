@@ -32,6 +32,13 @@ raw poses (no springs).
 - [ ] Readability at a glance: from the couch, is it clear who won before
       reading the headline? Are the co-op fighters (smaller, ~1/5 of the
       screen tall) big enough, especially kneeling?
+- [ ] Sound: as the fighters start, a rising "ta-DAAA" when someone won,
+      a sinking, wobbling "wah-wahhh" on a draw or a wiped run; it reads
+      over the menu music (+3 / +2 dB in sfx.tres) without drowning it.
+- [ ] Sound on the beats: whooshes as arms swing up, Bulk's stomp, Sprite's
+      hop and landing; the defeat's knees thud, hands slap, fist pounds.
+      Each lands on its motion, not early or late; two losers' thuds sound
+      as one, not doubled.
 - [ ] Still holds: Rematch / Change Setup / Main Menu keep focus and react
       at once (the animation never blocks input); online results (rematch
       votes, opponent left) still lay out with the fighters on screen.
@@ -46,6 +53,8 @@ raw poses (no springs).
 - Online co-op with 4 players: the lineup shrinks to its minimum (100 px)
   and the stats table shows 2 rows plus a scrollbar at 1152x648; that
   trade-off was not tried on a real screen.
-- No sound plays with the animations (no new SFX).
+- The sounds were rendered and checked by pitch contour (victory rises
+  ~a fifth, defeat drops ~a third then slides) but never listened to; the
+  volume offsets are a guess from RMS.
 
 ## Notes

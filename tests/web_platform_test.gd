@@ -161,6 +161,9 @@ func _test_net() -> void:
 func _test_viewport() -> void:
 	Settings.video.set_render_scale(Tuning.video.render_scale_steps[0])
 	Settings.video.set_upscaler(VideoSettings.Upscaler.FSR2)
+	# The pixel look (user://video.cfg, shared by every checkout) draws 3D at
+	# full scale: off here, whatever the player last picked.
+	Settings.video.set_pixel_size(1)
 	var vp := SubViewport.new()
 	add_child(vp)
 	Settings.configure_viewport(vp)

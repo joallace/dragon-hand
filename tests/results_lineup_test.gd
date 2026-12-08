@@ -50,6 +50,8 @@ func _ready() -> void:
 	await _test_no_contest()
 	await _test_live_defeat()
 	await _test_hitch()
+	await _test_cues()
+	await _test_screen_sounds()
 	Game.last_result = saved
 	print("RESULTS_LINEUP %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
@@ -246,6 +248,70 @@ func _test_hitch() -> void:
 			"and a showcase move %.1f frames" % v._preview_frame)
 	v.queue_free()
 	await frames(1)
+
+
+# --- sounds -------------------------------------------------------------------
+
+## Every result track's cues are well formed (t in [0, 1), in order, a
+## loaded sound), and a preview playing it reports each once, in order.
+func _test_cues() -> void:
+	for key in StateTracks.result_tracks():
+		var cues := StateTracks.cues_of(key)
+		var ok := not cues.is_empty()
+		var last := -1.0
+		for c: Array in cues:
+			ok = ok and float(c[0]) >= 0.0 and float(c[0]) < 1.0 and float(c[0]) > last and Sfx.has(c[1])
+			last = c[0]
+		check(ok, "%s: cues in order, each a loaded sound (%s)" % [key, cues])
+		var v := FighterVisual.new()
+		v.preview_def = CharacterRegistry.load_def(&"brawler")
+		v.preview_live = true
+		add_child(v)
+		v.set_process(false)
+		var heard: Array = []
+		v.preview_cue.connect(func(s: StringName, p: float) -> void: heard.append([s, p]))
+		v.preview_play_track(key)
+		var ticks := StateTracks.frames_of(key, Tuning.fighter) + 10
+		for i in ticks:
+			v._preview_process(1.0 / Engine.physics_ticks_per_second)
+		var want: Array = cues.map(func(c: Array) -> Array: return [c[1], c[2] if c.size() > 2 else 1.0])
+		check(heard == want, "%s: played, each cue fires once, in order (%s)" % [key, heard])
+		v.queue_free()
+	await frames(1)
+
+
+## The screen: one sting when the fighters start (victory if anyone won,
+## else defeat); two fighters cueing the same sound on one frame play it once.
+func _test_screen_sounds() -> void:
+	var cfg := _versus([&"brawler", &"titan"])
+	Game.last_result = {"winner_slot": 0, "wins": PackedInt32Array([2, 0]), "config": cfg}
+	# Counted from here: earlier screens' stings may still be ringing.
+	var wins_before := _voices(ResultsScreen.SOUND_VICTORY)
+	var losses_before := _voices(ResultsScreen.SOUND_DEFEAT)
+	var r := await _open()
+	await wait(UiTheme.tuning().results_lineup_delay + 0.1)
+	check(_voices(ResultsScreen.SOUND_VICTORY) == wins_before + 1
+			and _voices(ResultsScreen.SOUND_DEFEAT) <= losses_before, "a win: the victory sting plays, once")
+	var before := _voices(&"hit_heavy")
+	r._on_lineup_cue(&"hit_heavy", 1.0)
+	r._on_lineup_cue(&"hit_heavy", 1.0)
+	check(_voices(&"hit_heavy") == before + 1, "the same cue twice on one frame plays once")
+	await _close(r)
+	Game.last_result = {"winner_slot": -1, "wins": PackedInt32Array([1, 1]), "config": cfg}
+	r = await _open()
+	await wait(UiTheme.tuning().results_lineup_delay + 0.1)
+	check(_voices(ResultsScreen.SOUND_DEFEAT) >= 1, "a draw: the defeat sting plays")
+	await _close(r)
+
+
+## Sfx voices playing `id` now.
+func _voices(id: StringName) -> int:
+	var n := 0
+	for p in Sfx.find_children("*", "AudioStreamPlayer", false, false):
+		var a := p as AudioStreamPlayer
+		if a.playing and a.stream == Sfx._streams.get(id):
+			n += 1
+	return n
 
 
 # --- helpers ------------------------------------------------------------------

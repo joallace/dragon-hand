@@ -458,6 +458,11 @@ const GETUP_SPIN_DEG := -360.0
 const THROWN_SWAY_HZ := 3.0
 const THROWN_SWAY_DEG := 8.0
 
+## A track played with preview_play_track passed one of its sound cues
+## (StateTracks "sfx": Sfx name, pitch). The visual plays nothing itself:
+## its screen decides (the results screen plays them).
+signal preview_cue(sound: StringName, pitch: float)
+
 var _fighter: Fighter
 ## Look to build when there is no Fighter parent (tests and tools); set
 ## before adding the visual to the tree. Ignored under a Fighter (its def).
@@ -1290,6 +1295,15 @@ func preview_is_playing() -> bool:
 			and _preview_track_frame < StateTracks.frames_of(_preview_track, _preview_tuning))
 
 
+## preview_cue for each of the playing track's cues in [from, to) (frames of
+## a track `length` long): each fires once, in order, the first at frame 0.
+func _emit_cues(from: float, to: float, length: int) -> void:
+	for c: Array in StateTracks.cues_of(_preview_track):
+		var f: float = c[0] * length
+		if f >= from and f < to:
+			preview_cue.emit(c[1], c[2] if c.size() > 2 else 1.0)
+
+
 ## _process without a Fighter: the same springs, toward the preview's target.
 func _preview_process(delta: float) -> void:
 	_time += delta
@@ -1314,7 +1328,10 @@ func _preview_process(delta: float) -> void:
 	elif _preview_track != &"":
 		# Played on the track springs, then held on the last key, breathing.
 		var length := StateTracks.frames_of(_preview_track, _preview_tuning)
-		_preview_track_frame = minf(_preview_track_frame + step, length)
+		var was := _preview_track_frame
+		_preview_track_frame = minf(was + step, length)
+		if _preview_track_frame > was:
+			_emit_cues(was, _preview_track_frame, length)
 		pose = StateTracks.sample(_preview_track, _preview_track_frame, _preview_tuning, idle)
 		_tracked = _preview_track_frame < length
 		if not _tracked:

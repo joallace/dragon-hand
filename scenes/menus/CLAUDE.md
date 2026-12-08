@@ -15,7 +15,9 @@ tabs Graphics / Audio / Controls / Online, pages in
 a revert countdown; also a pause-menu overlay with the Online page locked),
 controls rebinding (`ControlsScreen`, embedded as the Controls tab),
 results (the match's fighters in a `LobbyLineup` with its own framing play
-their victory or defeat once and hold it, `StateTracks.result_key`; versus
+their victory or defeat once and hold it, `StateTracks.result_key`; one
+sting (`results_victory` / `results_defeat`) as they start, and each
+track's "sfx" beat cues via `FighterVisual.preview_cue`, once per frame; versus
 under the headline in tally order, co-op inside the stats card over each
 player's column, the table taking the room left; online: rematch votes,
 lobby, save replay; `tools/results_shot.tscn` screenshots each outcome).

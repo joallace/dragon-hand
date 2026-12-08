@@ -50,6 +50,12 @@ var _lineup: LobbyLineup
 var _lineup_tracks: Array[StringName] = []
 var _lineup_started := false
 var _lineup_spacer: Control
+## Someone in the lineup won (victory sting, else the defeat one), and the
+## process frame each cue sound last played on.
+const SOUND_VICTORY := &"results_victory"
+const SOUND_DEFEAT := &"results_defeat"
+var _lineup_won := false
+var _cue_frames: Dictionary[StringName, int] = {}
 # Online only.
 var _online := false
 var _lobby_btn: Button
@@ -329,18 +335,32 @@ func _make_lineup(entries: Array[Dictionary], cfg: MatchConfig) -> LobbyLineup:
 	_lineup.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_lineup.set_slot_count(entries.size())
 	_lineup_tracks.clear()
+	_lineup_won = false
 	for i in entries.size():
 		var e := entries[i]
 		_lineup.show_slot(i, e["id"], cfg.color_of(e["slot"]), false, false)
 		_lineup_tracks.append(StateTracks.result_key(e["won"], e["id"]))
+		_lineup_won = _lineup_won or e["won"]
+		_lineup.visual_of(i).preview_cue.connect(_on_lineup_cue)
 	return _lineup
 
 
-## Every fighter plays its victory / defeat.
+## Every fighter plays its victory / defeat; one sting for the screen.
 func _start_lineup() -> void:
 	_lineup_started = true
+	Sfx.play(SOUND_VICTORY if _lineup_won else SOUND_DEFEAT)
 	for i in _lineup_tracks.size():
 		_lineup.play_track(i, _lineup_tracks[i])
+
+
+## A fighter's animation beat (StateTracks "sfx"): fighters cueing the same
+## sound on the same frame (two defeats) play it once.
+func _on_lineup_cue(sound: StringName, pitch: float) -> void:
+	var frame := Engine.get_process_frames()
+	if _cue_frames.get(sound, -1) == frame:
+		return
+	_cue_frames[sound] = frame
+	Sfx.play_varied(sound, pitch)
 
 
 ## The fighters the results show, in order: versus = the tally's teams (the

@@ -1,6 +1,6 @@
 # Walk turns: diagonal swaps, W A S D circles (2026-12-08)
 
-Branch `worktree-walk-stride` (on top of `worktree-walk-cross`).
+Branch `worktree-walk-stride` @ 0d6a14d (on top of `worktree-walk-cross`).
 Launch: `godot --path
 /home/joallace/git/god-hand-tenkaichi/.claude/worktrees/walk-stride`, then
 Play → Versus tab → you: Sprite (fastest steps, showed it worst), CPU 1:

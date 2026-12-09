@@ -26,6 +26,8 @@ const EXEMPT: Array[String] = [
 	"res://gameplay/fighter/fighter_visual.gd",    # read-only view of the fighter
 ]
 const ALLOW_TAG := "# det-ok:"
+## Only its two-argument form is flagged (_has_axis_angle_basis).
+const BASIS_RULE := "Basis(axis, angle)"
 ## [regex, what]. Matched against the code part of each line after
 ## `DetMath.<name>` calls are blanked out.
 const RULES := [
@@ -42,7 +44,7 @@ const RULES := [
 	["\\blook_at", "look_at"],
 	["\\blooking_at", "looking_at"],
 	["(from|get)_euler", "euler conversion"],
-	["\\bBasis\\(", "Basis(axis, angle)"],
+	["\\bBasis\\(", BASIS_RULE],
 	["Quaternion", "Quaternion"],
 	["lerp_angle", "lerp_angle"],
 	["(?<![\\w.])(randf|randi|randfn|randf_range|randi_range|randomize|seed)\\(", "global RNG"],
@@ -74,11 +76,14 @@ func _test_rules_self_check() -> void:
 	var bad := ["var a := sin(x)", "y = atan2(a, b)", "v.rotated(Vector3.UP, a)", "f.angle_to(d)",
 		"global_basis = Basis(Vector3.UP, y)", "Basis.looking_at(d)", "var r := randf()",
 		"randi_range(0, 3)", "var t := Time.get_ticks_msec()", "x ** 2.0", "v.angle()",
-		"q := Quaternion(a, b)", "lerp_angle(a, b, t)", "Vector2.from_angle(a)"]
+		"q := Quaternion(a, b)", "lerp_angle(a, b, t)", "Vector2.from_angle(a)",
+		"Basis(Vector3(0, 1, 0), f(a, b))", "var m := Basis(axis,"]
 	var good := ["var a := DetMath.sin(x)", "y = DetMath.atan2(a, b)", "rng.randf()",
 		"_rng.randi_range(0, 3)", "var b := DetMath.yaw_basis(y)", "# sin(x) in a comment",
 		"x = 1  ## doc: rotated( angle_to", "basin(x)", "v.rotated(UP, a)  # det-ok: test",
-		"\"sin(\" in a string", "var basis := global_basis"]
+		"\"sin(\" in a string", "var basis := global_basis",
+		"Transform3D(Basis(t.basis.x, axis, t.basis.z), mid)", "Basis(Vector3(1, 0, 0), f(a, b), c)",
+		"var b := Basis()", "var c := Basis(b)"]
 	var missed: Array[String] = []
 	for s in bad:
 		if _offences(s, regs).is_empty():
@@ -143,9 +148,36 @@ func _offences(line: String, regs: Array[RegEx]) -> Array[String]:
 		return out
 	var code := _strip_detmath.sub(parts[0], "", true)
 	for i in regs.size():
-		if regs[i].search(code) != null:
+		if RULES[i][1] == BASIS_RULE:
+			if _has_axis_angle_basis(code, regs[i]):
+				out.append(BASIS_RULE)
+		elif regs[i].search(code) != null:
 			out.append(RULES[i][1])
 	return out
+
+
+## A `Basis(` call taking two arguments (axis, angle: trig inside). Basis()
+## / Basis(b) / Basis(x, y, z) only copy numbers. A call left open on the
+## line counts as two (can't tell, so flagged).
+func _has_axis_angle_basis(code: String, reg: RegEx) -> bool:
+	for m in reg.search_all(code):
+		var depth := 0
+		var commas := 0
+		var closed := false
+		for k in range(m.get_end(), code.length()):
+			var c := code[k]
+			if c == "(" or c == "[" or c == "{":
+				depth += 1
+			elif c == ")" or c == "]" or c == "}":
+				if depth == 0:
+					closed = true
+					break
+				depth -= 1
+			elif c == "," and depth == 0:
+				commas += 1
+		if not closed or commas == 1:
+			return true
+	return false
 
 
 ## [code with string literal contents dropped, comment from `#` on].

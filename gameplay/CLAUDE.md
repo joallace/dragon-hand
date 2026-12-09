@@ -47,7 +47,10 @@ in `Tuning.anim.gait`, overrides in the `gait` key of its
 `generate_moves.gd` profile. Turning in place is the same gait pivoting
 (`WalkGait` TURN, `Tuning.anim` `turn_gait_*`), not `turn_overlay`'s steps;
 the dash runs on it (`GaitStyle.as_dash` at the dash speed) and skids
-(SKID) through its end lag.
+(SKID) through its end lag. Head look-at (`_update_look`, toward
+`aim_target()`: the soft target in free roam) and the victim's hitstop
+shake (`_update_hitstop_shake`, on `hitstop_left()`) are overlays after
+the pose; `tests/look_shake_test`.
 `tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs
 crossing, boots passing), the pivot steps and reach on every body. Authoring and viewing tools

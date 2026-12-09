@@ -87,6 +87,11 @@ extends CombatEntity
 ##   &"ki_blast"       {position}
 ##   &"super_start"    {kind: &"rush"|&"beam"|&"ultimate"}
 ##   &"beam"           {position}                     (beam fired)
+##   &"ki_swallow"     {position, power}              (this fighter's ki move
+##                                                     swallowed a weaker one of
+##                                                     ki_power `power`; emitted
+##                                                     by CombatSystem)
+##   &"ki_clash"       {position, power}              (equal ki blasts cancelled)
 ##   &"ultimate_start" {freeze_frames}
 ##   &"not_enough_ki"  {needed, have}
 ##   &"knockdown"      {position}

@@ -24,7 +24,8 @@ extends Node3D
 ## &"perfect_dodge", &"dodge", &"land" (body only: fall dust), &"teleport" / &"vanish" / &"reappear"
 ## {position}, &"guard_break", &"ko", &"ultimate_start", &"push_off",
 ## &"counter_guard", &"throw", &"throw_break", &"ground_bounce",
-## &"taunt_done", &"ki_blast", &"beam". Blocked hits are tinted by
+## &"taunt_done", &"ki_blast", &"beam", &"ki_swallow" / &"ki_clash" (a ki
+## move swallowed or cancelled another: spark in the winner's colour). Blocked hits are tinted by
 ## guard_result (ki guard). Co-op: &"entry" (enemy appears), &"downed",
 ## &"revived", &"lock_broken".
 
@@ -198,6 +199,11 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			var p := hub.event_position(f, data, v.fallback_hit_height)
 			glint(p, f.tint().lightened(v.aura_lighten), v.muzzle_size, v.muzzle_duration)
 			ring(p, f.tint().lightened(v.aura_lighten), v.muzzle_size, v.muzzle_duration)
+		&"ki_swallow", &"ki_clash":
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			var c := f.tint().lightened(v.aura_lighten)
+			hit_spark(p, c, v.hit_flash_size, v.hit_duration, v.spark_count_light)
+			ring(p, c, v.muzzle_size, v.muzzle_duration)
 		&"beam":
 			var p := f.global_position + up
 			ring(p, f.tint().lightened(v.aura_lighten), v.muzzle_size * 2.0, v.muzzle_duration * 2.0)

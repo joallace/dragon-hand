@@ -183,6 +183,11 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## caster's hands (<= 0: full `hitbox_length` on the first frame).
 @export var travel_speed: float = 0.0
 @export var lifetime_frames: int = 0
+## Projectile / beam payloads: weight in a ki clash (CombatSystem). When
+## opposing ki entities touch, the higher power swallows the lower and keeps
+## going; equal ki blasts cancel each other, equal beams pass through.
+## 0 = takes no part in clashes.
+@export var ki_power: int = 0
 ## Beams: the head turns toward the caster's target by up to this many
 ## degrees per frame while it grows (0 = flies straight).
 @export var beam_homing_deg: float = 0.0

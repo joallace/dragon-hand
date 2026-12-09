@@ -18,3 +18,4 @@ ki_gain = -2.0
 hitbox_offset = Vector3(0.2, 1.242, 0.72)
 travel_speed = 18.0
 lifetime_frames = 80
+ki_power = 2

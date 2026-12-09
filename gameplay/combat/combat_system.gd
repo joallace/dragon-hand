@@ -1,7 +1,9 @@
 class_name CombatSystem
 extends RefCounted
 ## Runs once per sim tick after every entity ticked:
-##   1. body separation (fighters can't overlap) + arena clamp
+##   1. body separation (fighters can't overlap) + arena clamp, then ki
+##      clashes: opposing projectiles / beams that touch, the bigger
+##      (MoveData.ki_power) swallows the smaller (_clash_ki)
 ##   2. gather all live hitboxes (fighters in slot order, then entities in
 ##      spawn order) and test them against every other fighter's hurtbox
 ##      using the pre-resolution state (simultaneous hits trade); the
@@ -29,6 +31,8 @@ func resolve(_tick: int) -> void:
 	var radius := director.arena_radius
 	for f in director.fighters:
 		_clamp_to_arena(f, radius - f.tuning.body_radius)
+
+	_clash_ki()
 
 	var sources: Array[CombatEntity] = []
 	for f in director.fighters:
@@ -63,6 +67,79 @@ func resolve(_tick: int) -> void:
 			continue
 		hb.source.on_hitbox_contact(hb, victim, outcome)
 		director.request_hitstop([hb.attacker, victim, hb.source], _hitstop_for(hb, victim, outcome))
+
+
+## Ki clashes, before any fighter contact (so a swallowed blast can't hit
+## the same tick): every pair of live ki entities (payload ki_power > 0)
+## from opposing teams (or allies with friendly fire) whose hitboxes touch.
+## The higher ki_power swallows the lower (it dies; the swallower goes on untouched and its caster emits
+## &"ki_swallow"); equal ki blasts both die (&"ki_clash" from the first
+## one's caster); equal beams pass through. Pairs go in spawn order and an
+## entity already dead this tick takes no further part. Hitstop doesn't
+## matter: a frozen projectile still fills its space.
+func _clash_ki() -> void:
+	var ki: Array[CombatEntity] = []
+	for e in director.entities:
+		if e is CombatEntity and not e.sim_dead and _ki_power(e) > 0:
+			ki.append(e)
+	for i in ki.size():
+		for j in range(i + 1, ki.size()):
+			var a := ki[i]
+			var b := ki[j]
+			if a.sim_dead or b.sim_dead or _same_side(a, b):
+				continue
+			var at: Variant = _ki_touch(a, b)
+			if at == null:
+				continue
+			var pa := _ki_power(a)
+			var pb := _ki_power(b)
+			if pa == pb:
+				if a is Beam or b is Beam:
+					continue
+				a.sim_dead = true
+				b.sim_dead = true
+				_emit_ki(a, &"ki_clash", at, pa)
+			elif pa > pb:
+				b.sim_dead = true
+				_emit_ki(a, &"ki_swallow", at, pb)
+			else:
+				a.sim_dead = true
+				_emit_ki(b, &"ki_swallow", at, pa)
+
+
+func _ki_power(e: CombatEntity) -> int:
+	var m: MoveData = e.get(&"move")
+	return m.ki_power if m != null and (e is KiBlast or e is Beam) else 0
+
+
+func _ki_caster(e: CombatEntity) -> Fighter:
+	var c: Fighter = e.get(&"caster")
+	return c if c != null and is_instance_valid(c) else null
+
+
+func _same_side(a: CombatEntity, b: CombatEntity) -> bool:
+	var ca := _ki_caster(a)
+	var cb := _ki_caster(b)
+	if ca == null or cb == null or ca == cb:
+		return true
+	return ca.team == cb.team and (director.config == null or not director.config.friendly_fire)
+
+
+## Midpoint of the first touching hitbox pair, or null.
+func _ki_touch(a: CombatEntity, b: CombatEntity) -> Variant:
+	for ha in a.get_active_hitboxes():
+		for hb in b.get_active_hitboxes():
+			var pts := Geometry3D.get_closest_points_between_segments(ha.a, ha.b, hb.a, hb.b)
+			if pts[0].distance_to(pts[1]) <= ha.radius + hb.radius:
+				return (pts[0] + pts[1]) * 0.5
+	return null
+
+
+## `power`: ki_power of what was swallowed / cancelled.
+func _emit_ki(winner: CombatEntity, kind: StringName, at: Vector3, power: int) -> void:
+	var c := _ki_caster(winner)
+	if c != null:
+		c.event.emit(kind, {"slot": c.slot, "position": at, "power": power})
 
 
 ## Same-team contact, skipped unless MatchConfig.friendly_fire.

@@ -19,5 +19,6 @@ hitbox_offset = Vector3(0, 1.35, 0.63)
 hitbox_radius = 0.735
 hitbox_length = 18.0
 travel_speed = 25.0
+ki_power = 3
 beam_homing_deg = 1.5
 beam_homing_stop_distance = 4.0

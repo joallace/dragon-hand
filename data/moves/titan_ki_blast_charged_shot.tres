@@ -19,3 +19,4 @@ hitbox_offset = Vector3(0.2, 1.485, 0.976)
 hitbox_radius = 0.61
 travel_speed = 18.0
 lifetime_frames = 80
+ki_power = 2

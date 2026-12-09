@@ -40,6 +40,11 @@ const G_KI_HIGH := [KI, KI, UNBL]
 const G_KI_LOW := [KI, UNBL, KI]
 # Jump attacks are overheads: a low guard doesn't stop them.
 const G_OVERHEAD := [PLAIN, PLAIN, UNBL]
+# Ki clash weight (MoveData.ki_power): a bigger ki move swallows a smaller one.
+const KI_POWER_BLAST := 1
+const KI_POWER_CHARGED := 2
+const KI_POWER_BEAM := 3
+const KI_POWER_ULTIMATE := 4
 # Roster variants (_profiles) are derived from this character's moves.
 const BASE_PREFIX := "brawler_"
 # Frame numbers scaled together, so cancels and spawns stay in step.
@@ -324,7 +329,7 @@ func _brawler() -> Resource:
 		"id": &"brawler_ki_blast_shot", "pose": &"", "active": 1, "damage": 25.0, "hitstun": 16,
 		"knockback": Vector3(0, 0, 2.0), "guard_stun": 8, "guard_ki_cost": 6.0, "hitstop": 3,
 		"hitbox_offset": Vector3(0.2, 1.35, 0.8), "hitbox_radius": 0.3,
-		"travel_speed": 22.0, "lifetime_frames": 70, "ki_gain": -2.0,
+		"travel_speed": 22.0, "lifetime_frames": 70, "ki_gain": -2.0, "ki_power": KI_POWER_BLAST,
 	})
 	_save_move(blast_hit)
 	moves.append(_mk({}, {
@@ -341,7 +346,7 @@ func _brawler() -> Resource:
 		"id": &"brawler_ki_blast_charged_shot", "pose": &"", "active": 1, "damage": 60.0, "hitstun": 24,
 		"knockback": Vector3(0, 4.0, 6.0), "knockdown": true, "is_heavy": true, "guard_results": G_KI,
 		"guard_stun": 14, "guard_ki_cost": KI_GUARD_COST, "hitbox_offset": Vector3(0.2, 1.35, 0.8), "hitbox_radius": 0.5,
-		"travel_speed": 18.0, "lifetime_frames": 80, "ki_gain": -2.0,
+		"travel_speed": 18.0, "lifetime_frames": 80, "ki_gain": -2.0, "ki_power": KI_POWER_CHARGED,
 	})
 	_save_move(charged_hit)
 	moves.append(_mk({}, {
@@ -378,7 +383,7 @@ func _brawler() -> Resource:
 		# Head grows out at 25 m/s (full 18 m in ~43 f, mid range in ~20 f),
 		# bending up to 1.5 deg/f toward the target until 4 m from it; 72 f
 		# active = travel + ~29 f at full length (caster recovery is 80).
-		"id": &"brawler_beam_shot", "active": 72, "damage": 18.0, "hitstun": 18,
+		"id": &"brawler_beam_shot", "active": 72, "damage": 18.0, "hitstun": 18, "ki_power": KI_POWER_BEAM,
 		"travel_speed": 25.0, "beam_homing_deg": 1.5, "beam_homing_stop_distance": 4.0,
 		"knockback": Vector3(0, 0, 1.0), "guard_stun": 12, "guard_ki_cost": 12.0, "hitstop": 1,
 		"multi_hit_interval": 6, "grants_hit_ki": false, "is_heavy": true, "guard_results": G_KI,
@@ -394,7 +399,7 @@ func _brawler() -> Resource:
 	var ult_hit := _mk({}, {
 		# Slower, fatter, homes less: 20 m/s (full 22 m in ~66 f), 1 deg/f
 		# until 5 m out; 110 f active (caster recovery is 120).
-		"id": &"brawler_ultimate_shot", "active": 110, "damage": 22.0, "hitstun": 18,
+		"id": &"brawler_ultimate_shot", "active": 110, "damage": 22.0, "hitstun": 18, "ki_power": KI_POWER_ULTIMATE,
 		"travel_speed": 20.0, "beam_homing_deg": 1.0, "beam_homing_stop_distance": 5.0,
 		"knockback": Vector3(0, 0, 1.0), "guard_stun": 14, "guard_ki_cost": 25.0, "hitstop": 1,
 		"multi_hit_interval": 5, "grants_hit_ki": false, "is_heavy": true, "guard_results": G_KI,

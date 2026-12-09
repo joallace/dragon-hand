@@ -52,6 +52,8 @@ func _ready() -> void:
 	await _test_taj_mahal_build(biggest)
 	await _test_giza_build()
 	await _test_light_factors()
+	await _test_traffic_pauses(ArenaCatalog.BEACH_BAR)
+	await _test_traffic_pauses(ArenaCatalog.TIMES_SQUARE)
 	var stages := {
 		ArenaCatalog.BEACH_BAR: BeachArena,
 		ArenaCatalog.TIMES_SQUARE: TimesSquareArena,
@@ -164,8 +166,8 @@ func _test_beach_traffic(r: float) -> void:
 ## Vehicles as RoadTraffic's shader draws them (road space), sampled over two
 ## minutes: `placed_ok(at, vehicle)` holds at every sample (on its road,
 ## beyond the camera), they move at their lane's speed and heading, never
-## closer than gap_min to the one ahead (wrap included), and TIME's rollover
-## is a whole number of loops.
+## closer than gap_min to the one ahead (wrap included), and the traffic
+## clock's rollover is a whole number of loops.
 func _check_traffic(label: String, vehicles: Array, loop: float, bend: float, gap_min: float,
 		is_bus: Callable, placed_ok: Callable) -> void:
 	var placed := true
@@ -198,14 +200,57 @@ func _check_traffic(label: String, vehicles: Array, loop: float, bend: float, ga
 	check(placed, "%s: traffic stays in its lanes, beyond the camera's limit" % label)
 	check(spaced, "%s: vehicles keep their gaps, round the wrap too" % label)
 	check(moving, "%s: vehicles move at their lane's speed and heading" % label)
-	var rollover := float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
+	var rollover := RoadTraffic.rollover()
 	var seamless := true
 	for v: Array in vehicles:
 		var before := RoadTraffic.position_at(v[0], 7.0, loop, bend)
 		var after := RoadTraffic.position_at(v[0], 7.0 + rollover, loop, bend)
 		if absf(fposmod(after.x - before.x + loop, 2.0 * loop) - loop) > 0.05:
 			seamless = false
-	check(seamless, "%s: TIME's rollover is a whole number of loops: no jump" % label)
+	check(seamless, "%s: the traffic clock's rollover is a whole number of loops: no jump" % label)
+
+
+## The pause menu pauses the tree: the stage's driving traffic must stop with
+## it (the renderer's TIME never pauses), and drive on once unpaused.
+func _test_traffic_pauses(id: StringName) -> void:
+	var arena := Arena.create(id)
+	arena.radius = Tuning.match_rules.arena_radius
+	arena.process_mode = Node.PROCESS_MODE_PAUSABLE  # as under the match scene; this test node never pauses
+	add_child(arena)
+	await get_tree().process_frame
+	var mats: Array[ShaderMaterial] = []
+	for node: Node in arena.get_node("Props").get_children():
+		var mi := node as MultiMeshInstance3D
+		if mi != null and mi.multimesh.use_custom_data and mi.material_override is ShaderMaterial:
+			mats.append(mi.material_override)
+	check(not mats.is_empty(), "%s: has driving traffic" % id)
+	var untimed := true
+	for mat in mats:
+		untimed = untimed and not mat.shader.code.contains("TIME")
+	check(untimed, "%s: traffic drives on its own clock, not the renderer's TIME" % id)
+	var clock := func() -> float:
+		var t: Variant = mats[0].get_shader_parameter("drive_time")
+		return float(t) if t != null else -1.0
+	var start: float = clock.call()
+	for i in 3:
+		await get_tree().process_frame
+	var running: float = clock.call()
+	check(start >= 0.0 and running > start, "%s: traffic drives while playing" % id)
+	get_tree().paused = true
+	var held: float = clock.call()
+	for i in 3:
+		await get_tree().process_frame
+	check(is_equal_approx(clock.call(), held), "%s: traffic stops while paused" % id)
+	get_tree().paused = false
+	for i in 3:
+		await get_tree().process_frame
+	check(clock.call() > held, "%s: traffic drives on after unpausing" % id)
+	var shared := true
+	for mat in mats:
+		shared = shared and is_equal_approx(float(mat.get_shader_parameter("drive_time")), clock.call())
+	check(shared, "%s: every traffic batch keeps the same clock" % id)
+	arena.queue_free()
+	await get_tree().process_frame
 
 
 ## Arena.set_light_factors scales the stage's built sun / ambient / exposure

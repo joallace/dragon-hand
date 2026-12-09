@@ -3,10 +3,11 @@ extends RefCounted
 ## Vehicles for the stages' streets, and traffic that drives itself: each
 ## vehicle is a MultiMesh instance whose INSTANCE_CUSTOM = (start x, lane z at
 ## x = 0, signed speed m/s, unused) and whose instance transform is identity;
-## the vertex shader moves it along x by TIME, bends its lane with the stage's
+## the vertex shader moves it along x by `drive_time` (fed by a pausable
+## RoadTraffic.Clock, so traffic stops on pause), bends its lane with the stage's
 ## bay (z - bend * x * |x|) and wraps it at +-loop_half. No per-frame CPU work,
-## no nodes per car (web cost). Visual only, like every Arena prop: TIME is the
-## renderer's clock, never the sim's. `position_at` mirrors the shader for
+## no nodes per car (web cost). Visual only, like every Arena prop: the clock
+## is presentation time, never the sim's. `position_at` mirrors the shader for
 ## tests. All of it is in the node's space: rotate the MultiMeshInstance to
 ## run the road along another axis. Lights and signs that ride on a vehicle
 ## are a second batch with the same custom data on `glow_material`.
@@ -40,10 +41,11 @@ const DRIVE_GLSL := """
 uniform float loop_half = 400.0;
 uniform float bend = 0.0;
 uniform float wrap_fade = 30.0;
+uniform float drive_time = 0.0;  // RoadTraffic.Clock: stops when the tree pauses
 
 void vertex() {
 	vec4 c = INSTANCE_CUSTOM;  // start x, lane z at x = 0, signed speed
-	float x = mod(c.x + TIME * c.z + loop_half, 2.0 * loop_half) - loop_half;
+	float x = mod(c.x + drive_time * c.z + loop_half, 2.0 * loop_half) - loop_half;
 	float z = c.y - bend * x * abs(x);
 	// Heading along the lane; the mesh faces +Z.
 	vec2 fwd = normalize(vec2(1.0, -2.0 * bend * abs(x))) * sign(c.z);
@@ -80,12 +82,38 @@ static func _material(code: String, loop_half: float, bend: float, wrap_fade: fl
 	return mat
 
 
-## `speed` nudged so one TIME rollover (rendering/limits/time/
-## time_rollover_secs) is a whole number of loops: else every vehicle jumps
-## when TIME wraps.
+## The traffic's clock: a Node beside the batches that feeds `drive_time` to
+## their materials each frame. Pausable (inherits), so the cars stop with the
+## pause menu's get_tree().paused, where the renderer's TIME would run on.
+## Wraps at rollover(), which seamless_speed makes a whole number of loops.
+class Clock extends Node:
+	var materials: Array[ShaderMaterial] = []
+	var time := 0.0
+
+	func _process(delta: float) -> void:
+		time = fposmod(time + delta, RoadTraffic.rollover())
+		for mat in materials:
+			mat.set_shader_parameter("drive_time", time)
+
+
+## A Clock named "TrafficClock" driving `materials`; add it beside the batches.
+static func clock(materials: Array[ShaderMaterial]) -> Clock:
+	var c := Clock.new()
+	c.name = "TrafficClock"
+	c.materials = materials
+	return c
+
+
+## Period of the traffic clock: the renderer's TIME rollover (rendering/
+## limits/time/time_rollover_secs), kept so float precision stays as good.
+static func rollover() -> float:
+	return float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
+
+
+## `speed` nudged so one clock rollover() is a whole number of loops: else
+## every vehicle jumps when the clock wraps.
 static func seamless_speed(speed: float, loop_half: float) -> float:
-	var rollover := float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
-	var step := 2.0 * loop_half / rollover
+	var step := 2.0 * loop_half / rollover()
 	return maxf(roundf(absf(speed) / step), 1.0) * step * signf(speed)
 
 

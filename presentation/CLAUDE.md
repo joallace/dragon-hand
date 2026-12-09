@@ -10,7 +10,9 @@ MultiMesh, pattern in INSTANCE_CUSTOM; fictional brands from tuning) on
 `PropArena` + `PropMesh`: repeated props are MultiMeshes of one
 vertex-coloured mesh; `PropArena.placements` keeps their transforms for
 tests, the headless renderer drops them; `RoadTraffic`: car/bus meshes
-and moving traffic driven by TIME in its vertex shader, INSTANCE_CUSTOM =
+and moving traffic driven in its vertex shader by `drive_time` from a
+pausable `RoadTraffic.Clock` node (not TIME, which runs through the pause
+menu; other stage shaders' TIME effects still do), INSTANCE_CUSTOM =
 start x, lane z, speed, `position_at` mirrors it for tests), split-screen `ViewLayout` (2 side
 by side, 3-4 in a 2x2 grid), `FighterCamera`, HUD, VFX, pause menu.
 

@@ -656,6 +656,7 @@ func _build_traffic() -> void:
 			placed.append(road * Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)))
 		placements[b[0]] = placed
 		_props.add_child(RoadTraffic.batch(b[0], b[1], b[2], b[3], bounds, road, b[4]))
+	_props.add_child(RoadTraffic.clock([body, glow]))
 
 	var cars: Array = []
 	var taxi_signs: Array = []

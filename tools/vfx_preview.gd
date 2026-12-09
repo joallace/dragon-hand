@@ -99,6 +99,15 @@ func _run() -> void:
 			await _shots(String(kind), [2, 6, 12], false)
 			await _frames(40)
 		hub = hub  # silence unused
+	if _wants("fall"):
+		# Fall dust for each roster body size, at the opponent's feet along its facing.
+		await _reset()
+		var victim := _scene.director.fighters[1]
+		for id: String in ["sprite", "brawler", "titan", "bulk"]:
+			var def: CharacterDef = load("res://data/characters/%s.tres" % id)
+			_scene.vfx.fall_dust(victim.global_position, -victim.global_basis.z, def.body_scale)
+			await _shots("fall_" + id, [2, 8, 16], false)
+			await _frames(40)
 	print("VFX_PREVIEW DONE %s" % RenderingServer.get_current_rendering_method())
 	get_tree().quit()
 

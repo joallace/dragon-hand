@@ -102,10 +102,41 @@ func _test_events() -> void:
 	var second := vfx.active_count() - first
 	_check(second > 0 and second < first, "a repeat hit within hit_repeat_window plays a smaller burst (%d < %d)" % [second, first])
 	await _settle(vfx)
+	await _test_fall_dust(vfx, victim)
 	vfx.queue_free()
 	hub.queue_free()
 	d.queue_free()
 	await get_tree().process_frame
+
+
+## A body falling flat (land, body) kicks up dodge-style dust along the
+## body, sized by the character's body_scale; landing on the feet doesn't.
+func _test_fall_dust(vfx: VfxManager, f: Fighter) -> void:
+	var feet := f.global_position
+	vfx._on_fighter_event(f, &"land", {"slot": f.slot, "position": feet, "body": false})
+	_check(vfx.active_count() == 0, "landing on the feet kicks up no fall dust")
+	vfx._on_fighter_event(f, &"land", {"slot": f.slot, "position": feet, "body": true})
+	_check(vfx.active_count() > 0, "a body falling flat kicks up dust")
+	await _settle(vfx)
+	var small := _fall_dust_extent(vfx, feet, Vector3(0.78, 0.8, 0.78))
+	await _settle(vfx)
+	var big := _fall_dust_extent(vfx, feet, Vector3(1.45, 1.02, 1.4))
+	await _settle(vfx)
+	_check(big.x > small.x, "a bigger body spreads its fall dust further (%.2f > %.2f m)" % [big.x, small.x])
+	_check(big.y > small.y, "a bigger body throws bigger puffs (%.2f > %.2f m)" % [big.y, small.y])
+	_check(big.z >= small.z, "a bigger body throws at least as many puffs (%d >= %d)" % [big.z, small.z])
+
+
+## Plays fall dust for `body_scale` at `feet`: (farthest puff start from the
+## feet, mean puff size, puff count).
+func _fall_dust_extent(vfx: VfxManager, feet: Vector3, body_scale: Vector3) -> Vector3:
+	vfx.fall_dust(feet, Vector3.FORWARD, body_scale)
+	var far := 0.0
+	var size := 0.0
+	for fx: VfxManager.Fx in vfx._active:
+		far = maxf(far, Vector2(fx.pos_from.x - feet.x, fx.pos_from.z - feet.z).length())
+		size += fx.size_from.x
+	return Vector3(far, size / maxf(vfx._active.size(), 1), vfx._active.size())
 
 
 func _settle(vfx: VfxManager) -> void:

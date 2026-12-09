@@ -65,7 +65,7 @@ data through the match springs, hitbox shown; keys listed on screen;
 right"`).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
-cam=side only=aura,blast,beam,charge2,fx`). In the WebGL build:
+cam=side only=aura,blast,beam,charge2,fx,fall`). In the WebGL build:
 `HEADLESS=0 tools/web_tools.sh tool=vfx` (shots land in
 `builds/web-tools/shots`; it runs with `--fixed-fps 60`, as screenshots stall
 the browser). `tools/shader_probe.tscn`: one green cell per shader feature

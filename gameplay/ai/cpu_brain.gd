@@ -20,7 +20,10 @@ extends RefCounted
 ##   3. follow-ups for the move it is performing (string links, finishers,
 ##      super cancels, teleport chases)
 ##   4. punishes, then the neutral game every think_interval frames (spacing,
-##      attacks, throws, ki charging, blasts, supers, taunts)
+##      attacks, throws, ki charging, blasts, supers, taunts); a target lying
+##      floored (no hurtbox) is never swung at: it charges ki if far enough,
+##      else waits guarding just outside the get-up strike; a target seen
+##      charging ki may be gone after (once per charge, its own charge let go)
 ## Decisions become timed button holds in `_plan` that `_emit()` turns into
 ## this tick's frame.
 ##
@@ -95,6 +98,8 @@ const SAVED: Array[StringName] = [
 	&"_down_slot", &"_down_known_at", &"_reviving", &"_revive_threat_at",
 	&"_recovered_at", &"_wary_until", &"_habit_move", &"_habit_heat", &"_habit_serial",
 	&"_opp_attack_end", &"_habit_delay", &"_read_hit_at", &"_read_until",
+	&"_contest_key", &"_contest_on", &"_floor_charge", &"_opp_lying", &"_opp_lying_at",
+	&"_opp_seen_lying",
 ]
 ## Kept by reset() between rounds: what was learned about the opponent.
 const KEPT_ON_RESET: Array[StringName] = [&"_habit_move", &"_habit_heat", &"_habit_delay"]
@@ -190,6 +195,17 @@ var _habit_delay: int = -1
 ## (the habit's own perceived start doesn't re-plan the defense meanwhile).
 var _read_hit_at: int = -(1 << 30)
 var _read_until: int = 0
+## Openings: the target's seen charge already decided on (its _opp_known_at)
+## and whether it is being contested; the ki charge in progress was started
+## while the target lay floored.
+var _contest_key: int = -1
+var _contest_on: bool = false
+var _floor_charge: bool = false
+## The target lies on the floor (landed after a knockdown: no hurtbox), when
+## a change of that is noticed, and the noticed value.
+var _opp_lying: bool = false
+var _opp_lying_at: int = 0
+var _opp_seen_lying: bool = false
 
 
 func _init(p_level: int = -1, seed_value: int = 0) -> void:
@@ -292,6 +308,12 @@ func _perceive() -> void:
 		_opp_duck = st == S.DODGE and opp.dodge_kind() == Fighter.DodgeKind.DODGE \
 			and opp.dodge_direction() == InputFrame.Dodge.FORWARD
 		_opp_known_at = _clock + _reaction()
+	var lying := st == S.KNOCKDOWN and opp.lying_frames() >= 0
+	if lying != _opp_lying:
+		_opp_lying = lying
+		_opp_lying_at = _clock + _reaction()
+	if _clock >= _opp_lying_at:
+		_opp_seen_lying = _opp_lying
 	if _clock >= _opp_known_at:
 		_opp_seen_state = _opp_state
 		_opp_seen_duck = _opp_duck
@@ -312,6 +334,8 @@ func _track_my_state() -> void:
 		_my_state = st
 		_reflex_done = false
 		_rise_done = false
+		if st != S.CHARGE:
+			_floor_charge = false  # (set as a floored charge is planned, before CHARGE)
 		if st in INTERRUPTED:
 			_clear_plan()
 			_followup = false
@@ -696,6 +720,9 @@ func _follow_up() -> void:
 	var t := me.tuning
 	if not landed:
 		_chase = false
+		if _opp_floored():
+			_string_left = 0
+			return  # nothing more can hit a floored target
 	if landed and _chase and m.knockdown:
 		_chase = false
 		if me.ki >= t.teleport_cost_bars * t.ki_bar_size:
@@ -824,6 +851,8 @@ func _neutral() -> void:
 	if _taunt_safe(d) and me.ki < me.ki_max() and _roll(cfg.taunt_chance):
 		_tap(B.TAUNT, _clock)
 		return
+	if _floored_neutral(d) or _contest_charge(d):
+		return
 	if d <= _reach(_jab()):
 		# A known habit (they keep hitting first up close) makes it swing less.
 		if rng.randf() < _p(cfg.aggression) * (1.0 - _habit_bias()):
@@ -839,6 +868,70 @@ func _neutral() -> void:
 		_tokenless(d)
 		return
 	_do_option(pick, d)
+
+
+## Target lying on the floor or getting up: it has no hurtbox, then rises
+## invulnerable, so nothing started now can hit it. Charge ki if far enough
+## (while it lies there), else wait for the get-up just outside its get-up
+## strike, guarding.
+func _floored_neutral(d: float) -> bool:
+	var rising := _seen() and _opp_seen_state == S.WAKEUP
+	if not _opp_floored() and not rising:
+		return false
+	if not rising and me.ki < me.ki_max() and me.ki_bars_full() < roundi(_p(cfg.charge_target_bars)) \
+			and d >= cfg.charge_abort_distance and _roll(cfg.floored_charge_chance):
+		_do_option(&"charge", d)
+		_floor_charge = true
+		return true
+	var edge := _reach(opp.def.move(opp.def.getup_attack), me) + cfg.reach_margin
+	if d < edge:
+		_walk_for(Vector2(_strafe_sign(), 0.0) if _near_wall() else Vector2(0.0, -1.0))
+	elif d > edge + 2.0 * cfg.wakeup_spacing:
+		_walk_for(Vector2(0.0, 1.0))
+	else:
+		_hold(B.GUARD, _clock, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
+	return true
+
+
+## Seen lying on the floor after a knockdown (not still falling: a juggle
+## can still hit that). Landing and getting up are noticed behind the
+## reaction delay like any other change (see _perceive).
+func _opp_floored() -> bool:
+	return _opp_seen_lying
+
+
+## Target seen charging ki: decided once per charge (contest_charge_chance),
+## then kept up while that charge lasts.
+func _contest_wanted() -> bool:
+	if not _seen() or _opp_seen_state != S.CHARGE:
+		return false
+	if _contest_key != _opp_known_at:
+		_contest_key = _opp_known_at
+		_contest_on = _roll(cfg.contest_charge_chance)
+	return _contest_on
+
+
+## Go after a charging target: dash attack in reach, else a ki blast (some of
+## the time, with the ki) or close in.
+func _contest_charge(d: float) -> bool:
+	if not _contest_wanted():
+		return false
+	var t := me.tuning
+	var pick := &"approach"
+	if d > _dash_attack_range() and d > t.close_combat_range and me.ki >= t.ki_blast_cost \
+			and rng.randf() < cfg.contest_blast_share:
+		pick = &"blast"
+	if not _may_attack(_option_token(pick)):
+		# No attack token (co-op): leave this charge to the usual hovering.
+		_contest_on = false
+		return false
+	if d <= _reach(_jab()):
+		_close_attack()
+	elif pick == &"approach" and d <= _dash_attack_range() and me.can_dash():
+		_dash_attack(d)
+	else:
+		_do_option(pick, d)
+	return true
 
 
 ## Far-range neutral options and their weights (insertion order matters:
@@ -888,6 +981,7 @@ func _do_option(option: StringName, d: float) -> void:
 		&"blast":
 			_tap(B.BLAST, _clock)
 		&"charge":
+			_floor_charge = false
 			var need := (roundi(_p(cfg.charge_target_bars)) * bar - me.ki) / t.ki_charge_per_frame
 			_hold(B.CHARGE, _clock, t.charge_windup_frames + maxi(ceili(need), 1))
 		&"beam":
@@ -954,11 +1048,21 @@ func _taunt_safe(d: float) -> bool:
 	return d >= cfg.taunt_safe_distance and _opp_seen_state != S.ATTACK
 
 
-## Stop charging once the target is met or the opponent closes in.
+## Stop charging once the target is met or the opponent closes in (or, for a
+## charge started while they lay floored, gets up inside safe_charge_distance).
+## A charging target can be gone after instead: let go now, contest once the
+## release lag is over.
 func _keep_charging() -> bool:
-	if _dist() < cfg.charge_abort_distance or not _holding(B.CHARGE):
+	var d := _dist()
+	if d < cfg.charge_abort_distance or not _holding(B.CHARGE) \
+			or (_floor_charge and not _opp_floored() and d < cfg.safe_charge_distance):
 		_release(B.CHARGE)
+		_floor_charge = false
 		return false
+	if _contest_wanted():
+		_release(B.CHARGE)
+		_floor_charge = false
+		_next_think = maxi(_next_think, _clock + me.tuning.charge_release_lag_frames + 1)
 	return true
 
 
@@ -1001,7 +1105,8 @@ func _dash_attack_range() -> float:
 	return _reach(me.def.move(me.def.dash_attack)) + me.dash_travel_distance()
 
 
-## CHARGE held with HEAVY pressed: rush (0), beam (forward), ultimate (back).
+## CHARGE held with HEAVY pressed: beam (super2, neutral), rush (super1,
+## forward), ultimate (back).
 func _special(at: int, stick_y: float) -> void:
 	_hold(B.CHARGE, at, 4, stick_y)
 	_tap(B.HEAVY, at + 1, stick_y)

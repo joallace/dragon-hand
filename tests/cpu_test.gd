@@ -12,7 +12,7 @@ func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_fights, _test_levels_ordered, _test_defense_scales, _test_perfect_dodge,
 		_test_vanish_battle_response, _test_knockdown_options, _test_getup_attack_choice, _test_guard_pose, _test_duck_low_mixup, _test_throw_break,
-		_test_throws_turtle, _test_determinism, _test_save_load, _test_full_match,
+		_test_throws_turtle, _test_floored_target, _test_contest_charge, _test_determinism, _test_save_load, _test_full_match,
 	]
 	for t in tests:
 		t.call()
@@ -369,6 +369,89 @@ func _test_throws_turtle() -> void:
 	_run(d, 1200)
 	_summary("vs turtle", d)
 	_check(_count(&"throw", 1) > 0, "CPU throws a turtling opponent (%d throws)" % _count(&"throw", 1))
+
+
+## A target lying on the floor has no hurtbox and rises invulnerable: the top
+## CPU, right next to it, never starts a move at it, and is guarding or out of
+## its get-up strike's reach when it rises.
+func _test_floored_target() -> void:
+	var top := Tuning.cpu.level_count() - 1
+	var swings := 0
+	var ready := 0
+	var judged := 0
+	# Moves started before the knockdown can have been seen don't count, and a
+	# trial where one is still running at the get-up isn't judged.
+	var seen_by := roundi(Tuning.cpu.reaction_frames.y + Tuning.cpu.reaction_jitter_frames.y) + 1
+	for i in 6:
+		var d := _new_match([-1, top], 90 + i, 1.4)
+		var v := d.fighters[0]
+		var cpu := d.fighters[1]
+		v._enter(Fighter.State.KNOCKDOWN)
+		v._land_frame = -1
+		v._vel = Vector3.ZERO
+		var last_serial := -1
+		var last_move: MoveData = null
+		var early := false
+		for k in 150:
+			d.step()
+			if cpu.current_state_name() == &"attack" and cpu.current_move_serial() != last_serial:
+				last_serial = cpu.current_move_serial()
+				# A held strike turning into its charge move goes on with an
+				# earlier decision.
+				var held := last_move != null and last_move.charge_move == cpu.current_move().id
+				last_move = cpu.current_move()
+				if held:
+					pass
+				elif v.lying_frames() >= seen_by:
+					swings += 1
+				else:
+					early = true
+			if v.current_state_name() == &"wakeup":
+				var gm := v.def.move(v.def.getup_attack)
+				var lunge := gm.lunge_speed * gm.lunge_frames / float(Tuning.match_rules.tick_rate)
+				var edge := gm.hitbox_offset.z + gm.hitbox_length + gm.hitbox_radius + lunge + cpu.tuning.body_radius
+				var dist := Vector2(cpu.global_position.x - v.global_position.x, cpu.global_position.z - v.global_position.z).length()
+				if not (early and cpu.current_state_name() == &"attack"):
+					judged += 1
+					if cpu.current_state_name() == &"guard" or dist > edge:
+						ready += 1
+				break
+	_check(swings == 0, "top CPU never swings at a floored target (%d moves started)" % swings)
+	_check(judged >= 3 and ready == judged, "top CPU guards or stands off the get-up strike (%d/%d)" % [ready, judged])
+
+
+## A target charging ki 10 m away: frames the top CPU spends charging too
+## (with contest_charge_chance as tuned, or off), and trials it hits the charger.
+func _charge_contest(top: int, contest: bool, trials: int) -> Array[int]:
+	var hit := 0
+	var charging := 0
+	for i in trials:
+		var d := _new_match([-1, top], 120 + i, 10.0)
+		var brain := (d.sources[1] as CpuInput).brain
+		if not contest:
+			var c := brain.cfg.duplicate() as CpuTuning
+			c.contest_charge_chance = Vector2.ZERO
+			brain.cfg = c
+		(d.sources[0] as ScriptedInput).press(20, B.CHARGE, 220)
+		_events.clear()
+		for k in 240:
+			d.step()
+			if d.fighters[1].current_state_name() == &"charge":
+				charging += 1
+		if _hits_taken(0) > 0:
+			hit += 1
+	return [charging, hit]
+
+
+## Two CPUs used to stand off charging together; the top one now goes after a
+## charging target, its own charge let go.
+func _test_contest_charge() -> void:
+	var top := Tuning.cpu.level_count() - 1
+	var on := _charge_contest(top, true, 8)
+	var off := _charge_contest(top, false, 8)
+	_check(off[0] >= 300 and on[0] * 3 < off[0] and on[1] >= off[1] and on[1] >= 7,
+			"top CPU goes after a charging target (charging along %d frames vs %d with the contest off; hit it %d/8 vs %d/8)"
+			% [on[0], off[0], on[1], off[1]])
 
 
 func _test_determinism() -> void:

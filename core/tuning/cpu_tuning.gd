@@ -128,6 +128,13 @@ extends Resource
 @export var counter_respect_chance: Vector2 = Vector2(0.0, 0.8)
 ## Chance a charged smash is released with the stick held (directional smash).
 @export var smash_direction_chance: Vector2 = Vector2(0.0, 0.6)
+## Target seen charging ki: chance, once per charge seen, to go after it (dash
+## attack in reach, else a blast or a dash in), breaking off its own charge.
+@export var contest_charge_chance: Vector2 = Vector2(0.05, 0.75)
+## Target lying on the floor (no hurtbox, then an invulnerable get-up): chance
+## per neutral decision to charge ki when it is at least charge_abort_distance
+## away, rather than wait for the get-up at its get-up strike's edge.
+@export var floored_charge_chance: Vector2 = Vector2(0.15, 0.6)
 ## Chance per neutral decision to taunt when it looks safe (opponent knocked
 ## down or far). Stronger levels decide more often, so theirs is lower.
 @export var taunt_chance: Vector2 = Vector2(0.03, 0.005)
@@ -158,6 +165,9 @@ extends Resource
 @export var charge_strike_hold_frames: int = 40
 ## Opponent ki ratio under which blocked strings go for a ki-guard crush.
 @export_range(0.0, 1.0) var guard_crush_ratio: float = 0.5
+## Target lying on the floor: the CPU waits this far past the reach of the
+## target's get-up strike (backing off or closing in to it), guarding.
+@export var wakeup_spacing: float = 0.6
 ## Taunting is considered with the opponent (not attacking) this far away.
 @export var taunt_safe_distance: float = 10.0
 
@@ -186,6 +196,9 @@ extends Resource
 @export var beam_weight: float = 0.4
 @export var ultimate_weight: float = 0.5
 @export var rush_weight: float = 0.3
+## Contesting a charging target out of dash attack reach: share that fire a ki
+## blast (with the ki) rather than close in.
+@export_range(0.0, 1.0) var contest_blast_share: float = 0.4
 ## Close range, not attacking: guard (the rest back off / sidestep).
 @export_range(0.0, 1.0) var close_guard_share: float = 0.5
 ## Close range mixups: charge strikes (the rest are directional heavies).

@@ -72,7 +72,9 @@ const SMASH_KI_GUARD_MULT := 1.4
 # guard stun and the guard crash don't scale, so full scaling left Titan's
 # finishers -35 on guard (Brawler -24, Sprite -16) and its strings ~1 frame
 # from dropping: strong CPUs punished everything it did, weak ones nothing.
-const RECOVERY_SCALE_SHARE := 0.0
+# Matchup sim (runs=50), spread of mean win % across L2/L4/L6/L7: full
+# scaling 42/14/20/52, 0 -> 53/32/9/51, 0.5 -> 38/28/8/49.
+const RECOVERY_SCALE_SHARE := 0.5
 const FRAME_PROPS: Array[String] = ["startup", "recovery", "cancel_start", "cancel_end", "spawn_frame",
 	"charge_frame", "lunge_start"]
 

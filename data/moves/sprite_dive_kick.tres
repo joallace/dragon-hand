@@ -9,6 +9,7 @@ button = 2
 pose = &"dive_kick"
 startup = 6
 active = 12
+recovery = 11
 damage = 13.65
 hitstun = 28
 guard_stun = 16

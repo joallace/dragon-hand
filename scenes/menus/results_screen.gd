@@ -4,8 +4,11 @@ extends Control
 ##   {"winner_slot": int (-1 = draw), "wins": PackedInt32Array (by team),
 ##    "config": MatchConfig}
 ## Versus: the headline names the winner (a team of 2+ by every tag, "P1 &
-## P3 WIN!") in the winner slot's colour; the tally lists the teams (from
-## the config) with their wins.
+## P3 WIN!") in the winner slot's colour; under each fighter of the lineup a
+## ResultsPlate (tag, character, win pips of config.rounds_to_win; the
+## winning team's lit with a WINNER tab, the others dimmed unless it's a
+## draw). tally_text (the teams with their wins on one line) is only shown
+## when there are no fighters to show (no config).
 ## Co-op runs (config.mode COOP) show STAGE CLEAR / WIPED OUT: the run is
 ## cleared when the winner slot is one of config.players (team 0; enemies
 ## aren't listed there), or when last_result has "cleared": true. Below it:
@@ -21,7 +24,8 @@ extends Control
 ## Co-op: inside the stats card, each fighter over its own column; the
 ## local buttons go side by side to leave the room.
 ##
-## Online (the config is_online(); SPEC_ONLINE.md §10.6, §13) the buttons are
+## Online (the config is_online(); SPEC_ONLINE.md §10.6, §13) the buttons
+## (a two-column grid; the vote / save lines show only when they say something) are
 ## Rematch (this peer's vote in Net.room; the host starts it once every human
 ## of the last match voted, and Net turns that into the match), Lobby (host
 ## takes the room back; every peer follows on phase_changed -> LOBBY), Save
@@ -36,7 +40,13 @@ const NAME_SEP := ", "
 const TALLY_SEP := "   |   "
 
 var _headline: Label
+## Co-op team line, or the versus score line when there are no fighters to
+## show (no config); null when the versus plates replace it.
 var _tally: Label
+## Versus: a ResultsPlate under each lineup fighter (in a column each, the
+## lineup's width), null otherwise.
+var _plates: HBoxContainer
+var _plate_list: Array[ResultsPlate] = []
 var _rematch_btn: Button
 var _list: Container
 var _table: GridContainer  # co-op only
@@ -96,14 +106,20 @@ func _ready() -> void:
 	col.add_child(_headline)
 	var entries := lineup_entries(res)
 	if not is_coop(res) and not entries.is_empty():
-		col.add_child(_make_lineup(entries, cfg))
-
-	if is_coop(res):
-		_tally = MenuHelpers.label(coop_team_text(res), &"", HORIZONTAL_ALIGNMENT_CENTER)
+		# The fighters and their plates as one block (the column's gap
+		# would part them).
+		var stage := VBoxContainer.new()
+		stage.add_theme_constant_override("separation", u.results_plate_lineup_gap)
+		stage.add_child(_make_lineup(entries, cfg))
+		stage.add_child(_make_plates(entries, res, cfg))
+		col.add_child(stage)
 	else:
-		_tally = MenuHelpers.label(tally_text(wins, cfg), &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
-	_tally.add_theme_color_override("font_color", u.color_text)
-	col.add_child(_tally)
+		if is_coop(res):
+			_tally = MenuHelpers.label(coop_team_text(res), &"", HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			_tally = MenuHelpers.label(tally_text(wins, cfg), &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+		_tally.add_theme_color_override("font_color", u.color_text)
+		col.add_child(_tally)
 	if is_coop(res) and cfg != null:
 		col.add_child(_build_stats_panel(res, cfg, entries))
 
@@ -320,6 +336,7 @@ func _size_lineup() -> void:
 	if _lineup_spacer == null:
 		_lineup.custom_minimum_size = Vector2(minf(_lineup.slot_count() * u.results_lineup_slot_width, size.x),
 				maxf(u.results_lineup_min_height, size.y * u.results_lineup_height_ratio))
+		_size_plates()
 		return
 	var need := _table.get_combined_minimum_size()
 	_table_scroll.custom_minimum_size = Vector2(need.x, minf(need.y, u.results_table_max_height))
@@ -343,6 +360,47 @@ func _make_lineup(entries: Array[Dictionary], cfg: MatchConfig) -> LobbyLineup:
 		_lineup_won = _lineup_won or e["won"]
 		_lineup.visual_of(i).preview_cue.connect(_on_lineup_cue)
 	return _lineup
+
+
+## Versus: a ResultsPlate per lineup entry, each centred in an equal column
+## so it sits under its fighter (the row is the lineup's width, _size_plates).
+## The winning team's plates are lit with a WINNER tab; the others dim,
+## except in a draw. Pips: config.rounds_to_win, filled by the team's wins.
+func _make_plates(entries: Array[Dictionary], res: Dictionary, cfg: MatchConfig) -> HBoxContainer:
+	var wins := PackedInt32Array(res.get("wins", PackedInt32Array()))
+	var draw := int(res.get("winner_slot", -1)) < 0
+	_plates = HBoxContainer.new()
+	_plates.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_plates.add_theme_constant_override("separation", 0)
+	_plates.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate_list.clear()
+	for e in entries:
+		var slot: int = e["slot"]
+		var p := cfg.players[_player_index(cfg, slot)]
+		var team := _team_of(p)
+		var plate := ResultsPlate.new(cfg.player_tag(slot), MenuHelpers.character_name(p.character_id),
+				wins[team] if team < wins.size() else 0, cfg.rounds_to_win, cfg.color_of(slot),
+				e["won"], not draw and not e["won"], _tag_color(cfg, slot, PackedInt32Array()))
+		var cell := CenterContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cell.add_child(plate)
+		_plates.add_child(cell)
+		_plate_list.append(plate)
+	return _plates
+
+
+## The plates' row spans the lineup; each plate is results_plate_width, or
+## its column less results_plate_gap when the columns are narrower.
+func _size_plates() -> void:
+	if _plates == null or _plate_list.is_empty():
+		return
+	var u := UiTheme.tuning()
+	var w := _lineup.custom_minimum_size.x
+	_plates.custom_minimum_size.x = w
+	var plate_w := clampf(w / _plate_list.size() - u.results_plate_gap, 0.0, u.results_plate_width)
+	for plate in _plate_list:
+		plate.custom_minimum_size.x = plate_w
 
 
 ## Every fighter plays its victory / defeat; one sting for the screen.
@@ -543,23 +601,24 @@ func _build_online(res: Dictionary) -> void:
 	_save_btn = MenuHelpers.button("Save replay", _on_save_replay,
 			replay_path.is_empty() or not FileAccess.file_exists(replay_path))
 	var buttons: Array = [_rematch_btn, _lobby_btn, _save_btn, MenuHelpers.button("Leave", _on_leave)]
-	if is_coop(res):
-		# Under the stats table: two columns, so the screen keeps its height.
-		var grid := GridContainer.new()
-		grid.columns = u.results_online_coop_button_columns
-		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		grid.add_theme_constant_override("h_separation", u.list_separation)
-		grid.add_theme_constant_override("v_separation", u.list_separation)
-		for b: Button in buttons:
-			grid.add_child(b)
-		_list = grid
-	else:
-		_list = MenuHelpers.vlist(buttons)
+	# Under the stats table / the fighters' plates: two columns, so the
+	# screen keeps its height.
+	var grid := GridContainer.new()
+	grid.columns = u.results_online_coop_button_columns
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", u.list_separation)
+	grid.add_theme_constant_override("v_separation", u.list_separation)
+	for b: Button in buttons:
+		grid.add_child(b)
+	_list = grid
 	_col.add_child(_list)
 
+	# Shown only with something to say (an empty line still takes the gap).
 	_vote_label = MenuHelpers.label("", &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_vote_label.visible = false
 	_col.add_child(_vote_label)
 	_save_label = MenuHelpers.label("", &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_save_label.visible = false
 	_col.add_child(_save_label)
 
 	if room != null:
@@ -659,6 +718,9 @@ func _refresh_online() -> void:
 		_vote_label.text = "%s requested" % word
 	else:
 		_vote_label.text = ""
+	if _vote_label.visible == _vote_label.text.is_empty():
+		_vote_label.visible = not _vote_label.text.is_empty()
+		_fit_table()
 
 
 ## "Retry" for a co-op run, "Rematch" for versus (button and vote lines).
@@ -696,6 +758,8 @@ func _on_online_lobby() -> void:
 func _on_save_replay() -> void:
 	var u := UiTheme.tuning()
 	var replay := Replay.load_file(String(Game.last_result.get("replay_path", "")))
+	_save_label.visible = true  # every outcome below reports
+	_fit_table()
 	# Browser: user:// is IndexedDB the player can't open, so download it.
 	if replay != null and WebPage.is_browser():
 		var file_name := replay.default_saved_name().validate_filename() + Replay.EXT

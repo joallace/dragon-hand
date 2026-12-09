@@ -611,7 +611,9 @@ func _test_results_screen() -> void:
 	var r := spawn(Game.SCENE_RESULTS) as ResultsScreen
 	await frames(3)
 	check(r._headline.text == "PLAYER 1 WINS!", "results headline")
-	check(r._tally.text.contains("2  -  1"), "results tally")
+	check(r._tally == null and r._plate_list.size() == 2 and r._plate_list[0].wins == 2
+			and r._plate_list[1].wins == 1 and r._plate_list[0].winner and not r._plate_list[1].winner,
+			"results: a plate per fighter with its wins, the winner's lit")
 	check(get_viewport().gui_get_focus_owner() == r._rematch_btn, "results focuses Rematch")
 	r.queue_free()
 	Game.last_result = {}

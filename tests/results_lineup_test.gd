@@ -33,6 +33,8 @@ const WIDE_STAT := 9223372036854775807
 const HELD_CONTACTS: Array[StringName] = [&"kn_l", &"kn_r", &"el_l", &"el_r"]
 const HOLD_SECONDS := 2.5
 const CONTACT_DRIFT := 0.003
+## An online name of Tuning.net.name_max_len: wider than a four-player plate.
+const LONG_NAME := "Supercalifragili"
 
 var _fails := 0
 var _vp: SubViewport
@@ -46,6 +48,7 @@ func _ready() -> void:
 	var saved := Game.last_result
 	_test_entries()
 	await _test_versus_screen()
+	await _test_plates()
 	await _test_coop_screen()
 	await _test_no_contest()
 	await _test_live_defeat()
@@ -114,8 +117,10 @@ func _test_versus_screen() -> void:
 	var v1 := l.visual_of(1)
 	check(v0.preview_def.id == &"titan" and v1.preview_def.id == &"sprite", "each fighter in its own character")
 	check(v0.preview_tint == cfg.color_of(0) and v1.preview_tint == cfg.color_of(1), "each in its slot's colour")
-	check(l.get_parent() == r._col and l.get_index() == r._headline.get_index() + 1
-			and r._tally.get_index() == l.get_index() + 1, "the strip sits between the headline and the score line")
+	check(l.get_parent().get_parent() == r._col and l.get_parent().get_index() == r._headline.get_index() + 1
+			and r._plates != null and r._plates.get_parent() == l.get_parent()
+			and r._plates.get_index() == l.get_index() + 1,
+			"the strip sits under the headline, the plates right under it")
 	check(l.size.y >= UiTheme.tuning().results_lineup_min_height, "the strip is at least its minimum height (%.0f)" % l.size.y)
 	check(v0.preview_track() == &"" and not v0.preview_is_playing() and not v1.preview_is_playing(),
 			"before the delay: standing, no show-off move")
@@ -169,6 +174,77 @@ func _test_coop_screen() -> void:
 		tracks.append(r._lineup.visual_of(i).preview_track())
 	check(tracks == [StateTracks.DEFEAT, StateTracks.DEFEAT, StateTracks.DEFEAT],
 			"a wiped run: everyone is defeated (%s)" % [tracks])
+	await _close(r)
+
+
+## Versus plates: one under each fighter (its column's centre, none
+## overlapping, inside the screen), wins as pips of rounds_to_win; the
+## winner's plate lit with the WINNER tab, the others dimmed; a draw dims
+## and tabs nobody; long online names stay inside their plate; past
+## results_plate_max_pips the wins are a number.
+func _test_plates() -> void:
+	var u := UiTheme.tuning()
+	var ffa := _versus([&"brawler", &"titan", &"bulk", &"sprite"])
+	ffa.rounds_to_win = 2
+	for p in ffa.players:
+		p.owner_peer = p.slot + 1
+		p.display_name = LONG_NAME
+	Game.last_result = {"winner_slot": 2, "wins": PackedInt32Array([1, 0, 2, 1]), "config": ffa}
+	var r := await _open()
+	var plates := r._plate_list
+	if not check(plates.size() == 4 and r._lineup != null, "FFA: a plate per fighter"):
+		await _close(r)
+		return
+	var l := r._lineup.get_global_rect()
+	var prev_end := -INF
+	var centred := true
+	var apart := true
+	var inside := true
+	for i in plates.size():
+		var pr := plates[i].get_global_rect()
+		var col_x := l.position.x + (i + 0.5) * l.size.x / plates.size()
+		centred = centred and absf(pr.get_center().x - col_x) <= COLUMN_TOLERANCE
+		apart = apart and pr.position.x >= prev_end
+		inside = inside and pr.position.x >= 0.0 and pr.end.x <= VIEW_SIZE.x and pr.end.y <= VIEW_SIZE.y
+		prev_end = pr.end.x
+	check(centred, "each plate centres under its fighter's column")
+	check(apart, "no plate overlaps the next")
+	check(inside, "every plate is inside the screen")
+	check(plates.map(func(p: ResultsPlate) -> int: return p.wins) == [1, 0, 2, 1]
+			and plates.all(func(p: ResultsPlate) -> bool: return p.shows_pips() and p.rounds == 2),
+			"wins as pips of rounds_to_win")
+	check(plates.map(func(p: ResultsPlate) -> bool: return p.shows_tab()) == [false, false, true, false]
+			and plates[2].winner, "only the winner has the WINNER tab")
+	check(plates.map(func(p: ResultsPlate) -> bool: return p.dimmed) == [true, true, false, true]
+			and plates[0].modulate == u.results_plate_dim and plates[2].modulate == Color.WHITE,
+			"the others are dimmed")
+	var tag := plates[0].tag_label()
+	var full_w := tag.get_theme_font("font").get_string_size(LONG_NAME, HORIZONTAL_ALIGNMENT_LEFT, -1,
+			tag.get_theme_font_size("font_size")).x
+	check(tag.text == LONG_NAME and full_w > tag.size.x and plates[0].size.x <= u.results_plate_width + 0.5,
+			"a long online name is trimmed inside its plate (%.0f px of %.0f)" % [tag.size.x, full_w])
+	var tops := plates.map(func(p: ResultsPlate) -> float: return p.get_global_rect().position.y)
+	var heights := plates.map(func(p: ResultsPlate) -> float: return p.size.y)
+	check(tops.all(func(y: float) -> bool: return is_equal_approx(y, tops[0]))
+			and heights.all(func(h: float) -> bool: return is_equal_approx(h, heights[0])),
+			"plates line up, the winner's as tall as the others")
+	var tab := plates[2].tab_rect()
+	check(tab.size.x > 0.0 and tab.position.y < 0.0 and tab.end.y > 0.0 and tab.size.x <= plates[2].size.x,
+			"the WINNER tab sits on the plate's top edge, within its width")
+	await _close(r)
+
+	var vs := _versus([&"brawler", &"titan"])
+	Game.last_result = {"winner_slot": -1, "wins": PackedInt32Array([1, 1]), "config": vs}
+	r = await _open()
+	check(r._plate_list.size() == 2 and r._plate_list.all(func(p: ResultsPlate) -> bool:
+			return not p.winner and not p.dimmed and not p.shows_tab()), "draw: nobody lit, dimmed or tabbed")
+	await _close(r)
+
+	vs.rounds_to_win = u.results_plate_max_pips + 1
+	Game.last_result = {"winner_slot": 0, "wins": PackedInt32Array([vs.rounds_to_win, 3]), "config": vs}
+	r = await _open()
+	check(r._plate_list.size() == 2 and not r._plate_list[0].shows_pips() and r._plate_list[0].count_label().text
+			== str(vs.rounds_to_win), "past max pips: the wins as a number")
 	await _close(r)
 
 

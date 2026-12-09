@@ -13,6 +13,8 @@ const DEFAULT_AT: Array[float] = [0.5, 1.4, 3.5]
 ## Fake remote peers / name for the online co-op shot (as tests/ui_layout_test).
 const REMOTE_PEERS: Array[int] = [7, 8, 9]
 const LONG_PLAYER_NAME := "Supercalifragili"
+## Versus shots: rounds to win (their wins go up to this).
+const VERSUS_ROUNDS := 2
 
 
 func _ready() -> void:
@@ -99,6 +101,8 @@ func _result(state: String) -> Dictionary:
 
 func _versus(n: int, ids: Array) -> MatchConfig:
 	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.LOCAL_VERSUS)
+	# The shots' wins go up to 2: first to 2, so the plates' pips match.
+	cfg.rounds_to_win = VERSUS_ROUNDS
 	for i in n:
 		cfg.players.append(_player(i, ids[i % ids.size()]))
 	return cfg

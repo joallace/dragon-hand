@@ -282,6 +282,10 @@ func _test_results_screen() -> void:
 	_check(r._headline.text == UiTheme.tuning().results_text_team_winner % "P2 & P4", "results screen: team headline")
 	_check(r._headline.get_theme_color("font_color").is_equal_approx(Tuning.colors.color(1)),
 			"results screen: headline in the winner slot's colour")
-	_check(r._tally.text.contains("1  -  2"), "results screen: team tally (%s)" % r._tally.text)
+	var plates: Array[String] = []
+	for p in r._plate_list:
+		plates.append("%s:%d:%s" % [p.tag_text, p.wins, "W" if p.winner else "-"])
+	_check(plates == ["P1:1:-", "P3:1:-", "P2:2:W", "P4:2:W"],
+			"results screen: team plates in tally order, team wins, winners lit (%s)" % [plates])
 	r.queue_free()
 	await _frames(2)

@@ -5,7 +5,8 @@ extends Node
 ## - the Z-counter (timed GUARD vanish) works on smashes / finishers, never on
 ##   string hits;
 ## - a smash under way absorbs light hits (armor) and still comes out;
-## - a full-charge smash is ki-guarded at about half a bar, never crashes;
+## - a full-charge smash is ki-guarded at about half a bar, never crashes
+##   the matching pose (combat_test covers the wrong pose's crash);
 ## - momentum: landed hits speed up the next charge, briefly; it round-trips
 ##   through save_state / load_state;
 ## - the approach lunge stops at contact; light hits have no hitstop; the
@@ -165,7 +166,7 @@ func _test_smash_armor() -> void:
 
 
 ## A full-charge neutral smash into a held guard: ki guard at about half a bar
-## (more than the uncharged price), never a guard crash.
+## (more than the uncharged price), never a guard crash in the matching pose.
 func _test_full_smash_ki_guard() -> void:
 	var d := _new_match()
 	var p1 := d.fighters[0]
@@ -184,7 +185,7 @@ func _test_full_smash_ki_guard() -> void:
 	var spent := ki_before - p2.ki
 	var bar := t.ki_bar_size
 	_check(blocked and _last_event(&"hit", 1)["blocked"], "full smash blocked")
-	_check(_event_count(&"guard_break", 1) == 0, "full smash doesn't crash the guard")
+	_check(_event_count(&"guard_break", 1) == 0, "full smash doesn't crash the matching (mid) guard")
 	_check(spent > smash.guard_ki_cost and spent >= 0.4 * bar and spent <= 0.7 * bar,
 		"full smash ki guard costs about half a bar (%.1f of %.0f)" % [spent, bar])
 

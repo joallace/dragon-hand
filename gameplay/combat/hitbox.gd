@@ -32,8 +32,9 @@ var stun_frames: int = 0
 var knockdown_ok: bool = true
 ## Anti-loop reaction key (MoveData.loop_group, &"" when the knockdown didn't apply).
 var loop_group: StringName = &""
-## A blocked hit crashes the guard outright.
-var breaks_guard: bool = false
+## A hit blocked in a guard pose other than `move.height` crashes the guard
+## (charge strikes, FighterTuning.charge_breaks_guard).
+var breaks_wrong_guard: bool = false
 ## Melee hitboxes (from the attacker's body) let a perfect duck stagger it.
 var is_melee: bool = true
 ## First hit of a move that starts a string (not a cancel/chain out of a

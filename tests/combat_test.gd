@@ -18,7 +18,7 @@ func _ready() -> void:
 		_test_vanish_battle, _test_ki_blast, _test_beam, _test_rush, _test_ultimate,
 		_test_not_enough_ki, _test_jump_attack, _test_air_ki_blast, _test_air_specials, _test_duck_kick,_test_strike_heights, _test_height_vs_duck,
 		_test_charge_strike_release, _test_charge_strike_stun, _test_charge_strike_guard,
-		_test_charge_punch, _test_heavy_at_range_blast, _test_charge_heavy_special,
+		_test_charge_strike_wrong_pose, _test_charge_punch, _test_heavy_at_range_blast, _test_charge_heavy_special,
 		_test_guard_teleport, _test_guard_vanish_escape, _test_guard_vanish, _test_guard_vanish_mash,
 		_test_guard_vanish_first_hit, _test_guard_vanish_window_hp, _test_attack_tracking,
 		_test_combo_scaling, _test_anti_loop_repeat, _test_anti_loop_relaunch, _test_air_tech,
@@ -889,6 +889,42 @@ func _test_charge_strike_guard() -> void:
 			_check(_event_count(&"guard_break", 1) == 0 and p2.current_state_name() == &"guard_stun",
 				"half charge is blocked (ki %.1f)" % p2.ki)
 			_check(p2.ki < p2.tuning.ki_start - m.guard_ki_cost, "charge scales the ki guard cost")
+
+
+## A charge strike guarded in the wrong pose crashes the guard; the pose
+## matching its height guards it (FighterTuning.charge_breaks_guard).
+func _test_charge_strike_wrong_pose() -> void:
+	var cases := [
+		# [attacker stick y, expected move, guard stick y, crash?, label]
+		[0.0, &"brawler_charge_kick", 0.0, false, "mid charge strike vs mid guard: guarded"],
+		[0.0, &"brawler_charge_kick", -1.0, true, "mid charge strike vs low guard: crash"],
+		[0.0, &"brawler_charge_kick", 1.0, true, "mid charge strike vs high guard: crash"],
+		[1.0, &"brawler_upper_hook_charged", 1.0, false, "high charge strike vs high guard: guarded"],
+		[1.0, &"brawler_upper_hook_charged", 0.0, true, "high charge strike vs mid guard: crash"],
+		[-1.0, &"brawler_sweep_charged", -1.0, false, "low charge strike vs low guard: guarded"],
+		[-1.0, &"brawler_sweep_charged", 0.0, true, "low charge strike vs mid guard: crash"],
+	]
+	for c: Array in cases:
+		var d := _new_match()
+		var p1 := d.fighters[0]
+		var p2 := d.fighters[1]
+		p2.ki = p2.ki_max()  # a crash here is the pose's, never an empty gauge
+		_src(d, 1).press(0, B.GUARD, 300).stick(0, 300, Vector2(0, c[2]))
+		_src(d, 0).stick(0, 200, Vector2(0, c[0])).press(2, B.HEAVY, 200)
+		var used := &""
+		var blocked := false
+		for i in 300:
+			d.step()
+			var hit := _last_event(&"hit")
+			if not hit.is_empty() and hit["slot"] == 1 and hit["charge"] > 0.0:
+				used = _move_id(p1)
+				blocked = hit["blocked"]
+				break
+		var crashed := p2.is_guard_crashed()
+		_check(used == c[1] and blocked and crashed == c[3] and _event_count(&"guard_break", 1) == (1 if c[3] else 0),
+			"%s (%s, blocked %s, crashed %s)" % [c[4], used, blocked, crashed])
+		if not c[3]:
+			_check(p2.current_state_name() == &"guard_stun", "%s: guard stun, not a crash" % c[4])
 
 
 func _test_charge_punch() -> void:

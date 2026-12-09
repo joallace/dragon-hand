@@ -24,9 +24,10 @@ extends RefCounted
 ##   overrides): its health, knockback taken, ki bar, push-off recoil it
 ##   inflicts, hitstop and guard crash length. Attacker-side values (charge
 ##   stun, guard break ratio) come from the attacker's own tuning.
-## - With FighterTuning.charge_breaks_guard, a full charge at or past
-##   charge_break_ratio crashes any guard ("crash": guard break stun instead
-##   of guard stun).
+## - With FighterTuning.charge_breaks_guard, a charge strike at or past
+##   charge_break_ratio crashes a guard in a pose other than its height
+##   ("C" in guard m/h/l; "guard stun" / "adv guard" add "crash" for it);
+##   the other columns are for the matching pose.
 ## - Auto-chained hits (auto_next_on_hit) roll into the next hit on contact:
 ##   "chain" instead of an advantage.
 
@@ -108,9 +109,12 @@ static func advantage_on_push_off(m: MoveData, victim: FighterTuning) -> int:
 	return m.guard_stun - victim.push_off_recoil_frames
 
 
-## A charge strike at `ratio` crashes any guard (attacker's tuning `t`).
-static func crashes_guard(m: MoveData, t: FighterTuning, ratio: float) -> bool:
-	return t.charge_breaks_guard and m.is_charge_strike() and ratio >= t.charge_break_ratio
+## A charge strike at `ratio` crashes a guard held in `pose` (attacker's
+## tuning `t`): any pose but the move's height, when the pose blocks at all.
+static func crashes_guard(m: MoveData, t: FighterTuning, ratio: float, pose: MoveData.Height) -> bool:
+	return t.charge_breaks_guard and m.is_charge_strike() and m.spawn_kind == &"" \
+			and ratio >= t.charge_break_ratio and pose != m.height \
+			and m.guard_result(pose) != MoveData.GuardResult.UNBLOCKABLE
 
 
 ## Guard crash: the victim is open for its guard_break_stun_frames.
@@ -131,15 +135,22 @@ static func _row(m: MoveData, t: FighterTuning, v: FighterTuning, role: String, 
 	var ki_guarded := false
 	var pushed_off := false
 	var blockable := false
+	var crash := false
 	for pose in 3:
 		var res := m.guard_result(pose as MoveData.Height)
+		if crashes_guard(m, t, ratio, pose as MoveData.Height):
+			letters += "C"
+			crash = true
+			continue
 		letters += GUARD_LETTERS[res]
 		ki_guarded = ki_guarded or res == MoveData.GuardResult.KI_GUARD
 		pushed_off = pushed_off or res == MoveData.GuardResult.PUSH_OFF or res == MoveData.GuardResult.PUSH_STOP
 		blockable = blockable or res != MoveData.GuardResult.UNBLOCKABLE
-	var crash := crashes_guard(m, t, ratio)
-	var guard_stun := "crash %d" % v.guard_break_stun_frames if crash else str(m.guard_stun)
-	var adv_guard := _signed(advantage_on_crash(m, v) if crash else advantage_on_guard(m))
+	var guard_stun := str(m.guard_stun)
+	var adv_guard := _signed(advantage_on_guard(m))
+	if crash:
+		guard_stun += " / crash %d" % v.guard_break_stun_frames
+		adv_guard += " / crash %s" % _signed(advantage_on_crash(m, v))
 	if m.is_throw:
 		letters = "throw"
 	if m.is_throw or not blockable:
@@ -168,9 +179,9 @@ static func _row(m: MoveData, t: FighterTuning, v: FighterTuning, role: String, 
 		"adv hit": adv_hit_text,
 		"guard stun": "-" if spawner else guard_stun,
 		"adv guard": "-" if spawner else adv_guard,
-		"adv push-off": _signed(advantage_on_push_off(m, v)) if pushed_off and not spawner and not crash else "-",
+		"adv push-off": _signed(advantage_on_push_off(m, v)) if pushed_off and not spawner else "-",
 		"guard m/h/l": "-" if spawner else letters,
-		"ki guard %bar": snappedf(guard_ki / v.ki_bar_size * 100.0, 0.1) if ki_guarded and not spawner and not crash else "-",
+		"ki guard %bar": snappedf(guard_ki / v.ki_bar_size * 100.0, 0.1) if ki_guarded and not spawner else "-",
 		"push": snappedf(m.knockback.z * v.knockback_taken_mult, 0.01),
 		"lift": snappedf(m.knockback.y * v.knockback_taken_mult, 0.01),
 		"hitstop hit/guard": "%d/%d" % [m.hitstop_frames(v), mini(m.hitstop_frames(v), v.hitstop_light)],

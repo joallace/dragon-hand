@@ -250,11 +250,13 @@ extends Resource
 ## strike's long recovery.)
 @export var charge_stun_frames_min: int = 50
 @export var charge_stun_frames_max: int = 80
-## A blocked charge strike charged to charge_break_ratio crashes the guard
-## outright. Off: BT3's full smashes never crash a guard (measured: they are
+## A charge strike charged to charge_break_ratio crashes a guard held in the
+## wrong pose (one that doesn't match its MoveData.height: forward for high,
+## neutral for mid, back for low); the matching pose guards it as usual.
+## Our own rule: BT3's full smashes never crash a guard (measured: they are
 ## guarded plainly, ki-guarded or go through, by pose; bt3_sauce.md).
-@export var charge_breaks_guard: bool = false
-@export_range(0.0, 1.0) var charge_break_ratio: float = 1.0
+@export var charge_breaks_guard: bool = true
+@export_range(0.0, 1.0) var charge_break_ratio: float = 0.0
 
 @export_group("Momentum")
 ## BT3 momentum (measured in the port: a smash charges 1.3-1.4x faster right

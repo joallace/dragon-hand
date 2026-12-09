@@ -522,6 +522,7 @@ func _build_traffic() -> void:
 			placed.append(Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)))
 		placements[names[i]] = placed
 		_props.add_child(RoadTraffic.batch(names[i], meshes[i], items[i], mat, bounds))
+	_props.add_child(RoadTraffic.clock([mat]))
 
 
 func _build_bar() -> void:

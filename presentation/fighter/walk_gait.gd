@@ -57,12 +57,21 @@ extends RefCounted
 ## turn_gait_lead swings (its aim turning with the body while it swings).
 ## The character's own swing time and lift pace the steps. A turn ending in IDLE settles the feet as a stopping walk does.
 ##
+## The dash runs on the same cycle: FighterVisual swaps in the character's
+## run (GaitStyle.as_dash) at its dash speed for the startup and travel
+## (the rear foot pushes off, long bounding strides with a flight phase),
+## and its end lag skids (SKID): the feet step into the braking pose's
+## stance, as settling does, and planted feet slide on with
+## Tuning.anim.dash_skid_slide of the body's travel until it stops (so the
+## body slides on past its braced feet; standing again, they settle).
+##
 ## foot_down(i) fires each time foot `i` comes down from a swing (walking,
-## turning or settling; footstep sounds), never for a hitch's re-plant.
+## running, turning, skidding or settling; footstep sounds), never for a
+## hitch's re-plant.
 
 signal foot_down(foot: int)
 
-enum Mode { OFF, WALK, SETTLE, FADE, TURN }
+enum Mode { OFF, WALK, SETTLE, FADE, TURN, SKID }
 
 const LEFT := 0
 const RIGHT := 1
@@ -198,6 +207,23 @@ func setup(p_style: GaitStyle, p_walk_speed: float, p_scale: Vector3, p_leg: flo
 	leg = p_leg
 
 
+## Walk with `p_style` at full stride at `p_walk_speed` from now on (the
+## walk <-> dash run swap). A foot in the air starts a new swing from where
+## it is, so the new lift and rhythm don't pop it.
+func set_style(p_style: GaitStyle, p_walk_speed: float) -> void:
+	if p_style == style and p_walk_speed == walk_speed:
+		return
+	style = p_style
+	walk_speed = p_walk_speed
+	if _mode == Mode.OFF:
+		return
+	for i in 2:
+		if _swinging[i]:
+			_rebase(i)
+			# A walk's swing runs on the phase: from here to its landing.
+			_lift_psi[i] = local_phase(i)
+
+
 ## Boot geometry from the boot's support points (FighterModel.support_points,
 ## in the ankle's space).
 func set_boot(points: PackedVector3Array) -> void:
@@ -241,9 +267,11 @@ func reset() -> void:
 ## FighterVisual's turning in place (0..1), which takes the legs over as
 ## pivot steps (TURN) when standing or creeping (Tuning.anim
 ## turn_gait_enter / turn_gait_exit); `rest_l` / `rest_r`: the pose's own
-## ankles now (ground space).
+## ankles now (ground space); `skid`: braking to a stop (the dash's end lag,
+## SKID): the feet step into the pose's stance and slide on with
+## Tuning.anim.dash_skid_slide of the travel.
 func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool,
-		turn_amount: float, rest_l: Vector3, rest_r: Vector3) -> void:
+		turn_amount: float, rest_l: Vector3, rest_r: Vector3, skid := false) -> void:
 	var a := Tuning.anim
 	var travel := moved.length()
 	var v := travel / delta if delta > 0.0 else 0.0
@@ -256,15 +284,18 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 	_rest[RIGHT] = rest_r
 	var dir := moved / travel if v > MIN_TRAVEL_SPEED else Vector2.ZERO
 	if _mode != Mode.OFF:
-		_carry(moved, turned)
+		_carry(moved, turned, skid)
 	var pivot := turn_amount * (1.0 - stride_amount(speed, walk_speed))
 	var hold := a.turn_gait_exit if _mode == Mode.TURN else a.turn_gait_enter
-	if (walking or settle) and pivot > hold:
+	if skid:
+		if _mode != Mode.SKID:
+			_begin_settle(Mode.SKID)
+	elif (walking or settle) and pivot > hold:
 		if _mode != Mode.TURN:
 			_begin_turn()
 	elif walking and dir != Vector2.ZERO and _mode != Mode.WALK:
 		_start(dir)
-	elif _mode == Mode.TURN:
+	elif _mode == Mode.TURN or _mode == Mode.SKID:
 		if walking or settle:
 			_begin_settle()
 		else:
@@ -331,7 +362,10 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 		_roll = lerpf(_roll, 0.0, k)
 		_derive()
 		_chase_aims(delta)
-		if _mode == Mode.SETTLE:
+		if _mode == Mode.SKID:
+			_settle_step(delta)
+			want = 1.0  # the feet stay on the floor until the skid ends
+		elif _mode == Mode.SETTLE:
 			_settle_step(delta)
 			if not settled():
 				want = weight  # held until the feet are back in the stance
@@ -512,13 +546,16 @@ func _mirror() -> void:
 
 
 ## Stopping in IDLE: a foot in the air finishes its step onto its spot in
-## the stance instead.
-func _begin_settle() -> void:
+## the stance instead. Skidding (`mode` SKID) the same steps go into the
+## braking pose's stance, the feet sliding on as they plant (_carry).
+func _begin_settle(mode := Mode.SETTLE) -> void:
+	if _mode == Mode.OFF:
+		_plant_at_rest()  # a skid with no run before it (a snap mid-dash)
 	for i in 2:
 		_settled[i] = false
 		if _swinging[i]:
 			_rebase(i)
-	_mode = Mode.SETTLE
+	_mode = mode
 	for i in 2:
 		if _swinging[i]:
 			_aim[i] = _target(i)
@@ -691,11 +728,15 @@ func _rebase(i: int) -> void:
 
 ## Ground spots ride with the ground: back by the body's travel, turned
 ## against its yaw.
-func _carry(moved: Vector2, turned: float) -> void:
+## Skidding (`skid`: this frame's travel brakes), planted feet slide on
+## with Tuning.anim.dash_skid_slide of it.
+func _carry(moved: Vector2, turned: float, skidding: bool) -> void:
 	var shift := Vector3(moved.x, 0.0, -moved.y)
 	var rot := Basis(Vector3.UP, -turned)
+	var skid := Tuning.anim.dash_skid_slide if skidding else 0.0
 	for i in 2:
-		_spot[i] = rot * (_spot[i] - shift)
+		var slide := skid if not _swinging[i] else 0.0
+		_spot[i] = rot * (_spot[i] - shift * (1.0 - slide))
 		_aim[i] = rot * (_aim[i] - shift)
 		_spot_yaw[i] -= turned
 
@@ -780,7 +821,7 @@ func _rest_yaw(i: int) -> float:
 ## turn's lead.
 func _target(i: int) -> Vector3:
 	var stance := Vector3(_rest[i].x, 0.0, _rest[i].z)
-	if _mode == Mode.SETTLE:
+	if _mode == Mode.SETTLE or _mode == Mode.SKID:
 		return stance
 	if _mode == Mode.TURN:
 		return Basis(Vector3.UP, _lead_yaw) * stance + _lead_shift

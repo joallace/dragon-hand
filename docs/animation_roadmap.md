@@ -73,6 +73,13 @@ foot first, once one falls `turn_gait_step_deg` behind (or drifts
 `turn_gait_step_legs`), landing ahead of the turn; the stop settles them
 square. `turn_overlay` keeps the body's lead and only the light steps of a
 slight turn. Viewer: `anim_viewer` "turn" entries.
+Dash (done): the dash runs on the gait instead of sliding on a static
+pose: its startup and travel are the character's walk turned into a run
+(`GaitStyle.as_dash`, `Tuning.anim` "Dash run": longer steps at any speed,
+a flight phase) at its dash speed, and its end lag skids (`WalkGait` SKID:
+the feet step into the `dash_stop` stance and slide on with
+`dash_skid_slide` of the travel). Viewer: `anim_viewer` "dash" (`frame=`
+plays a walk / turn / dash up to that frame).
 Open: stopping mid-swing, the foot restarts its
 step toward the stance from rest (a one-frame slowdown), and a reversal
 of a step that was itself re-aimed can drop the boot a little.

@@ -24,6 +24,10 @@ const PLANTED: Array[StringName] = [&"idle", &"guard"]
 ## Free roam run: ticks turning, the stick (mostly turn, a little forward).
 const TURN_TICKS := 90
 const TURN_STICK := Vector2(1.0, 0.12)
+## Dash run: the DASH press (index after the start), ticks played (the dash,
+## its end lag and the settle after).
+const DASH_AT := 2
+const DASH_TICKS := 90
 ## A turn step lifts a boot at least this high (m) at some point.
 const STEP_LIFT := 0.02
 ## Frames walked each way on every body (then it stops and settles, within
@@ -53,6 +57,7 @@ func _ready() -> void:
 		_test_static(id, v)
 		v.queue_free()
 	_test_free_roam_turn()
+	_test_dash()
 	print("FIGHTER FEET TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
 
@@ -192,6 +197,60 @@ func _test_free_roam_turn() -> void:
 		v._process(SLOW_FRAME_TICKS / float(Tuning.match_rules.tick_rate))
 		weight = minf(weight, v.gait().weight)
 	_check(weight > 0.9, "slow frames (%d ticks each): the walk carries on (weight %.2f)" % [SLOW_FRAME_TICKS, weight])
+	d.queue_free()
+
+
+## A real fighter dashing: the gait runs through the startup and travel
+## (WALK, fully shown by the end of the startup), skids through the end lag
+## (SKID), and once it stands again it settles and fades out; the feet out
+## of the floor every frame.
+func _test_dash() -> void:
+	var cfg := MatchConfig.from_defaults()
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.input_kind = PlayerSlotConfig.InputKind.CPU
+		cfg.players.append(p)
+	var d := MatchDirector.new()
+	d.auto_step = false
+	add_child(d)
+	d.setup(cfg)
+	for i in 2:
+		d.sources[i] = ScriptedInput.new()
+	while d.phase != MatchDirector.Phase.FIGHT:
+		d.step()
+	var f: Fighter = d.fighters[0]
+	var v := f.get_node("Visual") as FighterVisual
+	var src := d.sources[0] as ScriptedInput
+	src.start_tick = d.tick + 1
+	src.press(DASH_AT, InputFrame.Btn.DASH)
+	var lowest := INF
+	var run_weight := INF
+	var run_mode_ok := true
+	var skid_seen := false
+	var skid_mode_ok := true
+	var dashed := false
+	var off_after := -1
+	for t in DASH_TICKS:
+		_tick(d, f, v)
+		var feet := _feet(v)
+		lowest = minf(lowest, minf(feet[0], feet[1]))
+		var phase := f.dash_phase()
+		dashed = dashed or phase >= 0
+		if phase == 1:
+			run_weight = minf(run_weight, v.gait().weight)
+			run_mode_ok = run_mode_ok and v.gait().mode() == WalkGait.Mode.WALK
+		elif phase == 2:
+			skid_seen = true
+			skid_mode_ok = skid_mode_ok and v.gait().mode() == WalkGait.Mode.SKID
+		elif phase < 0 and skid_seen and off_after < 0 and v.gait().mode() == WalkGait.Mode.OFF:
+			off_after = t
+	print("dash: run weight %.2f lowest %.3f off at tick %d" % [run_weight, lowest, off_after])
+	_check(dashed, "dash: the fighter dashed")
+	_check(run_mode_ok and run_weight > 0.9, "dash travel: the gait runs (weight %.2f)" % run_weight)
+	_check(skid_seen and skid_mode_ok, "dash end lag: the gait skids")
+	_check(off_after > 0, "dash over: the feet settle and the gait fades out")
+	_check(lowest >= -SINK_TOLERANCE, "dash: feet out of the floor (lowest %.3f)" % lowest)
 	d.queue_free()
 
 

@@ -65,6 +65,8 @@ enum HitZone { HEAD, BODY, LOW }
 const HITSTUN_POSES: Array[StringName] = [&"hitstun", &"hitstun_body", &"hitstun_low"]
 ## States that breathe and shift their weight (Tuning.anim idle).
 const IDLE_STATES: Array[StringName] = [&"idle", &"walk", &"guard"]
+## The dash's pose per Fighter.dash_phase (startup, travel, end lag).
+const DASH_POSES: Array[StringName] = [&"dash_start", &"dash", &"dash_stop"]
 ## States that step when the body turns (turn_overlay).
 const TURN_STATES: Array[StringName] = [&"idle", &"walk"]
 ## Standing still: ground_feet also pulls a slightly floating boot down.
@@ -527,6 +529,12 @@ var _fade: float = 0.0
 ## The walk cycle, and the drawn transform it measured last frame (the
 ## body's travel and turn since then drive it; _walk_seen = there is one).
 var _gait := WalkGait.new()
+## The character's walk and its dash run (GaitStyle.as_dash), and the
+## speeds each is at full stride (m/s; _setup_gait).
+var _walk_style := GaitStyle.new()
+var _dash_style := GaitStyle.new()
+var _walk_speed := 0.0
+var _dash_speed := 0.0
 var _walk_from := Transform3D()
 var _walk_seen := false
 ## Turn in place (turn_overlay): drawn yaw last frame (rad, NAN = none
@@ -763,17 +771,24 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
 ## (fighter space, m/s: x = right, y = forward) and turning `turn_rate`
 ## (rad/s, + = left) on the idle pose, the body held in place (the floor
 ## runs under it, a treadmill). Zero velocity stops: the feet settle into
-## the stance, then the walk fades.
-func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0) -> void:
+## the stance, then the walk fades. `dash_phase` (Fighter.dash_phase): a
+## dash going `velocity` instead, on its own pose (0 startup, 1 travel: the
+## run; 2 end lag: the skid).
+func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0, dash_phase := -1) -> void:
 	var a := Tuning.anim
 	# Turning (rad/s, + = left): as much turn as _update_turn would measure,
 	# so a turn in place plays the gait's pivot steps.
 	_turn_amount = clampf(absf(turn_rate) / deg_to_rad(a.turn_full_rate_deg), 0.0, 1.0)
-	_springs.step(_rest, _rest, delta, a.spring_hz, a.spring_damping, a.max_substep, a.max_substeps)
+	var target := _rest
+	if dash_phase >= 0:
+		target = complete_pose(POSES[DASH_POSES[dash_phase]])
+	_springs.step(target, _rest, delta, a.spring_hz, a.spring_damping, a.max_substep, a.max_substeps)
 	for j in JOINTS:
 		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
 	_body.position = _springs.value(ROOT) * _body.scale.y
-	_drive_gait(velocity * delta, turn_rate * delta, delta, velocity != Vector2.ZERO, true)
+	_run(dash_phase >= 0)
+	_drive_gait(velocity * delta, turn_rate * delta, delta,
+		velocity != Vector2.ZERO and dash_phase != 2, dash_phase < 0, dash_phase == 2, dash_phase >= 0)
 	_walk_legs()
 	ground_feet(false)
 	if _skeleton != null:
@@ -814,9 +829,7 @@ static func pose_id_for(id: StringName, state_name: StringName, frame: int, tuni
 			# Fighter.dash_phase() from the state frame: startup / travel / end lag.
 			if tuning == null:
 				return &"dash"
-			if frame <= tuning.dash_startup_frames:
-				return &"dash_start"
-			return &"dash" if frame <= tuning.dash_startup_frames + tuning.dash_frames else &"dash_stop"
+			return DASH_POSES[Fighter.dash_phase_for(tuning, frame)]
 		&"throw":
 			# Holding the victim through the break window, then the toss.
 			var hold := tuning.throw_break_frames if tuning != null else 0
@@ -871,8 +884,17 @@ func _update_walk(delta: float) -> void:
 	_walk_from = g
 	_walk_seen = true
 	var st := _fighter.current_state_name()
-	_gait.walk_speed = _fighter.tuning.walk_speed
-	_drive_gait(moved, turned, delta, st == &"walk", st == &"idle")
+	# Dashing, the gait runs (startup and travel) and skids (end lag).
+	var dash := _fighter.dash_phase()
+	_run(dash >= 0)
+	_drive_gait(moved, turned, delta, st == &"walk" or dash == 0 or dash == 1, st == &"idle", dash == 2,
+		dash >= 0)
+
+
+## The gait walks (the character's GaitStyle at its walk speed) or, `dash`,
+## runs (GaitStyle.as_dash at its dash speed).
+func _run(dash: bool) -> void:
+	_gait.set_style(_dash_style if dash else _walk_style, _dash_speed if dash else _walk_speed)
 
 
 ## Heading (rad, + = turned left) of a fighter's basis.
@@ -882,11 +904,14 @@ static func _yaw_of(b: Basis) -> float:
 
 ## One frame of the walk (WalkGait.advance; the pose's own ankles are where
 ## it starts from and settles onto), then its body overlay on the joints.
-func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool) -> void:
+func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool,
+		skid := false, dashing := false) -> void:
 	var pelvis := _pelvis()
 	var ground_from_body := _ground_frame().affine_inverse() * _body.global_transform
-	_gait.advance(moved, turned, delta, walking, settle, _turn_amount,
-			ground_from_body * _ankle(0, pelvis).origin, ground_from_body * _ankle(1, pelvis).origin)
+	# A dash runs (or skids), never pivots: a turn just before it doesn't
+	# hold its push-off in pivot steps.
+	_gait.advance(moved, turned, delta, walking, settle, 0.0 if dashing else _turn_amount,
+			ground_from_body * _ankle(0, pelvis).origin, ground_from_body * _ankle(1, pelvis).origin, skid)
 	var w := _gait.weight
 	if w <= 0.0:
 		return
@@ -1417,12 +1442,16 @@ func _build() -> void:
 func _setup_gait(d: CharacterDef) -> void:
 	var base := Tuning.anim.gait
 	var style := d.build_gait(base) if d != null else base
-	var speed := Tuning.fighter.walk_speed
+	var t := Tuning.fighter
 	if _fighter != null and _fighter.tuning != null:
-		speed = _fighter.tuning.walk_speed
+		t = _fighter.tuning
 	elif d != null:
-		speed = d.build_tuning(Tuning.fighter).walk_speed
-	_gait.setup(style, speed, _body.scale, HIP_HEIGHT * _body.scale.y)
+		t = d.build_tuning(Tuning.fighter)
+	_walk_style = style
+	_dash_style = style.as_dash(Tuning.anim)
+	_walk_speed = t.walk_speed
+	_dash_speed = t.dash_speed
+	_gait.setup(style, _walk_speed, _body.scale, HIP_HEIGHT * _body.scale.y)
 	_ensure_soles()
 	if not _sole_points.is_empty():
 		_gait.set_boot(_sole_points[0])

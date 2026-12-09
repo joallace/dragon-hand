@@ -81,6 +81,14 @@ const TURN_RATE_DEG := 180.0
 const TURN_CREEP_RATIO := 0.1
 const TURN_LAG_MAX := 2.0
 const TURN_MIN_STEPS := 4
+## The dash: at least this many footfalls (run and skid; the Titan's one long
+## run stride lands right as it skids), no
+## foot further than this many leg lengths from under its hip (a run's
+## longest stride reaches further than a walk's), and skidding feet slide
+## within this of dash_skid_slide's share of the travel.
+const DASH_MIN_STEPS := 2
+const DASH_REACH_LEGS := 1.6
+const DASH_SLIDE_TOLERANCE := 0.01
 
 var _ok := true
 
@@ -104,6 +112,7 @@ func _ready() -> void:
 		_test_turns(id, def)
 		_test_settle(id, def)
 		_test_turn_in_place(id, def)
+		_test_dash(id, def)
 		_test_body(id, def)
 	print("WALK GAIT TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
@@ -535,6 +544,81 @@ func _test_turn_in_place(id: StringName, def: CharacterDef) -> void:
 		g.advance(Vector2.ZERO, rate * DT, DT, false, true, Tuning.anim.turn_gait_enter * 0.5,
 			_rest(def, 0), _rest(def, 1))
 	_check(g.mode() == WalkGait.Mode.OFF, "%s: a slight turn plays no pivot steps" % id)
+
+
+## The dash (the character's run, GaitStyle.as_dash, at its dash speed,
+## one drawn frame per sim tick of Fighter.dash_speed_for): through the
+## startup and travel planted feet stay put, the feet step, no foot jumps,
+## and no foot gets further than DASH_REACH_LEGS from under its hip; in the
+## end lag (SKID) the feet stay on the floor and planted ones slide on with
+## Tuning.anim.dash_skid_slide of the body's travel; standing after it, the
+## feet settle and the gait fades out.
+func _test_dash(id: StringName, def: CharacterDef) -> void:
+	var t := def.build_tuning(Tuning.fighter)
+	var g := _new_gait(def)
+	var walk_style := g.style
+	g.style = walk_style.as_dash(Tuning.anim)
+	g.walk_speed = t.dash_speed
+	var what := "%s dash" % id
+	var hip_x := 0.5 * g.style.stance_width * def.body_scale.x
+	var order := []
+	g.foot_down.connect(func(i: int) -> void: order.append(i))
+	var body := Vector3.ZERO
+	var prev: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var was_planted: Array[bool] = [true, true]
+	var steps: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+	var drift := 0.0
+	var reach := 0.0
+	var run_steps := 0
+	var run_dist := 0.0
+	var slide_worst := 0.0
+	var skid_weight := 1.0
+	var total := t.dash_startup_frames + t.dash_frames + t.dash_end_lag_frames
+	for f in range(1, total + 1):
+		var phase := Fighter.dash_phase_for(t, f)
+		var moved := Vector2(0.0, Fighter.dash_speed_for(t, f) * DT)
+		g.advance(moved, 0.0, DT, phase < 2, false, 0.0, _rest(def, 0), _rest(def, 1), phase == 2)
+		var shift := Vector3(0.0, 0.0, -moved.y)
+		body += shift
+		for i in 2:
+			var w := body + g.ground_spot(i)
+			var planted := g.planted(i)
+			var step := w.distance_to(prev[i]) if f > 1 else -1.0
+			if f > 1 and planted and was_planted[i]:
+				if phase < 2:
+					drift = maxf(drift, step)
+				elif shift.length() > 1e-6:
+					# Skidding: the foot slides on with its share of the travel.
+					var share := step / shift.length()
+					slide_worst = maxf(slide_worst, absf(share - Tuning.anim.dash_skid_slide))
+			if phase < 2:
+				var p := g.ground_spot(i)
+				reach = maxf(reach, Vector2(p.x - hip_x * (-1.0 if i == 0 else 1.0), p.z).length())
+			steps[i].append(step)
+			prev[i] = w
+			was_planted[i] = planted
+		if phase < 2:
+			run_steps = order.size()
+			run_dist = -body.z
+		else:
+			skid_weight = minf(skid_weight, g.weight)
+	_check(drift <= PLANTED_DRIFT, "%s: planted feet stay put running (drift %.5f m/frame)" % [what, drift])
+	_check(order.size() >= DASH_MIN_STEPS, "%s: the feet step (%d, %d of them over the %.2f m run, cycle %.2f m)" % [
+		what, order.size(), run_steps, run_dist, g.cycle_length()])
+	_check(reach <= DASH_REACH_LEGS * g.leg, "%s: no leg flung out (reach %.2f legs)" % [what, reach / g.leg])
+	_check(slide_worst <= DASH_SLIDE_TOLERANCE,
+		"%s: skidding feet slide with %.2f of the travel (off by %.3f)" % [what, Tuning.anim.dash_skid_slide, slide_worst])
+	_check(skid_weight >= 0.99 and g.mode() == WalkGait.Mode.SKID,
+		"%s: the skid keeps the feet (weight %.2f, mode %d)" % [what, skid_weight, g.mode()])
+	_check_pops(steps, what)
+	# Standing after the dash: the walk's style back, the feet settle.
+	g.style = walk_style
+	g.walk_speed = _walk_speed(def)
+	var s := 0.0
+	while s < 1.5 and g.mode() != WalkGait.Mode.OFF:
+		g.advance(Vector2.ZERO, 0.0, DT, false, true, 0.0, _rest(def, 0), _rest(def, 1))
+		s += DT
+	_check(g.mode() == WalkGait.Mode.OFF, "%s: stopped, the feet settle and the gait fades (%.2f s)" % [what, s])
 
 
 ## A _turn run's steps: enough of them, the inside foot first (`left`:

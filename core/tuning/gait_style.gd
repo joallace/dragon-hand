@@ -106,3 +106,21 @@ extends Resource
 @export var back_guard_elbow_deg: float = 6.0
 ## Guard hands bob against the side steps.
 @export var side_arm_deg: float = 6.0
+
+
+## This walk turned into the character's dash run (Tuning.anim "Dash run"):
+## a copy with longer steps at any speed, a short duty (flight phase),
+## higher swings and bob, and the lean and arm swing the dash pose leaves.
+func as_dash(a: AnimTuning) -> GaitStyle:
+	var g: GaitStyle = duplicate()
+	g.step_legs = step_legs * a.dash_step_scale
+	g.slow_step_exp = 0.0
+	g.min_step_ratio = 1.0
+	g.duty = a.dash_duty
+	g.slow_duty = a.dash_duty
+	g.lift = lift * a.dash_lift_scale
+	g.bounce = bounce * a.dash_bounce_scale
+	g.lean_deg = a.dash_lean_deg
+	g.arm_swing_deg = arm_swing_deg * a.dash_arm_swing_scale
+	g.elbow_pump_deg = elbow_pump_deg * a.dash_arm_swing_scale
+	return g

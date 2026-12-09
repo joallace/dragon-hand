@@ -166,6 +166,26 @@ extends Resource
 ## straight keeps the walk at any speed (its steps just get shorter).
 @export_range(0.05, 1.0) var walk_full_stride_speed_ratio: float = 0.5
 
+@export_group("Dash run")
+## The dash (startup and travel) runs: WalkGait at the character's dash
+## speed with its walk GaitStyle turned into a run (GaitStyle.as_dash):
+## steps dash_step_scale times its walk step at any speed (so the cadence
+## follows the speed: a push-off and a couple of bounding strides), each
+## foot planted dash_duty of a cycle (a flight phase between), the swing
+## lift_scale times as high, the bob bounce_scale times; the dash pose
+## already leans and sweeps the arms back, so the run adds dash_lean_deg of
+## lean and arm_swing_scale of its arm swing.
+@export var dash_step_scale: float = 1.2
+@export_range(0.1, 0.9) var dash_duty: float = 0.3
+@export var dash_lift_scale: float = 1.8
+@export var dash_bounce_scale: float = 1.5
+@export var dash_lean_deg: float = 0.0
+@export_range(0.0, 1.0) var dash_arm_swing_scale: float = 0.35
+## End lag (WalkGait SKID): the feet step into the braking stance (the
+## dash_stop pose's own ankles) and skid, planted feet sliding on with
+## this share of the body's travel (0 = stuck, 1 = gliding with the body).
+@export_range(0.0, 1.0) var dash_skid_slide: float = 0.7
+
 @export_group("Feet")
 ## After every overlay, each leg's boot is held out of the floor by bending
 ## the knee and re-aiming the thigh (two-bone IK; the boot keeps its angle),

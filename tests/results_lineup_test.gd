@@ -228,6 +228,15 @@ func _test_plates() -> void:
 	check(tops.all(func(y: float) -> bool: return is_equal_approx(y, tops[0]))
 			and heights.all(func(h: float) -> bool: return is_equal_approx(h, heights[0])),
 			"plates line up, the winner's as tall as the others")
+	var centred_v := true
+	for p in plates:
+		var lines := p.get_child(0) as Control
+		var top_gap := lines.position.y
+		var bottom_gap := p.size.y - lines.position.y - lines.size.y
+		centred_v = centred_v and absf(top_gap - bottom_gap) <= 1.0
+	check(centred_v, "each plate's lines sit centred top to bottom (gaps %.0f / %.0f)" % [
+			(plates[0].get_child(0) as Control).position.y,
+			plates[0].size.y - (plates[0].get_child(0) as Control).get_rect().end.y])
 	var tab := plates[2].tab_rect()
 	check(tab.size.x > 0.0 and tab.position.y < 0.0 and tab.end.y > 0.0 and tab.size.x <= plates[2].size.x,
 			"the WINNER tab sits on the plate's top edge, within its width")

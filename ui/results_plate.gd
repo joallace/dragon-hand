@@ -73,9 +73,10 @@ func _plate_box(u: UiTuning) -> LacquerBox:
 		b.glow_size = u.results_plate_glow_size
 	b.content_margin_left = u.results_plate_padding.x
 	b.content_margin_right = u.results_plate_padding.x
-	# Every plate keeps the tab's overlap clear, so a row lines up.
+	# Every plate keeps the tab's overlap clear, so a row lines up; the
+	# bottom matches, so the lines sit centred.
 	b.content_margin_top = u.results_plate_padding.y + u.results_plate_tab_overlap
-	b.content_margin_bottom = u.results_plate_padding.y
+	b.content_margin_bottom = b.content_margin_top
 	return b
 
 

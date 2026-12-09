@@ -330,7 +330,8 @@ extends Resource
 @export var results_text_winner: String = "WINNER"
 @export var results_plate_tab_font: int = 15
 ## The tab's point depth and side padding (px); it reaches this far down
-## into the plate (every plate's top padding grows by it), the rest above it.
+## into the plate (every plate's top and bottom padding grow by it, so the
+## lines stay centred), the rest above it.
 @export var results_plate_tab_point: float = 8.0
 @export var results_plate_tab_padding: float = 16.0
 @export var results_plate_tab_overlap: float = 8.0

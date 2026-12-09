@@ -77,6 +77,8 @@ const EV_READY := &"ready"
 const EV_UNREADY := &"unready"
 const EV_LEAVE := &"leave"
 const EV_JOIN := &"join"
+## A lone ready player's CONFIRM seated a CPU opponent (`_seat_lone_opponent`).
+const EV_SEAT := &"seat"
 
 ## Offline modes, in MODE row order.
 const LOCAL_MODES: Array[MatchConfig.Mode] = [MatchConfig.Mode.LOCAL_VERSUS, MatchConfig.Mode.COOP]
@@ -373,6 +375,8 @@ func command(idx: int, cmd: int) -> StringName:
 				s.state = SlotState.JOINED
 				picking_stage = false
 				return EV_UNREADY
+			if cmd == Cmd.CONFIRM and _seat_lone_opponent(idx):
+				return EV_SEAT
 		SlotState.JOINED:
 			match cmd:
 				Cmd.UP:
@@ -667,6 +671,36 @@ func _step_color(idx: int, dir: int) -> void:
 
 static func _next_team(team: int, dir: int) -> int:
 	return posmod(team + 1 + dir, TEAM_NAMES.size() + 1) - 1
+
+
+## Local versus, slot `idx` the only fighter seated: the empty slot its
+## CONFIRM seats a CPU opponent in (-1: none). Online a guest may be on the
+## way, so the host seats CPUs only through the seat rows.
+func lone_opponent_place(idx: int) -> int:
+	if online or not team_mode() or idx < 0 or idx >= slots.size():
+		return -1
+	var free := -1
+	for i in slots.size():
+		if i == idx:
+			continue
+		if slots[i].state != SlotState.EMPTY:
+			return -1
+		if free < 0 and Row.SEAT_TYPE in seat_rows(i):
+			free = i
+	return free
+
+
+## A lone ready player's CONFIRM: seat a CPU (lone_opponent_place) on
+## another team than theirs, so they can start without un-readying to reach
+## the seat rows. The player stays ready.
+func _seat_lone_opponent(idx: int) -> bool:
+	var free := lone_opponent_place(idx)
+	if free < 0:
+		return false
+	_toggle_cpu_seat(free)
+	if slots[free].team != TEAM_FFA and slots[free].team == slots[idx].team:
+		slots[free].team = TEAM_FFA
+	return true
 
 
 ## SEAT_TYPE: an empty human slot becomes a ready CPU, a CPU slot an empty

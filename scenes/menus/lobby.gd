@@ -22,7 +22,8 @@ extends Control
 ##   joined -> main menu (leaving the room online).
 ## Gamepad (joined): the cursor stays in the player's own card: D-pad / left
 ##   stick up-down picks fighter / colour / team, left-right changes it;
-##   A/START = ready; B = un-ready, then leave.
+##   A/START = ready; B = un-ready, then leave. Local versus, alone and
+##   ready: A again seats a CPU opponent (LobbyModel.lone_opponent_place).
 ##   X (`cycle_seat`, the lobby's owner): the cursor hops to the next card
 ##   with seat rows (LobbyModel.seat_rows): an empty slot ("+ CPU": A or
 ##   left/right seats a CPU), a CPU (remove it, fighter, level, team), online
@@ -954,6 +955,10 @@ func _play_for(ev: StringName, idx: int) -> void:
 		LobbyModel.EV_READY:
 			_punch_panel(idx)
 			Sfx.play(&"ui_confirm")
+		LobbyModel.EV_SEAT:  # the lone player's CPU opponent: its card pops in
+			if model.cpu_slot() >= 0:
+				_punch_panel(model.cpu_slot())
+			Sfx.play(&"ui_confirm")
 		LobbyModel.EV_UNREADY, LobbyModel.EV_LEAVE:
 			Sfx.play(&"ui_back")
 
@@ -1556,6 +1561,8 @@ func _refresh_card(i: int) -> void:
 		state.set_color(u.color_ready)
 		if mine and not is_cpu:
 			tip = "%s cancel" % _key_pair("back", i, "PAUSE")
+			if model.lone_opponent_place(i) >= 0:
+				tip = "%s add CPU%s%s" % [_key_pair("accept", i, "LIGHT"), br, tip]
 		elif not level_cursor.is_empty():
 			tip = Tuning.cpu.level_blurb(cpu_level)
 	elif s.state == SlotState.EMPTY:
@@ -1828,7 +1835,9 @@ func _refresh_status() -> void:
 	elif model.team_mode() and not model.teams_ok():
 		_status_label.template = ("Waiting for an opponent to join (or seat a CPU with {seat})..." if Net.is_host()
 				else "Waiting for an opponent to join...") if is_online() \
-			else "Needs two fighters on two teams ({seat} seats a CPU)"
+			else "Needs two fighters on two teams (%s seats a CPU)" % ("{accept}" if local_slots().any(
+				func(i: int) -> bool: return slots[i].state == SlotState.READY and model.lone_opponent_place(i) >= 0)
+				else "{seat}")
 	elif is_online():
 		var waiting := local_slots().all(func(i: int) -> bool: return slots[i].state == SlotState.READY)
 		_status_label.template = "Waiting for everyone to ready up..." if waiting else ""

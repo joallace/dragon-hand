@@ -80,6 +80,21 @@ a flight phase) at its dash speed, and its end lag skids (`WalkGait` SKID:
 the feet step into the `dash_stop` stance and slide on with
 `dash_skid_slide` of the travel). Viewer: `anim_viewer` "dash" (`frame=`
 plays a walk / turn / dash up to that frame).
+Head look-at (done): in control (`FighterVisual.LOOK_STATES`: idle, walk,
+guard, charge, attack, dash) the head turns toward the aim target's drawn
+head, the chest taking a share of the turn (`Tuning.anim` "Look at"). In
+free roam that is the soft target, so the head follows the enemy the
+fighter will hit while the body keeps pointing where the stick turned it;
+with no soft target, a target behind (past `look_release_deg`) or while
+reeling, it eases back to straight ahead.
+Hitstop shake (done): a fighter hit with hitstop jitters along the line
+away from the attacker, alternating, fading out by the freeze's last frame
+(`Tuning.anim` "Hitstop shake"); the attacker, frozen too, holds still.
+Driven by the victim's `hitstop_left()`, so a hit undone by a rollback
+stops shaking. Light hits have no hitstop (`hitstop_light` 0), so only
+heavies and moves with their own hitstop shake. Test:
+`tests/look_shake_test`.
+Still to do: landing squash, ki aura pulse with the breathing.
 Open: stopping mid-swing, the foot restarts its
 step toward the stance from rest (a one-frame slowdown), and a reversal
 of a step that was itself re-aimed can drop the boot a little.

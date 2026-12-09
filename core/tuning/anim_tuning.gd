@@ -212,6 +212,28 @@ extends Resource
 @export var head_lag: float = 0.03
 @export var head_lag_max_deg: float = 15.0
 
+@export_group("Look at")
+## The head turns toward the fighter's aim target (Fighter.aim_target(): the
+## soft target in free roam, else the locked target) while it is in control
+## (FighterVisual.LOOK_STATES). Eased in and out at look_rate (1/s).
+@export var look_rate: float = 8.0
+## Most the head (with the chest's share) turns sideways / tilts up or down.
+@export var look_max_yaw_deg: float = 70.0
+@export var look_max_pitch_deg: float = 25.0
+## Farther around than this (a target behind), the head lets go and faces
+## ahead again instead of straining at the limit.
+@export var look_release_deg: float = 120.0
+## Part of the sideways turn the chest takes, the head the rest.
+@export_range(0.0, 1.0) var look_chest_share: float = 0.3
+
+@export_group("Hitstop shake")
+## A fighter hit with hitstop shakes while frozen (the attacker holds
+## still): the drawn body jumps away from the blow, then to the other side
+## on every frozen tick, the amplitude (m) fading to nothing by the end of
+## the freeze. A blocked hit shakes by hitstop_shake_blocked_scale of it.
+@export var hitstop_shake_amplitude: float = 0.04
+@export var hitstop_shake_blocked_scale: float = 0.5
+
 @export_group("Hit reactions")
 ## Unblocked hit taken: the torso and head snap back, arms fling out, the
 ## chest twists away from the side hit (spring velocity kicks).

@@ -71,6 +71,9 @@ const DASH_POSES: Array[StringName] = [&"dash_start", &"dash", &"dash_stop"]
 const TURN_STATES: Array[StringName] = [&"idle", &"walk"]
 ## Standing still: ground_feet also pulls a slightly floating boot down.
 const PLANTED_STATES: Array[StringName] = [&"idle", &"guard", &"charge"]
+## States where the head turns toward the aim target (in control; not
+## reeling, lying, flipping or thrown).
+const LOOK_STATES: Array[StringName] = [&"idle", &"walk", &"guard", &"charge", &"attack", &"dash"]
 ## ground_feet: IK passes per leg at most, and the boot height error (m)
 ## it stops at.
 const GROUND_PASSES := 3
@@ -551,6 +554,18 @@ var _turn_dir: float = 0.0
 ## Boot support points per leg (FighterModel.support_points; [0] = left,
 ## [1] = right), in the ankle bone's space. Empty = not looked up yet.
 var _sole_points: Array[PackedVector3Array] = []
+## Head look-at (deg): x = yaw (+ = left), y = pitch (+ = up), eased toward
+## look_want of the aim target.
+var _look := Vector2.ZERO
+## Hitstop shake: armed by a hit taken, running while the fighter's hitstop
+## lasts. _shake_total = the freeze's length (frames), _shake_dir = the
+## shake axis in fighter space (away from the blow), _shake_offset = the
+## offset drawn this frame.
+var _shake_on := false
+var _shake_total := 0
+var _shake_scale := 1.0
+var _shake_dir := Vector3.BACK
+var _shake_offset := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -592,9 +607,11 @@ func _process(delta: float) -> void:
 	_update_walk(delta)
 	_update_turn(delta)
 	_apply_procedural()
+	_update_look(delta)
 	_walk_legs()
 	if st not in GROUNDED_STATES:
 		ground_feet(st in PLANTED_STATES and _gait.weight <= 0.0 and _turn_amount <= 0.0)
+	_update_hitstop_shake()
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
@@ -1189,6 +1206,107 @@ func _apply_procedural() -> void:
 			_add_rot(&"head", s * 0.5)
 
 
+## Head look-at (Tuning.anim "Look at"): in LOOK_STATES the head turns
+## toward the aim target's head (the soft target in free roam), the chest
+## taking look_chest_share of the sideways turn; eased in and out, added on
+## top of the posed joints.
+func _update_look(delta: float) -> void:
+	var a := Tuning.anim
+	var head: Node3D = _joints[&"head"]
+	var want := Vector2.ZERO
+	var t := _fighter.aim_target()
+	if t != null and t != _fighter and not t.is_vanished() and _fighter.current_state_name() in LOOK_STATES:
+		var inv := global_transform.affine_inverse()
+		want = look_want(inv * look_point(t) - inv * head.global_position)
+	_look = _look.lerp(want, 1.0 - exp(-a.look_rate * delta))
+	if _look.length_squared() < 1e-6:
+		_look = Vector2.ZERO
+		return
+	# Turned about the body's own up (not the chest's local Y, which a lean
+	# tips over: that would roll the head), pitched about the head's side.
+	# Worked in the unscaled rig (body space, where poses live), so a
+	# character's body_scale doesn't shear the joints.
+	var chest: Node3D = _joints[&"chest"]
+	var chest_yaw := deg_to_rad(_look.x * a.look_chest_share)
+	chest.basis = Basis(_rig_parent(chest).inverse() * Vector3.UP, chest_yaw) * chest.basis
+	var to_parent := _rig_parent(head).inverse()
+	head.basis = Basis(to_parent * Vector3.UP, deg_to_rad(_look.x) - chest_yaw) * head.basis
+	head.basis = Basis(head.basis.x.normalized(), deg_to_rad(_look.y)) * head.basis
+
+
+## Rotation of `n`'s parent joint in body space (the rig before body_scale:
+## its joints only rotate).
+func _rig_parent(n: Node3D) -> Basis:
+	var b := Basis()
+	var p := n.get_parent() as Node3D
+	while p != null and p != _body:
+		b = p.basis * b
+		p = p.get_parent() as Node3D
+	return b.orthonormalized()
+
+
+## Where a fighter looking at `t` aims its eyes: `t`'s drawn head joint,
+## or a head height over its feet without a visual.
+static func look_point(t: Fighter) -> Vector3:
+	var v := t.get_node_or_null(^"Visual") as FighterVisual
+	if v != null and v._joints.has(&"head"):
+		return (v._joints[&"head"] as Node3D).global_position
+	return t.global_position + Vector3.UP * t.tuning.body_height
+
+
+## Head turn (deg; x = yaw, + = left, y = pitch, + = up) to look along `d`,
+## a direction in fighter space (forward = -Z): clamped to
+## look_max_yaw_deg / look_max_pitch_deg, zero past look_release_deg
+## around (a target behind) or for no horizontal direction.
+static func look_want(d: Vector3) -> Vector2:
+	var a := Tuning.anim
+	var flat := Vector2(d.x, d.z).length()
+	if flat < 1e-4:
+		return Vector2.ZERO
+	var yaw := rad_to_deg(atan2(-d.x, -d.z))
+	if absf(yaw) > a.look_release_deg:
+		return Vector2.ZERO
+	var pitch := rad_to_deg(atan2(d.y, flat))
+	return Vector2(clampf(yaw, -a.look_max_yaw_deg, a.look_max_yaw_deg),
+		clampf(pitch, -a.look_max_pitch_deg, a.look_max_pitch_deg))
+
+
+## Look-at turn drawn this frame (deg; x = yaw, + = left, y = pitch, + = up).
+func look_angles() -> Vector2:
+	return _look
+
+
+## Hitstop shake (Tuning.anim "Hitstop shake"): armed by a hit taken, it
+## runs while this fighter's hitstop lasts (sim state, so a hit undone by a
+## rollback stops shaking) and ends with it.
+func _update_hitstop_shake() -> void:
+	_shake_offset = Vector3.ZERO
+	if not _shake_on:
+		return
+	var left := _fighter.hitstop_left()
+	if left <= 0:
+		_shake_on = false
+		return
+	_shake_total = maxi(_shake_total, left)
+	_shake_offset = _shake_dir * hitstop_shake(left, _shake_total) * _shake_scale
+	_body.position += _shake_offset
+
+
+## Shake offset (m, along the shake axis) on the frozen tick with `left` of
+## `total` frames to go: a full swing away from the blow first, then the
+## other side every tick (per sim tick, not per drawn frame: the same at
+## any refresh rate or hitch), fading out with the frames left.
+static func hitstop_shake(left: int, total: int) -> float:
+	var fade := clampf(float(left) / float(maxi(total, 1)), 0.0, 1.0)
+	var side := 1.0 if (total - left) % 2 == 0 else -1.0
+	return Tuning.anim.hitstop_shake_amplitude * fade * side
+
+
+## Hitstop shake offset drawn this frame (fighter space, m).
+func hitstop_shake_offset() -> Vector3:
+	return _shake_offset
+
+
 func _add_rot(j: StringName, deg_x: float) -> void:
 	var n: Node3D = _joints[j]
 	n.rotation_degrees.x += deg_x
@@ -1241,10 +1359,38 @@ func _on_event(kind: StringName, data: Dictionary) -> void:
 			var blocked: bool = data.get("blocked", false)
 			if not blocked:
 				_flash_left = FLASH_TIME
+			_arm_shake(_blow_from(data), blocked)
 			_hit_reaction(data.get("position", _fighter.global_position), data.get("heavy", false), blocked)
 		&"ground_bounce":
 			if data.get("slot", -1) == _fighter.slot:
 				_bounce_reaction()
+
+
+## Where a hit came from: the attacker (a hit point can sit past the
+## victim's centre when the hitbox reaches through it), else the hit point.
+func _blow_from(data: Dictionary) -> Vector3:
+	var slot: int = data.get("attacker_slot", -1)
+	if _fighter.director != null and slot >= 0:
+		for f: Fighter in _fighter.director.fighters:
+			if f.slot == slot and f != _fighter:
+				return f.global_position
+	return data.get("position", _fighter.global_position)
+
+
+## Hit taken: shake along the line away from the blow (`at`; straight back
+## for a blow from the front) while the hitstop it brings lasts. A rollback
+## resim re-emits the hit: a shake already running keeps its swing count (no
+## restart mid-swing) but takes the resim's direction and size (the hit may
+## have changed); a hit first found in the resim (mispredicted) starts one.
+func _arm_shake(at: Vector3, blocked: bool) -> void:
+	var local := _fighter.global_transform.affine_inverse() * at
+	var away := -Vector3(local.x, 0, local.z)
+	_shake_dir = away.normalized() if away.length_squared() > 1e-6 else Vector3.BACK
+	_shake_scale = Tuning.anim.hitstop_shake_blocked_scale if blocked else 1.0
+	if _shake_on and _fighter.director != null and _fighter.director.resimulating:
+		return
+	_shake_on = true
+	_shake_total = 0
 
 
 ## Hit taken: kick the springs so the body snaps away from the blow and

@@ -6,7 +6,7 @@
 script = ExtResource("1_2s0w5")
 id = &"sprite_rush_finish"
 pose = &"finisher"
-recovery = 22
+recovery = 28
 damage = 25.2
 hitstun = 40
 guard_stun = 12

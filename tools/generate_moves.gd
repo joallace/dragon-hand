@@ -67,6 +67,12 @@ const SMASH_ARMOR := 4
 const KI_GUARD_COST := 45.0
 const SMASH_KI_GUARD_COST := 40.0
 const SMASH_KI_GUARD_MULT := 1.4
+# Roster `frames` scales a move's startup (how telegraphed it is) fully, but
+# its recovery only this share of the way (0 = the Brawler's recovery). Hitstun,
+# guard stun and the guard crash don't scale, so full scaling left Titan's
+# finishers -35 on guard (Brawler -24, Sprite -16) and its strings ~1 frame
+# from dropping: strong CPUs punished everything it did, weak ones nothing.
+const RECOVERY_SCALE_SHARE := 0.0
 const FRAME_PROPS: Array[String] = ["startup", "recovery", "cancel_start", "cancel_end", "spawn_frame",
 	"charge_frame", "lunge_start"]
 
@@ -591,9 +597,12 @@ func _variant_move(src: Resource, p: Dictionary, prefix: String, overrides: Dict
 	m.hitbox_offset = Vector3(o.x, o.y * p["height"], o.z * p["reach"])
 	m.hitbox_radius = src.hitbox_radius * p["reach"]
 	if not payload:
+		var after := _after_hit_scale(p)
+		m.startup = maxi(roundi(src.startup * p["frames"]), 1)
+		m.recovery = maxi(roundi(src.recovery * after), 1)
 		for prop: String in FRAME_PROPS:
-			if src.get(prop) > 0:
-				m.set(prop, maxi(roundi(src.get(prop) * p["frames"]), 1))
+			if prop != "startup" and prop != "recovery" and src.get(prop) > 0:
+				m.set(prop, _variant_frame(src, m.startup, src.get(prop), p["frames"], after))
 		if src.cancel_start > src.startup:  # rounding can't cancel before the hit
 			m.cancel_start = maxi(m.cancel_start, m.startup + 1)
 		if src.is_heavy and not src.single_target and not src.is_throw:
@@ -604,6 +613,24 @@ func _variant_move(src: Resource, p: Dictionary, prefix: String, overrides: Dict
 			m.set(prop, overrides[key][prop])
 		overrides.erase(key)
 	return m
+
+
+## Scale of the frames after a move's active frames (recovery, late cancels):
+## RECOVERY_SCALE_SHARE of the way from the Brawler's (1) to the profile's
+## `frames`.
+func _after_hit_scale(p: Dictionary) -> float:
+	return lerpf(1.0, p["frames"], RECOVERY_SCALE_SHARE)
+
+
+## Frame `t` of `src` (counted from the move's start) on the variant's
+## timeline: up to the hit it scales with `frames`, the active frames keep
+## their length, and from there on it scales by `after`.
+func _variant_frame(src: Resource, startup: int, t: int, frames: float, after: float) -> int:
+	if t <= src.startup:
+		return maxi(roundi(t * frames), 1)
+	if t <= src.startup + src.active:
+		return startup + t - src.startup
+	return startup + src.active + roundi((t - src.startup - src.active) * after)
 
 
 ## Points every move reference of `r` at the prefix's copies.

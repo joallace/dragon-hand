@@ -9,6 +9,7 @@ button = 1
 pose = &"jump_kick"
 startup = 7
 active = 8
+recovery = 10
 damage = 12.5
 hitstun = 24
 guard_stun = 12

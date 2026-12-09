@@ -13,6 +13,24 @@ the palette; `icon.svg` embeds the same `<g>`, then rerun
 Gothic One (Latin subset) + Saira Semi Condensed (OFL, `assets/fonts/`),
 via `UiTheme.display_font()` etc., HUD included.
 
+Pixel UI: with the pixel look on (`Settings.video.pixel_size > 1`) the same
+skin turns pixel art, live (`UiTheme.set_pixel_look`, synced from
+`Settings.video_applied`): Silkscreen Bold + Pixelify Sans (OFL, imported
+without antialiasing/hinting) replace the faces at the same sizes,
+`LacquerBox.grid` rasterizes every plate on a `Tuning.ui.pixel_unit` grid
+(stepped points, hard glow bands), the background dithers in cells, the
+emblem is rasterized per UI pixel; 3D previews (`LobbyLineup`, lobby +
+results) go through `UiTheme.configure_preview` (stretch_shrink from the
+pixel size over the canvas scale, nearest filter) and pictures (stage
+thumbnails) take `UiTheme.pixel_image_material()` (window-pixel blocks of
+pixel size x `pixel_picture_scale`); both re-apply on `video_applied`.
+Keep the Theme and the fonts `UiTheme`
+hands out as the same objects (they are re-pointed in place: never cache a
+font's base face or build a theme of your own from them). Pixel knobs:
+"Pixel look" group of `UiTuning` (+ `HudTuning.pixel_timer_font_size`).
+Check by eye: `tools/menu_shot.tscn`, `lobby_shot`, `results_shot`,
+`arena_preview match=1` take `pixel=<n>`; `tests/ui_pixel_test`.
+
 Button legends (never button names in UI text, see root Rules): a
 `PromptLabel` template (`{accept}`, `{back}`, `{@LIGHT}`... tokens in
 `ui/input_prompts.gd`, the `Prompts` autoload: shared legends follow the

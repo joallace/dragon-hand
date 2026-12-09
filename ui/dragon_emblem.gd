@@ -28,6 +28,7 @@ var _angle := 0.0
 var _svg := ""
 var _art: ImageTexture
 var _art_px := 0
+var _art_hard := false
 ## The art failed to load or parse: don't retry every redraw.
 var _failed := false
 
@@ -61,24 +62,31 @@ func _draw() -> void:
 	var k := side / DESIGN
 	var origin := (size - Vector2(side, side)) * 0.5
 	var c := Vector2(DESIGN, DESIGN) * 0.5
+	# Pixel look: hard ring edges, the art rasterized at one texel per UI
+	# pixel and scaled up unfiltered.
+	var px := UiTheme.pixel_look()
+	var filter := CanvasItem.TEXTURE_FILTER_NEAREST if px else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	if texture_filter != filter:
+		texture_filter = filter
 	draw_set_transform(origin, 0.0, Vector2(k, k))
 	draw_circle(c, 47.5, Color(u.color_lacquer, 0.85))
-	draw_arc(c, 46.0, 0.0, TAU, 96, u.color_gold, 2.5, true)
+	draw_arc(c, 46.0, 0.0, TAU, 96, u.color_gold, 2.5, not px)
 	var step := TAU / RING_DASHES
 	for i in RING_DASHES:
 		var a := _angle + i * step
-		draw_arc(c, 39.0, a, a + step * 0.55, 6, u.color_jade, 1.2, true)
+		draw_arc(c, 39.0, a, a + step * 0.55, 6, u.color_jade, 1.2, not px)
 	draw_set_transform(Vector2.ZERO)
-	var tex := art_texture(ceili(side * get_screen_transform().get_scale().x))
+	var art_px := ceili(side / u.pixel_unit) if px else ceili(side * get_screen_transform().get_scale().x)
+	var tex := art_texture(art_px, px)
 	if tex != null:
 		draw_texture_rect(tex, Rect2(origin, Vector2(side, side)), false)
 
 
 ## The art rasterized at px x px (cached until the size changes); null if the
-## SVG is missing or fails to parse.
-func art_texture(px: int) -> ImageTexture:
+## SVG is missing or fails to parse. `hard`: alpha cut to 0/1 (pixel look).
+func art_texture(px: int, hard: bool = false) -> ImageTexture:
 	px = maxi(px, 1)
-	if _art != null and _art_px == px:
+	if _art != null and _art_px == px and _art_hard == hard:
 		return _art
 	if _failed:
 		return null
@@ -89,9 +97,23 @@ func art_texture(px: int) -> ImageTexture:
 		_failed = true
 		push_error("DragonEmblem: cannot rasterize %s" % ART_PATH)
 		return null
+	if hard:
+		harden_alpha(img)
 	_art = ImageTexture.create_from_image(img)
 	_art_px = px
+	_art_hard = hard
 	return _art
+
+
+## Every texel fully opaque or fully clear (pixel art edges).
+static func harden_alpha(img: Image) -> void:
+	img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.0 and c.a < 1.0:
+				c.a = 1.0 if c.a >= 0.5 else 0.0
+				img.set_pixel(x, y, c)
 
 
 ## The art's SVG source with its default palette replaced by u's colours

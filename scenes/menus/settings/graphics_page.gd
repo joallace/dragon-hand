@@ -111,7 +111,7 @@ func _ready() -> void:
 		Settings.video.motion_smoothing = i == 1
 		_apply_now())
 	pixel_sel = _selector("Pixel look", _pixel_labels(), t.pixel_size_options.find(v.pixel_size),
-			"Draw the 3D in big crisp pixels (pixel art style). Larger = chunkier pixels and faster.")
+			"Pixel art style: the 3D in big crisp pixels, with a matching pixel interface. Larger = chunkier pixels and faster.")
 	pixel_sel.value_changed.connect(func(i: int) -> void:
 		Settings.video.set_pixel_size(Tuning.video.pixel_size_options[i])
 		_apply_now())

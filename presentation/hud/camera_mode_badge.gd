@@ -31,6 +31,8 @@ var _locked := false
 var _ratio := 0.0
 var _pop := 0.0  # seconds left of the flip pop
 var _have_mode := false
+## Antialiased lines (off with the pixel look); set each _draw.
+var _aa := true
 
 
 func _init() -> void:
@@ -83,11 +85,13 @@ func _draw() -> void:
 	var r := t.mode_badge_radius
 	var outer := r + t.mode_hold_ring_gap + t.mode_hold_ring_width
 	var c := size - Vector2.ONE * (t.mode_badge_margin + outer)
+	# Pixel look: hard edges like the rest of the pixel UI.
+	_aa = not UiTheme.pixel_look()
 	if _ratio > 0.0:
 		var rr := r + t.mode_hold_ring_gap + t.mode_hold_ring_width * 0.5
-		draw_arc(c, rr, 0.0, TAU, t.mode_badge_arc_points, t.mode_hold_ring_bg_color, t.mode_hold_ring_width, true)
+		draw_arc(c, rr, 0.0, TAU, t.mode_badge_arc_points, t.mode_hold_ring_bg_color, t.mode_hold_ring_width, _aa)
 		draw_arc(c, rr, -PI * 0.5, -PI * 0.5 + TAU * _ratio, t.mode_badge_arc_points,
-			t.mode_badge_lock_color if _free else t.mode_badge_free_color, t.mode_hold_ring_width, true)
+			t.mode_badge_lock_color if _free else t.mode_badge_free_color, t.mode_hold_ring_width, _aa)
 	var k := 1.0
 	if _pop > 0.0 and t.mode_badge_pop_time > 0.0:
 		var p := 1.0 - _pop / t.mode_badge_pop_time  # 0 -> 1
@@ -95,7 +99,7 @@ func _draw() -> void:
 	r *= k
 	var w := t.mode_badge_line_width
 	draw_circle(c, r, t.mode_badge_bg_color)
-	draw_arc(c, r, 0.0, TAU, t.mode_badge_arc_points, t.mode_badge_border_color, w * BORDER_WIDTH, true)
+	draw_arc(c, r, 0.0, TAU, t.mode_badge_arc_points, t.mode_badge_border_color, w * BORDER_WIDTH, _aa)
 	if _free:
 		_draw_arrow(c, r, t.mode_badge_free_color, w)
 	else:
@@ -103,9 +107,9 @@ func _draw() -> void:
 
 
 func _draw_reticle(c: Vector2, r: float, col: Color, w: float) -> void:
-	draw_arc(c, r * RETICLE_RING, 0.0, TAU, Tuning.hud.mode_badge_arc_points, col, w, true)
+	draw_arc(c, r * RETICLE_RING, 0.0, TAU, Tuning.hud.mode_badge_arc_points, col, w, _aa)
 	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		draw_line(c + d * r * RETICLE_TICK_IN, c + d * r * RETICLE_TICK_OUT, col, w, true)
+		draw_line(c + d * r * RETICLE_TICK_IN, c + d * r * RETICLE_TICK_OUT, col, w, _aa)
 	if _locked:
 		draw_circle(c, r * RETICLE_DOT, col)
 
@@ -116,4 +120,4 @@ func _draw_arrow(c: Vector2, r: float, col: Color, w: float) -> void:
 		c + Vector2(-r * ARROW_HALF_WIDTH, -r * ARROW_BASE),
 	])
 	draw_colored_polygon(head, col)
-	draw_line(c + Vector2(0.0, -r * ARROW_STEM_TOP), c + Vector2(0.0, r * ARROW_STEM_BOTTOM), col, w * ARROW_STEM_WIDTH, true)
+	draw_line(c + Vector2(0.0, -r * ARROW_STEM_TOP), c + Vector2(0.0, r * ARROW_STEM_BOTTOM), col, w * ARROW_STEM_WIDTH, _aa)

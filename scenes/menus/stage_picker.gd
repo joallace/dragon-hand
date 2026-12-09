@@ -29,6 +29,8 @@ var _scroll: ScrollContainer
 var _grid: GridContainer
 var _cycle := 0.0
 var _cycle_at := 0
+## Every thumbnail / preview picture (pixel look: UiTheme.pixel_image_material).
+var _pictures: Array[TextureRect] = []
 
 
 func _init() -> void:
@@ -38,6 +40,18 @@ func _init() -> void:
 		_thumbs[id] = ArenaCatalog.preview(id)
 	_build()
 	show_choice(0)
+
+
+func _ready() -> void:
+	Settings.video_applied.connect(_apply_pixel_look)
+
+
+## Pictures in the pixel look's pixels while it's on (live).
+func _apply_pixel_look() -> void:
+	UiTheme.sync_settings()  # may run before UiTheme's own video_applied handler
+	var m := UiTheme.pixel_image_material()
+	for t in _pictures:
+		t.material = m
 
 
 ## Where the cursor goes from `from` on a grid of `count` cards, `columns`
@@ -269,6 +283,8 @@ func _thumb_holder(min_size: Vector2) -> Dictionary:
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tex.material = UiTheme.pixel_image_material()
+	_pictures.append(tex)
 	holder.add_child(tex)
 	var fallback := Label.new()
 	fallback.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

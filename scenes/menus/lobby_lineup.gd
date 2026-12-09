@@ -44,6 +44,19 @@ func _init(p_view_height := 0.0, p_look_y := 0.0, p_turn_deg := -1.0) -> void:
 	resized.connect(_layout)
 
 
+## Pixel look: drawn in big unfiltered pixels like the match
+## (UiTheme.configure_preview), following the setting and the window scale.
+func _ready() -> void:
+	Settings.video_applied.connect(_apply_pixel_look)
+	get_viewport().size_changed.connect(_apply_pixel_look)
+	_apply_pixel_look()
+
+
+func _apply_pixel_look() -> void:
+	UiTheme.sync_settings()  # may run before UiTheme's own video_applied handler
+	UiTheme.configure_preview(self)
+
+
 func _build_world() -> void:
 	var u := UiTheme.tuning()
 	var env := Environment.new()

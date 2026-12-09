@@ -1,13 +1,15 @@
 extends Node
 ## Headless layout test: every menu screen / overlay must fit the base
 ## viewport (1152x648, project.godot's default with canvas_items/expand), and
-## a wider one. Each screen is instantiated in a SubViewport of that size;
+## a wider one, with the smooth and the pixel UI. Each screen is instantiated in a SubViewport of that size;
 ## after the containers sort, every visible Control's global rect must lie
 ## inside the viewport. Children of ScrollContainers are skipped (clipping
 ## there is intended); the ScrollContainer itself is checked.
 ##   godot --headless res://tests/ui_layout_test.tscn
 
 const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1600, 648)]
+## Pixel look off, then on (its UI swaps fonts).
+const PIXEL_SIZES: Array[int] = [1, 3]
 ## A realistic long SDL pad name, to check device labels clip.
 const LONG_PAD_NAME := "PS5 DualSense Wireless Controller (Bluetooth, Extended Report Mode)"
 const TOLERANCE := 1.0
@@ -23,14 +25,22 @@ func _ready() -> void:
 	# Desktop with room codes too: the widest room bar / hints / join screen.
 	var real_webrtc := PlatformCaps.webrtc
 	PlatformCaps.webrtc = true
-	for s in SIZES:
-		_vp = SubViewport.new()
-		_vp.size = s
-		_vp.gui_disable_input = true
-		add_child(_vp)
-		await _run_all(str(s))
-		_vp.queue_free()
-		await frames(2)
+	# Both skins, whatever the shared user://video.cfg says: the pixel look's
+	# UI has its own (wider) faces. Never saved.
+	var real_pixel := Settings.video.pixel_size
+	for pixel: int in PIXEL_SIZES:
+		Settings.video.set_pixel_size(pixel)
+		Settings.video_applied.emit()
+		for s in SIZES:
+			_vp = SubViewport.new()
+			_vp.size = s
+			_vp.gui_disable_input = true
+			add_child(_vp)
+			await _run_all("%s%s" % [s, " pixel" if pixel > 1 else ""])
+			_vp.queue_free()
+			await frames(2)
+	Settings.video.set_pixel_size(real_pixel)
+	Settings.video_applied.emit()
 	PlatformCaps.webrtc = real_webrtc
 	print("UI_LAYOUT %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
@@ -80,6 +90,8 @@ func _collect(n: Node, bounds: Rect2, out: PackedStringArray) -> void:
 			var desc := "%s(%s) rect=%s" % [c.get_class(), c.name, r]
 			if c is Label or c is Button:
 				desc += " text=%s" % c.get("text").c_escape().left(40)
+			elif c is RichTextLabel:
+				desc += " text=%s" % (c as RichTextLabel).get_parsed_text().c_escape().left(60)
 			out.append(desc)
 		if c is ScrollContainer:
 			return

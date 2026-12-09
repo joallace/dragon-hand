@@ -7,6 +7,8 @@ extends Resource
 ## Every HUD label uses the menus' display font (UiTheme.display_font()).
 @export var name_font_size: int = 22
 @export var timer_font_size: int = 40
+## The timer with the pixel look's UI (wider digits; fits the disc).
+@export var pixel_timer_font_size: int = 30
 @export var combo_font_size: int = 40
 ## Per-player callouts (GUARD CRASH / THROW BREAK / COUNTER) under the combo.
 @export var callout_font_size: int = 30

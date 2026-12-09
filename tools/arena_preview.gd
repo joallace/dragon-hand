@@ -31,6 +31,7 @@ func _ready() -> void:
 			"radius": r = kv[1].to_float()
 			"out": out = kv[1]
 			"match": in_match = kv[1] == "1"
+			"pixel": ToolArgs.set_pixel_look(int(kv[1]))  # pixel look incl. UI; not saved
 			"pixel": Settings.video.set_pixel_size(int(kv[1]))  # not saved
 			"shadows": Settings.video.set_shadow_quality(int(kv[1]))  # 0 off, 1 low, 2 high; not saved
 			"tonemap": tonemap = int(kv[1])  # Environment.ToneMapper over the arena's

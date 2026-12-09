@@ -89,12 +89,34 @@ func _test_control() -> void:
 	var e := DragonEmblem.new()
 	e.custom_minimum_size = Vector2.ONE * UiTheme.tuning().main_menu_emblem_size
 	e.size = e.custom_minimum_size
+	# Smooth look regardless of the shared user://video.cfg (never saved).
+	var real_pixel := Settings.video.pixel_size
+	Settings.video.set_pixel_size(1)
+	Settings.video_applied.emit()
 	add_child(e)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# _draw rasterized at its screen size (headless: scale 1) on its own.
 	_check(e._art != null and e._art_px == ceili(e.size.x * e.get_screen_transform().get_scale().x),
 		"control rasterizes its art at its on-screen size when drawn")
+	_check(e.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE, "smooth: filtered like its parent")
+	# Pixel look: one texel per UI pixel, scaled up unfiltered, hard alpha.
+	Settings.video.set_pixel_size(3)
+	Settings.video_applied.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(e._art_px == ceili(e.size.x / UiTheme.tuning().pixel_unit) and e._art_hard,
+		"pixel: art rasterized per UI pixel (%d)" % e._art_px)
+	_check(e.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "pixel: drawn unfiltered")
+	var img := e._art.get_image()
+	var soft := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			var a := img.get_pixel(x, y).a
+			soft += 1 if a > 0.0 and a < 1.0 else 0
+	_check(soft == 0, "pixel: no half-transparent texels (%d)" % soft)
+	Settings.video.set_pixel_size(real_pixel)
+	Settings.video_applied.emit()
 	var tex := e.art_texture(124)
 	_check(tex != null and tex.get_width() == 124, "art_texture gives the asked size")
 	_check(e.art_texture(124) == tex, "same size reuses the cached texture")

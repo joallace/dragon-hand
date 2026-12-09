@@ -6,20 +6,150 @@ extends RefCounted
 ## Type variations: "TitleLabel", "HeaderLabel", "HintLabel", "PanelBox",
 ## "RowButton", "BarButton"; for PromptLabel (a RichTextLabel) "PromptText", "HintPrompt"
 ## and "HeaderPrompt", which look like Label, "HintLabel" and "HeaderLabel".
+##
+## Pixel look (Settings > Graphics "Pixel look" on): the same skin as pixel
+## art: the pixel faces of Tuning.ui (no antialiasing), LacquerBox plates on
+## a grid. It follows Settings.video live: the Theme and every font this
+## class hands out are kept and re-pointed in place, so screens already up
+## (and HUD labels holding a font) restyle without being rebuilt.
 
 static var _cached: Theme
+static var _pixel := false
+static var _watching := false
 
 
 static func get_theme() -> Theme:
+	_watch_settings()
 	if _cached == null:
 		_cached = build()
 	return _cached
 
 
-## Drop the cache (e.g. after editing Tuning.ui at runtime).
+## Rebuild in place (e.g. after editing Tuning.ui at runtime).
 static func invalidate() -> void:
-	_cached = null
-	_fonts.clear()
+	_files.clear()
+	_configure_fonts()
+	if _cached != null:
+		var fresh := build()
+		_cached.clear()
+		_cached.merge_with(fresh)
+
+
+## The UI is drawn as pixel art (follows Settings.video.pixel_size > 1).
+## Cheap (safe in _draw). A `video_applied` handler, which may run before
+## ours, calls sync_settings() first.
+static func pixel_look() -> bool:
+	_watch_settings()
+	return _pixel
+
+
+## Catch up with Settings.video now (idempotent).
+static func sync_settings() -> void:
+	_watch_settings()
+	_sync_settings()
+
+
+## Switch the pixel UI on/off: fonts, LacquerBox grid, the shared Theme,
+## then a redraw of everything on screen (boxes held as overrides too).
+static func set_pixel_look(on: bool) -> void:
+	var u := tuning()
+	LacquerBox.grid = u.pixel_unit if on else 0.0
+	LacquerBox.grid_glow_bands = u.pixel_glow_bands
+	if on == _pixel:
+		return
+	_pixel = on
+	invalidate()
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		tree.root.propagate_call(&"queue_redraw")
+
+
+## Follow Settings.video (once the Settings autoload exists).
+static func _watch_settings() -> void:
+	if _watching:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	var s: Node = tree.root.get_node_or_null(^"Settings") if tree != null and tree.root != null else null
+	if s == null or s.get(&"video") == null:
+		return
+	_watching = true
+	s.connect(&"video_applied", _sync_settings)
+	_sync_settings()
+
+
+static func _sync_settings() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var s: Node = tree.root.get_node_or_null(^"Settings") if tree != null and tree.root != null else null
+	var v: VideoSettings = s.get(&"video") if s != null else null
+	if v != null:
+		_pixel_size = maxi(v.pixel_size, 1)
+		if _image_material != null:
+			_image_material.set_shader_parameter(&"cell", _picture_cell())
+		set_pixel_look(v.pixel_size > 1)
+
+
+# --- Pixel look for pictures and 3D previews -------------------------------------
+static var _pixel_size := 1
+static var _image_material: ShaderMaterial
+
+const _PIXELATE_SHADER := """
+shader_type canvas_item;
+// Pixel look for a picture: one sample per `cell` x `cell` block of window
+// pixels, on a grid fixed to the window.
+uniform float cell = 1.0;
+
+void fragment() {
+	vec2 p = FRAGCOORD.xy;
+	vec2 q = (floor(p / cell) + 0.5) * cell;
+	vec2 uv = UV + dFdx(UV) * (q.x - p.x) + dFdy(UV) * (q.y - p.y);
+	COLOR = texture(TEXTURE, uv) * COLOR;
+}
+"""
+
+
+## Window pixels per pixel of the pixel look (1 = off).
+static func pixel_size() -> int:
+	_watch_settings()
+	return _pixel_size if _pixel else 1
+
+
+## Material that draws a TextureRect's picture in the pixel look's pixels
+## (null when it's off). One shared instance, kept in step with the setting.
+static func pixel_image_material() -> ShaderMaterial:
+	if not pixel_look():
+		return null
+	if _image_material == null:
+		var sh := Shader.new()
+		sh.code = _PIXELATE_SHADER
+		_image_material = ShaderMaterial.new()
+		_image_material.shader = sh
+		_image_material.set_shader_parameter(&"cell", _picture_cell())
+	return _image_material
+
+
+## A picture's pixel (window px): the 3D's, times pixel_picture_scale.
+static func _picture_cell() -> float:
+	return maxf(roundf(_pixel_size * tuning().pixel_picture_scale), 1.0)
+
+
+## stretch_shrink for a stretched 3D preview (SubViewportContainer sized in
+## canvas units, not window pixels) so its pixels come out about as big as
+## the match's: the pixel size over the canvas -> window scale; 1 when off.
+static func preview_shrink(c: CanvasItem) -> int:
+	var n := pixel_size()
+	if n <= 1:
+		return 1
+	var scale := c.get_viewport().get_final_transform().get_scale().x if c.is_inside_tree() else 1.0
+	return maxi(roundi(n / maxf(scale, 0.01)), 1)
+
+
+## Pixel look for a stretched 3D preview container: rendered at
+## 1/preview_shrink and drawn unfiltered (its SubViewport has no MSAA).
+static func configure_preview(c: SubViewportContainer) -> void:
+	var shrink := preview_shrink(c)
+	if c.stretch_shrink != shrink:
+		c.stretch_shrink = shrink
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixel_look() else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 
 
 static func tuning() -> UiTuning:
@@ -155,7 +285,8 @@ static func build() -> Theme:
 	th.set_constant("separation", "HBoxContainer", u.list_separation)
 	var grabber := StyleBoxFlat.new()
 	grabber.bg_color = u.color_gold
-	grabber.set_corner_radius_all(4)
+	grabber.set_corner_radius_all(0 if _pixel else 4)
+	grabber.anti_aliasing = not _pixel
 	th.set_stylebox("grabber", "VScrollBar", grabber)
 	th.set_stylebox("grabber_highlight", "VScrollBar", grabber)
 	th.set_stylebox("grabber_pressed", "VScrollBar", grabber)
@@ -195,75 +326,101 @@ static func panel_box(border: Color, u: UiTuning) -> LacquerBox:
 
 
 # --- Fonts ---------------------------------------------------------------------
+# One FontVariation per role, created once and re-pointed (base face,
+# weight, spacing, trims) by _configure_fonts when the pixel look toggles:
+# whoever holds one (theme, overrides, LabelSettings, draw_string) follows,
+# since a variation emits `changed` when its base font changes.
 static var _fonts := {}
+static var _files := {}
 
 
-## `path` wrapped with the engine's default font as fallback: the bundled
-## fonts are Latin only (display subset), online names may be any script.
-static func _font_file(path: String) -> Font:
-	var f: Font = load(path) as Font if ResourceLoader.exists(path) else null
-	if f == null:
-		return ThemeDB.fallback_font
-	var v := FontVariation.new()
-	v.base_font = f
-	v.fallbacks = [ThemeDB.fallback_font]
-	return v
-
-
-## Dela Gothic One: titles, headers, HUD names / timer / banners.
+## Dela Gothic One (pixel: Silkscreen Bold): titles, headers, HUD names /
+## timer / banners.
 static func display_font() -> Font:
-	if not _fonts.has(&"display"):
-		_fonts[&"display"] = _font_file(tuning().font_display_path)
-	return _fonts[&"display"]
+	return _font(&"display")
 
 
-## Saira Semi Condensed SemiBold: body text.
+## Saira Semi Condensed SemiBold (pixel: Pixelify Sans): body text.
 static func body_font() -> Font:
-	if not _fonts.has(&"body"):
-		_fonts[&"body"] = _font_file(tuning().font_body_path)
-	return _fonts[&"body"]
+	return _font(&"body")
 
 
-## Saira Bold, letter-spaced: buttons and tabs.
+## Saira Bold (pixel: Pixelify Sans Bold), letter-spaced: buttons and tabs.
 static func button_font() -> Font:
-	if not _fonts.has(&"button"):
-		var v := FontVariation.new()
-		v.base_font = _font_file(tuning().font_bold_path)
-		v.spacing_glyph = tuning().font_button_spacing
-		_fonts[&"button"] = v
-	return _fonts[&"button"]
+	return _font(&"button")
 
 
 ## The body face with a trimmed line box: stacks of short lines (lobby cards).
 static func tight_font() -> Font:
-	if not _fonts.has(&"tight"):
-		var v := FontVariation.new()
-		v.base_font = body_font()
-		v.spacing_top = tuning().font_tight_trim_top
-		v.spacing_bottom = tuning().font_tight_trim_bottom
-		_fonts[&"tight"] = v
-	return _fonts[&"tight"]
+	return _font(&"tight")
 
 
-## Saira Bold, not letter-spaced, trimmed like tight_font: small labels in
+## The bold face, not letter-spaced, trimmed like tight_font: small labels in
 ## narrow places (lobby stat bars).
 static func tight_bold_font() -> Font:
-	if not _fonts.has(&"tight_bold"):
-		var v := FontVariation.new()
-		v.base_font = _font_file(tuning().font_bold_path)
-		v.spacing_top = tuning().font_tight_trim_top
-		v.spacing_bottom = tuning().font_tight_trim_bottom
-		_fonts[&"tight_bold"] = v
-	return _fonts[&"tight_bold"]
+	return _font(&"tight_bold")
 
 
 ## The display font, letter-spaced for the title.
 static func title_font() -> Font:
-	if not _fonts.has(&"title"):
+	return _font(&"title")
+
+
+static func _font(role: StringName) -> FontVariation:
+	_watch_settings()
+	if not _fonts.has(role):
 		var v := FontVariation.new()
-		v.base_font = display_font()
-		v.spacing_glyph = tuning().font_title_spacing
-		v.spacing_top = tuning().font_title_trim_top
-		v.spacing_bottom = tuning().font_title_trim_bottom
-		_fonts[&"title"] = v
-	return _fonts[&"title"]
+		_fonts[role] = v
+		_configure_font(role, v)
+	return _fonts[role]
+
+
+static func _configure_fonts() -> void:
+	for role: StringName in _fonts:
+		_configure_font(role, _fonts[role])
+
+
+static func _configure_font(role: StringName, v: FontVariation) -> void:
+	var u := tuning()
+	var px := _pixel
+	var display := role == &"display" or role == &"title"
+	var bold := role == &"button" or role == &"tight_bold"
+	var path := (u.pixel_font_display_path if display else u.pixel_font_body_path) if px \
+			else (u.font_display_path if display else (u.font_bold_path if bold else u.font_body_path))
+	# Latin-only bundled faces: the engine's font catches anything else
+	# (online names may be any script). Only that one: a font's line height
+	# is the tallest of its fallbacks', so the smooth faces here would give
+	# the pixel ones their tall line boxes.
+	v.base_font = _file(path)
+	v.fallbacks = [ThemeDB.fallback_font]
+	var weight := {}
+	if px and not display:
+		weight[TextServerManager.get_primary_interface().name_to_tag("wght")] = \
+				u.pixel_font_bold_weight if bold else u.pixel_font_body_weight
+	v.variation_opentype = weight
+	var spacing := 0
+	if role == &"button":
+		spacing = u.pixel_font_button_spacing if px else u.font_button_spacing
+	elif role == &"title":
+		spacing = u.pixel_font_title_spacing if px else u.font_title_spacing
+	v.spacing_glyph = spacing
+	# Same trims in both looks: the line box is the engine fallback's
+	# (or taller) either way.
+	var top := 0
+	var bottom := 0
+	if role == &"title":
+		top = u.font_title_trim_top
+		bottom = u.font_title_trim_bottom
+	elif role == &"tight" or role == &"tight_bold":
+		top = u.font_tight_trim_top
+		bottom = u.font_tight_trim_bottom
+	v.spacing_top = top
+	v.spacing_bottom = bottom
+
+
+## The font file at `path` (cached), or the engine's font when missing.
+static func _file(path: String) -> Font:
+	if not _files.has(path):
+		var f: Font = load(path) as Font if ResourceLoader.exists(path) else null
+		_files[path] = f if f != null else ThemeDB.fallback_font
+	return _files[path]

@@ -63,6 +63,37 @@ extends Resource
 @export var panel_inner_line_alpha: float = 0.35
 @export var list_separation: int = 8
 
+@export_group("Pixel look")
+## With the pixel look on (Settings > Graphics), the UI goes pixel art too:
+## these faces replace the ones above (same sizes; both have a ~0.7 em cap
+## height like Saira / Dela Gothic, so layouts keep fitting), drawn without
+## antialiasing (their .import), and LacquerBox plates step to a grid.
+## Display face (titles, headers, HUD names / timer): Silkscreen Bold (OFL).
+@export var pixel_font_display_path: String = "res://assets/fonts/silkscreen/Silkscreen-Bold.ttf"
+## Body / button face: Pixelify Sans (OFL, variable weight 400..700).
+@export var pixel_font_body_path: String = "res://assets/fonts/pixelify_sans/PixelifySans-Variable.ttf"
+## Pixelify weights standing in for Saira SemiBold / Bold (its masters are
+## 400 and 700: in-between weights put edges between font pixels).
+@export var pixel_font_body_weight: int = 400
+@export var pixel_font_bold_weight: int = 700
+## Letter spacing (px) of buttons / the title (the pixel faces are wider).
+@export var pixel_font_button_spacing: int = 1
+@export var pixel_font_title_spacing: int = 2
+## Size of one UI pixel (canvas px): plates, borders, glows and the emblem
+## snap to this grid.
+@export var pixel_unit: float = 2.0
+## The focus glow as this many hard bands (fading out) instead of a blur.
+@export var pixel_glow_bands: int = 2
+## Animated background cell (canvas px), colour levels per channel
+## (Bayer-dithered) and scale rim half-width (scale cell units; wider than
+## the smooth 0.08 so the rims stay unbroken lines at this cell size).
+@export var pixel_background_unit: float = 3.0
+@export var pixel_background_levels: float = 32.0
+@export var pixel_background_rim: float = 0.14
+## Pictures (stage thumbnails / preview) in blocks of this many 3D pixels:
+## they are smooth renders shown about 1:1, so 3D-sized blocks barely show.
+@export var pixel_picture_scale: float = 2.0
+
 @export_group("Button prompts")
 ## Glyph size relative to the text around it (Promptfont glyphs are 1 em).
 @export var prompt_glyph_scale: float = 1.3

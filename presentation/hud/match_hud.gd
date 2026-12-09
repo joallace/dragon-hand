@@ -83,6 +83,8 @@ func setup(p_director: MatchDirector, hub: MatchEventHub) -> void:
 	timer_label.name = "Timer"
 	timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(timer_label)
+	_fit_timer_font()
+	Settings.video_applied.connect(_fit_timer_font)
 
 	announcer = _label(Tuning.hud.announce_font_size, Tuning.hud.announce_color)
 	announcer.name = "Announcer"
@@ -132,6 +134,14 @@ func _build_coop() -> void:
 		wave_label.name = "Wave"
 		wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		root.add_child(wave_label)
+
+
+## The pixel display face has wider digits: a smaller timer keeps three of
+## them inside the disc.
+func _fit_timer_font() -> void:
+	var t := Tuning.hud
+	UiTheme.sync_settings()  # may run before UiTheme's own video_applied handler
+	timer_label.label_settings.font_size = t.pixel_timer_font_size if UiTheme.pixel_look() else t.timer_font_size
 
 
 ## `small`: names and counts, in the body font (the display face clogs at

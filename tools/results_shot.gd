@@ -28,6 +28,7 @@ func _ready() -> void:
 		match kv[0]:
 			"out": out = kv[1]
 			"only": only = kv[1].split(",", false)
+			"pixel": ToolArgs.set_pixel_look(int(kv[1]))
 			"at":
 				at.clear()
 				for s in kv[1].split(",", false):

@@ -98,7 +98,11 @@ out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
 `tools/results_shot.tscn` the results screen per outcome at a few moments
 of the victory / defeat animations (needs a window): `-- out=<dir>
 [only=versus,ffa,teams,draw,coop,wipe,online_coop at=0.5,1.4,3.5]`;
-`tests/ui_layout_test` checks the fit headless.
+`tools/menu_shot.tscn` the main menu / settings / controls / join online
+screens (needs a window): `-- out=<dir> [only=main_menu,settings]`;
+`tests/ui_layout_test` checks the fit headless. These three and
+`arena_preview` take `pixel=<n>` (the pixel look, UI included, for that run
+only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/

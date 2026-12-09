@@ -18,6 +18,7 @@ func _ready() -> void:
 		match kv[0]:
 			"out": out = kv[1]
 			"only": only = kv[1].split(",", false)
+			"pixel": ToolArgs.set_pixel_look(int(kv[1]))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	for state in STATES:
 		if not only.is_empty() and not state in only:

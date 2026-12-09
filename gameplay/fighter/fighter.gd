@@ -120,7 +120,9 @@ extends CombatEntity
 ## guard_pose_switch_frames). Each move's MoveData.guard_results says what
 ## each pose does against it: plain block, ki guard (drains ki; empty =
 ## guard crash, mashed out), push-off / push-stop (attacker recoils) or
-## unblockable. Chip can't KO; guard fails from behind. Stick forward +
+## unblockable. A charge strike guarded in a pose other than its height
+## crashes the guard (FighterTuning.charge_breaks_guard); the matching pose
+## guards it as usual. Chip can't KO; guard fails from behind. Stick forward +
 ## LIGHT while guarding = counter stance (catches a string's first hit).
 ## THROW grabs through any guard; the victim breaks it with a clean GUARD
 ## press within throw_break_frames while facing the thrower. TAUNT gives ki
@@ -1000,7 +1002,7 @@ func get_active_hitboxes() -> Array[Hitbox]:
 		if r >= t.charge_stun_ratio:
 			var k := clampf((r - t.charge_stun_ratio) / maxf(1.0 - t.charge_stun_ratio, 0.0001), 0.0, 1.0)
 			hb.stun_frames = maxi(hb.stun_frames, roundi(lerpf(t.charge_stun_frames_min, t.charge_stun_frames_max, k)))
-		hb.breaks_guard = t.charge_breaks_guard and r >= t.charge_break_ratio
+		hb.breaks_wrong_guard = t.charge_breaks_guard and r >= t.charge_break_ratio
 		hb.knockdown_ok = r >= m.charge_knockdown_ratio
 	hb.loop_group = m.loop_group if hb.knockdown_ok or not m.knockdown else m.loop_group_weak
 	out.append(hb)
@@ -2244,7 +2246,7 @@ func _try_counter_guard(hb: Hitbox) -> bool:
 func _try_armor(hb: Hitbox) -> bool:
 	if state != State.ATTACK or _armor_left <= 0 or _state_frame >= _move.startup + _move.active:
 		return false
-	if hb.move.is_heavy or not hb.move.grants_hit_ki or hb.breaks_guard or hb.stun_frames > 0:
+	if hb.move.is_heavy or not hb.move.grants_hit_ki or hb.stun_frames > 0:
 		return false
 	_armor_left -= 1
 	var dmg := hb.move.damage * hb.damage_mult * tuning.armor_damage_ratio
@@ -2259,7 +2261,8 @@ func _take_blocked(hb: Hitbox, res: int) -> void:
 	_set_health(maxf(health - chip, minf(health, tuning.chip_min_health)))  # chip can't KO
 	var push := hb.world_knockback(global_position) * tuning.guard_pushback_ratio * tuning.knockback_taken_mult
 	push.y = 0.0
-	var crash := hb.breaks_guard
+	# A charge strike guarded in the wrong pose crashes it.
+	var crash := hb.breaks_wrong_guard and guard_pose() != m.height
 	match res:
 		MoveData.GuardResult.KI_GUARD:
 			push *= tuning.ki_guard_push_ratio

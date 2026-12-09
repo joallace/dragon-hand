@@ -153,8 +153,22 @@ func _test_beach_traffic(r: float) -> void:
 	check(vehicles.size() >= 30 and heads.size() == 2,
 			"r=%.1f: %d vehicles (%d buses) on the avenue, both ways" % [r, vehicles.size(), buses])
 	var cam := r + Tuning.camera.radius_margin
-	var on_road := true
-	var clear_of_camera := true
+	_check_traffic("r=%.1f" % r, vehicles, loop, b.shore_bend, b.traffic_gap_min,
+			func(v: Array) -> bool: return v[2],
+			func(at: Vector2, _v: Array) -> bool:
+				var into := BeachArena.land_z(at.x, BeachArena.road_z(r)) - at.y
+				return into >= 1.0 and into <= b.road_width - 1.0 \
+						and at.length() - RoadTraffic.BUS_LENGTH * 0.5 > cam)
+
+
+## Vehicles as RoadTraffic's shader draws them (road space), sampled over two
+## minutes: `placed_ok(at, vehicle)` holds at every sample (on its road,
+## beyond the camera), they move at their lane's speed and heading, never
+## closer than gap_min to the one ahead (wrap included), and TIME's rollover
+## is a whole number of loops.
+func _check_traffic(label: String, vehicles: Array, loop: float, bend: float, gap_min: float,
+		is_bus: Callable, placed_ok: Callable) -> void:
+	var placed := true
 	var spaced := true
 	var moving := true
 	for step in 25:
@@ -162,17 +176,14 @@ func _test_beach_traffic(r: float) -> void:
 		var by_lane := {}
 		for v: Array in vehicles:
 			var c: Color = v[0]
-			var at := RoadTraffic.position_at(c, t, loop, b.shore_bend)
-			var into := BeachArena.land_z(at.x, BeachArena.road_z(r)) - at.y
-			if into < 1.0 or into > b.road_width - 1.0:
-				on_road = false
-			if at.length() - RoadTraffic.BUS_LENGTH * 0.5 <= cam:
-				clear_of_camera = false
-			var length := RoadTraffic.BUS_LENGTH if v[2] else RoadTraffic.CAR_SIZE.z
+			var at := RoadTraffic.position_at(c, t, loop, bend)
+			if not placed_ok.call(at, v):
+				placed = false
+			var length := RoadTraffic.BUS_LENGTH if is_bus.call(v) else RoadTraffic.CAR_SIZE.z
 			var lane: Array = by_lane.get(c.g, [])
 			lane.append(Vector2(at.x, length))
 			by_lane[c.g] = lane
-			var later := RoadTraffic.position_at(c, t + 0.1, loop, b.shore_bend)
+			var later := RoadTraffic.position_at(c, t + 0.1, loop, bend)
 			var dx := fposmod(later.x - at.x + loop, 2.0 * loop) - loop
 			if signf(dx) != signf(c.b) or absf(absf(dx) - absf(c.b) * 0.1) > 0.01:
 				moving = false
@@ -182,20 +193,19 @@ func _test_beach_traffic(r: float) -> void:
 				var a: Vector2 = lane[i]
 				var n: Vector2 = lane[(i + 1) % lane.size()]
 				var span := fposmod(n.x - a.x, 2.0 * loop) if lane.size() > 1 else 2.0 * loop
-				if span - (a.y + n.y) * 0.5 < b.traffic_gap_min - 0.01:
+				if span - (a.y + n.y) * 0.5 < gap_min - 0.01:
 					spaced = false
-	check(on_road, "r=%.1f: traffic stays in its lanes on the avenue" % r)
-	check(clear_of_camera, "r=%.1f: traffic stays beyond the camera's limit" % r)
-	check(spaced, "r=%.1f: vehicles keep their gaps, round the wrap too" % r)
-	check(moving, "r=%.1f: vehicles move at their lane's speed and heading" % r)
+	check(placed, "%s: traffic stays in its lanes, beyond the camera's limit" % label)
+	check(spaced, "%s: vehicles keep their gaps, round the wrap too" % label)
+	check(moving, "%s: vehicles move at their lane's speed and heading" % label)
 	var rollover := float(ProjectSettings.get_setting("rendering/limits/time/time_rollover_secs", 3600.0))
 	var seamless := true
 	for v: Array in vehicles:
-		var before := RoadTraffic.position_at(v[0], 7.0, loop, b.shore_bend)
-		var after := RoadTraffic.position_at(v[0], 7.0 + rollover, loop, b.shore_bend)
+		var before := RoadTraffic.position_at(v[0], 7.0, loop, bend)
+		var after := RoadTraffic.position_at(v[0], 7.0 + rollover, loop, bend)
 		if absf(fposmod(after.x - before.x + loop, 2.0 * loop) - loop) > 0.05:
 			seamless = false
-	check(seamless, "r=%.1f: TIME's rollover is a whole number of loops: no jump" % r)
+	check(seamless, "%s: TIME's rollover is a whole number of loops: no jump" % label)
 
 
 ## Arena.set_light_factors scales the stage's built sun / ambient / exposure
@@ -300,6 +310,42 @@ func _test_times_square_layout(r: float) -> void:
 	check(-TimesSquareArena.tower_z(r) > TimesSquareArena.cross_z(r) + t.cross_width,
 			"square r=%.1f: the tower stands past the -Z cross street" % r)
 	check(t.tower_size.x * 0.5 < TimesSquareArena.curb_x(r), "square r=%.1f: the tower stays off the avenues" % r)
+	_test_avenue_traffic(r)
+
+
+## Times Square's avenues flow toward -Z on RoadTraffic (road x = -world z,
+## road z = world x), and wrap only inside the buildings closing the canyon.
+func _test_avenue_traffic(r: float) -> void:
+	var t := Tuning.arena_times_square
+	var rng := RandomNumberGenerator.new()
+	rng.seed = TimesSquareArena.avenue_seed()
+	var vehicles := TimesSquareArena.avenue_traffic(r, rng)
+	var loop := TimesSquareArena.avenue_loop()
+	var south := true
+	var sides := {}
+	for v: Array in vehicles:
+		var c: Color = v[0]
+		south = south and c.b > 0.0
+		sides[signf(c.g)] = true
+	check(vehicles.size() >= 100 and south and sides.size() == 2,
+			"square r=%.1f: %d vehicles flowing toward -Z on both avenues" % [r, vehicles.size()])
+	var road := TimesSquareArena.avenue_road()
+	var ahead := road * Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 2.0))
+	check(ahead.origin.is_equal_approx(Vector3(2.0, 0.0, -1.0)), "square: the avenue road runs toward -Z, its z on world x")
+	var cam := r + Tuning.camera.radius_margin
+	var curb := TimesSquareArena.curb_x(r)
+	_check_traffic("square r=%.1f" % r, vehicles, loop, 0.0, t.avenue_gap_min,
+			func(v: Array) -> bool: return v[2] == TimesSquareArena.Vehicle.BUS,
+			func(at: Vector2, _v: Array) -> bool:
+				# Running along Z: its side toward the plaza is half a bus's width in.
+				var x := absf(at.y)
+				return x >= curb + 1.0 and x <= curb + t.road_width - 1.0 and x - 1.3 > cam)
+	# The wrap (where they shrink, 1 m before it) happens behind the end
+	# buildings' faces and inside their depth.
+	var half_bus := RoadTraffic.BUS_LENGTH * 0.5
+	check(loop - TimesSquareArena.AVENUE_WRAP_FADE - half_bus >= t.facade_span
+			and loop + half_bus <= t.facade_span + TimesSquareArena.FACADE_DEPTH * 0.8,
+			"square: avenue traffic wraps inside the buildings closing the canyon")
 
 
 func _test_times_square_build() -> void:
@@ -309,7 +355,7 @@ func _test_times_square_build() -> void:
 	await get_tree().process_frame
 	var props := arena.get_node("Props")
 	for node_name: String in ["Barricades", "Tables", "Chairs", "Planters", "Steps", "StepsGlow", "Lamps", "Cars",
-			"TaxiSigns", "Buildings", "Screens", "Ball"]:
+			"TaxiSigns", "AvenueCars", "AvenueCarLights", "AvenueTaxiSigns", "Buildings", "Screens", "Ball"]:
 		check(props.has_node(node_name), "square has its %s" % node_name)
 	check(arena.has_node("FloorBody"), "square has the floor collider")
 	check(arena.has_node("Sun") and arena.has_node("WorldEnvironment"), "square has its light and sky")
@@ -325,7 +371,33 @@ func _test_times_square_build() -> void:
 			ring_ok = false
 	check(ring_ok and ring.size() > 20, "%d barricades ring the play circle" % ring.size())
 	# Every car off the plaza (on an avenue or a cross street).
-	var cars: Array = square.placements["Cars"] + square.placements["Buses"]
+	var cars: Array = square.placements["Cars"] + square.placements["AvenueCars"] \
+			+ square.placements.get("AvenueBuses", [])
+	var avenue := props.get_node("AvenueCars") as MultiMeshInstance3D
+	check(avenue.material_override is ShaderMaterial and avenue.multimesh.use_custom_data
+			and avenue.multimesh.custom_aabb.size.x > TimesSquareArena.avenue_loop() * 2.0
+			and avenue.transform.is_equal_approx(TimesSquareArena.avenue_road()),
+			"avenue cars are driven by the traffic shader along the avenues, bounded over the whole loop")
+	# Lights and cab signs ride with their vehicle: same road, bounds, drive
+	# uniforms; car lights share the cars' custom data instance for instance.
+	var car_mat := avenue.material_override as ShaderMaterial
+	var riding := true
+	for node_name: String in ["AvenueBuses", "AvenueCarLights", "AvenueBusLights", "AvenueTaxiSigns"]:
+		var mi := props.get_node_or_null(node_name) as MultiMeshInstance3D
+		if mi == null:
+			continue
+		var mat := mi.material_override as ShaderMaterial
+		riding = riding and mi.transform.is_equal_approx(avenue.transform) \
+				and mi.multimesh.custom_aabb.is_equal_approx(avenue.multimesh.custom_aabb)
+		for p: String in ["loop_half", "bend", "wrap_fade"]:
+			riding = riding and is_equal_approx(mat.get_shader_parameter(p), car_mat.get_shader_parameter(p))
+	check(is_equal_approx(car_mat.get_shader_parameter("wrap_fade"), TimesSquareArena.AVENUE_WRAP_FADE),
+			"avenue traffic fades over AVENUE_WRAP_FADE")
+	var lights := props.get_node("AvenueCarLights") as MultiMeshInstance3D
+	riding = riding and lights.multimesh.instance_count == avenue.multimesh.instance_count
+	for i in mini(lights.multimesh.instance_count, avenue.multimesh.instance_count):
+		riding = riding and lights.multimesh.get_instance_custom_data(i) == avenue.multimesh.get_instance_custom_data(i)
+	check(riding, "avenue lights and cab signs ride with their vehicles")
 	var cam := r + Tuning.camera.radius_margin
 	var cars_ok := true
 	for xf: Transform3D in cars:

@@ -4,7 +4,8 @@ extends PropArena
 ## of the bowtie, inside a ring of police barricades. Visual only, like every
 ## Arena: everything stands outside the play circle of `radius`, and anything
 ## taller than a café table beyond the camera's limit. The avenues run along Z
-## on both sides, jammed with taxis; the facades are covered in screens.
+## on both sides, taxis flowing down them toward -Z (the cross streets queue
+## at the red light); the facades are covered in screens.
 ## Looking at +Z: café tables, the glowing red steps, a cross street. Looking
 ## at -Z: food carts, a cross street, the screen-clad tower with the ball.
 ## Reads Tuning.arena_times_square (data/tuning/arena_times_square.tres).
@@ -274,12 +275,16 @@ const MAST_HEIGHT := 14.0
 const WORDMARK_OUTLINE := 14
 ## Buildings side by side closing each end of the canyon.
 const CANYON_END_BUILDINGS := 4
+## Avenue traffic shrinks away this far before its wrap: only inside the end
+## buildings, which hide it.
+const AVENUE_WRAP_FADE := 1.0
 ## How far inside the camera's far plane the last building stands.
 const FAR_MARGIN := 40.0
 ## How many tries each skyline tower gets to land outside the streets.
 const SKYLINE_TRIES := 8
 
 enum Pattern { RINGS, STRIPES, VIDEO, TICKER, WIPE, GRADIENT }
+enum Vehicle { CAR, TAXI, BUS }
 ## Patterns a wordmark reads well on.
 const WORDMARK_PATTERNS: Array[int] = [Pattern.RINGS, Pattern.WIPE, Pattern.GRADIENT, Pattern.STRIPES]
 
@@ -566,40 +571,95 @@ func _build_street_furniture() -> void:
 	_glow_batch("SignalLights", _signal_glow_mesh(), signals)
 
 
-## The jam on both avenues (everyone heading -Z) and along the cross streets.
-func _build_traffic() -> void:
+## The avenues' road for RoadTraffic: its +X runs toward -Z, its z is world x.
+static func avenue_road() -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3.ZERO)
+
+
+## Seed of avenue_traffic's own RNG.
+static func avenue_seed() -> int:
+	return Tuning.arena_times_square.scenery_seed + 1
+
+
+## Where the avenue traffic wraps: inside the buildings closing the canyon.
+static func avenue_loop() -> float:
+	return Tuning.arena_times_square.facade_span + BUS_LENGTH
+
+
+## Vehicles flowing down both avenues: [RoadTraffic custom (avenue_road
+## space), paint, kind]. One speed per lane, so the gaps laid out here hold
+## forever, the wrap's included.
+static func avenue_traffic(play_radius: float, rng: RandomNumberGenerator) -> Array:
 	var t := Tuning.arena_times_square
-	var cars: Array = []
-	var buses: Array = []
-	var taxi_signs: Array = []
-	var lights: Array = []
-	var bus_lights: Array = []
+	var out: Array = []
+	var loop := avenue_loop()
 	var lane_w := t.road_width / t.lane_count
-	var south := Basis(Vector3.UP, PI)
 	for side: float in [-1.0, 1.0]:
 		for lane in t.lane_count:
-			var x := side * (curb_x(radius) + lane_w * (lane + 0.5))
+			var x := side * (curb_x(play_radius) + lane_w * (lane + 0.5))
+			var speed := RoadTraffic.seamless_speed(rng.randf_range(t.avenue_speed_min, t.avenue_speed_max), loop)
 			# Rear end of the next vehicle.
-			var back := -t.traffic_span + _rng.randf_range(0.0, t.car_spacing)
-			while back < t.traffic_span:
-				var bus := _rng.randf() < t.bus_chance
+			var back := -loop + rng.randf_range(0.0, t.avenue_gap_max)
+			while true:
+				var bus := rng.randf() < t.bus_chance
 				var length := BUS_LENGTH if bus else CAR_SIZE.z
-				var z := back + length * 0.5
-				var gap := _rng.randf() < t.car_gap_chance
-				if not gap and not in_cross_street(z, radius, length * 0.5 + 1.0):
-					var xf := Transform3D(south * Basis(Vector3.UP, _rng.randf_range(-0.04, 0.04)),
-							Vector3(x + _rng.randf_range(-0.25, 0.25), 0.0, z))
-					if bus:
-						buses.append([xf, t.bus_color])
-						bus_lights.append([xf, Color.WHITE])
-					else:
-						var taxi := _rng.randf() < t.taxi_share
-						var color := t.taxi_color if taxi else t.car_colors[_rng.randi() % t.car_colors.size()]
-						cars.append([xf, color])
-						lights.append([xf, Color.WHITE])
-						if taxi:
-							taxi_signs.append([xf, Color.WHITE])
-				back += length + t.car_spacing - CAR_SIZE.z + _rng.randf_range(-0.6, 0.8)
+				# Room for this one and the smallest gap back round to the first.
+				if back + length + t.avenue_gap_min > loop:
+					break
+				var kind := Vehicle.BUS if bus else (Vehicle.TAXI if rng.randf() < t.taxi_share else Vehicle.CAR)
+				var paint: Color = t.bus_color if bus else (t.taxi_color if kind == Vehicle.TAXI
+						else t.car_colors[rng.randi() % t.car_colors.size()])
+				out.append([RoadTraffic.custom(back + length * 0.5, x, speed), paint, kind])
+				back += length + rng.randf_range(t.avenue_gap_min, t.avenue_gap_max)
+	return out
+
+
+## Both avenues flowing toward -Z, moved by RoadTraffic's shaders, lights
+## and cab signs riding along; the cross streets queue at the red light.
+func _build_traffic() -> void:
+	var t := Tuning.arena_times_square
+	var loop := avenue_loop()
+	var body := RoadTraffic.material(loop, 0.0, AVENUE_WRAP_FADE)
+	var glow := RoadTraffic.glow_material(loop, 0.0, AVENUE_WRAP_FADE, t.light_energy)
+	var road := avenue_road()
+	var outer := facade_x(radius)
+	var bounds := AABB(Vector3(-loop - BUS_LENGTH, 0.0, -outer), Vector3((loop + BUS_LENGTH) * 2.0, 4.0, outer * 2.0))
+	var moving: Array = [[], [], []]  # cars, buses, taxi signs
+	# Its own RNG: tuning the traffic leaves the facades and screens alone.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = avenue_seed()
+	for v: Array in avenue_traffic(radius, rng):
+		var item := [v[0], v[1]]
+		if v[2] == Vehicle.BUS:
+			moving[1].append(item)
+		else:
+			moving[0].append(item)
+			if v[2] == Vehicle.TAXI:
+				moving[2].append([v[0], Color.WHITE])
+	var lit: Array = [[], []]
+	for i in 2:
+		for item: Array in moving[i]:
+			lit[i].append([item[0], Color.WHITE])
+	var batches := [
+		["AvenueCars", RoadTraffic.car_mesh(), moving[0], body, true],
+		["AvenueBuses", RoadTraffic.bus_mesh(), moving[1], body, true],
+		["AvenueCarLights", _car_glow_mesh(CAR_SIZE.z), lit[0], glow, false],
+		["AvenueBusLights", _car_glow_mesh(BUS_LENGTH), lit[1], glow, false],
+		["AvenueTaxiSigns", _taxi_sign_mesh(), moving[2], glow, false],
+	]
+	for b: Array in batches:
+		if (b[2] as Array).is_empty():
+			continue
+		var placed: Array = []
+		for item: Array in b[2]:
+			var at := RoadTraffic.position_at(item[0], 0.0, loop, 0.0)
+			placed.append(road * Transform3D(Basis.IDENTITY, Vector3(at.x, 0.0, at.y)))
+		placements[b[0]] = placed
+		_props.add_child(RoadTraffic.batch(b[0], b[1], b[2], b[3], bounds, road, b[4]))
+
+	var cars: Array = []
+	var taxi_signs: Array = []
+	var lights: Array = []
 	# Cross streets, heading +X / -X by side of the street, out past the
 	# facades and between the plaza's two halves.
 	for sz: float in [-1.0, 1.0]:
@@ -619,9 +679,7 @@ func _build_traffic() -> void:
 						taxi_signs.append([xf, Color.WHITE])
 				x += t.car_spacing + _rng.randf_range(0.0, 2.0)
 	_batch("Cars", RoadTraffic.car_mesh(), cars)
-	_batch("Buses", RoadTraffic.bus_mesh(), buses)
 	_glow_batch("CarLights", _car_glow_mesh(CAR_SIZE.z), lights)
-	_glow_batch("BusLights", _car_glow_mesh(BUS_LENGTH), bus_lights)
 	_glow_batch("TaxiSigns", _taxi_sign_mesh(), taxi_signs)
 
 
@@ -925,11 +983,11 @@ static func _signal_mesh() -> ArrayMesh:
 	return m.commit()
 
 
-## The signal's lamps: red lit, amber and green dim, both faces; and the
-## walk sign.
+## The signal's lamps, both faces toward the avenue: green lit (the avenues
+## flow), red and amber dim; and the walk sign, at don't-walk.
 static func _signal_glow_mesh() -> ArrayMesh:
 	var m := PropMesh.new()
-	var colors: Array[Color] = [Color(1.0, 0.1, 0.05), Color(0.25, 0.15, 0.02), Color(0.02, 0.2, 0.08)]
+	var colors: Array[Color] = [Color(0.25, 0.03, 0.02), Color(0.25, 0.15, 0.02), Color(0.1, 1.0, 0.45)]
 	for i in 3:
 		var y := SIGNAL_HEIGHT - 0.18 - 0.32 * i
 		for sz: float in [-1.0, 1.0]:

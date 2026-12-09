@@ -7,7 +7,9 @@ extends RefCounted
 ## bay (z - bend * x * |x|) and wraps it at +-loop_half. No per-frame CPU work,
 ## no nodes per car (web cost). Visual only, like every Arena prop: TIME is the
 ## renderer's clock, never the sim's. `position_at` mirrors the shader for
-## tests.
+## tests. All of it is in the node's space: rotate the MultiMeshInstance to
+## run the road along another axis. Lights and signs that ride on a vehicle
+## are a second batch with the same custom data on `glow_material`.
 
 const CAR_SIZE := Vector3(1.9, 1.5, 4.8)
 const BUS_LENGTH := 12.0
@@ -15,6 +17,26 @@ const BUS_LENGTH := 12.0
 const SHADER := """
 shader_type spatial;
 render_mode cull_back;
+//DRIVE
+void fragment() {
+	ALBEDO = pow(COLOR.rgb, vec3(2.2));  // vertex and instance colours are sRGB, as on PropMesh.material()
+	ROUGHNESS = 0.85;  // as PropMesh.material(): glossier paint blows out on the web renderer
+}
+"""
+
+## Unshaded vertex colour x instance colour, brightened (headlights, cab
+## signs), on the same drive as SHADER.
+const GLOW_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back, shadows_disabled;
+uniform float energy = 3.0;
+//DRIVE
+void fragment() {
+	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * energy;
+}
+"""
+
+const DRIVE_GLSL := """
 uniform float loop_half = 400.0;
 uniform float bend = 0.0;
 uniform float wrap_fade = 30.0;
@@ -31,21 +53,30 @@ void vertex() {
 	vec3 n = NORMAL;
 	NORMAL = vec3(n.x * fwd.y + n.z * fwd.x, n.y, -n.x * fwd.x + n.z * fwd.y);
 }
-void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2));  // vertex and instance colours are sRGB, as on PropMesh.material()
-	ROUGHNESS = 0.85;  // as PropMesh.material(): glossier paint blows out on the web renderer
-}
 """
 
 
-## One shared material per stage: the lane bend and loop length are the stage's.
-static func material(loop_half: float, bend: float) -> ShaderMaterial:
+## One shared material per road: its bend and loop length. `wrap_fade`: how
+## far before the wrap vehicles shrink away (small where a wall hides it).
+static func material(loop_half: float, bend: float, wrap_fade := 30.0) -> ShaderMaterial:
+	return _material(SHADER, loop_half, bend, wrap_fade)
+
+
+## For the lights and signs riding on the vehicles of `material`'s road.
+static func glow_material(loop_half: float, bend: float, wrap_fade: float, energy: float) -> ShaderMaterial:
+	var mat := _material(GLOW_SHADER, loop_half, bend, wrap_fade)
+	mat.set_shader_parameter("energy", energy)
+	return mat
+
+
+static func _material(code: String, loop_half: float, bend: float, wrap_fade: float) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	var sh := Shader.new()
-	sh.code = SHADER
+	sh.code = code.replace("//DRIVE", DRIVE_GLSL)
 	mat.shader = sh
 	mat.set_shader_parameter("loop_half", loop_half)
 	mat.set_shader_parameter("bend", bend)
+	mat.set_shader_parameter("wrap_fade", wrap_fade)
 	return mat
 
 
@@ -70,10 +101,11 @@ static func position_at(c: Color, t: float, loop_half: float, bend: float) -> Ve
 
 
 ## A MultiMesh of `mesh` driven by SHADER. items: [Color custom, Color paint].
-## The bounds cover the whole loop: the instance transforms say nothing about
-## where the shader puts them.
+## The bounds (node space) cover the whole loop: the instance transforms say
+## nothing about where the shader puts them. `road` places the node; lights
+## and signs pass `shadow` = false.
 static func batch(node_name: String, mesh: Mesh, items: Array, mat: ShaderMaterial,
-		bounds: AABB) -> MultiMeshInstance3D:
+		bounds: AABB, road := Transform3D.IDENTITY, shadow := true) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -89,6 +121,9 @@ static func batch(node_name: String, mesh: Mesh, items: Array, mat: ShaderMateri
 	mi.name = node_name
 	mi.multimesh = mm
 	mi.material_override = mat
+	mi.transform = road
+	if not shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
 

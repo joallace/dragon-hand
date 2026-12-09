@@ -49,7 +49,7 @@ stays valid, then poses/tracks gain hip rotation separate from the chest,
 wrist snap on punches, ankle roll on pivots. `visual_pose_test` /
 `move_tracks_test` re-run against the new model.
 
-## Step 6: procedural polish
+## Step 6: procedural polish (done)
 Foot planting (two-bone IK on the legs so planted feet don't skate while
 turning or lunging), head look-at on the target, hitstop shake on the
 victim, landing squash, ki aura pulse with the breathing.
@@ -94,7 +94,16 @@ Driven by the victim's `hitstop_left()`, so a hit undone by a rollback
 stops shaking. Light hits have no hitstop (`hitstop_light` 0), so only
 heavies and moves with their own hitstop shake. Test:
 `tests/look_shake_test`.
-Still to do: landing squash, ki aura pulse with the breathing.
+Landing squash (done): coming down on its feet from the air, the body
+dips and springs back (spring kicks on the root, torso, head and arms;
+the foot IK bends the knees), harder from a faster drawn fall
+(`Tuning.anim` "Landing"); a knocked-down body landing doesn't (it has its
+bounce). Ki aura pulse (done): one breath cycle (`FighterVisual.breath()`)
+drives the body and the aura. Charging, it eases to a faster, deeper
+breath (`charge_breath_hz` / `charge_breath_scale`, no weight shift) and
+the flames grow and brighten on each in-breath (`Tuning.vfx`
+`aura_pulse_size` / `aura_pulse_power`). Test: `tests/landing_aura_test`.
+Step 6 is done.
 Open: stopping mid-swing, the foot restarts its
 step toward the stance from rest (a one-frame slowdown), and a reversal
 of a step that was itself re-aimed can drop the boot a little.

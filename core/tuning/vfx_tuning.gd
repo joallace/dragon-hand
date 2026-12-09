@@ -204,6 +204,11 @@ extends Resource
 @export var aura_swirl_spin: float = 1.6
 ## Ring of dust at the feet when the charge flares up.
 @export var aura_ignite_ring: float = 2.6
+## The aura breathes with the fighter (AnimTuning charge_breath_*): on the
+## in-breath the flames grow by aura_pulse_size of their size and burn
+## aura_pulse_power brighter, on the out-breath as much smaller and dimmer.
+@export var aura_pulse_size: float = 0.08
+@export var aura_pulse_power: float = 0.18
 
 @export_group("Effect pools")
 ## Pooled effect sprites VfxManager creates at match start (grows on

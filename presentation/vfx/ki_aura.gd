@@ -13,6 +13,9 @@ extends Node3D
 ## and dies down after it instead of popping in and out. Placed at the
 ## fighter's feet, scaled with its body.
 
+## The hotter inner shell's size, relative to the outer one.
+const INNER_SCALE := Vector3(0.72, 0.8, 0.72)
+
 var _outer: MeshInstance3D
 var _inner: MeshInstance3D
 var _motes: MultiMeshInstance3D
@@ -21,6 +24,8 @@ var _tint := Color.WHITE
 ## Seconds since the charge started (-1 = not charging).
 var _age := -1.0
 var _power := 0.0
+## The fighter's breath this frame (-1..1), pulsing the flames.
+var _breath := 0.0
 
 static var _mesh: ArrayMesh
 static var _mote_mesh: MultiMesh
@@ -35,7 +40,7 @@ func setup(tint: Color, body_scale: Vector3) -> void:
 	var fx_seed := fmod(float(get_instance_id() % 997) * 0.618, 1.0)
 	_outer = _shell(fx_seed)
 	_inner = _shell(fx_seed + 0.5)
-	_inner.scale = Vector3(0.72, 0.8, 0.72)
+	_inner.scale = INNER_SCALE
 	_motes = MultiMeshInstance3D.new()
 	_motes.multimesh = _shared_motes()
 	_motes.material_override = FxMaterials.material(FxMaterials.Fx.MOTES)
@@ -53,8 +58,11 @@ func setup(tint: Color, body_scale: Vector3) -> void:
 	_apply()
 
 
-## Advance by `delta` s; `charging`: ki is filling; `full`: the ki bar is full.
-func update(delta: float, charging: bool, full: bool, body_visible: bool) -> void:
+## Advance by `delta` s; `charging`: ki is filling; `full`: the ki bar is
+## full; `breath`: the fighter's breath, -1..1 (+ = in-breath: the flames
+## swell, VfxTuning aura_pulse_*).
+func update(delta: float, charging: bool, full: bool, body_visible: bool, breath := 0.0) -> void:
+	_breath = clampf(breath, -1.0, 1.0)
 	var v := Tuning.vfx
 	if charging:
 		_age = 0.0 if _age < 0.0 else _age + delta
@@ -74,10 +82,18 @@ func power() -> float:
 	return _power
 
 
+## Flame size from the breath: 1 -/+ aura_pulse_size (tests).
+func pulse_size() -> float:
+	return 1.0 + Tuning.vfx.aura_pulse_size * _breath
+
+
 func _apply(full: bool = false) -> void:
 	var v := Tuning.vfx
 	var c := _tint.lerp(Color.WHITE, 0.3) if full else _tint
-	var p := minf(_power, 1.0 + v.aura_burst)
+	var p := minf(_power, 1.0 + v.aura_burst) * (1.0 + v.aura_pulse_power * _breath)
+	var size := pulse_size()
+	_outer.scale = Vector3.ONE * size
+	_inner.scale = INNER_SCALE * size
 	FxMaterials.param(_outer,&"fx_color", Color(c, v.aura_alpha))
 	FxMaterials.param(_outer,&"fx_power", p)
 	FxMaterials.param(_inner,&"fx_color", Color(c.lerp(Color.WHITE, 0.3), v.aura_alpha))

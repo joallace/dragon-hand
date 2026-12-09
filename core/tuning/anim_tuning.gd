@@ -32,6 +32,26 @@ extends Resource
 ## Slow side-to-side weight shift.
 @export var weight_shift_hz: float = 0.21
 @export var weight_shift_deg: float = 2.5
+## Charging ki the breath heaves: faster (the rate eases between the two at
+## charge_breath_blend /s, the cycle never jumps), deeper by
+## charge_breath_scale, no weight shift. The ki aura swells on each
+## in-breath (VfxTuning aura_pulse_*).
+@export var charge_breath_hz: float = 1.4
+@export var charge_breath_scale: float = 2.5
+@export var charge_breath_blend: float = 4.0
+
+@export_group("Landing")
+## Coming down on its feet from the air, the body dips and springs back
+## (spring velocity kicks, the knees bending through the foot IK): the root
+## drops at land_dip_speed (m/s), the torso folds forward and the head
+## counters so the eyes stay up, the arms swing down (deg/s). Scaled by the
+## drawn fall speed over land_full_speed (m/s), at least land_min_scale.
+@export var land_dip_speed: float = 9.0
+@export var land_torso_impulse: float = 700.0
+@export var land_head_impulse: float = 450.0
+@export var land_arm_impulse: float = 500.0
+@export var land_full_speed: float = 7.0
+@export_range(0.0, 1.0) var land_min_scale: float = 0.35
 
 @export_group("Results screen")
 ## Length (frames at 60 Hz) of the victory / defeat each fighter plays once

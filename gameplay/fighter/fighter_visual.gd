@@ -512,6 +512,20 @@ var _rest: Dictionary = {}
 var _hit_zone := HitZone.HEAD
 ## Desyncs idle breathing between fighters (seconds).
 var _idle_phase := 0.0
+## Breath cycle (cycles, wraps at 1) and its current rate (Hz): idle
+## breath_hz, easing to charge_breath_hz while charging ki. One cycle for
+## the body and the ki aura, so they swell together.
+var _breath_phase := 0.0
+var _breath_hz := -1.0
+## Drawn fall speed (m/s, down = +) on the last airborne frame, and the
+## drawn height a frame ago (NAN = none): how hard a landing hits.
+var _fall_speed := 0.0
+var _last_y := NAN
+var _last_tick := -1
+var _last_land_scale := 0.0
+## 0 = idle breath, 1 = the charge breath (eased like the rate): its depth
+## and the weight shift fading out.
+var _charge_mix := 0.0
 var _body: Node3D
 ## Glowing material: the model's toon material or the primitives' body colour.
 var _mat: Material
@@ -585,6 +599,8 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_body.visible = not _fighter.is_vanished()
+	_advance_breath(delta, _fighter.current_state_name() == &"charge" or _fighter.is_gaining_ki())
+	_track_fall()
 	var a := Tuning.anim
 	var pose := _with_idle_motion(complete_pose(_target_pose()))
 	var st := _fighter.current_state_name()
@@ -616,7 +632,7 @@ func _process(delta: float) -> void:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
 	_update_flash(delta)
-	_aura.update(delta, _fighter.is_gaining_ki(), _fighter.ki >= _fighter.ki_max(), _body.visible)
+	_aura.update(delta, _fighter.is_gaining_ki(), _fighter.ki >= _fighter.ki_max(), _body.visible, breath())
 	_update_ko_fade(delta)
 
 
@@ -684,16 +700,40 @@ func _track_pose(m: MoveData) -> Dictionary:
 ## Idle life added to the target: breathing (chest, shoulders, a small bob)
 ## and a slow weight shift with the head kept level.
 func _with_idle_motion(pose: Dictionary) -> Dictionary:
-	if _fighter.current_state_name() not in IDLE_STATES:
+	var st := _fighter.current_state_name()
+	if st != &"charge" and st not in IDLE_STATES:
 		return pose
-	return _add_idle_motion(pose)
+	return _add_idle_motion(pose, true, _charge_depth(), 1.0 - _charge_mix)
 
 
-func _add_idle_motion(pose: Dictionary, body := true) -> Dictionary:
+## Breath depth for the current charge mix (1 idle .. charge_breath_scale).
+func _charge_depth() -> float:
+	return lerpf(1.0, Tuning.anim.charge_breath_scale, _charge_mix)
+
+
+## Breath now, -1..1 (+ = in-breath: chest up, aura swelling).
+func breath() -> float:
+	return sin(_breath_phase * TAU)
+
+
+## Advance the breath cycle `delta` s, its rate easing toward the charge
+## breath while `charging` (a rate change never jumps the cycle).
+func _advance_breath(delta: float, charging: bool) -> void:
+	var a := Tuning.anim
+	var blend := 1.0 - exp(-a.charge_breath_blend * delta)
+	_charge_mix = lerpf(_charge_mix, 1.0 if charging else 0.0, blend)
+	var want := a.charge_breath_hz if charging else a.breath_hz
+	_breath_hz = want if _breath_hz < 0.0 else lerpf(_breath_hz, want, blend)
+	_breath_phase = fmod(_breath_phase + _breath_hz * delta, 1.0)
+
+
+## Idle life on `pose`: the breath (scaled by `depth`) and the weight shift
+## (scaled by `shift`); `body` false = only the head (kneeling on its hands).
+func _add_idle_motion(pose: Dictionary, body := true, depth := 1.0, shift := 1.0) -> Dictionary:
 	var a := Tuning.anim
 	var t := _time + _idle_phase
-	var b := sin(t * TAU * a.breath_hz)
-	var w := sin(t * TAU * a.weight_shift_hz)
+	var b := breath() * depth
+	var w := sin(t * TAU * a.weight_shift_hz) * shift
 	var out := pose.duplicate()
 	var idle: Dictionary = POSES[&"idle"]
 	if not body:
@@ -1364,6 +1404,53 @@ func _on_event(kind: StringName, data: Dictionary) -> void:
 		&"ground_bounce":
 			if data.get("slot", -1) == _fighter.slot:
 				_bounce_reaction()
+		&"land":
+			if data.get("slot", -1) == _fighter.slot and not data.get("body", false):
+				_land_reaction()
+
+
+## Fall speed while airborne, measured on the sim's ticks (not the drawn
+## frames: with motion smoothing off the height steps once a tick, so a
+## per-frame speed would read 0 or several times too fast on a fast
+## display). The last airborne tick's is how hard the landing hits.
+func _track_fall() -> void:
+	var tick := _fighter.director.tick if _fighter.director != null else 0
+	if tick == _last_tick:
+		return
+	var y := _fighter.global_position.y
+	if _fighter.is_airborne() and not is_nan(_last_y) and tick > _last_tick:
+		var rate := float(Tuning.match_rules.tick_rate) / float(tick - _last_tick)
+		_fall_speed = maxf((_last_y - y) * rate, 0.0)
+	_last_y = y
+	_last_tick = tick
+
+
+## How hard a landing from `fall_speed` (m/s) squashes, land_min_scale..1.
+static func land_scale(fall_speed: float) -> float:
+	var a := Tuning.anim
+	return clampf(fall_speed / maxf(a.land_full_speed, 0.01), a.land_min_scale, 1.0)
+
+
+## Scale of the last landing squash (tests; 0 = none yet).
+func last_land_scale() -> float:
+	return _last_land_scale
+
+
+## Came down on its feet: the body dips and springs back, harder the
+## faster it fell (Tuning.anim "Landing"). A resim re-emits the landing:
+## kick once (springs accumulate).
+func _land_reaction() -> void:
+	if _fighter.director != null and _fighter.director.resimulating:
+		return
+	var a := Tuning.anim
+	var k := land_scale(_fall_speed)
+	_last_land_scale = k
+	_fall_speed = 0.0
+	_springs.kick(ROOT, Vector3(0, -a.land_dip_speed, 0) * k)
+	_springs.kick(&"torso", Vector3(-a.land_torso_impulse, 0, 0) * k)
+	_springs.kick(&"head", Vector3(a.land_head_impulse, 0, 0) * k)
+	_springs.kick(&"sh_l", Vector3(-a.land_arm_impulse, 0, -a.land_arm_impulse * 0.5) * k)
+	_springs.kick(&"sh_r", Vector3(-a.land_arm_impulse, 0, a.land_arm_impulse * 0.5) * k)
 
 
 ## Where a hit came from: the attacker (a hit point can sit past the
@@ -1490,6 +1577,7 @@ func _preview_process(delta: float) -> void:
 	var a := Tuning.anim
 	var idle: Dictionary = POSES[&"idle"]
 	var m := _preview_move
+	_advance_breath(delta, _preview_charging and m == null and _preview_track == &"")
 	# Frames of move / track this frame: real time, but no more than the
 	# match's physics catches up in one frame, so a hitch (the first frames
 	# compile shaders) never skips half an animation.
@@ -1518,7 +1606,7 @@ func _preview_process(delta: float) -> void:
 			var held: StringName = (StateTracks.TRACKS[_preview_track]["keys"] as Array)[-1][1]
 			pose = _add_idle_motion(pose, held not in RESULT_KNEELING)
 	elif _preview_charging:
-		pose = complete_pose(POSES[&"charge"])
+		pose = _add_idle_motion(complete_pose(POSES[&"charge"]), true, _charge_depth(), 1.0 - _charge_mix)
 	else:
 		pose = _add_idle_motion(complete_pose(idle))
 	var hz := a.track_spring_hz if _tracked else a.spring_hz
@@ -1536,7 +1624,7 @@ func _preview_process(delta: float) -> void:
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
-	_aura.update(delta, _preview_charging and m == null and _preview_track == &"", true, _body.visible)
+	_aura.update(delta, _preview_charging and m == null and _preview_track == &"", true, _body.visible, breath())
 
 
 # --- construction -------------------------------------------------------------
@@ -1581,6 +1669,7 @@ func _build() -> void:
 		_springs.reset(j, rest[j])
 	_springs.reset(ROOT, rest[ROOT])
 	_idle_phase = randf() / maxf(Tuning.anim.breath_hz, 0.01)
+	_breath_phase = randf()
 
 
 ## The walk for this character: its GaitStyle, walk speed (a Fighter's is

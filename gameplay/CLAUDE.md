@@ -50,7 +50,11 @@ the dash runs on it (`GaitStyle.as_dash` at the dash speed) and skids
 (SKID) through its end lag. Head look-at (`_update_look`, toward
 `aim_target()`: the soft target in free roam) and the victim's hitstop
 shake (`_update_hitstop_shake`, on `hitstop_left()`) are overlays after
-the pose; `tests/look_shake_test`.
+the pose; `tests/look_shake_test`. One breath cycle (`breath()`, faster
+and deeper while charging) drives the idle/charge breathing and the
+`KiAura` pulse; a feet-first landing kicks the springs into a dip
+(`_land_reaction`, scaled by the drawn fall speed);
+`tests/landing_aura_test`.
 `tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs
 crossing, boots passing), the pivot steps and reach on every body. Authoring and viewing tools

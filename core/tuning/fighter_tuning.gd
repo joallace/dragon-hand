@@ -20,8 +20,19 @@ extends Resource
 ## Guarding doesn't skip it: letting go of GUARD early resumes the lag.
 @export var charge_release_lag_frames: int = 12
 @export var ki_gain_on_hit_dealt: float = 4.0
-## BT3: the defender gains no ki from being hit.
+## BT3: the defender gains no ki from being hit (that would pay for the
+## vanish escape out of the very combo that fed it); the beaten side gets
+## passive regen below instead.
 @export var ki_gain_on_hit_taken: float = 0.0
+## Passive ki regen per frame (BT3: ~8 s per bar up to 2 bars). Ours: 1 bar
+## per 6 s. Runs only below ki_regen_cap_bars, never while charging (that has
+## its own rate) or while being punished (hitstun, knockdown, thrown, guard
+## crash, KO): it refills between exchanges, not during a combo.
+@export var ki_regen_per_frame: float = 100.0 / 360.0
+## Regen stops at this many bars: enough for a vanish escape or a guard
+## vanish, so the side that is losing always has a defensive option; more
+## (supers, the ultimate) still has to be charged or earned by landing hits.
+@export var ki_regen_cap_bars: float = 2.0
 @export var ki_gain_on_perfect_dodge: float = 15.0
 
 @export_group("Movement")

@@ -36,7 +36,8 @@ extends CombatEntity
 ##            times_downed() -> int, bleed_out_limit() -> int,
 ##            revived_health_ratio() -> float,
 ##            reviving_slot() -> int, restore(health_ratio: float, ki_amount: float),
-##            is_gaining_ki() -> bool, charge_lag_left() -> int,
+##            is_gaining_ki() -> bool, is_regenerating_ki() -> bool,
+##            charge_lag_left() -> int,
 ##            can_dash() -> bool, dash_cooldown_left() -> int, dash_phase() -> int,
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
@@ -493,6 +494,7 @@ func sim_tick(_tick: int) -> void:
 	_driven = false
 	_floating = false
 	_tick_timers()
+	_tick_ki_regen()
 	_tick_targeting()
 	match state:
 		State.IDLE, State.WALK: _tick_neutral()
@@ -861,6 +863,27 @@ func charge_rate() -> float:
 ## Ki charge: past the wind-up, ki is filling.
 func is_gaining_ki() -> bool:
 	return state == State.CHARGE and _state_frame > tuning.charge_windup_frames
+
+
+## Passive regen applies this frame: below the cap, not charging, not being
+## punished (FighterTuning.ki_regen_per_frame). Stateless: ki + state decide.
+func is_regenerating_ki() -> bool:
+	if tuning.ki_regen_per_frame <= 0.0 or is_ko():
+		return false
+	if ki >= tuning.ki_regen_cap_bars * tuning.ki_bar_size:
+		return false
+	match state:
+		State.CHARGE, State.HITSTUN, State.KNOCKDOWN, State.KO, State.OUT, \
+		State.DOWNED, State.THROWN, State.GUARD_BREAK, State.ENTERING:
+			return false
+	return true
+
+
+func _tick_ki_regen() -> void:
+	if not is_regenerating_ki():
+		return
+	var cap := minf(tuning.ki_regen_cap_bars * tuning.ki_bar_size, ki_max())
+	_add_ki(minf(tuning.ki_regen_per_frame, cap - ki))
 
 
 ## Frames left of the ki charge release lag (0 = none).

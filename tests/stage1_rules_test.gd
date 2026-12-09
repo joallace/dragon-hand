@@ -22,7 +22,7 @@ func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_jab_not_z_counterable, _test_heavy_z_counter, _test_smash_armor, _test_full_smash_ki_guard,
 		_test_momentum, _test_momentum_save_load, _test_lunge_stops_at_contact, _test_light_hit_numbers,
-		_test_guarded_ender_stuck,
+		_test_guarded_ender_stuck, _test_passive_ki_regen,
 	]
 	for t in tests:
 		t.call()
@@ -281,7 +281,43 @@ func _test_light_hit_numbers() -> void:
 	_check(dmg / p2.tuning.max_health > 0.005 and dmg / p2.tuning.max_health < 0.01,
 		"jab = %.2f%% of health" % (100.0 * dmg / p2.tuning.max_health))
 	_check(p1.hitstop == 0 and p2.hitstop == 0, "no hitstop on a jab")
-	_check(is_equal_approx(p2.ki, 0.0), "no ki for taking a hit")
+	# Before the hit only passive regen ran (one rate per idle frame).
+	var regen := p2.tuning.ki_regen_per_frame
+	_check(p2.ki <= d.tick * regen + 0.001, "no ki for taking a hit (%.2f)" % p2.ki)
+	var in_hitstun := p2.ki
+	_run(d, 5)
+	_check(p2.current_state_name() == &"hitstun" and is_equal_approx(p2.ki, in_hitstun),
+		"no passive regen in hitstun")
+
+
+## Passive regen (FighterTuning.ki_regen_*): the losing side refills to the
+## cap between exchanges; never above it, never added to charging.
+func _test_passive_ki_regen() -> void:
+	var d := _new_match(4.0)
+	var p1 := d.fighters[0]
+	var p2 := d.fighters[1]
+	var t := p2.tuning
+	var cap := t.ki_regen_cap_bars * t.ki_bar_size
+	_check(t.ki_regen_per_frame > 0.0 and cap >= t.vanish_escape_cost_bars * t.ki_bar_size,
+		"regen on, cap pays a vanish escape")
+	p2.ki = 0.0
+	_run(d, 60)
+	_check(is_equal_approx(p2.ki, 60.0 * t.ki_regen_per_frame) and p2.is_regenerating_ki(),
+		"idle regen: %.2f ki in 60 frames" % p2.ki)
+	p2.ki = cap - 0.5 * t.ki_regen_per_frame
+	_run(d, 3)
+	_check(is_equal_approx(p2.ki, cap) and not p2.is_regenerating_ki(), "regen stops exactly at the cap")
+	p2.ki = cap + 50.0
+	_run(d, 30)
+	_check(is_equal_approx(p2.ki, cap + 50.0), "no regen above the cap")
+	# Charging: only the charge rate, no regen on top.
+	p1.ki = 0.0
+	_src(d, 0).press_at_tick(d.tick + 1, B.CHARGE, 400)
+	_run_until(d, func() -> bool: return p1.is_gaining_ki(), 30)
+	var start := p1.ki
+	_run(d, 20)
+	_check(is_equal_approx(p1.ki - start, 20.0 * t.ki_charge_per_frame),
+		"charging gains only the charge rate (%.2f)" % (p1.ki - start))
 
 
 ## A guarded ender is stuck in its long recovery: its follow-ups need a hit

@@ -147,6 +147,10 @@ func _test_revive_completes() -> void:
 	_check(is_equal_approx(f[1].health, f[1].tuning.max_health * Tuning.coop.revive_health_by_down[0]),
 		"first revive: the first health entry")
 	_check(f[1].ki == 0.0 and f[1].is_invulnerable(), "revived with 0 ki, wakeup invuln")
+	_check(is_equal_approx(f[1].health, f[1].tuning.max_health * Tuning.coop.revive_health_ratio), "revived HP = revive_health_ratio")
+	# 0 ki on revive, plus a few frames of passive regen since the wakeup.
+	_check(f[1].ki <= 6.0 * f[1].tuning.ki_regen_per_frame and f[1].is_invulnerable(),
+		"revived with 0 ki (%.2f after regen), wakeup invuln" % f[1].ki)
 	_check(_count(&"revived", 1) == 1 and _count(&"revive_cancel") == 0, "revived event, no cancel")
 	_check(f[0].current_state_name() != &"revive", "reviver back to neutral")
 

@@ -10,6 +10,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	# Exact ki accounting for the charge: passive regen off (stage1_rules_test).
+	Tuning.fighter.ki_regen_per_frame = 0.0
 	var tests: Array[Callable] = [
 		_test_charge_windup, _test_charge_tap, _test_release_lag_blocks, _test_release_lag_guard,
 		_test_release_lag_dodge, _test_windup_special, _test_hit_interrupts_charge,

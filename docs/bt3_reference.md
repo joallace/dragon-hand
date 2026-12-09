@@ -320,7 +320,8 @@ smashes). These need PCSX2 measurements (see
 | Rush vs rush auto-guard, priority trades | ✗ (both hit) |
 | Max Power mode, blast stocks | ✗ |
 | Homing / circle dash, step dodges | ✗ (forward dash only) |
-| Defender gets no ki on hit | ✗ (+3 per hit taken) |
+| Defender gets no ki on hit | ✅ |
+| Passive regen up to a limit | ✅ (one rate for all: 1 bar / 6 s up to 2 bars, paused while punished) |
 | Mash to shorten stun | ✅ (guard crash and staggers, −6f per press) |
 | Dash clashes, beam struggles | ✗ (beam struggles excluded by design) |
 

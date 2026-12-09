@@ -269,7 +269,7 @@ how hot the momentum is, where the wall and floor are, who is behind whom.
    no hitstop on lights; crash reactions; small damage per hit.
 4. **Priority trades and rush auto-guard** (§5).
 5. **Momentum** (§4).
-6. Ki prices and regeneration limit (§7).
+6. Ki prices and regeneration limit (§7). *(Regen limit done: 2 bars.)*
 
 Not on the list any more: changing how light hitstun works. Ours is
 already close to BT3's (§1).

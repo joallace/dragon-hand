@@ -34,9 +34,12 @@ values once several instances exist (black ki cores, invisible vanish;
 `VfxManager` pools 3D bursts (flash spheres, debris, flat torus rings) and
 sprites (`FxMaterials.Shape` = `SHAPE_*` in `shaders/fx_sprite.gdshaderinc`,
 `tests/vfx_test` checks), `KiAura` (charge flames + motes), `KiBlastVisual`;
-`BeamVisual` uses the same energy shaders. Look them over with
+`BeamVisual` uses the same energy shaders. An ended blast / beam doesn't
+vanish: `VfxManager` (director `entity_removed`, skipped while
+`hub.is_rewinding()`) reparents its visual and calls `dissipate()`
+(`fx_dissolve` on the energy shaders; `*_fade_*` in `Tuning.vfx`). Look them over with
 `tools/vfx_preview.tscn` (needs a window: `-- out=<dir> cam=side
-only=aura,blast,beam,charge2,fx,fall`; in the real WebGL build:
+only=aura,blast,beam,fade,charge2,fx,fall`; in the real WebGL build:
 `HEADLESS=0 tools/web_tools.sh tool=vfx`).
 
 ## Web (Compatibility renderer) look

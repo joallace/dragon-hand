@@ -169,6 +169,16 @@ extends Resource
 ## Muzzle flash where a blast leaves the hand (size m, duration s).
 @export var muzzle_size: float = 0.9
 @export var muzzle_duration: float = 0.18
+## When a blast ends (hit, blocked, clashed, out of range) its visual
+## dissipates instead of vanishing: over this many seconds the core breaks
+## up and shrinks, the shell swells by this fraction and fades, the tail
+## pulls in and the glint flares out.
+@export var blast_fade_time: float = 0.25
+@export var energy_fade_swell: float = 0.8
+## Core shrink by the end of the fade (fraction of its size).
+@export var energy_fade_shrink: float = 0.6
+## The fading blast keeps this fraction of its flight speed, easing to a stop.
+@export var blast_fade_drift: float = 0.15
 
 @export_group("Beams")
 ## Core / outer flame radius as multiples of the beam radius.
@@ -182,6 +192,19 @@ extends Resource
 ## Beam flame stream speed (m/s) and wobble (multiple of the beam radius).
 @export var beam_flow_speed: float = 14.0
 @export var beam_wobble: float = 0.3
+## Seconds a beam takes to dissipate when it ends (same look as a blast's
+## fade: energy_fade_*); the break-up sweeps from the hands to the head over
+## the first beam_fade_sweep of it.
+@export var beam_fade_time: float = 0.45
+@export_range(0.0, 1.0) var beam_fade_sweep: float = 0.5
+## Beam segments across their length while fading: flame swell and core
+## thinning (fractions; a long tube swelling like a blast's ball reads as
+## two flat bands, so it stays small).
+@export var beam_fade_swell: float = 0.25
+@export_range(0.0, 1.0) var beam_fade_thin: float = 0.85
+## The fading beam is cut into about this many pieces along its length (the
+## sweep steps from piece to piece).
+@export var beam_fade_pieces: int = 10
 
 @export_group("Ki aura")
 ## Flame shell around a charging fighter (m, before body_scale): height,

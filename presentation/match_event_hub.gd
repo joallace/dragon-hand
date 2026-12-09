@@ -174,6 +174,14 @@ func confirm_through(tick: int) -> void:
 		confirmed_event.emit(int(rec[0]), rec[1], rec[2])
 
 
+## True while a rollback rewinds: the director's load_state (its signals come
+## at or before the floor tick) and the resim after it. Structural listeners
+## (VfxManager's fading projectiles) skip what happens then: it either
+## repeats what was already shown or is undone before a frame is drawn.
+func is_rewinding() -> bool:
+	return director != null and (director.resimulating or director.tick <= _floor_tick)
+
+
 ## Events recorded but not yet confirmed (tests / diagnostics).
 func pending_count() -> int:
 	return _pending.size()

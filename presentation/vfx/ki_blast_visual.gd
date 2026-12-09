@@ -5,6 +5,10 @@ extends Node3D
 ## spinning glint, all in the caster's colour on the shared effect shaders
 ## (FxMaterials.Fx; a small material per mesh, no shader). Lives under the blast's
 ## SmoothedVisual; reads the blast's public velocity() only.
+##
+## When the blast is removed, VfxManager takes this node over and calls
+## dissipate(): it stops following the blast and breaks up over
+## Tuning.vfx.blast_fade_time, then frees itself.
 
 var _blast: KiBlast
 var _core: MeshInstance3D
@@ -12,6 +16,17 @@ var _shell: MeshInstance3D
 var _tail: MeshInstance3D
 var _flare: MeshInstance3D
 var _tail_length := 1.0
+var _tail_alpha := 0.9
+var _flare_alpha := 0.9
+var _tint := Color.WHITE
+var _core_scale := Vector3.ONE
+var _shell_scale := Vector3.ONE
+var _flare_scale := Vector3.ONE
+## Flight direction and velocity, kept for the fade once the blast is gone.
+var _last_dir := Vector3.FORWARD
+var _last_vel := Vector3.ZERO
+## Seconds into the fade; < 0 while the blast is alive.
+var _fade_t := -1.0
 
 static var _ball: SphereMesh
 
@@ -20,6 +35,7 @@ func setup(blast: KiBlast, radius: float, tint: Color) -> void:
 	var v := Tuning.vfx
 	name = "KiBlastVisual"
 	_blast = blast
+	_tint = tint
 	var fx_seed := fmod(float(get_instance_id() % 997) * 0.618, 1.0)
 	var dir := _dir()
 	var flow := dir * v.energy_flow_speed
@@ -27,13 +43,16 @@ func setup(blast: KiBlast, radius: float, tint: Color) -> void:
 	_shell = _sphere(FxMaterials.Fx.ENERGY_SHELL, radius * v.blast_shell_scale, tint.lightened(0.15), flow, fx_seed)
 	FxMaterials.param(_shell,&"fx_wobble", v.energy_wobble)
 	FxMaterials.param(_shell,&"fx_freq", v.energy_freq)
+	_core_scale = _core.scale
+	_shell_scale = _shell.scale
 	_tail_length = radius * v.blast_tail_length
-	_tail = FxMaterials.sprite(FxMaterials.Shape.TAIL, Color(tint.lightened(0.2), 0.9), FxMaterials.Facing.AXIS)
+	_tail = FxMaterials.sprite(FxMaterials.Shape.TAIL, Color(tint.lightened(0.2), _tail_alpha), FxMaterials.Facing.AXIS)
 	_tail.scale = Vector3(radius * v.blast_tail_width, _tail_length, 1.0)
 	FxMaterials.param(_tail,&"fx_seed", fx_seed)
 	add_child(_tail)
-	_flare = FxMaterials.sprite(FxMaterials.Shape.FLARE, Color(tint.lightened(0.5), 0.9))
+	_flare = FxMaterials.sprite(FxMaterials.Shape.FLARE, Color(tint.lightened(0.5), _flare_alpha))
 	_flare.scale = Vector3.ONE * radius * v.blast_flare_scale
+	_flare_scale = _flare.scale
 	FxMaterials.param(_flare,&"fx_spin", v.blast_flare_spin)
 	FxMaterials.param(_flare,&"fx_seed", fx_seed)
 	FxMaterials.param(_flare,&"fx_progress", 0.35)
@@ -41,7 +60,48 @@ func setup(blast: KiBlast, radius: float, tint: Color) -> void:
 	_orient()
 
 
-func _process(_delta: float) -> void:
+## The blast is gone: stop following it and break up, then free.
+func dissipate() -> void:
+	if _fade_t >= 0.0:
+		return
+	if _blast != null and is_instance_valid(_blast):
+		_last_dir = _dir()
+		_last_vel = _blast.velocity()
+	_blast = null
+	_fade_t = 0.0
+	_apply_fade(0.0)
+
+
+func is_dissipating() -> bool:
+	return _fade_t >= 0.0
+
+
+func _process(delta: float) -> void:
+	if _fade_t < 0.0:
+		_orient()
+		return
+	var v := Tuning.vfx
+	_fade_t += delta
+	var p := clampf(_fade_t / maxf(v.blast_fade_time, 0.001), 0.0, 1.0)
+	position += _last_vel * v.blast_fade_drift * (1.0 - p) * delta
+	_apply_fade(p)
+	if p >= 1.0:
+		queue_free()
+
+
+## Fade look at progress p (0 = whole, 1 = gone).
+func _apply_fade(p: float) -> void:
+	var v := Tuning.vfx
+	var out := 1.0 - p
+	FxMaterials.param(_core, &"fx_dissolve", p)
+	FxMaterials.param(_shell, &"fx_dissolve", p)
+	_core.scale = _core_scale * (1.0 - v.energy_fade_shrink * p)
+	# The shell bursts outward fast, then slows (ease out).
+	_shell.scale = _shell_scale * (1.0 + v.energy_fade_swell * (1.0 - out * out))
+	_tail.scale.y = _tail_length * out * out
+	FxMaterials.param(_tail, &"fx_color", Color(_tint.lightened(0.2), _tail_alpha * out))
+	_flare.scale = _flare_scale * (1.0 + p)
+	FxMaterials.param(_flare, &"fx_color", Color(_tint.lightened(0.5), _flare_alpha * out))
 	_orient()
 
 
@@ -51,7 +111,7 @@ func _orient() -> void:
 		return
 	var dir := _dir()
 	FxMaterials.param(_tail,&"fx_dir", dir)
-	_tail.global_position = global_position - dir * _tail_length * 0.5
+	_tail.global_position = global_position - dir * _tail.scale.y * 0.5
 	var flow := dir * Tuning.vfx.energy_flow_speed
 	FxMaterials.param(_core,&"fx_flow", flow)
 	FxMaterials.param(_shell,&"fx_flow", flow)
@@ -59,7 +119,7 @@ func _orient() -> void:
 
 func _dir() -> Vector3:
 	if _blast == null:
-		return Vector3.FORWARD
+		return _last_dir
 	var vel := _blast.velocity()
 	return vel.normalized() if vel.length_squared() > 0.0001 else -_blast.global_basis.z
 

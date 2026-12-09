@@ -80,6 +80,8 @@ func _init() -> void:
 func setup(p_hub: MatchEventHub) -> void:
 	hub = p_hub
 	hub.fighter_event.connect(_on_fighter_event)
+	if hub.director != null and not hub.director.entity_removed.is_connected(_on_entity_removed):
+		hub.director.entity_removed.connect(_on_entity_removed)
 	var v := Tuning.vfx
 	_ball = SphereMesh.new()
 	_ball.radius = 0.5
@@ -110,6 +112,27 @@ func _process(delta: float) -> void:
 			_active.pop_back()
 		else:
 			i += 1
+
+
+## A ki blast or beam left the sim (hit, blocked, clashed, expired, round
+## reset, rollback drop): take its visual over so it dissipates where it was
+## drawn instead of vanishing with the entity. Not while a rollback rewinds
+## (hub.is_rewinding): load_state drops projectiles the resim spawns again,
+## and a resim removal usually repeats one already shown (one that only the
+## resim finds, a mispredicted hit, still vanishes). The RollbackDriver's
+## resync jump-ahead load (no rollback_to) does fade what it drops.
+func _on_entity_removed(e: SimEntity) -> void:
+	if not (e is KiBlast or e is Beam):
+		return
+	if hub.is_rewinding():
+		return
+	var smoothed := SmoothedVisual.of(e)
+	if smoothed == null or not smoothed.is_inside_tree():
+		return
+	for c in smoothed.get_children():
+		if c is KiBlastVisual or c is BeamVisual:
+			c.reparent(self, true)
+			c.call(&"dissipate")
 
 
 ## Effects currently playing (tests).

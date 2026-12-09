@@ -4,7 +4,8 @@ extends Node
 ## finishes, effects only ever use the shared effect materials (no material
 ## or shader built per effect) and reuse pooled meshes, a quick repeat hit on
 ## the same victim plays a smaller burst, the ki aura flares up past full,
-## settles and dies down after the charge, and the sprite shape / facing
+## settles and dies down after the charge, an ended ki blast / beam
+## dissipates instead of vanishing (not during a rollback), and the sprite shape / facing
 ## enums match the shader's constants.
 ##   godot --headless res://tests/vfx_test.tscn
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	await _test_events()
 	await _test_aura()
 	await _test_projectile_visuals()
+	await _test_projectile_fade()
 	print("PASS" if _ok else "FAIL")
 	get_tree().quit(0 if _ok else 1)
 
@@ -231,5 +233,77 @@ func _test_projectile_visuals() -> void:
 	beam.fire(f, beam_move, 0)
 	await get_tree().process_frame
 	_check(_own_effect_materials(beam), "beam gives each effect mesh its own material on a shared shader")
+	d.queue_free()
+	await get_tree().process_frame
+
+
+## A ki blast / beam leaving the sim hands its visual to the VfxManager,
+## which lets it dissipate where it was drawn and then frees it; nothing is
+## taken over while a rollback rewinds (the resim would draw it twice).
+func _test_projectile_fade() -> void:
+	var d := _new_match()
+	var hub := MatchEventHub.new()
+	add_child(hub)
+	hub.bind_director(d)
+	var vfx := VfxManager.new()
+	add_child(vfx)
+	vfx.setup(hub)
+	var f := d.fighters[0]
+	var blast_move := f.def.move(f.def.ki_blast).spawn_move
+	var blast := KiBlast.new()
+	d.spawn_entity(blast)
+	blast.launch(f, blast_move, f.global_position + Vector3.UP, d.fighters[1].global_position + Vector3.UP)
+	await get_tree().process_frame
+	var look := blast.find_children("*", "KiBlastVisual", true, false)[0] as KiBlastVisual
+	var drawn := look.global_position
+	blast.sim_dead = true
+	d.step()
+	_check(not is_instance_valid(blast) or not blast.is_inside_tree(), "dead blast leaves the sim")
+	_check(is_instance_valid(look) and look.get_parent() == vfx and look.is_dissipating(),
+			"its visual stays behind under the VfxManager, dissipating")
+	_check(is_instance_valid(look) and look.global_position.distance_to(drawn) < 0.01,
+			"the fade starts where the blast was drawn")
+	# Caster is in no move: the beam ends on its first tick.
+	var beam := Beam.new()
+	d.spawn_entity(beam)
+	beam.fire(f, f.def.move(f.def.super2).spawn_move, f.current_move_serial())
+	await get_tree().process_frame
+	var beam_look := beam.find_children("*", "BeamVisual", true, false)[0] as BeamVisual
+	for k in 30:  # give it length before it ends
+		beam._grow()
+	beam_look.refresh()
+	d.step()
+	_check(is_instance_valid(beam_look) and beam_look.get_parent() == vfx and beam_look.is_dissipating(),
+			"an ended beam dissipates too")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(beam_look):
+		var shells := 0
+		var swelled := true
+		for i in beam_look._fade_parts.size():
+			if beam_look._fade_kind[i] != BeamVisual._Part.SHELL:
+				continue
+			shells += 1
+			var mi: MeshInstance3D = beam_look._fade_parts[i]
+			swelled = swelled and mi.transform.basis.x.length() >= beam_look._fade_base[i].basis.x.length() - 0.0001
+		_check(shells > 2, "the fading beam is cut into pieces (%d shells)" % shells)
+		_check(swelled, "every fading beam flame swells, none thins like a core")
+	_check(is_instance_valid(look) and look.visible, "the blast is still drawn mid-fade")
+	var v := Tuning.vfx
+	await get_tree().create_timer(maxf(v.blast_fade_time, v.beam_fade_time) + 0.25).timeout
+	_check(not is_instance_valid(look), "the faded blast frees itself")
+	_check(not is_instance_valid(beam_look), "the faded beam frees itself")
+	# Rewinding: removals are not shown.
+	var again := KiBlast.new()
+	d.spawn_entity(again)
+	again.launch(f, blast_move, f.global_position + Vector3.UP, d.fighters[1].global_position + Vector3.UP)
+	await get_tree().process_frame
+	again.sim_dead = true
+	d.resimulating = true
+	d.step()
+	d.resimulating = false
+	_check(vfx.find_children("*", "KiBlastVisual", true, false).is_empty(), "no fade for a removal during a resim")
+	vfx.queue_free()
+	hub.queue_free()
 	d.queue_free()
 	await get_tree().process_frame

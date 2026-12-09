@@ -8,6 +8,11 @@ extends Node3D
 ## each mesh's own material), so a beam compiles no shader. Lives under the beam's
 ## SmoothedVisual, so points are placed relative to the beam's sim transform
 ## and ride the smoothed one. Never writes beam state.
+##
+## When the beam is removed, VfxManager takes this node over and calls
+## dissipate(): the last layout freezes and breaks up from the hands to the
+## head over Tuning.vfx.beam_fade_time (cores thin and dissolve, flames swell
+## and fade, glints flare out), then the node frees itself.
 
 var _beam: Beam
 var _radius: float = 0.5
@@ -19,6 +24,15 @@ var _head_core: MeshInstance3D
 var _head_shell: MeshInstance3D
 var _head_flare: MeshInstance3D
 var _hand_flare: MeshInstance3D
+## Fade: seconds into it (< 0 while the beam is alive), and every part's
+## frozen transform plus where it sits along the beam (0 = hands, 1 = head).
+var _fade_t := -1.0
+var _fade_parts: Array[MeshInstance3D] = []
+var _fade_base: Array[Transform3D] = []
+var _fade_along: PackedFloat32Array = PackedFloat32Array()
+## Each fade part's kind (pieces cut at fade time aren't in _cores/_shells).
+var _fade_kind: PackedByteArray = PackedByteArray()
+enum _Part { CORE, SHELL, FLARE }
 
 static var _cyl: CylinderMesh
 static var _tube: CylinderMesh
@@ -56,8 +70,120 @@ func setup(beam: Beam, radius: float, tint: Color) -> void:
 	_hand_flare = _flare(radius * v.beam_flare_scale * 0.8)
 
 
-func _process(_delta: float) -> void:
-	refresh()
+func _process(delta: float) -> void:
+	if _fade_t < 0.0:
+		refresh()
+		return
+	_fade_t += delta
+	var p := clampf(_fade_t / maxf(Tuning.vfx.beam_fade_time, 0.001), 0.0, 1.0)
+	_apply_fade(p)
+	if p >= 1.0:
+		queue_free()
+
+
+## The beam is gone: freeze the last layout and break up, then free.
+func dissipate() -> void:
+	if _fade_t >= 0.0:
+		return
+	if _beam != null and is_instance_valid(_beam):
+		refresh()
+	_beam = null
+	_fade_t = 0.0
+	# Cut the frozen segments into about beam_fade_pieces pieces (a straight
+	# beam is one segment) so the break-up can sweep from hands to head; each
+	# piece knows where its middle sits along the beam.
+	var total := 0.0
+	var drawn: Array[int] = []
+	for i in _cores.size():
+		if _cores[i].visible:
+			drawn.append(i)
+			total += _cores[i].transform.basis.y.length()
+	var piece_len := total / maxf(float(Tuning.vfx.beam_fade_pieces), 1.0)
+	var done := 0.0
+	var spare := 0
+	for i in drawn:
+		var flow: Variant = (_cores[i].material_override as ShaderMaterial).get_shader_parameter(&"fx_flow")
+		var core_t := _cores[i].transform
+		var shell_t := _shells[i].transform
+		var length := core_t.basis.y.length()
+		var n := clampi(ceili(length / maxf(piece_len, 0.0001) - 0.001), 1, maxi(Tuning.vfx.beam_fade_pieces, 1))
+		var axis := core_t.basis.y / float(n)
+		var start := core_t.origin - core_t.basis.y * 0.5
+		for j in n:
+			var core := _cores[i]
+			var shell := _shells[i]
+			if j > 0:
+				# Hidden spares first, then new parts (one-off, at fade time).
+				while spare < _cores.size() and _cores[spare].visible:
+					spare += 1
+				if spare < _cores.size():
+					core = _cores[spare]
+					shell = _shells[spare]
+					spare += 1
+				else:
+					core = _part(_cyl, FxMaterials.Fx.ENERGY_CORE)
+					shell = _part(_tube, FxMaterials.Fx.ENERGY_SHELL)
+				core.visible = true
+				shell.visible = true
+				FxMaterials.param(core, &"fx_flow", flow)
+				FxMaterials.param(shell, &"fx_flow", flow)
+			var mid := start + axis * (float(j) + 0.5)
+			core.transform = Transform3D(Basis(core_t.basis.x, axis, core_t.basis.z), mid)
+			shell.transform = Transform3D(Basis(shell_t.basis.x, axis, shell_t.basis.z), mid)
+			var along := (done + length * (float(j) + 0.5) / float(n)) / maxf(total, 0.0001)
+			_add_fade_part(core, along, _Part.CORE)
+			_add_fade_part(shell, along, _Part.SHELL)
+		done += length
+	_add_fade_part(_hand_flare, 0.0, _Part.FLARE)
+	_add_fade_part(_head_core, 1.0, _Part.CORE)
+	_add_fade_part(_head_shell, 1.0, _Part.SHELL)
+	_add_fade_part(_head_flare, 1.0, _Part.FLARE)
+	_apply_fade(0.0)
+
+
+func is_dissipating() -> bool:
+	return _fade_t >= 0.0
+
+
+func _add_fade_part(mi: MeshInstance3D, along: float, kind: _Part) -> void:
+	_fade_kind.append(kind)
+	_fade_parts.append(mi)
+	_fade_base.append(mi.transform)
+	_fade_along.append(clampf(along, 0.0, 1.0))
+
+
+## Fade look at progress p (0 = whole, 1 = gone): each part starts later the
+## farther it is from the hands (beam_fade_sweep) and runs the rest.
+func _apply_fade(p: float) -> void:
+	var v := Tuning.vfx
+	var sweep := clampf(v.beam_fade_sweep, 0.0, 0.95)
+	for i in _fade_parts.size():
+		var mi := _fade_parts[i]
+		var q := clampf((p - sweep * _fade_along[i]) / (1.0 - sweep), 0.0, 1.0)
+		var out := 1.0 - q
+		var base := _fade_base[i]
+		var is_flare := _fade_kind[i] == _Part.FLARE
+		var is_shell := _fade_kind[i] == _Part.SHELL
+		var is_head := mi == _head_core or mi == _head_shell
+		var k: float
+		if is_flare:
+			k = 1.0 + q
+			FxMaterials.param(mi, &"fx_color", Color(_tint.lightened(0.5), 0.95 * out))
+		elif is_shell:
+			var swell := v.energy_fade_swell if is_head else v.beam_fade_swell
+			k = 1.0 + swell * (1.0 - out * out)
+		else:
+			k = 1.0 - (v.energy_fade_shrink if is_head else v.beam_fade_thin) * q
+		if not is_flare:
+			FxMaterials.param(mi, &"fx_dissolve", q)
+		var b := base.basis
+		if is_head or is_flare:
+			b = b.scaled(Vector3.ONE * k)
+		else:
+			# Segments thin (core) or swell (shell) across, keep their length.
+			b.x *= k
+			b.z *= k
+		mi.transform = Transform3D(b, base.origin)
 
 
 ## Lay the meshes along the beam's current points (public for tests).

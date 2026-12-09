@@ -5,7 +5,7 @@ extends Node
 ## `cam=side` films from the side (frozen camera) instead of P1's view.
 ## Needs a real window (no --headless):
 ##   godot res://tools/vfx_preview.tscn --resolution 1280x720 --fixed-fps 60 -- out=<dir>
-##   [arena=beach_bar only=aura,blast distance=6]
+##   [arena=beach_bar only=aura,blast,beam,fade distance=6]
 ## Add `--rendering-method gl_compatibility` for the web renderer; the real
 ## WebGL build: `HEADLESS=0 tools/web_tools.sh tool=vfx [only=...]`.
 
@@ -69,6 +69,17 @@ func _run() -> void:
 		_p[0].press(_rel(0), B.SPECIAL, 2)
 		await _shots("beam", [30, 50, 70, 100])
 		await _frames(120)
+	if _wants("fade"):
+		# An ended blast / beam dissipating: shots from the frame its visual
+		# is handed to the VfxManager.
+		await _reset()
+		_p[0].press(_rel(0), B.BLAST, 2)
+		await _fade_shots("blast_fade", "KiBlastVisual", [0, 3, 6, 10, 14])
+		await _frames(40)
+		await _reset()
+		_p[0].press(_rel(0), B.SPECIAL, 2)
+		await _fade_shots("beam_fade", "BeamVisual", [0, 5, 10, 16, 22])
+		await _frames(40)
 	if _wants("charge2"):
 		await _reset()
 		_p[1].press(_rel(1, 0), B.CHARGE, 80)
@@ -137,6 +148,17 @@ func _reset() -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().process_frame
+
+
+## Waits (up to 10 s) for a `type` visual to start fading under the
+## VfxManager, then _shots from there.
+func _fade_shots(name: String, type: String, at: Array) -> void:
+	for i in 600:
+		if not _scene.vfx.find_children("*", type, false, false).is_empty():
+			await _shots(name, at, false)
+			return
+		await get_tree().process_frame
+	print("VFX_PREVIEW no %s faded" % type)
 
 
 ## Screenshots `n` frames after now for each n in `at` (ascending).

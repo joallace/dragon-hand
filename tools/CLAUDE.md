@@ -9,6 +9,13 @@ character pairing, sides swapped. `godot --headless res://tools/matchup_sim.tscn
 get below ~10 points of noise (compare the mirror matches), and the CPU
 doesn't play to a character's strengths, so low levels undersell Sprite.
 
+`tools/cpu_probe.tscn`: how CPU vs CPU rounds are won, for one pairing per
+level: damage share by move, landed / blocked hits, every fighter event per
+round, state share, and openings left alone (opponent charging, moves
+started at a floored opponent, which has no hurtbox). `godot --headless
+res://tools/cpu_probe.tscn -- runs=3 levels=3,7 a=brawler b=titan`; slow
+(~2 min per match).
+
 `tools/frame_data_sheet.tscn`: frame data on paper for every move (startup,
 active, recovery, advantage on hit / guard / push-off, damage % of health,
 push, guard results, cancels), from MoveData + each character's tuning:

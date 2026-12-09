@@ -48,12 +48,21 @@ extends ArenaTuning
 @export var planter_spacing: float = 9.0
 
 @export_group("Traffic")
-## Cars and buses parked in the jam, spacing along a lane.
+## Cars queued on the cross streets, spacing along a lane, and the chance
+## of an empty slot.
 @export var car_spacing: float = 7.5
 @export_range(0.0, 1.0) var car_gap_chance: float = 0.25
+## Share of the avenues' vehicles that are buses.
 @export_range(0.0, 1.0) var bus_chance: float = 0.1
-## How far along Z the jam goes on each side of the play circle.
+## How far along X the cross streets' queue goes on each side.
 @export var traffic_span: float = 150.0
+## The avenues flow toward -Z (their lights are green, the cross streets
+## wait at red): one speed per lane so nobody closes up, bumper-to-bumper
+## gaps. They loop inside the buildings closing the canyon.
+@export var avenue_speed_min: float = 6.0
+@export var avenue_speed_max: float = 10.0
+@export var avenue_gap_min: float = 4.0
+@export var avenue_gap_max: float = 20.0
 @export var lamp_spacing: float = 16.0
 
 @export_group("Buildings")
@@ -114,7 +123,7 @@ extends ArenaTuning
 @export var car_colors: PackedColorArray = PackedColorArray([
 	Color(0.15, 0.15, 0.17), Color(0.75, 0.76, 0.78), Color(0.45, 0.06, 0.08), Color(0.1, 0.18, 0.35),
 ])
-## Share of the jam that's taxis.
+## Share of the cars that are taxis.
 @export_range(0.0, 1.0) var taxi_share: float = 0.6
 @export var bus_color: Color = Color(0.2, 0.35, 0.7)
 @export var steel_color: Color = Color(0.28, 0.29, 0.3)

@@ -24,7 +24,7 @@ const ROWS := [
 	["Target / cycle lock", "{@TARGET} (tap)", ""],
 	["Free roam on/off (Stick: turn / walk, God Hand camera)", "{@TARGET} (hold)", ""],
 	["Turn around (in free roam)", "{@TARGET} (tap)", ""],
-	["Revive a downed ally (co-op)", "Hold {@TAUNT} near them", ""],
+	["Revive a downed ally (co-op)", "Tap {@TAUNT} near them", ""],
 	["Dash", "{lstick_up} twice", "{@MOVE_FORWARD} {@MOVE_FORWARD}"],
 	["Pause", "{@PAUSE}", ""],
 ]

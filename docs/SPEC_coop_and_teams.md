@@ -203,14 +203,22 @@ matter). Tokens limit how often you get hit from behind.
 
 - At 0 HP a team-0 fighter enters `DOWNED` (new state): lying, intangible,
   not targetable, no tokens assigned to it.
-- **Revive:** a teammate within `coop.revive_range` *(tunable)* holds
+- **Revive:** a teammate within `coop.revive_range` *(tunable)* taps
   **TAUNT** (context-sensitive: TAUNT near a downed ally revives instead of
-  taunting) for `coop.revive_frames` *(start 120)*. Taking a hit or letting go
-  resets progress. Revived at `coop.revive_health_ratio` *(start 0.3)* HP and
-  0 ki, with `wakeup` invulnerability.
-- **Bleed-out:** after `coop.bleed_out_frames` *(start 900 = 15 s)* without
-  a revive, the fighter is **OUT**: in waves, until the next wave break (which
-  revives them); in brawl, for the rest of the run.
+  taunting); the reviver is rooted for `coop.revive_frames` *(12 = 0.2 s;
+  was a 120-frame hold, nearly impossible under CPU pressure)*. It is not
+  invulnerable: taking a hit (or being moved out of range) cancels and resets
+  progress; letting go of TAUNT does not. A dodge or a GUARD press backs out
+  of it (also a cancel); the CPU ally uses that to answer a threat. Revived with 0 ki, with `wakeup`
+  invulnerability.
+- **Escalation (Cuphead-style):** each fighter counts its downs from the run
+  start (wave breaks don't reset it). The n-th down uses entry n of
+  `coop.bleed_out_frames_by_down` *(900/600/360/240 = 15/10/6/4 s)* and
+  `coop.revive_health_by_down` *(0.3/0.2/0.15/0.1 of max HP)*; the last
+  entry repeats. Wave-break revives use the same health entry.
+- **Bleed-out:** after that down's bleed-out without a revive, the fighter is
+  **OUT**: in waves, until the next wave break (which revives them); in
+  brawl, for the rest of the run.
 - The CPU ally revives humans: its brain treats a downed teammate as a
   high-priority goal when no enemy holds a melee token on it. (A downed
   fighter's tokens are released at once, so `CpuBrain` checks enemies within
@@ -242,7 +250,7 @@ frees its field slot for the queue. Enemies never revive each other.
 
 - Wave cleared → breather of `coop.wave_break_frames` *(start 180)* with an
   announcer "WAVE N" banner. Downed and out players revive at
-  `revive_health_ratio`, and everyone gets `wave_heal_ratio` HP and
+  their down count's `revive_health_by_down` entry, and everyone gets `wave_heal_ratio` HP and
   `wave_ki_refill` ki *(tunable)*. Then the next wave enters (§6.1).
 - Endless: wave n's count/level follow a curve in `coop.tres`. Wave 1 has
   the setup's enemy count, and each later wave adds `endless_count_growth`
@@ -325,8 +333,8 @@ listener on events (not sim state).
 
 New `CoopTuning` (`core/tuning/coop_tuning.gd`, `data/tuning/coop.tres`,
 one REGISTRY line, generate without `--force`): field_cap, token counts,
-token_timeout_frames, offscreen_attack_rule, revive_range/frames/health_ratio,
-bleed_out_frames, enemy_fade_frames, entry_frames, refill_delay_frames,
+token_timeout_frames, offscreen_attack_rule, revive_range/frames, revive_health_by_down,
+bleed_out_frames_by_down, enemy_fade_frames, entry_frames, refill_delay_frames,
 wave_break_frames, wave_heal_ratio, wave_ki_refill, endless curves, setup
 defaults, retarget_check_frames, target score weights.
 `ArenaTuning`: `radius_per_extra_fighter` (or a co-op radius curve). The ring

@@ -40,8 +40,8 @@ extends RefCounted
 ## (versus) none of this draws from the RNG, so 1v1 decisions are unchanged.
 ##
 ## Co-op ally (team 0): a downed teammate nearby is a high-priority goal once
-## noticed (reaction + revive_delay_frames): walk to it and hold TAUNT until
-## it is up, unless an enemy near either of them is engaging (melee token on
+## noticed (reaction + revive_delay_frames): walk to it and press TAUNT (the
+## short revive runs on its own; a GUARD press backs out of it), unless an enemy near either of them is engaging (melee token on
 ## the ally or the downed mate, grab lock, attack on the ally), which is
 ## ignored once the mate has bled out past revive_desperate_bleed_ratio. It
 ## still defends while walking or reviving (a hit cancels the revive; the goal
@@ -1424,7 +1424,8 @@ func _revive_threats(mate: Fighter) -> int:
 	return n
 
 
-## Walk to the downed teammate, then hold TAUNT (from IDLE / WALK) to revive.
+## Walk to the downed teammate, then press TAUNT (from IDLE / WALK) to revive
+## (held through the revive; a tap would do, holding is harmless).
 func _go_revive(mate: Fighter) -> void:
 	if not _reviving:
 		_reviving = true
@@ -1444,12 +1445,15 @@ func _go_revive(mate: Fighter) -> void:
 		_hold(B.TAUNT, _clock, Tuning.coop.revive_frames + cfg.revive_hold_tail_frames)
 
 
-## Reviving: keep TAUNT held while the goal stands; defend as usual (an
-## answered attack clears the plan, letting TAUNT go).
+## Reviving: keep TAUNT held while the goal stands; defend as usual (the
+## answer's GUARD / dodge backs out of the revive). Once the goal drops (a
+## threat showed up), back out with a GUARD press unless already answering.
 func _revive_hold() -> void:
 	var mate := _revive_wanted()
 	if mate == null or mate.reviving_slot() != me.slot:
 		_stop_revive()
+		if me.state == S.REVIVE and not (opp != null and _defend()):
+			_tap(B.GUARD, _clock)
 		return
 	_reviving = true
 	if opp != null:

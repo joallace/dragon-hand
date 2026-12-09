@@ -33,6 +33,8 @@ extends CombatEntity
 ##            retarget_auto(), is_target_locked() -> bool,
 ##            is_downed() -> bool, is_out() -> bool, revive_progress() -> float,
 ##            bleed_out_ratio() -> float, revive_now(health_ratio: float),
+##            times_downed() -> int, bleed_out_limit() -> int,
+##            revived_health_ratio() -> float,
 ##            reviving_slot() -> int, restore(health_ratio: float, ki_amount: float),
 ##            is_gaining_ki() -> bool, charge_lag_left() -> int,
 ##            can_dash() -> bool, dash_cooldown_left() -> int, dash_phase() -> int,
@@ -198,15 +200,20 @@ extends CombatEntity
 ## Downed (co-op, `downable` only): 0 HP enters DOWNED instead of KO. It
 ## flies/falls like a KO, then lies intangible and untargetable; health stays
 ## 0, so is_ko() is true too (team wipe = everyone is_ko). Once landed, the
-## bleed-out clock runs (Tuning.coop.bleed_out_frames -> OUT, which only
+## bleed-out clock runs (bleed_out_limit() frames -> OUT, which only
 ## revive_now() undoes); it pauses while a revive is in progress. A standing
-## teammate within coop.revive_range pressing TAUNT revives instead of
-## taunting (REVIVE state, rooted): keep TAUNT held for coop.revive_frames.
-## Letting go, being knocked out of the state (any hit/stun) or out of range
-## cancels and resets the progress. One reviver per downed fighter: whoever
-## started first owns it; others in range just taunt. The closest downed
-## teammate in range is picked (lowest slot on ties). Revived = WAKEUP (its
-## normal invuln) with coop.revive_health_ratio of max health and 0 ki.
+## teammate within coop.revive_range tapping TAUNT revives instead of
+## taunting (REVIVE state, rooted, NOT invulnerable) for coop.revive_frames;
+## TAUNT need not stay held. Being knocked out of the state (any hit/stun),
+## out of range, or backing out with a dodge / GUARD press cancels and
+## resets the progress. One reviver per downed
+## fighter: whoever started first owns it; others in range just taunt. The
+## closest downed teammate in range is picked (lowest slot on ties). Revived
+## = WAKEUP (its normal invuln) with revived_health_ratio() of max health and
+## 0 ki. Escalation (Cuphead-style): times_downed() counts this fighter's
+## downs since reset_for_round (the run start; wave breaks keep it), and the
+## n-th down picks entry n of coop.bleed_out_frames_by_down /
+## revive_health_by_down (the last entry repeats).
 ##
 ## Free roam (God Hand controls): a toggle. TARGET held for
 ## free_roam_hold_frames turns it on (once per hold); holding it that long
@@ -371,7 +378,9 @@ var _free_roam: bool = false
 var _quick_turn_buf: int = 0
 var _quick_turn_left: int = 0
 ## Downed side: frames spent lying (bleed-out clock), who is reviving us and
-## how far along. Reviver side: the downed teammate being revived.
+## how far along. Reviver side: the downed teammate being revived. _downs:
+## times downed since reset_for_round (picks the bleed-out / revive health).
+var _downs: int = 0
 var _down_frames: int = 0
 var _reviver_slot: int = -1
 var _revive_done: int = 0
@@ -573,6 +582,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_target_hold = 0
 	_quick_turn_buf = 0
 	_quick_turn_left = 0
+	_downs = 0
 	_down_frames = 0
 	_reviver_slot = -1
 	_revive_done = 0
@@ -679,7 +689,25 @@ func bleed_out_ratio() -> float:
 		return 1.0
 	if state != State.DOWNED:
 		return 0.0
-	return clampf(_down_frames / float(maxi(Tuning.coop.bleed_out_frames, 1)), 0.0, 1.0)
+	return clampf(_down_frames / float(bleed_out_limit()), 0.0, 1.0)
+
+
+## Times this fighter went down since reset_for_round (the run start).
+func times_downed() -> int:
+	return _downs
+
+
+## Frames the current (or next) down may last before bleeding out: shorter
+## with every down this run (coop.bleed_out_frames_by_down).
+func bleed_out_limit() -> int:
+	return Tuning.coop.bleed_out_frames_for(maxi(_downs, 1))
+
+
+## Health ratio a revive brings this fighter back with: lower with every
+## down this run (coop.revive_health_by_down). The run director passes it to
+## revive_now on wave breaks too.
+func revived_health_ratio() -> float:
+	return Tuning.coop.revive_health_for(maxi(_downs, 1))
 
 
 ## Slot of the teammate reviving this downed fighter (-1 = none).
@@ -2409,6 +2437,7 @@ func _enter_ko(kb: Vector3) -> void:
 	if _vel.y > 0.0:
 		global_position.y = maxf(global_position.y, 0.001)
 	if downable:
+		_downs += 1
 		_down_frames = 0
 		_reviver_slot = -1
 		_revive_done = 0
@@ -2431,7 +2460,7 @@ func _tick_downed() -> void:
 	if _land_frame < 0 or _reviver_slot >= 0:
 		return
 	_down_frames += 1
-	if _down_frames >= Tuning.coop.bleed_out_frames:
+	if _down_frames >= bleed_out_limit():
 		_enter(State.OUT)
 		event.emit(&"out", {"slot": slot})
 
@@ -2469,20 +2498,27 @@ func _try_start_revive() -> bool:
 	return true
 
 
-## Rooted while TAUNT stays held; the progress lives on the downed fighter.
+## Rooted for coop.revive_frames once started (a tap is enough); the progress
+## lives on the downed fighter. A hit knocks us out of the state (cancel); a
+## dodge or a GUARD press backs out of it (also cancels) to answer a threat.
 func _tick_revive() -> void:
 	var downed := _fighter(_revive_target_slot)
 	if downed == null or downed.state != State.DOWNED or downed._reviver_slot != slot:
 		_enter(State.IDLE)  # revived (or gone) by other means
 		return
+	if _try_dodge():
+		return  # _enter cancels the revive
+	if _input.just_pressed(InputFrame.Btn.GUARD):
+		_enter_guard()
+		return
 	_face_toward(downed, _turn_step())
 	var d := Vector2(downed.global_position.x - global_position.x, downed.global_position.z - global_position.z).length()
-	if not _input.is_held(InputFrame.Btn.TAUNT) or d > Tuning.coop.revive_range:
+	if d > Tuning.coop.revive_range:
 		_enter(State.IDLE)  # _enter cancels the revive
 		return
 	downed._revive_done += 1
 	if downed._revive_done >= Tuning.coop.revive_frames:
-		downed._finish_revive(slot, Tuning.coop.revive_health_ratio)
+		downed._finish_revive(slot, downed.revived_health_ratio())
 		_revive_target_slot = -1
 		_enter(State.IDLE)
 
@@ -2936,7 +2972,7 @@ func save_state() -> Dictionary:
 		"target_press_aim": _target_press_aim, "soft_target": _soft_target_slot,
 		"target_hold": _target_hold, "free_roam": _free_roam,
 		"quick_turn_buf": _quick_turn_buf, "quick_turn_left": _quick_turn_left,
-		"down_frames": _down_frames, "reviver": _reviver_slot, "revive_done": _revive_done,
+		"downs": _downs, "down_frames": _down_frames, "reviver": _reviver_slot, "revive_done": _revive_done,
 		"revive_target": _revive_target_slot,
 		"target_request": _target_request,
 		"charge_lag": _charge_lag, "dash_cooldown": _dash_cooldown,
@@ -3032,6 +3068,7 @@ func load_state(s: Dictionary) -> void:
 	_free_roam = s["free_roam"]
 	_quick_turn_buf = s["quick_turn_buf"]
 	_quick_turn_left = s["quick_turn_left"]
+	_downs = s["downs"]
 	_down_frames = s["down_frames"]
 	_reviver_slot = s["reviver"]
 	_revive_done = s["revive_done"]

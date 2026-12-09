@@ -244,16 +244,18 @@ extends Resource
 @export var revive_max_distance: Vector2 = Vector2(12.0, 30.0)
 ## Extra frames (on top of the reaction delay) before a newly downed
 ## teammate becomes the goal: lower = higher revive priority.
-@export var revive_delay_frames: Vector2 = Vector2(60, 0)
+@export var revive_delay_frames: Vector2 = Vector2(30, 0)
 ## An enemy within this distance (m) of the ally or the downed teammate that
 ## holds a melee token on either (or the grab lock / an attack on the ally)
 ## makes the revive unsafe: the ally fights instead.
 @export_range(0.0, 30.0) var revive_safety_radius: float = 4.0
-## The coast must stay clear this many frames before a revive starts.
-@export var revive_clear_frames: Vector2 = Vector2(45, 15)
+## The coast must stay clear this many frames before a revive starts (the
+## revive itself is only coop.revive_frames long).
+@export var revive_clear_frames: Vector2 = Vector2(15, 5)
 ## Threats are ignored once the teammate has bled out past this ratio (urgency): then it
-## goes for the revive anyway.
-@export var revive_desperate_bleed_ratio: Vector2 = Vector2(0.9, 0.55)
+## goes for the revive anyway. A ratio, so it follows the bleed-out that
+## shortens with each down (coop.bleed_out_frames_by_down).
+@export var revive_desperate_bleed_ratio: Vector2 = Vector2(0.75, 0.4)
 ## The ally walks in to this share of coop.revive_range before holding TAUNT.
 @export_range(0.1, 1.0) var revive_stop_share: float = 0.6
 ## TAUNT is held this many frames past coop.revive_frames.

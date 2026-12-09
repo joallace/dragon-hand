@@ -322,7 +322,7 @@ func _draw_revive_ring(at: Vector2, m: Fighter) -> void:
 	if prog > 0.0:
 		draw_arc(at, t.revive_ring_radius, -PI * 0.5, -PI * 0.5 + TAU * prog, t.revive_arc_points,
 				t.revive_ring_color, t.revive_ring_width)
-	var left := (1.0 - clampf(m.bleed_out_ratio(), 0.0, 1.0)) * Tuning.coop.bleed_out_frames / float(Tuning.match_rules.tick_rate)
+	var left := (1.0 - clampf(m.bleed_out_ratio(), 0.0, 1.0)) * m.bleed_out_limit() / float(Tuning.match_rules.tick_rate)
 	var text := t.text_bleed_out % ceili(left)
 	var fs := t.coop_small_font_size
 	var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

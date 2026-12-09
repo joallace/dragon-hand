@@ -163,7 +163,7 @@ func _test_desperate_revive() -> void:
 		enemy.target = f[ALLY]
 		d.encounter.request_token(enemy, f[ALLY], K.MELEE)
 	var took := _run_until(d, func() -> bool: return f[HUMAN].reviving_slot() == ALLY,
-		Tuning.coop.bleed_out_frames, keep_token)
+		f[HUMAN].bleed_out_limit(), keep_token)
 	var at := f[HUMAN].bleed_out_ratio()
 	_check(took > 0 and at >= desperate - 0.01, "revive starts only once bleed-out reaches %.2f (at %.2f)" % [desperate, at])
 	took = _run_until(d, func() -> bool: return not f[HUMAN].is_downed(), Tuning.coop.revive_frames + 30, keep_token)

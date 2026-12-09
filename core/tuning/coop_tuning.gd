@@ -46,12 +46,14 @@ extends Resource
 @export_group("Downed & revive")
 ## Reviver must stay within this distance (m) of the downed teammate.
 @export_range(0.0, 10.0) var revive_range: float = 2.0
-## Frames of holding TAUNT to revive.
-@export_range(1, 1200) var revive_frames: int = 120
-## Health ratio a revived fighter returns with.
-@export_range(0.0, 1.0) var revive_health_ratio: float = 0.3
+## Frames of the revive a TAUNT tap starts (reviver rooted; a hit cancels it).
+@export_range(1, 1200) var revive_frames: int = 12
+## Cuphead-style escalation: entry n is used for a fighter's (n+1)-th down
+## this run (the last entry repeats; the count resets only when the run
+## starts). Health ratio a revived fighter returns with, wave breaks included.
+@export var revive_health_by_down: PackedFloat32Array = PackedFloat32Array([0.3, 0.2, 0.15, 0.1])
 ## Frames downed before bleeding out (OUT until the next wave break / run end).
-@export_range(1, 7200) var bleed_out_frames: int = 900
+@export var bleed_out_frames_by_down: PackedInt32Array = PackedInt32Array([900, 600, 360, 240])
 
 @export_group("Waves")
 ## Breather between waves.
@@ -80,3 +82,18 @@ extends Resource
 ## online_field_cap for now: the browser fits 6 fighters once
 ## net.max_rollback_frames_web shortens the rollback (SPEC_online §12.1).
 @export_range(2, 16) var online_field_cap_web: int = 6
+
+
+## Bleed-out frames for a fighter downed `downs` times this run (>= 1).
+func bleed_out_frames_for(downs: int) -> int:
+	if bleed_out_frames_by_down.is_empty():
+		return 1
+	return maxi(bleed_out_frames_by_down[clampi(downs - 1, 0, bleed_out_frames_by_down.size() - 1)], 1)
+
+
+## Revive health ratio for a fighter downed `downs` times this run (>= 1).
+## An empty list revives at full health (never at 0 HP: that reads as KO).
+func revive_health_for(downs: int) -> float:
+	if revive_health_by_down.is_empty():
+		return 1.0
+	return clampf(revive_health_by_down[clampi(downs - 1, 0, revive_health_by_down.size() - 1)], 0.0, 1.0)

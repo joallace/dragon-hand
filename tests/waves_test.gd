@@ -166,8 +166,8 @@ func _test_break_revives() -> void:
 	_check(_clear_wave(d), "wave 0 cleared")
 	var t := Tuning.coop
 	_check(not downed.is_ko() and not out.is_ko(), "the break revives downed and out teammates")
-	_check(is_equal_approx(downed.health_ratio(), minf(t.revive_health_ratio + t.wave_heal_ratio, 1.0)),
-			"revived at revive_health_ratio, plus the wave heal")
+	_check(is_equal_approx(downed.health_ratio(), minf(t.revive_health_by_down[0] + t.wave_heal_ratio, 1.0)),
+			"revived at the first down's revive health, plus the wave heal")
 	_check(is_equal_approx(hurt.health_ratio(), minf(0.5 + t.wave_heal_ratio, 1.0)), "standing teammate healed")
 	_check(hurt.ki >= minf(t.wave_ki_refill * Tuning.fighter.ki_bar_size, hurt.ki_max()) - 0.001,
 			"ki refilled by wave_ki_refill bars")

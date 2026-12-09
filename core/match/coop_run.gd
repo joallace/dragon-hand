@@ -18,8 +18,8 @@ extends RefCounted
 ## Waves (CoopConfig.Structure.WAVES): the queue holds the current wave only.
 ## A cleared wave emits director.wave_cleared; the last one (never, when
 ## endless) clears the run, any other starts a breather of
-## coop.wave_break_frames: downed / out teammates revive at
-## revive_health_ratio, every team-0 fighter gets wave_heal_ratio health and
+## coop.wave_break_frames: downed / out teammates revive at their
+## Fighter.revived_health_ratio() (lower per down this run), every team-0 fighter gets wave_heal_ratio health and
 ## wave_ki_refill bars of ki, then the next wave enters (wave_started; also
 ## sent for the first wave at start()). Each wave's count / level / character
 ## come from its WaveConfig, falling back to the CoopConfig; endless waves
@@ -234,7 +234,7 @@ func _begin_break() -> void:
 	for f in director.fighters:
 		if f.team != HUMAN_TEAM:
 			continue
-		f.revive_now(t.revive_health_ratio)
+		f.revive_now(f.revived_health_ratio())
 		f.restore(t.wave_heal_ratio, t.wave_ki_refill * Tuning.fighter.ki_bar_size)
 
 

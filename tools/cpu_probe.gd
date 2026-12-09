@@ -7,6 +7,7 @@ extends Node
 var _args := {"runs": "10", "levels": "3,7", "seed": "7", "a": "brawler", "b": "brawler"}
 var _s := {}
 var _last_serial := {}
+var _level := 0
 
 
 func _ready() -> void:
@@ -16,6 +17,7 @@ func _ready() -> void:
 			_args[kv[0]] = kv[1]
 	for l in String(_args["levels"]).split(","):
 		_s = {"dmg": {}, "cnt": {}, "state": {}, "ticks": 0, "rounds": 0, "ko": 0}
+		_level = int(l)
 		for i in int(_args["runs"]):
 			_match(StringName(_args["a"]), StringName(_args["b"]), int(l), int(_args["seed"]) * 1000 + i)
 		_report(int(l))
@@ -74,6 +76,12 @@ func _sample(f: Fighter, o: Fighter) -> void:
 	if fresh and o.state == Fighter.State.KNOCKDOWN and not o.is_airborne():
 		_add("cnt", "move started at floored opp")
 		_add("cnt", "move started at floored opp: " + _short(f.current_move().id))
+		# Before its slowest reaction the CPU may not have seen the landing yet.
+		var c := Tuning.cpu
+		var k := c.level_skill(_level)
+		var slow := roundi(lerpf(c.reaction_frames.x, c.reaction_frames.y, k) + lerpf(c.reaction_jitter_frames.x, c.reaction_jitter_frames.y, k))
+		if o.lying_frames() > slow:
+			_add("cnt", "move started at floored opp, lying > %d frames" % slow)
 	if o.state == Fighter.State.CHARGE:
 		_add("cnt", "opp charging, frames")
 		_add("cnt", "opp charging, me %s" % Fighter.STATE_NAMES[f.state])
@@ -95,17 +103,20 @@ func _on_event(kind: StringName, data: Dictionary, f: Fighter, d: MatchDirector)
 				mid = _short(att.current_move().id)
 			if att != null and att.state != Fighter.State.ATTACK:
 				mid = "proj/" + Fighter.STATE_NAMES[att.state]
+			var who := String(att.def.id) + " " if att != null and _args["a"] != _args["b"] else ""
 			if data["blocked"]:
 				_add("cnt", "blocked")
-				_add("dmg", "(chip) " + mid, data["damage"])
+				_add("dmg", "(chip) " + who + mid, data["damage"])
 			else:
 				_add("cnt", "landed")
-				_add("dmg", mid, data["damage"])
+				_add("cnt", "landed by " + who)
+				_add("dmg", who + mid, data["damage"])
 				_add("cnt", "victim was %s" % Fighter.STATE_NAMES[f.state])
 		&"dodge":
 			_add("cnt", "dodge " + String(data["kind"]))
 		_:
-			_add("cnt", String(kind))
+			# Mixed pairings: count each fighter's events apart.
+			_add("cnt", (String(f.def.id) + " " if _args["a"] != _args["b"] else "") + String(kind))
 
 
 func _report(level: int) -> void:

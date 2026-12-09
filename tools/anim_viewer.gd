@@ -13,7 +13,8 @@ extends Node
 ## the other state tracks (StateTracks, lengths from its tuning), its walk
 ## (WALKS: each way at its walk speed, FighterVisual.drive_walk with the
 ## floor running under it; switching between walks plays the change of
-## direction; "start / stop" walks and settles), its moves that have a
+## direction; "start / stop" walks and settles; the "turn" entries spin
+## the body in place, the gait's pivot steps, then stop), its moves that have a
 ## MoveTracks track (its own
 ## startup/active/recovery; the hitbox shows as a sphere, solid while live),
 ## and every static / key pose. State overlays that are code, not keys
@@ -60,6 +61,13 @@ const WALKS: Array[Array] = [
 	["forward", Vector2(0, 1)], ["back", Vector2(0, -1)], ["side right", Vector2(1, 0)],
 	["side left", Vector2(-1, 0)], ["forward right", Vector2(0.7071, 0.7071)],
 	["back left", Vector2(-0.7071, -0.7071)], ["forward slow", Vector2(0, 0.35)],
+]
+## Turn entries: [label, yaw rate (deg/s, + = left), creep (share of the
+## walk speed, forward)]. The body turns (the gait's pivot steps) for
+## WALK_GO_FRAMES, then stands WALK_STOP_FRAMES (the feet settle).
+const TURNS: Array[Array] = [
+	["turn left", 160.0, 0.0], ["turn right", -160.0, 0.0], ["turn left slow", 60.0, 0.0],
+	["turn left creeping", 160.0, 0.1],
 ]
 const WALK_START_STOP := "start / stop"
 const WALK_GO_FRAMES := 60
@@ -201,6 +209,8 @@ func _build_entries() -> void:
 	for w: Array in WALKS:
 		_add_walk(w[0], w[1])
 	_add_walk(WALK_START_STOP, Vector2(0, 1))
+	for t: Array in TURNS:
+		_add_walk(t[0], Vector2(0, t[2]), deg_to_rad(t[1]))
 	_header("Moves (%s frame data)" % _def.display_name)
 	var prefix := String(_def.id) + "_"
 	for m in _def.moves:
@@ -235,10 +245,10 @@ func _add(kind: Kind, label: String, key: StringName, m: MoveData, match_id: Str
 	_entries.append({"kind": kind, "label": "  " + label, "key": key, "move": m, "match": match_id})
 
 
-## A walk entry going `travel` (WALKS).
-func _add_walk(label: String, travel: Vector2) -> void:
+## A walk entry going `travel` (WALKS), turning `turn` rad/s (TURNS).
+func _add_walk(label: String, travel: Vector2, turn := 0.0) -> void:
 	_entries.append({"kind": Kind.WALK, "label": "  " + label, "key": &"", "move": null,
-		"match": "walk:" + label, "travel": travel})
+		"match": "walk:" + label, "travel": travel, "turn": turn})
 
 
 func _select(i: int) -> void:
@@ -253,6 +263,8 @@ func _select(i: int) -> void:
 	_timeline.max_value = _length(_entries[i]) + TAIL_FRAMES
 	if from_walk and _entries[i]["kind"] == Kind.WALK:
 		return  # walk to walk: the walk turns to the new way
+	_stage.rotation.y = 0.0
+	_visual.snap()
 	_visual.gait().reset()
 	_visual.snap_to_pose(FighterVisual.POSES[&"idle"])
 
@@ -261,9 +273,20 @@ func _select(i: int) -> void:
 func _walk_frame(e: Dictionary, dt: float) -> void:
 	_frame = fmod(_frame + dt * TICK_HZ, float(_length(e)))
 	var travel: Vector2 = e["travel"]
-	if e["match"] == "walk:" + WALK_START_STOP and _frame >= WALK_GO_FRAMES:
+	var turn: float = e["turn"]
+	if _go_stop(e) and _frame >= WALK_GO_FRAMES:
 		travel = Vector2.ZERO
-	_visual.drive_walk(travel * _tuning.walk_speed, dt)
+		turn = 0.0
+	# A turn spins the body in place (the floor stays: the feet pivot on it);
+	# the visual (a SmoothedVisual) snaps to its parent so it turns this frame.
+	_stage.rotation.y += turn * dt
+	_visual.snap()
+	_visual.drive_walk(travel * _tuning.walk_speed, dt, turn)
+
+
+## Walk entries that go, then stop (start / stop and the turns).
+func _go_stop(e: Dictionary) -> bool:
+	return e["match"] == "walk:" + WALK_START_STOP or e["turn"] != 0.0
 
 
 ## Next / previous selectable entry.
@@ -284,7 +307,7 @@ func _length(e: Dictionary) -> int:
 			var m: MoveData = e["move"]
 			return m.startup + m.active + m.recovery
 		Kind.WALK:
-			if e["match"] == "walk:" + WALK_START_STOP:
+			if _go_stop(e):
 				return WALK_GO_FRAMES + WALK_STOP_FRAMES
 			return WALK_LOOP_FRAMES
 	return 1
@@ -335,7 +358,8 @@ func _update_info(e: Dictionary) -> void:
 		var cycle := g.cycle_length()
 		at = "step %.2f m, %.1f steps/s, duty %.2f, phase L %.2f R %.2f%s" % [cycle * 0.5,
 			2.0 * g.speed / maxf(cycle, 1e-3), g.current_duty(), g.local_phase(WalkGait.LEFT),
-			g.local_phase(WalkGait.RIGHT), "" if g.mode() == WalkGait.Mode.WALK else "  (stopping)"]
+			g.local_phase(WalkGait.RIGHT), {WalkGait.Mode.WALK: "", WalkGait.Mode.TURN: "  (pivot steps)"}.get(
+				g.mode(), "  (stopping)")]
 	_info.text = "%s — %s\n%s\nspeed x%s   %s   springs %s   loop %s   hitbox %s   view %s" % [
 		_def.display_name, String(e["label"]).strip_edges(), at,
 		SPEEDS[_speed_i], "playing" if _playing else "paused", _on(_springs), _on(_loop),

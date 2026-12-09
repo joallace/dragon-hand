@@ -14,8 +14,9 @@ extends SmoothedVisual
 ## carry momentum, overshoot and settle instead of easing to a dead stop.
 ## Targets: a keyframed track on the move's own timeline for attacks that
 ## have one (MoveTracks), else the named POSES; idle breathing / weight
-## shift are added to the target, turning in place (turn_overlay: pivot
-## steps, the body leading the turn) and head follow-through on top.
+## shift are added to the target, turning in place (the body leading the
+## turn; WalkGait's pivot steps, turn_overlay's light ones for a slight
+## turn) and head follow-through on top.
 ## Hits taken kick the springs (hit reactions).
 ## The walk is WalkGait (presentation/fighter): the feet step where the drawn
 ## body travels (forward jog, backpedal, side skip; each character's
@@ -765,6 +766,9 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
 ## the stance, then the walk fades.
 func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0) -> void:
 	var a := Tuning.anim
+	# Turning (rad/s, + = left): as much turn as _update_turn would measure,
+	# so a turn in place plays the gait's pivot steps.
+	_turn_amount = clampf(absf(turn_rate) / deg_to_rad(a.turn_full_rate_deg), 0.0, 1.0)
 	_springs.step(_rest, _rest, delta, a.spring_hz, a.spring_damping, a.max_substep, a.max_substeps)
 	for j in JOINTS:
 		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
@@ -946,8 +950,10 @@ static func _add(d: Dictionary, key: StringName, v: Vector3) -> void:
 ## Turning in place (Tuning.anim "Turn in place"): the drawn body's yaw
 ## rate this frame (filtered), the fade, the step phase (advancing with the
 ## angle turned), then turn_overlay on the joints. Only standing states
-## (IDLE_STATES) step; the walk's stride takes the steps over as it fades in
-## (a walking turn only leans into it).
+## (TURN_STATES) step; past Tuning.anim.turn_gait_enter the gait's pivot
+## steps (WalkGait TURN: planted feet stepping after the body) take the feet
+## over, and the walk's stride does as it fades in (a walking turn only
+## leans into it).
 func _update_turn(delta: float) -> void:
 	var a := Tuning.anim
 	var fwd := global_transform.basis.z
@@ -971,8 +977,11 @@ func _update_turn(delta: float) -> void:
 	_turn_dir = lerpf(_turn_dir, signf(_turn_rate), 1.0 - exp(-a.walk_blend_rate * delta))
 	# Locked on, a walk's yaw is the strafe circling the target: no lead
 	# then (the chest and head stay on the target). Free roam leans in.
+	# The gait's pivot steps (WalkGait TURN) take the feet over from the
+	# light steps here; only its stride drops the lead (blended, no pop).
 	var walk := _gait.weight
-	var lead := _turn_amount * (1.0 if _fighter.is_free_roaming() else 1.0 - walk)
+	var stride := walk * (1.0 - _gait.turn_share)
+	var lead := _turn_amount * (1.0 if _fighter.is_free_roaming() else 1.0 - stride)
 	var over := turn_overlay(_turn_cycles, _turn_dir, _turn_amount * (1.0 - walk), lead)
 	for j: StringName in over:
 		if j == ROOT:

@@ -66,7 +66,13 @@ character has its own step length, cadence and body motion (`GaitStyle`,
 `CharacterDef.gait`: the Titan's heavy strides, the Bulk's waddle on feet
 under the hips, the Sprite's springy steps). Feel checks:
 `tools/anim_viewer.tscn` walk entries, `tools/pose_sheet.tscn walk=`.
-Open: turning in place still plays `turn_overlay` (pivot steps by angle),
-not footfalls from the gait. Stopping mid-swing, the foot restarts its
+Turning in place (done): standing, or creeping while mostly turning (the
+free-roam stick turn), the gait pivots (`WalkGait` TURN): the feet stay
+planted while the body turns over them and step back under it, the inside
+foot first, once one falls `turn_gait_step_deg` behind (or drifts
+`turn_gait_step_legs`), landing ahead of the turn; the stop settles them
+square. `turn_overlay` keeps the body's lead and only the light steps of a
+slight turn. Viewer: `anim_viewer` "turn" entries.
+Open: stopping mid-swing, the foot restarts its
 step toward the stance from rest (a one-frame slowdown), and a reversal
 of a step that was itself re-aimed can drop the boot a little.

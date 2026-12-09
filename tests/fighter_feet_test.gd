@@ -5,8 +5,8 @@ extends Node
 ## (drive_walk, every way, and stopping) and the turn steps; standing still
 ## both boots plant; airborne feet are left
 ## alone; and a real fighter turning in free roam (stick mostly sideways,
-## so it creeps forward) plays the turn steps, not the walk stride, with
-## its feet out of the floor every frame.
+## so it creeps forward) plays the gait's pivot steps (WalkGait TURN), not
+## the walk stride, with its feet out of the floor every frame.
 ##   godot --headless res://tests/fighter_feet_test.tscn
 
 ## Max depth (m, world) a boot may reach below the floor after grounding.
@@ -156,7 +156,7 @@ func _test_free_roam_turn() -> void:
 	f._free_roam = true
 	var lowest := INF
 	var lifted := 0.0
-	var max_walk := 0.0
+	var striding := 0
 	var max_turn := 0.0
 	for t in TURN_TICKS:
 		_tick(d, f, v)
@@ -164,12 +164,13 @@ func _test_free_roam_turn() -> void:
 			var feet := _feet(v)
 			lowest = minf(lowest, minf(feet[0], feet[1]))
 			lifted = maxf(lifted, maxf(feet[0], feet[1]))
-			max_walk = maxf(max_walk, v.gait().weight)
+			if v.gait().mode() != WalkGait.Mode.TURN:
+				striding += 1
 			max_turn = maxf(max_turn, v._turn_amount)
-	print("free roam turn: state %s turn %.2f walk %.2f lowest %.3f lifted %.3f" % [
-		f.current_state_name(), max_turn, max_walk, lowest, lifted])
+	print("free roam turn: state %s turn %.2f striding %d frames lowest %.3f lifted %.3f" % [
+		f.current_state_name(), max_turn, striding, lowest, lifted])
 	_check(max_turn > 0.8, "free roam stick turn plays the turn (amount %.2f)" % max_turn)
-	_check(max_walk < 0.35, "free roam stick turn: no full walk stride (amount %.2f)" % max_walk)
+	_check(striding == 0, "free roam stick turn: pivot steps, no walk stride (%d frames striding)" % striding)
 	_check(lifted >= STEP_LIFT, "free roam turn steps lift a foot (%.3f)" % lifted)
 	_check(lowest >= -SINK_TOLERANCE, "free roam turn: feet out of the floor (lowest %.3f)" % lowest)
 	lowest = INF

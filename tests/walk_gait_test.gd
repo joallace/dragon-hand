@@ -72,6 +72,15 @@ const QUICK_CIRCLE := 0.8
 ## A straight walk never lifts a foot this share of a cycle before its duty
 ## (the catch step, Tuning.anim.walk_max_reach, is for turns only).
 const EARLY_LIFT_SHARE := 0.02
+## Turning in place: the yaw rate (deg/s; a quick stick turn, under
+## turn_snap_deg a frame), the creep's share of the walk speed, the most a
+## planted foot may fall behind (WalkGait.turn_lag: 1 = a step's worth, the
+## step lifts it then, but it waits for the other foot's swing), and the
+## fewest steps in a 1.5 s turn.
+const TURN_RATE_DEG := 180.0
+const TURN_CREEP_RATIO := 0.1
+const TURN_LAG_MAX := 2.0
+const TURN_MIN_STEPS := 4
 
 var _ok := true
 
@@ -94,6 +103,7 @@ func _ready() -> void:
 		_test_side_cross(id, def)
 		_test_turns(id, def)
 		_test_settle(id, def)
+		_test_turn_in_place(id, def)
 		_test_body(id, def)
 	print("WALK GAIT TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
@@ -190,6 +200,16 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 				prev[i] = w
 				was_planted[i] = planted
 			was_on = on
+	_check(drift <= PLANTED_DRIFT, "%s: planted feet stay put (drift %.5f m/frame)" % [what, drift])
+	_check_pops(steps, what)
+	return {"landings": landings, "frames": frames, "reach": reach, "early": early, "scuff": scuff,
+		"outward": outward_sum / outward_n if outward_n > 0 else 0.0}
+
+
+## No foot jumps: `steps` (per foot, its travel each frame, m; -1 = not
+## shown) has no frame POP_RATIO times past its POP_WINDOW neighbours plus
+## POP_FLOOR.
+func _check_pops(steps: Array[PackedFloat32Array], what: String) -> void:
 	var pops := 0
 	var worst_pop := ""
 	for i in 2:
@@ -204,10 +224,7 @@ func _walk(def: CharacterDef, g: WalkGait, plan: Array, what: String) -> Diction
 			if shown and s[k] > POP_RATIO * near + POP_FLOOR:
 				pops += 1
 				worst_pop = "foot %d at %.2fs: %.3f m, %.3f at most around it" % [i, (k + 1) * DT, s[k], near]
-	_check(drift <= PLANTED_DRIFT, "%s: planted feet stay put (drift %.5f m/frame)" % [what, drift])
 	_check(pops == 0, "%s: no foot jumps (%d, e.g. %s)" % [what, pops, worst_pop])
-	return {"landings": landings, "frames": frames, "reach": reach, "early": early, "scuff": scuff,
-		"outward": outward_sum / outward_n if outward_n > 0 else 0.0}
 
 
 ## Every direction, a reversal, a speed change and a stop: feet planted,
@@ -475,6 +492,108 @@ func _test_settle(id: StringName, def: CharacterDef) -> void:
 				off_at = t
 		_check(settled_at > 0.0 and settled_at < 0.8, "%s: settles (%.2f s)" % [what, settled_at])
 		_check(off_at > 0.0 and g.weight == 0.0, "%s: walk faded out (%.2f s)" % [what, off_at])
+
+
+## Turning in place (WalkGait TURN), standing and creeping: the feet pivot
+## instead of sliding round with the body (planted feet stay put on the
+## world's floor while it turns), they keep up (no foot left more than
+## TURN_LAG_MAX of a step behind), they alternate, the inside foot leads
+## (left turning left, right turning right; a reversal keeps stepping in
+## turn), no foot
+## jumps; and the turn ending, the feet settle
+## into the stance, square to it, and the gait fades out.
+func _test_turn_in_place(id: StringName, def: CharacterDef) -> void:
+	var rate := deg_to_rad(TURN_RATE_DEG)
+	var creep := _walk_speed(def) * TURN_CREEP_RATIO
+	# [seconds, yaw rate (rad/s), forward speed (m/s), walking].
+	var legs := [[1.5, rate, 0.0, false], [1.5, -rate, 0.0, false], [1.5, rate, creep, true]]
+	for leg: Array in legs:
+		var g := _new_gait(def)
+		var what := "%s turn %s%s" % [id, "left" if leg[1] > 0.0 else "right", " creeping" if leg[3] else ""]
+		_check_turn(_turn(def, g, float(leg[0]), float(leg[1]), float(leg[2]), bool(leg[3]), what),
+			leg[1] > 0.0, what)
+		if leg[1] < 0.0:
+			# Reversing (right, then back left): the feet keep stepping in turn
+			# (the one the old turn left furthest behind may go first).
+			_check_turn(_turn(def, g, float(leg[0]), -float(leg[1]), 0.0, false, what + " then left"),
+				true, what + " then left", false)
+		# The turn ends: settle into the stance, square, then fade out.
+		var t := 0.0
+		while t < 1.5 and g.mode() != WalkGait.Mode.OFF:
+			g.advance(Vector2.ZERO, 0.0, DT, false, true, 0.0, _rest(def, 0), _rest(def, 1))
+			t += DT
+			if g.mode() == WalkGait.Mode.SETTLE and g.settled():
+				for i in 2:
+					var d := g.ground_spot(i).distance_to(_rest(def, i))
+					var yaw := rad_to_deg(absf(wrapf(g._spot_yaw[i] - g._rest_yaw(i), -PI, PI)))
+					_check(d <= Tuning.anim.walk_settle_distance + 1e-3 and yaw <= Tuning.anim.turn_settle_yaw_deg + 0.1,
+						"%s, stopping: foot %d back in the stance (%.3f m, %.1f deg off)" % [what, i, d, yaw])
+		_check(g.mode() == WalkGait.Mode.OFF and g.weight == 0.0, "%s: settles and fades out (%.2f s)" % [what, t])
+	# A slight turn (under turn_gait_enter) leaves the feet to the pose.
+	var g := _new_gait(def)
+	for f in 30:
+		g.advance(Vector2.ZERO, rate * DT, DT, false, true, Tuning.anim.turn_gait_enter * 0.5,
+			_rest(def, 0), _rest(def, 1))
+	_check(g.mode() == WalkGait.Mode.OFF, "%s: a slight turn plays no pivot steps" % id)
+
+
+## A _turn run's steps: enough of them, the inside foot first (`left`:
+## turning left; with `inside_first`), alternating, keeping up.
+func _check_turn(run: Dictionary, left: bool, what: String, inside_first := true) -> void:
+	var order: Array = run["order"]
+	_check(order.size() >= TURN_MIN_STEPS, "%s: the feet step (%d)" % [what, order.size()])
+	var inside := WalkGait.LEFT if left else WalkGait.RIGHT
+	if inside_first:
+		_check(not order.is_empty() and order[0] == inside, "%s: the inside foot steps first (%s)" % [what, order])
+	var alt := true
+	for k in range(1, order.size()):
+		alt = alt and order[k] != order[k - 1]
+	_check(alt, "%s: the feet alternate (%s)" % [what, order])
+	_check(run["lag"] <= TURN_LAG_MAX, "%s: the feet keep up (lag %.2f of a step)" % [what, run["lag"]])
+
+
+## Turns `g` for `seconds` at `rate` (rad/s, + = left), creeping forward at
+## `fwd` m/s (`walking`), turn amount 1, and checks every frame (world
+## space) that planted feet stay put and no foot jumps. Returns "order"
+## (the feet in the order they came down: foot_down, footsteps) and "lag" (the most a planted foot
+## fell behind, WalkGait.turn_lag, past the first step).
+func _turn(def: CharacterDef, g: WalkGait, seconds: float, rate: float, fwd: float, walking: bool,
+		what: String) -> Dictionary:
+	var yaw := 0.0
+	var body := Vector3.ZERO
+	var order := []
+	g.foot_down.connect(func(i: int) -> void: order.append(i))
+	var lag := 0.0
+	var drift := 0.0
+	var steps: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+	var prev: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var was_planted: Array[bool] = [true, true]
+	var was_on := false
+	for f in roundi(seconds / DT):
+		var moved := Vector2(0.0, fwd * DT)
+		g.advance(moved, rate * DT, DT, walking, not walking, 1.0, _rest(def, 0), _rest(def, 1))
+		# The body moves along its old facing, then turns.
+		body += Basis(Vector3.UP, yaw) * Vector3(moved.x, 0.0, -moved.y)
+		yaw += rate * DT
+		var on := g.mode() == WalkGait.Mode.TURN
+		for i in 2:
+			var w := body + Basis(Vector3.UP, yaw) * g.ground_spot(i)
+			var planted := g.planted(i)
+			var step := -1.0
+			if on and was_on:
+				step = w.distance_to(prev[i])
+				if planted and was_planted[i]:
+					drift = maxf(drift, step)
+				if planted and order.size() >= 1:
+					lag = maxf(lag, g.turn_lag(i))
+			steps[i].append(step)
+			prev[i] = w
+			was_planted[i] = planted
+		was_on = on
+	_check(was_on, "%s: pivot steps (mode %d)" % [what, g.mode()])
+	_check(drift <= PLANTED_DRIFT, "%s: planted feet stay put (drift %.5f m/frame)" % [what, drift])
+	_check_pops(steps, what)
+	return {"order": order, "lag": lag}
 
 
 ## On the drawn body: the IK puts each ankle on its footfall, no boot sinks,

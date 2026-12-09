@@ -132,6 +132,35 @@ extends Resource
 @export var turn_head_lead_deg: float = 16.0
 @export var turn_bob: float = 0.02
 @export var turn_arm_deg: float = 6.0
+## Pivot steps (WalkGait TURN): standing or creeping, a turn this strong
+## (the turn amount, 0..1, less the walk's stride share) takes the legs
+## over: the feet plant and step after the body; under turn_gait_exit the
+## feet settle back into the stance (or the walk takes over). Below
+## turn_gait_enter turn_overlay's light steps above stand in.
+@export_range(0.0, 1.0) var turn_gait_enter: float = 0.15
+@export_range(0.0, 1.0) var turn_gait_exit: float = 0.05
+## A planted foot steps once it is turned this far off its stance angle
+## (deg), or this many leg lengths off its spot (drift while turning).
+@export var turn_gait_step_deg: float = 30.0
+@export var turn_gait_step_legs: float = 0.12
+## A turn step's swing, as a share of the character's full-speed walk swing
+## (GaitStyle), and its lift, as a share of the walk's (GaitStyle.lift).
+@export_range(0.2, 2.0) var turn_gait_swing_share: float = 0.9
+@export_range(0.1, 2.0) var turn_gait_lift: float = 0.7
+## A turn step lands ahead of the turn (and drift) by what the body does over
+## this many swings (at most turn_gait_step_deg / step_legs), so the next
+## step waits for the body to pass it.
+@export var turn_gait_lead: float = 1.5
+## The lead stays under this share of a step (turn_gait_step_deg / legs), so
+## a foot just landed is never a whole step off its stance when the turn
+## stops.
+@export_range(0.0, 1.0) var turn_gait_max_lead: float = 0.6
+## A turn step goes to the inside foot (the turn's side) once it is this
+## share of a step behind, even if the other is further behind.
+@export_range(0.0, 1.0) var turn_gait_inside_lag: float = 0.75
+## A turn ending with a boot turned more than this (deg) off its stance
+## angle steps it straight (the stop's settle step).
+@export var turn_settle_yaw_deg: float = 12.0
 ## Creeping while turning (slower than this share of the character's walk
 ## speed) hands the legs over to the turn steps in proportion; walking
 ## straight keeps the walk at any speed (its steps just get shorter).

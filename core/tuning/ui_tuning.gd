@@ -274,8 +274,9 @@ extends Resource
 @export var results_table_min_height: int = 120
 ## Inner padding of the stats panel.
 @export var results_panel_padding: int = 10
-## Online co-op: the Retry / Lobby / Save replay / Leave buttons go in a grid
-## this many columns wide (under the stats table).
+## Online (co-op and versus): the Rematch or Retry / Lobby / Save replay /
+## Leave buttons go in a grid this many columns wide (under the stats table
+## or the fighters' plates).
 @export var results_online_coop_button_columns: int = 2
 ## Fighter lineup (a LobbyLineup: each fighter of the match plays its
 ## victory or defeat, StateTracks.result_key). Versus: a strip between the
@@ -299,6 +300,43 @@ extends Resource
 ## Local co-op: Retry / Change Setup / Main Menu side by side (one row under
 ## the stats, leaving room for the fighters), each this wide (px).
 @export var results_coop_button_width: float = 300.0
+## Versus plates (ResultsPlate), one under each fighter of the lineup: at
+## most this wide (px), and this much narrower than its lineup column.
+@export var results_plate_width: float = 210.0
+@export var results_plate_gap: float = 16.0
+## Inner padding (px) and the gap between its lines; the plates sit this
+## far under the lineup (px; its floor leaves room).
+@export var results_plate_padding: Vector2 = Vector2(14, 4)
+@export var results_plate_line_gap: int = 2
+@export var results_plate_lineup_gap: int = 0
+## Tag (display font) / character name font sizes.
+@export var results_plate_tag_font: int = 28
+@export var results_plate_name_font: int = 16
+## Win pips: one diamond per round needed to win (filled per round won), this
+## big (px, the diamond's width and height) and this far apart; past
+## max_pips rounds the plate shows the wins as a number instead.
+@export var results_plate_pip_size: float = 20.0
+@export var results_plate_pip_gap: float = 8.0
+@export var results_plate_pip_border: float = 2.0
+@export var results_plate_max_pips: int = 5
+## A winner's pips glow this far past their edge (px), at this alpha.
+@export var results_plate_pip_glow: float = 5.0
+@export var results_plate_pip_glow_alpha: float = 0.3
+## The winning team's plates: lit (the panel mixed this much toward the
+## slot colour) with a glow (alpha, px) and a tab on the top edge.
+@export var results_plate_win_fill_mix: float = 0.3
+@export var results_plate_glow_alpha: float = 0.6
+@export var results_plate_glow_size: float = 12.0
+@export var results_text_winner: String = "WINNER"
+@export var results_plate_tab_font: int = 15
+## The tab's point depth and side padding (px); it reaches this far down
+## into the plate (every plate's top and bottom padding grow by it, so the
+## lines stay centred), the rest above it.
+@export var results_plate_tab_point: float = 8.0
+@export var results_plate_tab_padding: float = 16.0
+@export var results_plate_tab_overlap: float = 8.0
+## The losing plates (not in a draw) are tinted by this (dimmed).
+@export var results_plate_dim: Color = Color(0.6, 0.6, 0.6, 1.0)
 
 @export_group("Online screens")
 ## Settings and join-online screens: gap between the title, rows and footer.

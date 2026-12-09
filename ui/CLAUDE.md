@@ -1,6 +1,7 @@
 # ui/
 
-Widgets: `OptionSelector`, `NumberStepper`, `ConfirmPrompt`. Screens live in
+Widgets: `OptionSelector`, `NumberStepper`, `ConfirmPrompt`, `ResultsPlate`
+(versus results: a fighter's tag, character and win pips). Screens live in
 `scenes/menus/` (`scenes/menus/CLAUDE.md`).
 
 Skin "Jade Lacquer" (lacquer black, jade focus, gold frames, ember danger):

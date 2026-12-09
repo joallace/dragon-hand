@@ -10,6 +10,8 @@ var _events: Array = []  # [slot, kind, data]
 
 
 func _ready() -> void:
+	# Exact ki accounting (costs, gains): passive regen off (stage1_rules_test).
+	Tuning.fighter.ki_regen_per_frame = 0.0
 	var tests: Array[Callable] = [
 		_test_light_hit, _test_light_string, _test_guard, _test_guard_crash, _test_guard_poses,
 		_test_guard_pose_switch, _test_chip_cant_ko, _test_counter_guard, _test_throw, _test_throw_break,

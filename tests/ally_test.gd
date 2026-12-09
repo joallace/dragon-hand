@@ -162,6 +162,9 @@ func _test_desperate_revive() -> void:
 		enemy.health = enemy.tuning.max_health
 		enemy.target = f[ALLY]
 		d.encounter.request_token(enemy, f[ALLY], K.MELEE)
+		# Below a super: passive ki regen would let the ally blow the enemy
+		# out of the safety radius, which ends the standoff this test holds.
+		f[ALLY].ki = minf(f[ALLY].ki, f[ALLY].tuning.ki_bar_size)
 	var took := _run_until(d, func() -> bool: return f[HUMAN].reviving_slot() == ALLY,
 		Tuning.coop.bleed_out_frames, keep_token)
 	var at := f[HUMAN].bleed_out_ratio()

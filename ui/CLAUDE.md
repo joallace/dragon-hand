@@ -19,7 +19,12 @@ skin turns pixel art, live (`UiTheme.set_pixel_look`, synced from
 without antialiasing/hinting) replace the faces at the same sizes,
 `LacquerBox.grid` rasterizes every plate on a `Tuning.ui.pixel_unit` grid
 (stepped points, hard glow bands), the background dithers in cells, the
-emblem is rasterized per UI pixel. Keep the Theme and the fonts `UiTheme`
+emblem is rasterized per UI pixel; 3D previews (`LobbyLineup`, lobby +
+results) go through `UiTheme.configure_preview` (stretch_shrink from the
+pixel size over the canvas scale, nearest filter) and pictures (stage
+thumbnails) take `UiTheme.pixel_image_material()` (window-pixel blocks of
+pixel size x `pixel_picture_scale`); both re-apply on `video_applied`.
+Keep the Theme and the fonts `UiTheme`
 hands out as the same objects (they are re-pointed in place: never cache a
 font's base face or build a theme of your own from them). Pixel knobs:
 "Pixel look" group of `UiTuning` (+ `HudTuning.pixel_timer_font_size`).

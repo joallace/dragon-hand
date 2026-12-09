@@ -25,6 +25,7 @@ func _ready() -> void:
 	_test_spans()
 	_test_plate_tiles()
 	await _test_draws()
+	await _test_previews()
 	_set_pixel(saved)
 	print("PASS" if _ok else "FAIL")
 	get_tree().quit(0 if _ok else 1)
@@ -121,6 +122,48 @@ func _test_spans() -> void:
 	_check(is_equal_approx(s.x, 12.0) and is_equal_approx(s.y, 88.0), "span along the top edge")
 	s = LacquerBox.span_at(hexagon, 50.0)
 	_check(s.x > s.y, "a line below the shape misses")
+
+
+## The 3D fighter strip (lobby / results) renders at 1/n unfiltered and the
+## stage pictures sample in blocks, following the setting live.
+func _test_previews() -> void:
+	_set_pixel(1)
+	var lineup := LobbyLineup.new()
+	lineup.size = Vector2(600, 200)
+	add_child(lineup)
+	var picker := StagePicker.new()
+	add_child(picker)
+	await get_tree().process_frame
+	var pics := picker._pictures
+	_check(pics.size() > 1, "stage picker keeps its pictures (%d)" % pics.size())
+	_check(lineup.stretch_shrink == 1 and lineup.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE,
+			"smooth: fighter strip at full resolution, filtered")
+	_check(pics.all(func(t: TextureRect) -> bool: return t.material == null), "smooth: plain stage pictures")
+
+	_set_pixel(3)
+	await get_tree().process_frame
+	# Headless the canvas is the window (scale 1): shrink = the pixel size.
+	var scale := get_viewport().get_final_transform().get_scale().x
+	_check(lineup.stretch_shrink == maxi(roundi(3 / scale), 1), "pixel: fighter strip at 1/%d" % lineup.stretch_shrink)
+	_check(lineup.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "pixel: fighter strip unfiltered")
+	var m := UiTheme.pixel_image_material()
+	_check(m != null and pics.all(func(t: TextureRect) -> bool: return t.material == m),
+			"pixel: every stage picture pixelated")
+	_check(m != null and is_equal_approx(m.get_shader_parameter(&"cell"),
+			roundf(3 * UiTheme.tuning().pixel_picture_scale)), "pixel: picture blocks sized from the pixel size")
+	var later := StagePicker.new()
+	add_child(later)
+	_check(later._pictures.all(func(t: TextureRect) -> bool: return t.material == m),
+			"pixel: a picker built later starts pixelated")
+
+	_set_pixel(1)
+	await get_tree().process_frame
+	_check(lineup.stretch_shrink == 1 and lineup.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE,
+			"back to smooth: fighter strip")
+	_check(pics.all(func(t: TextureRect) -> bool: return t.material == null), "back to smooth: pictures")
+	lineup.queue_free()
+	picker.queue_free()
+	later.queue_free()
 
 
 ## Fill + border of a plate tile its whole pixel shape: no overlap (a

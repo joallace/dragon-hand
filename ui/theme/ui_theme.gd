@@ -82,7 +82,74 @@ static func _sync_settings() -> void:
 	var s: Node = tree.root.get_node_or_null(^"Settings") if tree != null and tree.root != null else null
 	var v: VideoSettings = s.get(&"video") if s != null else null
 	if v != null:
+		_pixel_size = maxi(v.pixel_size, 1)
+		if _image_material != null:
+			_image_material.set_shader_parameter(&"cell", _picture_cell())
 		set_pixel_look(v.pixel_size > 1)
+
+
+# --- Pixel look for pictures and 3D previews -------------------------------------
+static var _pixel_size := 1
+static var _image_material: ShaderMaterial
+
+const _PIXELATE_SHADER := """
+shader_type canvas_item;
+// Pixel look for a picture: one sample per `cell` x `cell` block of window
+// pixels, on a grid fixed to the window.
+uniform float cell = 1.0;
+
+void fragment() {
+	vec2 p = FRAGCOORD.xy;
+	vec2 q = (floor(p / cell) + 0.5) * cell;
+	vec2 uv = UV + dFdx(UV) * (q.x - p.x) + dFdy(UV) * (q.y - p.y);
+	COLOR = texture(TEXTURE, uv) * COLOR;
+}
+"""
+
+
+## Window pixels per pixel of the pixel look (1 = off).
+static func pixel_size() -> int:
+	_watch_settings()
+	return _pixel_size if _pixel else 1
+
+
+## Material that draws a TextureRect's picture in the pixel look's pixels
+## (null when it's off). One shared instance, kept in step with the setting.
+static func pixel_image_material() -> ShaderMaterial:
+	if not pixel_look():
+		return null
+	if _image_material == null:
+		var sh := Shader.new()
+		sh.code = _PIXELATE_SHADER
+		_image_material = ShaderMaterial.new()
+		_image_material.shader = sh
+		_image_material.set_shader_parameter(&"cell", _picture_cell())
+	return _image_material
+
+
+## A picture's pixel (window px): the 3D's, times pixel_picture_scale.
+static func _picture_cell() -> float:
+	return maxf(roundf(_pixel_size * tuning().pixel_picture_scale), 1.0)
+
+
+## stretch_shrink for a stretched 3D preview (SubViewportContainer sized in
+## canvas units, not window pixels) so its pixels come out about as big as
+## the match's: the pixel size over the canvas -> window scale; 1 when off.
+static func preview_shrink(c: CanvasItem) -> int:
+	var n := pixel_size()
+	if n <= 1:
+		return 1
+	var scale := c.get_viewport().get_final_transform().get_scale().x if c.is_inside_tree() else 1.0
+	return maxi(roundi(n / maxf(scale, 0.01)), 1)
+
+
+## Pixel look for a stretched 3D preview container: rendered at
+## 1/preview_shrink and drawn unfiltered (its SubViewport has no MSAA).
+static func configure_preview(c: SubViewportContainer) -> void:
+	var shrink := preview_shrink(c)
+	if c.stretch_shrink != shrink:
+		c.stretch_shrink = shrink
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if pixel_look() else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 
 
 static func tuning() -> UiTuning:

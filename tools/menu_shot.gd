@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls pixel=3]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,stage_picker pixel=3]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only. For eyeballing the skin.
 
@@ -10,6 +10,8 @@ const SCREENS := {
 	"settings": Game.SCENE_SETTINGS,
 	"controls": Game.SCENE_CONTROLS,
 	"join_online": Game.SCENE_JOIN_ONLINE,
+	# Built in code (the lobby shows it once everyone is ready).
+	"stage_picker": "",
 }
 
 
@@ -28,7 +30,18 @@ func _ready() -> void:
 	for key: String in SCREENS:
 		if not only.is_empty() and not key in only:
 			continue
-		var screen := (load(SCREENS[key]) as PackedScene).instantiate()
+		var screen: Node
+		if key == "stage_picker":
+			var root := Control.new()
+			root.theme = UiTheme.get_theme()
+			root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			root.add_child(AnimatedBackground.new())
+			var picker := StagePicker.new()
+			root.add_child(picker)
+			picker.show_choice(1)
+			screen = root
+		else:
+			screen = (load(SCREENS[key]) as PackedScene).instantiate()
 		add_child(screen)
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame

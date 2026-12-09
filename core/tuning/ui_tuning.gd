@@ -90,6 +90,9 @@ extends Resource
 @export var pixel_background_unit: float = 3.0
 @export var pixel_background_levels: float = 32.0
 @export var pixel_background_rim: float = 0.14
+## Pictures (stage thumbnails / preview) in blocks of this many 3D pixels:
+## they are smooth renders shown about 1:1, so 3D-sized blocks barely show.
+@export var pixel_picture_scale: float = 2.0
 
 @export_group("Button prompts")
 ## Glyph size relative to the text around it (Promptfont glyphs are 1 em).

@@ -882,14 +882,23 @@ func can_dash() -> bool:
 func dash_phase() -> int:
 	if state != State.DASH:
 		return -1
-	if _state_frame <= tuning.dash_startup_frames:
+	return dash_phase_for(tuning, _state_frame)
+
+
+## dash_phase() on dash state frame `f` with tuning `t` (tools, previews).
+static func dash_phase_for(t: FighterTuning, f: int) -> int:
+	if f <= t.dash_startup_frames:
 		return 0
-	return 1 if _state_frame <= tuning.dash_startup_frames + tuning.dash_frames else 2
+	return 1 if f <= t.dash_startup_frames + t.dash_frames else 2
 
 
 ## Dash speed (m/s) on dash state frame `f` (frame 0 = the entry tick).
 func dash_speed_at(f: int) -> float:
-	var t := tuning
+	return dash_speed_for(tuning, f)
+
+
+## dash_speed_at() with tuning `t` (tools, previews).
+static func dash_speed_for(t: FighterTuning, f: int) -> float:
 	if f <= 0:
 		return 0.0
 	if f <= t.dash_startup_frames:

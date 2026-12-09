@@ -48,12 +48,30 @@ extends RefCounted
 ## -z = forward, y = up from the floor. Fighter space = Vector2(right,
 ## forward). Body space = FighterVisual's body node (rig units).
 ##
-## foot_down(i) fires each time foot `i` comes down from a swing (walking or
-## settling; footstep sounds), never for a hitch's re-plant.
+## Turning in place (standing, or a creep that is mostly turning: TURN), the
+## feet pivot instead of striding: each stays planted while the body turns
+## and drifts over it, and once it has fallen behind its spot in the stance
+## (Tuning.anim turn_gait_step_deg of yaw, or turn_gait_step_legs away) it
+## steps back under the body, one foot at a time, the inside one first,
+## landing ahead of the turn (and drift) by what the body will do over
+## turn_gait_lead swings (its aim turning with the body while it swings).
+## The character's own swing time and lift pace the steps. A turn ending in IDLE settles the feet as a stopping walk does.
+##
+## The dash runs on the same cycle: FighterVisual swaps in the character's
+## run (GaitStyle.as_dash) at its dash speed for the startup and travel
+## (the rear foot pushes off, long bounding strides with a flight phase),
+## and its end lag skids (SKID): the feet step into the braking pose's
+## stance, as settling does, and planted feet slide on with
+## Tuning.anim.dash_skid_slide of the body's travel until it stops (so the
+## body slides on past its braced feet; standing again, they settle).
+##
+## foot_down(i) fires each time foot `i` comes down from a swing (walking,
+## running, turning, skidding or settling; footstep sounds), never for a
+## hitch's re-plant.
 
 signal foot_down(foot: int)
 
-enum Mode { OFF, WALK, SETTLE, FADE }
+enum Mode { OFF, WALK, SETTLE, FADE, TURN, SKID }
 
 const LEFT := 0
 const RIGHT := 1
@@ -72,6 +90,9 @@ const TIME_BLEND := 0.3
 ## longer frame is a hitch: the feet skip ahead, they don't skip states).
 const MIN_CYCLE := 0.05
 const MAX_FRAME_PHASE := 0.25
+## Turning slower than this (rad/s) has no inside foot: the turn step goes
+## to the foot furthest behind.
+const MIN_TURN_RATE := 0.05
 
 var style: GaitStyle = GaitStyle.new()
 ## Full stride speed (m/s): the character's walk speed.
@@ -101,6 +122,10 @@ var speed := 0.0
 var fwd := 0.0
 var lat := 0.0
 var back := 0.0
+## 0..1, eased: how much of the gait is pivot steps (TURN) rather than the
+## walk's stride; the body overlays (and FighterVisual's turn lead) blend by
+## it, so switching between them never pops the body.
+var turn_share := 0.0
 
 var _mode := Mode.OFF
 var _psi_r := 0.0
@@ -123,6 +148,9 @@ var _spot: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 ## Per foot in the air: where it will land (ground space; carried with the
 ## ground, chasing the gait's landing spot).
 var _aim: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+## Per foot in the air: the boot's yaw where it lands (rad, body-relative,
+## not carried: the stance's toe-out, turning plus the turn's lead).
+var _aim_yaw := PackedFloat32Array([0.0, 0.0])
 var _spot_yaw := PackedFloat32Array([0.0, 0.0])
 var _spot_h := PackedFloat32Array([0.0, 0.0])
 var _spot_pitch := PackedFloat32Array([0.0, 0.0])
@@ -163,6 +191,13 @@ var _turning := 0.0
 ## pace of settle steps.
 var _swing_time := 0.2
 var _full_cycle := 2.0
+## Turning: the drawn body's smoothed yaw rate (rad/s, + = left) and travel
+## (fighter space, m/s), and where a turn step lands past the stance: turned
+## by _lead_yaw (rad) and shifted by _lead_shift (ground space, m).
+var _turn_rate := 0.0
+var _vel := Vector2.ZERO
+var _lead_yaw := 0.0
+var _lead_shift := Vector3.ZERO
 
 
 func setup(p_style: GaitStyle, p_walk_speed: float, p_scale: Vector3, p_leg: float) -> void:
@@ -170,6 +205,23 @@ func setup(p_style: GaitStyle, p_walk_speed: float, p_scale: Vector3, p_leg: flo
 	walk_speed = p_walk_speed
 	body_scale = p_scale
 	leg = p_leg
+
+
+## Walk with `p_style` at full stride at `p_walk_speed` from now on (the
+## walk <-> dash run swap). A foot in the air starts a new swing from where
+## it is, so the new lift and rhythm don't pop it.
+func set_style(p_style: GaitStyle, p_walk_speed: float) -> void:
+	if p_style == style and p_walk_speed == walk_speed:
+		return
+	style = p_style
+	walk_speed = p_walk_speed
+	if _mode == Mode.OFF:
+		return
+	for i in 2:
+		if _swinging[i]:
+			_rebase(i)
+			# A walk's swing runs on the phase: from here to its landing.
+			_lift_psi[i] = local_phase(i)
 
 
 ## Boot geometry from the boot's support points (FighterModel.support_points,
@@ -199,6 +251,7 @@ static func stride_amount(p_speed: float, p_walk_speed: float) -> float:
 ## Back to standing: no walk shown, the next one starts from the pose's feet.
 func reset() -> void:
 	weight = 0.0
+	turn_share = 0.0
 	_mode = Mode.OFF
 	_roll = 0.0
 	for i in 2:
@@ -211,21 +264,47 @@ func reset() -> void:
 ## (rad, + = left); `walking`: in the WALK state; `settle`: not walking but
 ## standing (IDLE), so the feet settle into the stance before the walk fades
 ## (otherwise another state took over: it fades at once); `turn_amount`:
-## FighterVisual's turn steps, which a creeping walk hands the legs to;
-## `rest_l` / `rest_r`: the pose's own ankles now (ground space).
+## FighterVisual's turning in place (0..1), which takes the legs over as
+## pivot steps (TURN) when standing or creeping (Tuning.anim
+## turn_gait_enter / turn_gait_exit); `rest_l` / `rest_r`: the pose's own
+## ankles now (ground space); `skid`: braking to a stop (the dash's end lag,
+## SKID): the feet step into the pose's stance and slide on with
+## Tuning.anim.dash_skid_slide of the travel.
 func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool,
-		turn_amount: float, rest_l: Vector3, rest_r: Vector3) -> void:
+		turn_amount: float, rest_l: Vector3, rest_r: Vector3, skid := false) -> void:
 	var a := Tuning.anim
 	var travel := moved.length()
 	var v := travel / delta if delta > 0.0 else 0.0
-	speed = lerpf(speed, v, 1.0 - exp(-a.walk_speed_smoothing * delta))
+	var k_speed := 1.0 - exp(-a.walk_speed_smoothing * delta)
+	speed = lerpf(speed, v, k_speed)
+	if delta > 0.0:
+		_vel = _vel.lerp(moved / delta, k_speed)
+		_turn_rate = lerpf(_turn_rate, turned / delta, 1.0 - exp(-a.turn_rate_smoothing * delta))
 	_rest[LEFT] = rest_l
 	_rest[RIGHT] = rest_r
 	var dir := moved / travel if v > MIN_TRAVEL_SPEED else Vector2.ZERO
 	if _mode != Mode.OFF:
-		_carry(moved, turned)
-	if walking and dir != Vector2.ZERO and _mode != Mode.WALK:
+		_carry(moved, turned, skid)
+	var pivot := turn_amount * (1.0 - stride_amount(speed, walk_speed))
+	var hold := a.turn_gait_exit if _mode == Mode.TURN else a.turn_gait_enter
+	if skid:
+		if _mode != Mode.SKID:
+			_begin_settle(Mode.SKID)
+	elif (walking or settle) and pivot > hold:
+		if _mode != Mode.TURN:
+			_begin_turn()
+	elif walking and dir != Vector2.ZERO and _mode != Mode.WALK:
 		_start(dir)
+	elif _mode == Mode.TURN or _mode == Mode.SKID:
+		if walking or settle:
+			_begin_settle()
+		else:
+			# Another state took over: a foot in the air holds where it is (a
+			# new swing from there, so the walk's lift doesn't pop it).
+			for i in 2:
+				if _swinging[i]:
+					_rebase(i)
+			_mode = Mode.FADE
 	elif not walking and _mode == Mode.WALK:
 		if settle:
 			_begin_settle()
@@ -265,14 +344,32 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 		# turn, and the cadence carries on through it (the feet keep up).
 		_step(minf(travel / _cycle, MAX_FRAME_PHASE))
 		_chase_aims(delta)
+	elif _mode == Mode.TURN:
+		_roll = lerpf(_roll, 0.0, k)
+		_derive()
+		_lift = style.lift * a.turn_gait_lift
+		var ahead := _turn_swing_time() * a.turn_gait_lead
+		# Under a full step ahead, so a foot just landed is never a step off
+		# its stance once the turn stops (turn_lag counts either way then).
+		var most := deg_to_rad(a.turn_gait_step_deg) * a.turn_gait_max_lead
+		_lead_yaw = clampf(_turn_rate * ahead, -most, most)
+		_lead_shift = Vector3(_vel.x, 0.0, -_vel.y) * ahead
+		_lead_shift = _lead_shift.limit_length(a.turn_gait_step_legs * leg * a.turn_gait_max_lead)
+		_chase_aims(delta)
+		_turn_step(delta)
+		want = 1.0
 	else:
 		_roll = lerpf(_roll, 0.0, k)
 		_derive()
 		_chase_aims(delta)
-		if _mode == Mode.SETTLE:
+		if _mode == Mode.SKID:
+			_settle_step(delta)
+			want = 1.0  # the feet stay on the floor until the skid ends
+		elif _mode == Mode.SETTLE:
 			_settle_step(delta)
 			if not settled():
 				want = weight  # held until the feet are back in the stance
+	turn_share = lerpf(turn_share, 1.0 if _mode == Mode.TURN else 0.0, k)
 	weight = lerpf(weight, want, 1.0 - exp(-a.walk_fade_rate * delta))
 	if want <= 0.0 and weight < 0.01:
 		reset()
@@ -284,14 +381,11 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 ## (sideways the trailing one, so the lead steps out first), the other one
 ## lifts off next.
 func _start(dir: Vector2) -> void:
-	if _mode == Mode.OFF:
-		for i in 2:
-			_spot[i] = Vector3(_rest[i].x, 0.0, _rest[i].z)
-			_aim[i] = _spot[i]
-			_spot_yaw[i] = _rest_yaw(i)
-			_spot_h[i] = 0.0
-			_spot_pitch[i] = 0.0
-			_swinging[i] = false
+	if _mode == Mode.OFF or _mode == Mode.TURN:
+		# From standing or pivoting: the walk's direction starts fresh (a
+		# pivot leaves the last walk's backpedal / crossover behind).
+		if _mode == Mode.OFF:
+			_plant_at_rest()
 		fwd = dir.y
 		lat = dir.x
 		_cross_side = signf(dir.x)
@@ -324,6 +418,103 @@ func _start(dir: Vector2) -> void:
 		if _swinging[i]:
 			_lift_psi[i] = local_phase(i)
 			_aim[i] = _target(i)
+			_aim_yaw[i] = _target_yaw(i)
+
+
+## Both feet planted where the pose has them (starting from standing).
+func _plant_at_rest() -> void:
+	for i in 2:
+		_spot[i] = Vector3(_rest[i].x, 0.0, _rest[i].z)
+		_aim[i] = _spot[i]
+		_spot_yaw[i] = _rest_yaw(i)
+		_aim_yaw[i] = _spot_yaw[i]
+		_spot_h[i] = 0.0
+		_spot_pitch[i] = 0.0
+		_swinging[i] = false
+
+
+## Turning in place (TURN): from standing the feet plant where the pose has
+## them; from a walk or settle they stay where they are, a foot in the air
+## carrying on toward its spot by the turn.
+func _begin_turn() -> void:
+	if _mode == Mode.OFF:
+		_plant_at_rest()
+		turn_share = 1.0  # no walk to blend from
+	else:
+		for i in 2:
+			if _swinging[i]:
+				_rebase(i)
+	_mode = Mode.TURN
+	_lead_yaw = 0.0
+	_lead_shift = Vector3.ZERO
+	for i in 2:
+		_settled[i] = false
+		if _swinging[i]:
+			_aim[i] = _target(i)
+			_aim_yaw[i] = _target_yaw(i)
+			_swing_rate[i] = 1.0 / _turn_swing_time()
+
+
+## One turn step's swing (s): the character's full-speed forward swing
+## (whatever way it last walked), scaled by Tuning.anim.turn_gait_swing_share;
+## quicker on a fast turn, so the feet keep up: two swings (one per foot)
+## per two steps' worth of turn (turn_gait_step_deg) at most.
+func _turn_swing_time() -> float:
+	var a := Tuning.anim
+	var fwd_swing := (1.0 - style.duty) * 2.0 * style.step_legs * leg / maxf(walk_speed, 0.01)
+	var t := fwd_swing * a.turn_gait_swing_share
+	var rate := absf(_turn_rate)
+	if rate > MIN_TURN_RATE:
+		t = minf(t, deg_to_rad(a.turn_gait_step_deg) / rate)
+	return maxf(t, 1e-3)
+
+
+## How far planted foot `i` has fallen behind its spot in the stance: its
+## yaw behind the stance's (against the turn; either way once it stops)
+## over turn_gait_step_deg, or its drift behind (against the travel; the
+## turn about the body taken out) over turn_gait_step_legs, whichever is
+## further (1 = time to step). A foot landed ahead of the turn is not behind.
+func turn_lag(i: int) -> float:
+	var a := Tuning.anim
+	var yaw_off := wrapf(_spot_yaw[i] - _rest_yaw(i), -PI, PI)
+	var yaw := absf(yaw_off)
+	if absf(_turn_rate) > MIN_TURN_RATE:
+		yaw = maxf(-signf(_turn_rate) * yaw_off, 0.0)
+	var rest := Basis(Vector3.UP, yaw_off) * Vector3(_rest[i].x, 0.0, _rest[i].z)
+	var d := Vector2(_spot[i].x - rest.x, -(_spot[i].z - rest.z))  # fighter space
+	if _vel.length() > MIN_TRAVEL_SPEED:
+		var u := _vel.normalized()
+		var along := d.dot(u)
+		d -= u * maxf(along, 0.0)  # ahead of the travel: not behind
+	return maxf(yaw / deg_to_rad(a.turn_gait_step_deg), d.length() / maxf(a.turn_gait_step_legs * leg, 1e-3))
+
+
+## Turn steps: a foot in the air comes down at the end of its swing; with
+## both down, a foot fallen behind (turn_lag >= 1; the furthest behind, or
+## the one on the turn's side once it is Tuning.anim.turn_gait_inside_lag
+## behind: the inside foot opens the turn) lifts off toward its spot past the stance.
+func _turn_step(delta: float) -> void:
+	var air := false
+	for i in 2:
+		if _swinging[i]:
+			_progress[i] = minf(_progress[i] + _swing_rate[i] * delta, 1.0)
+			if _progress[i] >= 1.0:
+				_land(i)
+			else:
+				air = true
+	if air:
+		return
+	var lag_l := turn_lag(LEFT)
+	var lag_r := turn_lag(RIGHT)
+	if lag_l < 1.0 and lag_r < 1.0:
+		return
+	var pick := LEFT if lag_l >= lag_r else RIGHT
+	if absf(_turn_rate) > MIN_TURN_RATE:
+		var inside := LEFT if _turn_rate > 0.0 else RIGHT
+		if turn_lag(inside) >= Tuning.anim.turn_gait_inside_lag:
+			pick = inside
+	_lift_off(pick)
+	_swing_rate[pick] = 1.0 / _turn_swing_time()
 
 
 ## Reversal: flip the axis and mirror the phases, so a planted foot stays
@@ -336,9 +527,11 @@ func _mirror() -> void:
 		if _swinging[i]:
 			var s := _shape(i)
 			var from := _spot[i]
-			_spot_yaw[i] = lerp_angle(_spot_yaw[i], _rest_yaw(i), _ease(s))
+			var from_yaw := _spot_yaw[i]
+			_spot_yaw[i] = lerp_angle(from_yaw, _aim_yaw[i], _ease(s))
 			_spot[i] = _aim[i]
 			_aim[i] = from
+			_aim_yaw[i] = from_yaw  # back toward the angle it lifted off with
 			_spot_pitch[i] = land_pitch
 			_spot_h[i] = 0.0
 			_progress[i] = 1.0 - s
@@ -353,16 +546,20 @@ func _mirror() -> void:
 
 
 ## Stopping in IDLE: a foot in the air finishes its step onto its spot in
-## the stance instead.
-func _begin_settle() -> void:
+## the stance instead. Skidding (`mode` SKID) the same steps go into the
+## braking pose's stance, the feet sliding on as they plant (_carry).
+func _begin_settle(mode := Mode.SETTLE) -> void:
+	if _mode == Mode.OFF:
+		_plant_at_rest()  # a skid with no run before it (a snap mid-dash)
 	for i in 2:
 		_settled[i] = false
 		if _swinging[i]:
 			_rebase(i)
-	_mode = Mode.SETTLE
+	_mode = mode
 	for i in 2:
 		if _swinging[i]:
 			_aim[i] = _target(i)
+			_aim_yaw[i] = _target_yaw(i)
 			_swing_rate[i] = _settle_rate(i)
 
 
@@ -392,15 +589,20 @@ func _settle_step(delta: float) -> void:
 	if air:
 		return
 	var pick := -1
-	var far := Tuning.anim.walk_settle_distance
+	var a := Tuning.anim
+	var far := 1.0
 	for i in 2:
 		if _settled[i]:
 			continue
+		# Off its spot, or turned off its angle (a turn in place ending), in
+		# shares of how far it may be and stay.
 		var d := Vector2(_spot[i].x - _rest[i].x, _spot[i].z - _rest[i].z).length()
-		if d <= Tuning.anim.walk_settle_distance:
+		var yaw := absf(wrapf(_spot_yaw[i] - _rest_yaw(i), -PI, PI))
+		var off := maxf(d / maxf(a.walk_settle_distance, 1e-6), yaw / deg_to_rad(a.turn_settle_yaw_deg))
+		if off <= 1.0:
 			_settled[i] = true
-		elif d > far:
-			far = d
+		elif off > far:
+			far = off
 			pick = i
 	if pick >= 0:
 		_lift_off(pick)  # aimed at its stance spot (settling)
@@ -458,6 +660,7 @@ func _lift_off(i: int) -> void:
 	_spot_pitch[i] = _stance_pitch(i)
 	_spot_h[i] = 0.0
 	_aim[i] = _target(i)
+	_aim_yaw[i] = _target_yaw(i)
 	_swinging[i] = true
 	_progress[i] = 0.0
 
@@ -465,8 +668,9 @@ func _lift_off(i: int) -> void:
 ## Foot `i` down: on its aim once past the middle of its swing, else (a
 ## swing cut short) where it is.
 func _land(i: int) -> void:
-	_spot[i] = _aim[i] if _progress[i] >= 0.5 else ground_spot(i)
-	_spot_yaw[i] = _rest_yaw(i)
+	var full := _progress[i] >= 0.5
+	_spot[i] = _aim[i] if full else ground_spot(i)
+	_spot_yaw[i] = _aim_yaw[i] if full else lerp_angle(_spot_yaw[i], _aim_yaw[i], _ease(_shape(i)))
 	_swinging[i] = false
 	_progress[i] = 0.0
 	foot_down.emit(i)
@@ -481,6 +685,14 @@ func _land(i: int) -> void:
 ## never sweeps along the floor onto a moved spot; what is left over the
 ## catch step takes up (_overreach).
 func _chase_aims(delta: float) -> void:
+	if _mode == Mode.TURN:
+		# Turn steps land where the body will want them (the lead): the aim
+		# turns with the body, like the boot's yaw does.
+		for i in 2:
+			if _swinging[i]:
+				_aim[i] = _target(i)
+				_aim_yaw[i] = _target_yaw(i)
+		return
 	var a := Tuning.anim
 	var k := 1.0 - exp(-a.walk_aim_rate * delta)
 	var slack := a.walk_aim_slack * leg
@@ -493,6 +705,7 @@ func _chase_aims(delta: float) -> void:
 			if s > 0.5:
 				free *= sin(PI * s)
 			_aim[i] = _aim[i].lerp(to, k * free)
+			_aim_yaw[i] = lerp_angle(_aim_yaw[i], _target_yaw(i), k * free)
 
 
 ## How far along its arc swinging foot `i` is (0..1).
@@ -506,7 +719,7 @@ func _rebase(i: int) -> void:
 	var e := _ease(_shape(i))
 	var h := _swing_height(i)
 	var pitch := lerpf(_spot_pitch[i], _land_pitch(), e)
-	_spot_yaw[i] = lerp_angle(_spot_yaw[i], _rest_yaw(i), e)
+	_spot_yaw[i] = lerp_angle(_spot_yaw[i], _aim_yaw[i], e)
 	_spot[i] = _spot[i].lerp(_aim[i], e)
 	_spot_h[i] = h
 	_spot_pitch[i] = pitch
@@ -515,11 +728,15 @@ func _rebase(i: int) -> void:
 
 ## Ground spots ride with the ground: back by the body's travel, turned
 ## against its yaw.
-func _carry(moved: Vector2, turned: float) -> void:
+## Skidding (`skid`: this frame's travel brakes), planted feet slide on
+## with Tuning.anim.dash_skid_slide of it.
+func _carry(moved: Vector2, turned: float, skidding: bool) -> void:
 	var shift := Vector3(moved.x, 0.0, -moved.y)
 	var rot := Basis(Vector3.UP, -turned)
+	var skid := Tuning.anim.dash_skid_slide if skidding else 0.0
 	for i in 2:
-		_spot[i] = rot * (_spot[i] - shift)
+		var slide := skid if not _swinging[i] else 0.0
+		_spot[i] = rot * (_spot[i] - shift * (1.0 - slide))
 		_aim[i] = rot * (_aim[i] - shift)
 		_spot_yaw[i] -= turned
 
@@ -600,10 +817,21 @@ func _rest_yaw(i: int) -> float:
 ## Where foot `i`'s swing lands: walking, its landing spot ahead of the
 ## body plus the travel the body still makes before it lands (a spot on the
 ## ground, not on the body); settling, its spot in the stance.
+## Turning in place, its spot in the stance turned and shifted ahead by the
+## turn's lead.
 func _target(i: int) -> Vector3:
-	if _mode == Mode.SETTLE:
-		return Vector3(_rest[i].x, 0.0, _rest[i].z)
+	var stance := Vector3(_rest[i].x, 0.0, _rest[i].z)
+	if _mode == Mode.SETTLE or _mode == Mode.SKID:
+		return stance
+	if _mode == Mode.TURN:
+		return Basis(Vector3.UP, _lead_yaw) * stance + _lead_shift
 	return _neutral(i) + _ahead(_cycle * (_land_at + 1.0 - local_phase(i)))
+
+
+## The boot's yaw where foot `i`'s swing lands (body-relative): the stance's
+## toe-out, turning in place plus the turn's lead.
+func _target_yaw(i: int) -> float:
+	return _rest_yaw(i) + (_lead_yaw if _mode == Mode.TURN else 0.0)
 
 
 ## Where the body will be after `dist` more m of travel (ground space): along
@@ -676,7 +904,7 @@ func foot(i: int, body_from_ground: Transform3D) -> Transform3D:
 	if _swinging[i]:
 		var e := _ease(_shape(i))
 		p = p.lerp(_aim[i], e)
-		yaw = lerp_angle(yaw, _rest_yaw(i), e)
+		yaw = lerp_angle(yaw, _aim_yaw[i], e)
 		pitch = lerpf(_spot_pitch[i], _land_pitch(), e)
 		h = _swing_height(i)
 	else:
@@ -693,6 +921,21 @@ func foot(i: int, body_from_ground: Transform3D) -> Transform3D:
 ## back) and ROOT -> body offset (rig units). Everything grows with the
 ## speed, so a walk starting or stopping eases in and out.
 func body_overlay() -> Dictionary:
+	var s := turn_share
+	if s <= 0.0:
+		return _walk_body()
+	var out := _turn_body()
+	for j: StringName in out:
+		out[j] = (out[j] as Vector3) * s
+	if s < 1.0:
+		var walk := _walk_body()
+		for j: StringName in walk:
+			out[j] = (out.get(j, Vector3.ZERO) as Vector3) + (walk[j] as Vector3) * (1.0 - s)
+	return out
+
+
+## The walk's share of body_overlay.
+func _walk_body() -> Dictionary:
 	var st := style
 	var r := _share
 	var s := _side
@@ -734,6 +977,23 @@ func body_overlay() -> Dictionary:
 	out[&"el_l"] = Vector3(pump + elbow, 0.0, 0.0)
 	out[&"el_r"] = Vector3(-pump + elbow, 0.0, 0.0)
 	return out
+
+
+## Turning in place: the body dips while a foot is up (Tuning.anim
+## turn_bob) and the arms swing against the stepping leg (turn_arm_deg);
+## FighterVisual's turn lead turns the chest and head.
+func _turn_body() -> Dictionary:
+	var a := Tuning.anim
+	var up := 0.0
+	for i in 2:
+		if _swinging[i]:
+			var s := sin(PI * _shape(i)) * (1.0 if i == RIGHT else -1.0)
+			up = s if absf(s) > absf(up) else up
+	return {
+		ROOT: Vector3(0.0, -absf(up) * a.turn_bob, 0.0),
+		&"sh_l": Vector3(up * a.turn_arm_deg, 0.0, 0.0),
+		&"sh_r": Vector3(-up * a.turn_arm_deg, 0.0, 0.0),
+	}
 
 
 ## 0..1: how much foot `i` carries the body (a bump over its stance).

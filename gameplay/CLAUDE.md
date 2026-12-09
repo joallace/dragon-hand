@@ -44,9 +44,13 @@ travels. Its footfalls go on the legs by IK (`_walk_legs`, before
 `ground_feet`), and its body overlay goes on the joints. A character's
 step length, duty, lift and body motion are a `GaitStyle`: the Brawler's
 in `Tuning.anim.gait`, overrides in the `gait` key of its
-`generate_moves.gd` profile. `tests/walk_gait_test` holds planted feet,
+`generate_moves.gd` profile. Turning in place is the same gait pivoting
+(`WalkGait` TURN, `Tuning.anim` `turn_gait_*`), not `turn_overlay`'s steps;
+the dash runs on it (`GaitStyle.as_dash` at the dash speed) and skids
+(SKID) through its end lag.
+`tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs
-crossing, boots passing) and reach on every body. Authoring and viewing tools
+crossing, boots passing), the pivot steps and reach on every body. Authoring and viewing tools
 (`pose_fit`, `pose_sheet`, `anim_viewer`): `tools/CLAUDE.md`;
 `tests/move_tracks_test` holds contacts and planted feet.
 

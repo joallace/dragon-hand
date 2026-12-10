@@ -25,6 +25,8 @@ var _parsed: Dictionary[String, Expression] = {}
 var _names := PackedStringArray()
 var _names_dirty := true
 var _warned: Dictionary[String, bool] = {}
+## Events fired and cues changed since the last take_moments().
+var _moments: Dictionary[String, bool] = {}
 
 
 func _init(p_cues: Array[MusicCue] = []) -> void:
@@ -49,6 +51,15 @@ func has_signal_named(name: StringName) -> bool:
 ## go up.
 func fire(name: StringName) -> void:
 	_events[name] = _events.get(name, 0) + 1
+	_moments[String(name)] = true
+
+
+## The events fired and cues changed since the last call: what a song may
+## have to react to at once (MusicEngine.set_state).
+func take_moments() -> PackedStringArray:
+	var out := PackedStringArray(_moments.keys())
+	_moments.clear()
+	return out
 
 
 func event_count(name: StringName) -> int:
@@ -113,6 +124,7 @@ func _set_cue(cue: MusicCue, on: bool) -> void:
 		return
 	_cue_on[cue.name] = on
 	_cue_held[cue.name] = 0.0
+	_moments[String(cue.name)] = true
 	cue_changed.emit(cue.name, on)
 
 

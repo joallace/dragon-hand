@@ -16,8 +16,6 @@ extends Node
 ##   ki_max         highest ki ratio among the fighters
 ##   charging       1 while any of them charges ki
 ##   combo          longest combo running (hits)
-##   intensity      0..1 heat: rises with hits, supers, dodges; cools off
-##                  (Tuning.music.intensity_*)
 ##   timer          round time left, 1 -> 0 (1 with no timer)
 ##   time_left      whole seconds left (Tuning.music.time_left_infinite with
 ##                  none)
@@ -34,10 +32,13 @@ extends Node
 ## Events, immediate stream (cosmetic: deduplicated, muted in a resim):
 ##   hit, heavy_hit (unblocked hits), block, guard_break, perfect_dodge,
 ##   vanish (teleport / vanish), super, ultimate, ko, downed_player, revived,
-##   fight (the round's FIGHT call); co-op: an enemy's defeat is enemy_ko
-##   (ko is one of the fighters), and the others come from enemies too
+##   fight (the round's FIGHT call; co-op: also each wave after a breather);
+##   co-op: an enemy's defeat is enemy_ko (ko is one of the fighters), and
+##   the others come from enemies too
 ## Events, confirmed stream (they go with banners):
-##   round_start, round_end, match_end, wave_start, wave_clear, run_end
+##   round_start, round_end, match_end, wave_start, wave_clear, run_end,
+##   final_ko (with the round_end that decides the match, or with run_end:
+##   the match is over; match_end only comes after the outro)
 
 ## Fighter event kind -> music event.
 const FIGHTER_EVENTS: Dictionary[StringName, StringName] = {
@@ -67,8 +68,6 @@ var director: MatchDirector
 var hub: MatchEventHub
 var pause_menu: PauseMenu
 
-var _intensity := 0.0
-
 
 func _init() -> void:
 	name = "MatchMusic"
@@ -84,27 +83,25 @@ func setup(p_director: MatchDirector, p_hub: MatchEventHub, p_pause_menu: PauseM
 	hub.fighter_event.connect(_on_fighter_event)
 	hub.director_event.connect(_on_director_event)
 	hub.confirmed_event.connect(_on_confirmed_event)
-	publish(0.0)
+	publish()
 
 
 func _exit_tree() -> void:
 	Music.clear_signals()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if director != null:
-		publish(delta)
+		publish()
 
 
 ## Reads the match and publishes every signal (always all of them, whatever
 ## the mode: cue conditions may name any).
-func publish(delta: float) -> void:
+func publish() -> void:
 	var t := Tuning.music
 	var cfg := director.config
 	var fighting := director.phase == MatchDirector.Phase.FIGHT
 	var paused := director.paused or (pause_menu != null and pause_menu.is_open)
-	if fighting and not paused and t.intensity_half_life > 0.0:
-		_intensity *= pow(0.5, delta / t.intensity_half_life)
 
 	var local: Array[int] = []
 	if cfg != null:
@@ -153,7 +150,6 @@ func publish(delta: float) -> void:
 	Music.set_signal(&"ki_max", ki_max)
 	Music.set_signal(&"charging", float(charging))
 	Music.set_signal(&"combo", combo)
-	Music.set_signal(&"intensity", _intensity)
 	Music.set_signal(&"timer", timer)
 	Music.set_signal(&"time_left", time_left)
 	Music.set_signal(&"round_number", director.round_number)
@@ -172,34 +168,51 @@ func _counts(f: Fighter) -> bool:
 	return director.coop == null or f.team == CoopRun.HUMAN_TEAM
 
 
-func _heat(amount: float) -> void:
-	_intensity = clampf(_intensity + amount, 0.0, 1.0)
-
-
 func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
-	var t := Tuning.music
 	if kind == &"hit":
 		if data.get("blocked", false):
 			Music.fire(&"block")
-			_heat(t.intensity_blocked)
-			return
-		Music.fire(&"heavy_hit" if data.get("heavy", false) else &"hit")
-		var victim := hub.hit_victim(f, data)
-		var max_health := victim.tuning.max_health if victim != null and victim.tuning != null else 0.0
-		var share := float(data.get("damage", 0.0)) / max_health if max_health > 0.0 else 0.0
-		_heat(t.intensity_hit + share * t.intensity_per_damage)
+		else:
+			Music.fire(&"heavy_hit" if data.get("heavy", false) else &"hit")
 	elif kind == &"ko" and not _counts(f):
-		Music.fire(&"enemy_ko")  # co-op: its last hit has already added heat
+		Music.fire(&"enemy_ko")
 	elif FIGHTER_EVENTS.has(kind):
 		Music.fire(FIGHTER_EVENTS[kind])
-		_heat(t.intensity_moment)
 
 
 func _on_director_event(kind: StringName, data: Dictionary) -> void:
-	if kind == &"phase_changed" and data["phase"] == MatchDirector.Phase.FIGHT:
+	var fight_call: bool = kind == &"phase_changed" and data["phase"] == MatchDirector.Phase.FIGHT
+	# A co-op wave after a breather starts without a phase change.
+	var next_wave: bool = kind == &"wave_started" and int(data.get("wave", 0)) > 0
+	if fight_call or next_wave:
+		_publish_with_event()
 		Music.fire(&"fight")
 
 
 func _on_confirmed_event(_tick: int, kind: StringName, _data: Dictionary) -> void:
 	if FLOW_EVENTS.has(kind):
+		_publish_with_event()
 		Music.fire(FLOW_EVENTS[kind])
+	if kind == &"run_ended" or (kind == &"round_ended" and _match_decided()):
+		Music.fire(&"final_ko")
+
+
+## The signals as they stand now, before a flow event fires: the sim emits
+## it mid-tick, before this frame's publish(), and the cue it flips (calm on
+## a KO, off on FIGHT!) must reach the song in the same push as the event,
+## or the song reacts to them a slice apart.
+func _publish_with_event() -> void:
+	if director != null:
+		publish()
+
+
+## Whether a team has won the match (versus: the round that just ended
+## decided it; the director counts the win before it reports the round).
+func _match_decided() -> bool:
+	var cfg := director.config
+	if director.coop != null or cfg == null:
+		return false
+	for won in director.wins:
+		if won >= cfg.rounds_to_win:
+			return true
+	return false

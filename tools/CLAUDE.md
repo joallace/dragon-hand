@@ -113,10 +113,21 @@ only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).
 
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/
-voices; `solo=2,3` / `mute=1` by `$:` block, `events=<json>` the notes), or
-plays it through the `Music` autoload with `live=1` (no `--headless` to hear
-it); `state=danger:1,intensity:0.8` renders it in a game state. The tests
-check signals, not how it sounds.
+voices and the slowest scheduling pass; `solo=2,3` / `mute=1` by `$:`
+block, `events=<json>` the notes), or plays it through the `Music` autoload
+with `live=1` (no `--headless` to hear it); `state=danger:1,health_min:0.2`
+renders it in a fixed game state, `story=res://tools/music/match_story.json`
+through a scripted match (moments at fixed times as heard, the state pushed
+the way `Music` does, take-backs included; `marks=<json>` writes the
+moments + a level envelope for the listening page). The tests check
+signals, not how it sounds.
+
+`tools/music_moments_probe.tscn`: how often each music moment happens in
+CPU vs CPU matches, through the real MatchMusic (fight length, events per
+round, share of fight time each cue is on and how often it flips, how
+long before the round's end danger comes on): `-- runs=4 level=7
+a=brawler b=brawler rounds=2`, a few minutes per run. What a song reacts
+to should be rare and big (docs/music_hooks.md).
 
 `tools/music/`: the music pipeline (docs/music/pipeline.md). `pipeline.sh
 <song> <take>` renders ours + a rustel reference, runs `analyze.py`

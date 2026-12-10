@@ -223,14 +223,17 @@ func _process(delta: float) -> void:
 func _push_state(delta: float) -> void:
 	_state.update(delta)
 	_state_wait -= delta
-	if _engine == null or _state_wait > 0.0:
+	# An event or a cue change goes out at once (the song may take back what
+	# it had queued for it); signals that only moved wait for state_interval.
+	var moments := _state.take_moments()
+	if _engine == null or (_state_wait > 0.0 and moments.is_empty()):
 		return
 	var snapshot := _state.snapshot(Tuning.music.state_precision)
 	if snapshot == _state_sent:
 		return
 	_state_sent = snapshot
 	_state_wait = Tuning.music.state_interval
-	_engine.set_state(snapshot)
+	_engine.set_state(snapshot, moments)
 
 
 ## What the music bus would do to the player's volume (linear): the track

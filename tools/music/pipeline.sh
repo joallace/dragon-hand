@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # One take of a song through the music pipeline (docs/music/pipeline.md):
-# renders it with the game's synth (+ note events) and with rustel as a
+# renders it with the game's synth (+ note events), through a scripted match
+# (the match story: how it reacts to the game) and with rustel as a
 # reference, measures both, checks the harmony, and rebuilds the listening
 # page builds/music_preview/index.html.
 #   tools/music/pipeline.sh <song> [take-label]     # song = data/music/<song>.strudel or a path
 # Env: SECONDS_LONG (default: one LOOP_BARS=32 loop at the song's tempo), LAYERS=1 (also each $: block alone),
 #      ABLATE=1 (the mix without each block, and how the moods move: slow,
 #      about 40 s per block), NO_REF=1 (skip rustel), NO_MOOD=1 (skip the
-#      mood models), GODOT, RUSTEL.
+#      mood models), NO_STORY=1 (skip the match story), STORY (default
+#      tools/music/match_story.json), GODOT, RUSTEL.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
@@ -46,10 +48,18 @@ render "$OUT/song.strudel" "$OUT/ours.wav" "events=$OUT/ours.events.json" | tee 
 [[ -s "$OUT/ours.wav" ]] || { echo "render failed"; exit 1; }
 CPS="$(tools/music/py -c "import json,sys; print(json.load(open(sys.argv[1]))['cps'])" "$OUT/ours.events.json")"
 
+if [[ "${NO_STORY:-0}" != 1 ]]; then
+	echo "== match story"
+	timeout 600 "$GODOT" --headless res://tools/music_render.tscn -- "song=$OUT/song.strudel" \
+		"story=${STORY:-$ROOT/tools/music/match_story.json}" "out=$OUT/story.wav" "marks=$OUT/story.marks.json" 2>&1 \
+		| grep '^MUSIC_RENDER' | grep -v ' layer ' || true
+fi
+
 if [[ "${NO_REF:-0}" != 1 && -x "$RUSTEL" ]]; then
-	# rustel leaves session files next to the score: give it its own copy.
+	# rustel leaves session files next to the score: give it its own copy,
+	# under the game hooks as "nothing happening" (rustel doesn't have them).
 	mkdir -p "$OUT/rustel"
-	cp "$SONG" "$OUT/rustel/song.strudel"
+	cat "$ROOT/tools/music/strudel_prelude.js" "$SONG" >"$OUT/rustel/song.strudel"
 	timeout 600 "$RUSTEL" export "$OUT/rustel/song.strudel" -o "$OUT/ref.wav" --duration "${LENGTH}s" >/dev/null 2>&1 \
 		|| echo "rustel reference failed (continuing without it)"
 fi

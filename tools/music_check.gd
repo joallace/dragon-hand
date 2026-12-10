@@ -24,6 +24,11 @@ const SLOW_PLAYED_MIN := 0.9
 const OUTPUT_WAIT_SEC := 2.0
 ## A stall this much longer than the song load limit.
 const STALL_EXTRA_MSEC := 1000
+## A moment the song reads (MusicEngine.set_state) is listened for in steps
+## this long; without a take-back the song only reacts once what was queued
+## has played (about the lookahead), with it well before this share of it.
+const MOMENT_STEP := 0.05
+const MOMENT_REACTION_SHARE := 0.8
 
 var _engine: MusicEngine
 var _rate := 44100.0
@@ -112,6 +117,25 @@ func _ready() -> void:
 	await _play(1.0)
 	stats = await _play(1.0)
 	_check(stats.rms > AUDIBLE_RMS, "and plays once they are set (rms %.3f)" % stats.rms)
+
+	# A moment: what was queued is taken back, the song goes quiet soon after.
+	_engine.set_state({"stop": 0.0})
+	loaded = await _load("setcps(1)\n$: note(\"a4*16\").s(\"sine\").mask(cue(\"stop\", 1/8).inv())")
+	_check(loaded[0] and loaded[1] == "", "a song reading a cue loads %s" % [loaded.slice(0, 2)])
+	await _play(1.5)  # the song before it rings out
+	stats = await _play(0.5)
+	_check(stats.rms > AUDIBLE_RMS, "and plays while the cue is off (rms %.3f)" % stats.rms)
+	_engine.set_state({"stop": 1.0}, PackedStringArray(["stop"]))
+	var quiet_after := -1.0
+	var listened := 0.0
+	while quiet_after < 0.0 and listened < Tuning.music.lookahead * 2.0:
+		stats = await _play(MOMENT_STEP)
+		if stats.frames > 0 and stats.peak < REPLACED_PEAK:
+			quiet_after = listened
+		listened += MOMENT_STEP
+	_check(quiet_after >= 0.0 and quiet_after < Tuning.music.lookahead * MOMENT_REACTION_SHARE,
+			"and stops %.2f s after the cue turns on (what was queued %.2f s ahead is taken back)" \
+			% [quiet_after, Tuning.music.lookahead])
 	_engine.set_state({})
 
 	_engine.halt()

@@ -7,16 +7,20 @@
 //
 // Globals for the host (one runtime per song: the game boots a fresh one
 // for every load, so a song can only ever damage itself):
-//   music_load(code)  -> { cps, warnings } ; throws on a bad song
+//   music_load(code)  -> { cps, warnings, names } ; throws on a bad song.
+//                        `names`: the game state names the song reads
 //   music_query(begin_cycle, end_cycle, begin_seconds, cps, state)
 //                     -> flat array, FIELDS numbers per event; the game owns
 //                        the tempo (it clamps the song's cps). `state` is
 //                        the game state when it has changed since the last
-//                        query ({ name: number }, all of it), else null
+//                        query ({ name: number }, all of it), else null. A
+//                        query that starts before the previous one ended
+//                        means the game took back what it had queued from
+//                        there (see "Game state" below)
 //
 // Game state in songs (docs/music_hooks.md): the game publishes named
 // numbers (signals, cues as 0/1, events as counters) and a song reads them
-// as patterns with game(), cue(), on() and since().
+// as patterns with game(), cue(), on(), since() and from().
 //   music_fields()    -> FIELDS
 import './shim.mjs';
 import * as core from '@strudel/core';
@@ -254,10 +258,17 @@ function record(out, hap, start, duration, cps) {
 // --- Game state ---------------------------------------------------------------
 // One timeline per name: the values it has had and the cycle each one took
 // effect from (the start of the query it arrived with, i.e. the scheduling
-// front: what is already queued is never revised). Keeping the history lets
-// a song hold a value until the next bar line (cue) and place a one-shot on
-// the grid (on) whichever slice of the bar is being queried.
-const HISTORY_CYCLES = 64; // also the coarsest grid
+// front). Keeping the history lets a song hold a value until the next bar
+// line (cue) and place a one-shot on the grid (on) whichever slice of the
+// bar is being queried.
+//
+// What is queued is revised only when the game takes it back: on an event
+// or a cue change that the song reads, the engine drops the notes it had
+// queued past a point just ahead of the audio and asks for that stretch
+// again (music_load's `names` tells it what the song reads). A query that
+// starts before the end of the previous one is that: the changes committed
+// from its start on are forgotten and arrive again with it.
+const HISTORY_CYCLES = 64; // also the coarsest grid of cue / on / since
 const MAX_STATE_NAMES = 128;
 // Changes kept per name: a slow song's 64 cycles can be an hour of a busy
 // signal. Beyond it the oldest go, which only shortens how far back a
@@ -267,6 +278,17 @@ const NEVER = 1e9; // since() of an event that has not happened
 const GRID_EPSILON = 1e-9;
 const timelines = new Map(); // name -> [{ at, value (null = unset), fire }], oldest first
 let stateSeen = false;
+const used = new Set(); // names the song's hooks read (collected while it evaluates)
+let queriedUntil = -Infinity; // end of the last query
+
+// The game took back what was queued from `cycle` on.
+function rewindState(cycle) {
+  for (const line of timelines.values()) {
+    while (line.length > 1 && line[line.length - 1].at >= cycle) line.pop();
+    // The oldest entry stays: it is where things stood.
+    if (line[0].at >= cycle) line[0] = { at: -Infinity, value: line[0].value, fire: false };
+  }
+}
 
 function commitState(values, cycle) {
   if (values == null || typeof values !== 'object') return;
@@ -326,12 +348,15 @@ function fireStarts(name, grid) {
 // arrives as a mini-notation pattern, so game("health") and game('health')
 // both have to work.
 function nameOf(value) {
-  if (typeof value === 'string') return value;
-  if (value instanceof core.Pattern) {
+  let name = null;
+  if (typeof value === 'string') name = value;
+  else if (value instanceof core.Pattern) {
     const first = value.queryArc(0, 1)[0];
-    if (first != null && first.value != null) return String(first.value);
+    if (first != null && first.value != null) name = String(first.value);
   }
-  throw new Error('expected the name of a game signal');
+  if (name === null) throw new Error('expected the name of a game signal');
+  used.add(name);
+  return name;
 }
 
 const gridOf = (grid, fallback) => Math.min(Math.max(number(grid, fallback), 0), HISTORY_CYCLES);
@@ -372,6 +397,38 @@ const on = (name, pattern, grid = 1, cycles = 1) => {
   });
 };
 
+// from(name, pattern, grid = 1): `pattern` started over on the grid line
+// after each time the event happens, for as long as it takes until the
+// next one (before the first, it plays as it is, from cycle 0):
+// from("fight", song) begins a song's form again at every FIGHT!.
+const from = (name, pattern, grid = 1) => {
+  const key = nameOf(name);
+  const source = core.reify(pattern);
+  const g = gridOf(grid, 1);
+  return new core.Pattern((state) => {
+    const begin = Number(state.span.begin);
+    const end = Number(state.span.end);
+    const starts = fireStarts(key, g);
+    // The start in force at `begin`, then each one inside the span.
+    let offset = 0;
+    let next = 0;
+    while (next < starts.length && starts[next] <= begin) offset = starts[next++];
+    const out = [];
+    let at = begin;
+    while (at < end) {
+      const until = next < starts.length && starts[next] < end ? starts[next] : end;
+      if (until > at) {
+        const span = new core.TimeSpan(core.Fraction(at), core.Fraction(until));
+        out.push(...source.late(offset).query(state.setSpan(span)));
+      }
+      if (until >= end) break;
+      offset = starts[next++];
+      at = until;
+    }
+    return out;
+  });
+};
+
 // since(name, grid = 0): cycles since the event last happened (a very large
 // number if it has not), counted from the grid line it landed on.
 const since = (name, grid = 0) => {
@@ -399,7 +456,7 @@ const strudel = core.repl({
 });
 await core.evalScope(core, mini, tonal, {
   samples: () => {}, // synths only: sample packs are ignored
-  game, cue, on, since,
+  game, cue, on, since, from,
 });
 
 globalThis.music_fields = () => FIELDS;
@@ -426,6 +483,7 @@ function collect(source, beginCycle, endCycle, beginSeconds, cps) {
 
 globalThis.music_load = async (code) => {
   evalError = null;
+  used.clear();
   strudel.setCps(DEFAULT_CPS); // each song starts from Strudel's default tempo
   const evaluated = await strudel.evaluate(code, false);
   if (evalError) throw evalError;
@@ -440,10 +498,12 @@ globalThis.music_load = async (code) => {
     throw new Error([...warnings][0]);
   }
   pattern = evaluated;
-  return { cps: Number(strudel.scheduler.cps), warnings: [...warnings] };
+  return { cps: Number(strudel.scheduler.cps), warnings: [...warnings], names: [...used] };
 };
 
 globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps, state) => {
+  if (beginCycle < queriedUntil - GRID_EPSILON) rewindState(beginCycle);
+  queriedUntil = endCycle;
   commitState(state, beginCycle);
   return collect(pattern, beginCycle, endCycle, beginSeconds, cps);
 };

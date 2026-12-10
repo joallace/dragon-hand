@@ -1,8 +1,16 @@
 class_name StrudelEngine
 extends MusicEngine
 ## The desktop music engine. Plays Strudel code: Strudel's own pattern engine
-## (strudel_bundle.mjs, run by the JsRuntime extension) feeds note events to
-## StrudelSynth, a few hundred ms ahead of the audio that render() hands out.
+## (strudel_bundle.mjs, run by the JsRuntime extension) is asked for note
+## events a few hundred ms ahead of the audio (Tuning.music.lookahead); they
+## are held here and handed to StrudelSynth just before render() makes the
+## audio they start in.
+##
+## Holding them is what lets a song react quickly: when an event or a cue
+## the song reads changes (set_state's `moments`), the held events past a
+## point just ahead of the audio are dropped and that stretch is asked for
+## again with the new state (_take_back), so the reaction is heard after the
+## output buffer and Tuning.music.take_back_margin, not the whole lookahead.
 ##
 ## Everything JavaScript runs on a worker thread (evaluating a song or
 ## querying a cycle takes milliseconds); the owner only calls render().
@@ -23,14 +31,19 @@ const BUNDLE_MODULE := "music/bundle.mjs"
 const BOOT := "import '%s';" % BUNDLE_MODULE
 ## Finest query slice (a power of two), reached only at the slowest tempos.
 const MAX_STEPS_PER_CYCLE := 1 << 16
+## Seconds: event starts are sums of floats, so "from this point on" allows
+## this much rounding.
+const TIME_EPSILON := 1e-6
 
 ## Offline tools only (tools/music_render): called with every batch of synth
-## records as it is scheduled, on the thread that pumps (never set in game).
+## records as it reaches the synth, on the thread that renders (never set in
+## game).
 var record_sink := Callable()
 
 var _js: RefCounted  # JsRuntime
 var _synth: RefCounted  # StrudelSynth
 var _fields := 0
+var _rate := 0.0
 var _thread: Thread
 var _lock := Mutex.new()  # guards the fields below
 var _running := false
@@ -40,8 +53,16 @@ var _restart := false
 var _playing := false
 var _state: Dictionary = {}
 var _state_dirty := false
+## Names of events / cues that changed since the last pump.
+var _moments: Dictionary[String, bool] = {}
+## Queried events not handed to the synth yet, one record each, by start
+## time.
+var _held: Array[PackedFloat64Array] = []
+## Synth seconds before which every event has been handed over.
+var _released_until := 0.0
 # Worker-only state.
 var _state_to_send: Variant = null  # for the next query, or null
+var _song_names: Dictionary[String, bool] = {}  # the state names the playing song reads
 var _cps := 1.0
 var _cycle := 0.0  # scheduled through this cycle (a dyadic fraction, so sums stay exact)
 var _scheduled_until := 0.0  # synth seconds
@@ -56,6 +77,7 @@ func _init(sample_rate: float) -> void:
 		return
 	_synth = ClassDB.instantiate(&"StrudelSynth")
 	_synth.setup(sample_rate)
+	_rate = sample_rate
 	_synth.set_master_gain(Tuning.music.master_gain)
 	_fields = _synth.get_event_fields()
 
@@ -104,11 +126,13 @@ func halt() -> void:
 	_lock.unlock()
 
 
-func set_state(values: Dictionary) -> void:
+func set_state(values: Dictionary, moments: PackedStringArray = PackedStringArray()) -> void:
 	var copy := values.duplicate()
 	_lock.lock()
 	_state = copy
 	_state_dirty = true
+	for moment in moments:
+		_moments[moment] = true
 	_lock.unlock()
 
 
@@ -118,7 +142,28 @@ func render(frames: int) -> PackedVector2Array:
 		var silence := PackedVector2Array()
 		silence.resize(maxi(frames, 0))
 		return silence
+	_release(maxi(frames, 0))
 	return _synth.render(frames)
+
+
+## Hands the synth every held event that starts in the next `frames` frames
+## (or earlier). All under the lock, so a restart on the worker can't reset
+## the synth between reading its clock and handing it the old song's events.
+func _release(frames: int) -> void:
+	var batch := PackedFloat64Array()
+	_lock.lock()
+	var until: float = _synth.get_time() + frames / _rate
+	var due := 0
+	while due < _held.size() and _held[due][0] < until:
+		batch.append_array(_held[due])
+		due += 1
+	if due > 0:
+		_held = _held.slice(due)
+		_synth.schedule(batch)
+	_released_until = maxf(_released_until, until)
+	_lock.unlock()
+	if not batch.is_empty() and record_sink.is_valid():
+		record_sink.call(batch)
 
 
 func synth_time() -> float:
@@ -144,16 +189,26 @@ func pump() -> void:
 	if _state_dirty:
 		_state_to_send = _state
 		_state_dirty = false
+	var moments := _moments
+	_moments = {}
 	_lock.unlock()
 
 	if rewind:
+		_lock.lock()
 		_synth.reset()
+		_held.clear()
+		_released_until = 0.0
+		_lock.unlock()
 		_cycle = 0.0
 		_scheduled_until = 0.0
 		_playing = false
 	if has_song:
 		_load(song)
 	if _playing:
+		for moment in moments:
+			if _song_names.has(moment):
+				_take_back()
+				break
 		_schedule_ahead()
 
 
@@ -212,6 +267,9 @@ func _load(code: String) -> void:
 		_cps = clampf(cps, Tuning.music.min_cps, Tuning.music.max_cps)
 	_js = js
 	_playing = true
+	_song_names.clear()
+	for name: Variant in info.get("names", []):
+		_song_names[str(name)] = true
 	# A new runtime knows nothing yet.
 	_lock.lock()
 	_state_to_send = _state
@@ -223,17 +281,21 @@ func _load(code: String) -> void:
 	_report(true, "\n".join(warnings))
 
 
+## Query slices per cycle: halved (boundaries stay exact floats) until one
+## lasts at most half the lookahead, so even a very slow song is queued only
+## a moment ahead and a song change is heard within the lookahead.
+func _steps_per_cycle() -> int:
+	var steps := maxi(Tuning.music.query_steps_per_cycle, 1)
+	while 1.0 / (steps * _cps) > Tuning.music.lookahead * 0.5 and steps < MAX_STEPS_PER_CYCLE:
+		steps *= 2
+	return steps
+
+
 func _schedule_ahead() -> void:
 	var target: float = _synth.get_time() + Tuning.music.lookahead
 	# After a stall (or the first song), don't burst through the missed time.
 	_scheduled_until = maxf(_scheduled_until, _synth.get_time())
-	# Slices are halved (boundaries stay exact floats) until one lasts at
-	# most half the lookahead, so even a very slow song is queued only a
-	# moment ahead and a song change is heard within the lookahead.
-	var steps := maxi(Tuning.music.query_steps_per_cycle, 1)
-	while 1.0 / (steps * _cps) > Tuning.music.lookahead * 0.5 and steps < MAX_STEPS_PER_CYCLE:
-		steps *= 2
-	var slice := 1.0 / steps
+	var slice := 1.0 / _steps_per_cycle()
 	_js.set_time_limit_msec(Tuning.music.query_time_limit_msec)
 	var passes := 0
 	# Bounded: a fast tempo takes several pumps to catch up instead of
@@ -244,13 +306,44 @@ func _schedule_ahead() -> void:
 		_state_to_send = null
 		if not _js.has_error() and records is Array and (records as Array).size() % _fields == 0 \
 				and not (records as Array).is_empty():
-			var batch := PackedFloat64Array(records as Array)
-			_synth.schedule(batch)
-			if record_sink.is_valid():
-				record_sink.call(batch)
+			_hold(PackedFloat64Array(records as Array))
 		_cycle += slice
 		_scheduled_until += slice / _cps
 		passes += 1
+
+
+## Keeps a query's events, by start time, until render() needs them.
+func _hold(batch: PackedFloat64Array) -> void:
+	_lock.lock()
+	for i in range(0, batch.size(), _fields):
+		var event := batch.slice(i, i + _fields)
+		_held.insert(_held.bsearch_custom(event, _starts_before, false), event)
+	_lock.unlock()
+
+
+static func _starts_before(a: PackedFloat64Array, b: PackedFloat64Array) -> bool:
+	return a[0] < b[0]
+
+
+## Something the song reads has just happened: everything held from a point
+## just ahead of the audio (not before what the synth already has) is
+## dropped, and the scheduler goes back there to ask for it again, with the
+## whole state (the song forgets what it was told from that point on).
+func _take_back() -> void:
+	var slice := 1.0 / _steps_per_cycle()
+	_lock.lock()
+	var cut := maxf(_synth.get_time() + Tuning.music.take_back_margin, _released_until)
+	var begin := ceilf((_cycle - (_scheduled_until - cut) * _cps) / slice - TIME_EPSILON) * slice
+	if begin < _cycle:
+		var seconds := _scheduled_until - (_cycle - begin) / _cps
+		var keep := _held.size()
+		while keep > 0 and _held[keep - 1][0] >= seconds - TIME_EPSILON:
+			keep -= 1
+		_held.resize(keep)
+		_cycle = begin
+		_scheduled_until = seconds
+		_state_to_send = _state
+	_lock.unlock()
 
 
 func _report(ok: bool, message: String) -> void:

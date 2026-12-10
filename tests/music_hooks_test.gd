@@ -7,13 +7,16 @@ extends Node
 
 const TICK := 1.0 / 60.0
 const MATCH_TICKS := 2400
+## Ticks allowed for the rest of a first-to-2 match once round 1 is over
+## (up to two more rounds, each ended by the next hit).
+const FINAL_TICKS := 4800
 const COOP_TICKS := 3600
 ## Health the test leaves a fighter it wants KO'd: the CPU's next real hit
 ## does it (and fires the real `ko` event), however even the fight is.
 const ONE_HIT_HEALTH := 1.0
 ## Every signal MatchMusic promises (its header).
 const SIGNALS: Array[StringName] = [&"fighting", &"health_min", &"health_local", &"ki_max", &"charging",
-	&"combo", &"intensity", &"timer", &"time_left", &"round_number", &"match_point", &"final_round", &"paused",
+	&"combo", &"timer", &"time_left", &"round_number", &"match_point", &"final_round", &"paused",
 	&"wave", &"last_wave", &"breather", &"enemies_left", &"downed"]
 
 var _failures := 0
@@ -99,6 +102,9 @@ func _test_snapshot() -> void:
 	_check(is_equal_approx(snap["health"], 0.2) and snap["bad"] == 0.0, "signals rounded, not-a-number is 0 %s" % [snap])
 	_check(snap["ko"] == 2.0 and state.event_count(&"ko") == 2, "an event is a counter")
 	_check(snap["low"] == 1.0, "a cue is 1 / 0")
+	var moments := state.take_moments()
+	_check(moments == PackedStringArray(["ko", "low"]) and state.take_moments().is_empty(),
+			"moments: the events fired and cues changed since the last call, once %s" % [moments])
 	state.set_signal(&"health", 0.2012)
 	_check(state.snapshot(0.01) == snap, "a change below the precision is no change")
 	state.clear()
@@ -117,7 +123,6 @@ func _test_default_cues() -> void:
 	_check(state.is_cue_on(&"calm") and not state.is_cue_on(&"danger"), "not fighting: calm")
 	state.set_signal(&"fighting", 1.0)
 	state.set_signal(&"health_min", 0.2)
-	state.set_signal(&"intensity", 0.8)
 	state.set_signal(&"time_left", 10.0)
 	state.set_signal(&"final_round", 1.0)
 	state.update(TICK)
@@ -125,7 +130,7 @@ func _test_default_cues() -> void:
 	for cue in Tuning.music.cues:
 		if state.is_cue_on(cue.name):
 			on.append(cue.name)
-	_check(on == [&"danger", &"heated", &"hurry", &"finale"], "a desperate final round: %s" % [on])
+	_check(on == [&"danger", &"hurry", &"finale"], "a desperate final round: %s" % [on])
 	var late := _state([MusicCue.make(&"late", "round_number >= 3")])
 	late.set_signal(&"round_number", 3.0)
 	late.update(TICK)
@@ -186,7 +191,9 @@ func _test_match() -> void:
 	var hits_before := Music._state.event_count(&"hit") + Music._state.event_count(&"heavy_hit")
 	var starts_before := Music._state.event_count(&"round_start")
 	var fights_before := Music._state.event_count(&"fight")
-	music.publish(TICK)
+	var ends_before := Music._state.event_count(&"round_end")
+	var finals_before := Music._state.event_count(&"final_ko")
+	music.publish()
 	var missing: Array[StringName] = []
 	for name in SIGNALS:
 		if not Music._state.has_signal_named(name):
@@ -195,51 +202,72 @@ func _test_match() -> void:
 	_check(Music.signal_value(&"fighting") == 0.0 and Music.signal_value(&"health_min") == 1.0
 			and Music.signal_value(&"round_number") == 1.0, "round intro: not fighting, full health, round 1")
 
-	var peak_intensity := 0.0
 	var lowest := 1.0
 	var in_range := true
 	var saw_fighting := false
 	var saw_match_point := false
+	# An event and the cue flip it causes go out in one push (one moment):
+	# the signals are already published when the event fires, before this
+	# frame's publish().
+	var in_step := true
 	for i in MATCH_TICKS:
+		var round_ends := Music._state.event_count(&"round_end")
+		var fight_calls := Music._state.event_count(&"fight")
 		director.step()
-		music.publish(TICK)
+		if Music._state.event_count(&"round_end") > round_ends:
+			in_step = in_step and Music.signal_value(&"fighting") == 0.0
+		if Music._state.event_count(&"fight") > fight_calls:
+			in_step = in_step and Music.signal_value(&"fighting") == 1.0
+		music.publish()
 		# Round 1 ends on a KO so round 2 starts in the window.
 		if director.round_number == 1 and director.phase == MatchDirector.Phase.FIGHT:
 			_weaken(director.fighters.slice(1))
 		saw_fighting = saw_fighting or Music.signal_value(&"fighting") == 1.0
 		saw_match_point = saw_match_point or Music.signal_value(&"match_point") == 1.0
-		peak_intensity = maxf(peak_intensity, Music.signal_value(&"intensity"))
 		lowest = minf(lowest, Music.signal_value(&"health_min"))
-		for name: StringName in [&"health_min", &"health_local", &"ki_max", &"intensity", &"timer"]:
+		for name: StringName in [&"health_min", &"health_local", &"ki_max", &"timer"]:
 			var v := Music.signal_value(name)
 			in_range = in_range and v >= 0.0 and v <= 1.0
 	var hits := Music._state.event_count(&"hit") + Music._state.event_count(&"heavy_hit") - hits_before
 	_check(saw_fighting and Music._state.event_count(&"fight") > fights_before, "fighting goes to 1 and `fight` fires")
+	_check(in_step, "FIGHT! and the round end publish `fighting` with the event (calm flips in the same push)")
 	_check(Music._state.event_count(&"round_start") > starts_before, "`round_start` fires (confirmed stream)")
-	_check(hits > 0 and peak_intensity > 0.1, "CPU fight: %d hits, intensity peaked at %.2f" % [hits, peak_intensity])
+	_check(hits > 0, "CPU fight: %d hits" % hits)
 	_check(lowest < 1.0, "health_min follows the damage (lowest %.2f)" % lowest)
 	_check(in_range, "ratios stay within 0..1")
 	_check(Music.signal_value(&"timer") < 1.0 and Music.signal_value(&"time_left") < cfg.round_time_seconds,
 			"the round clock runs (time_left %.1f)" % Music.signal_value(&"time_left"))
 	_check(Music.signal_value(&"wave") == 0.0 and Music.signal_value(&"downed") == 0.0, "co-op signals are 0 in versus")
+	_check(Music._state.event_count(&"round_end") > ends_before and Music._state.event_count(&"final_ko") == finals_before,
+			"a round that leaves the match open: round_end, no final_ko")
 
-	# Intensity cools off while fighting and holds while paused.
-	music._intensity = 0.8
-	director.phase = MatchDirector.Phase.FIGHT
+	# The round that decides it: final_ko, on the same tick as its round_end.
+	var finals := Music._state.event_count(&"final_ko")
+	var with_round_end := false
+	for i in FINAL_TICKS:
+		if director.phase == MatchDirector.Phase.MATCH_OVER:
+			break
+		var ends := Music._state.event_count(&"round_end")
+		director.step()
+		music.publish()
+		if director.phase == MatchDirector.Phase.FIGHT:
+			_weaken(director.fighters.slice(1))
+		if Music._state.event_count(&"final_ko") > finals and not with_round_end:
+			with_round_end = Music._state.event_count(&"round_end") > ends
+	_check(director.phase == MatchDirector.Phase.MATCH_OVER and Music._state.event_count(&"final_ko") == finals + 1
+			and with_round_end, "the deciding round fires final_ko once, with its round_end (wins %s)" % [director.wins])
+
 	director.paused = true
-	music.publish(Tuning.music.intensity_half_life)
-	_check(Music.signal_value(&"paused") == 1.0 and is_equal_approx(Music.signal_value(&"intensity"), 0.8),
-			"paused: signal set, intensity held")
+	music.publish()
+	_check(Music.signal_value(&"paused") == 1.0, "paused: signal set")
 	director.paused = false
-	music.publish(Tuning.music.intensity_half_life)
-	_check(is_equal_approx(Music.signal_value(&"intensity"), 0.4), "intensity halves in a half-life")
 
 	# Round stakes read the wins.
 	director.wins = PackedInt32Array([1, 0])
-	music.publish(TICK)
+	music.publish()
 	_check(Music.signal_value(&"match_point") == 1.0 and Music.signal_value(&"final_round") == 0.0, "one team a round away: match point")
 	director.wins = PackedInt32Array([1, 1])
-	music.publish(TICK)
+	music.publish()
 	_check(Music.signal_value(&"final_round") == 1.0, "both a round away: final round")
 	print("(saw match point during the fight: %s)" % saw_match_point)
 
@@ -254,6 +282,9 @@ func _test_coop() -> void:
 	cfg.coop.structure = CoopConfig.Structure.WAVES
 	cfg.coop.endless = true
 	cfg.coop.enemy_level = 0  # the players (strongest CPU) have to win some
+	# Counted from before setup: the first wave starts in it (round intro).
+	var fights := Music._state.event_count(&"fight")
+	var wave_starts := Music._state.event_count(&"wave_start")
 	var nodes := _start(cfg)
 	var director: MatchDirector = nodes[0]
 	var music: MatchMusic = nodes[2]
@@ -261,11 +292,19 @@ func _test_coop() -> void:
 	var enemy_kos := Music._state.event_count(&"enemy_ko")
 	for i in COOP_TICKS:
 		director.step()
-		music.publish(TICK)
+		music.publish()
 		_weaken(director.fighters.filter(func(f: Fighter) -> bool: return f.team != CoopRun.HUMAN_TEAM))
+	var waves := Music._state.event_count(&"wave_start") - wave_starts
+	_check(waves >= 2 and Music._state.event_count(&"fight") - fights == waves,
+			"co-op: a fight call for the first wave and for each one after a breather (%d waves, %d fights)" \
+			% [waves, Music._state.event_count(&"fight") - fights])
 	_check(Music._state.event_count(&"enemy_ko") > enemy_kos and Music._state.event_count(&"ko") == kos,
 			"co-op: beaten enemies fire enemy_ko, not ko (enemy_ko +%d, ko +%d, downed_player %d, tick %d, phase %d)" % [Music._state.event_count(&"enemy_ko") - enemy_kos, Music._state.event_count(&"ko") - kos, Music._state.event_count(&"downed_player"), director.tick, director.phase])
 	_check(director.coop != null and Music.signal_value(&"wave") >= 1.0, "co-op: wave counts from 1 (%s)" % Music.signal_value(&"wave"))
 	_check(Music.signal_value(&"enemies_left") > 0.0, "co-op: enemies_left (%s)" % Music.signal_value(&"enemies_left"))
 	_check(Music.signal_value(&"match_point") == 0.0 and Music.signal_value(&"final_round") == 0.0, "co-op: no round stakes")
+	var finals := Music._state.event_count(&"final_ko")
+	music._on_confirmed_event(director.tick, &"run_ended", {"cleared": false})
+	_check(Music._state.event_count(&"final_ko") == finals + 1 and Music._state.event_count(&"run_end") > 0,
+			"co-op: the end of the run is the final KO")
 	_stop(nodes)

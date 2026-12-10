@@ -35,6 +35,7 @@ const STOP_SETTLE_FRAMES := 30
 
 var _failures := 0
 var _events: Array = []  # [ok, message] from the engine / autoload under test
+var _released: Array = []  # [start, source, frequency] of every event the engine handed the synth
 
 
 func _ready() -> void:
@@ -423,9 +424,12 @@ func _load(engine: StrudelEngine, code: String) -> Array:
 	return _events[0] if not _events.is_empty() else [false, "no song_loaded signal"]
 
 
-func _play(engine: StrudelEngine, seconds: float) -> PackedVector2Array:
+## Pumps, then renders `chunk_seconds` (default: half the lookahead), until
+## `seconds` are rendered. Short chunks keep the queue a whole lookahead
+## ahead, as the game's per-frame rendering does.
+func _play(engine: StrudelEngine, seconds: float, chunk_seconds: float = -1.0) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var chunk := int(RATE * Tuning.music.lookahead * 0.5)
+	var chunk := _seconds(chunk_seconds if chunk_seconds > 0.0 else Tuning.music.lookahead * 0.5)
 	while out.size() < _seconds(seconds):
 		engine.pump()
 		out.append_array(engine.render(chunk))
@@ -488,6 +492,7 @@ $: note("d5").s("sine").fm(3).fmdecay(.1).fmenv("lin").penv(12).pdecay(.05).room
 
 	await _test_hostile_songs(engine)
 	await _test_game_state(engine)
+	await _test_take_back(engine)
 
 	engine.restart()
 	engine.pump()
@@ -541,7 +546,7 @@ func _test_game_state(engine: StrudelEngine) -> void:
 
 	# The match track in the busiest state the game can put it in.
 	engine.restart()
-	engine.set_state({"intensity": 1.0, "heated": 1.0, "danger": 1.0, "hurry": 1.0, "finale": 1.0})
+	engine.set_state({"danger": 1.0, "hurry": 1.0, "finale": 1.0})
 	result = await _load(engine, FileAccess.get_file_as_string(Music.track_path(&"match")))
 	out = _play(engine, 8.0)
 	_check(result[0] and result[1] == "" and _rms(out) > 0.03 and _peak(out) < 0.95,
@@ -553,6 +558,69 @@ func _test_game_state(engine: StrudelEngine) -> void:
 	out = _play(engine, 8.0)
 	_check(_rms(out) > SILENCE and _rms(out) < busy * 0.5, "match track, calm and paused: much quieter (rms %.3f vs %.3f)" % [_rms(out), busy])
 	engine.set_state({})
+
+
+## Moments (MusicEngine.set_state): an event or a cue the song reads takes
+## back what was queued, so the song reacts on the first slice line past
+## take_back_margin instead of after the whole lookahead. One cycle per
+## second, rendered a game frame at a time (the queue is a whole lookahead
+## ahead when the moment comes).
+func _test_take_back(engine: StrudelEngine) -> void:
+	var frame := 1.0 / 60.0
+	var moment := 1.0
+	var slice := 1.0 / Tuning.music.query_steps_per_cycle
+	var landing := ceilf((moment + Tuning.music.take_back_margin) / slice) * slice
+	var queued := moment + Tuning.music.lookahead  # where a change lands without a take-back
+	var stoppable := "setcps(1)\n$: note(\"a4*16\").s(\"sine\").mask(cue(\"stop\", 1/8).inv())"
+
+	for moments: PackedStringArray in [PackedStringArray(["stop"]), PackedStringArray(["unrelated"])]:
+		engine.restart()
+		engine.set_state({"stop": 0.0})
+		var result: Array = await _load(engine, stoppable)
+		var out := _play(engine, moment, frame)
+		engine.set_state({"stop": 1.0}, moments)
+		out.append_array(_play(engine, 1.0, frame))
+		var before := _rms(out, _seconds(moment), _seconds(landing - 0.01))
+		var after := _rms(out, _seconds(landing + 0.08), _seconds(queued - 0.05))
+		if moments[0] == "stop":
+			_check(result[0] and before > 0.05 and after < 1e-3,
+					"cue() moment: the band stops %.3f s after it, on the slice line (rms %.3f before, %.5f after)" \
+					% [landing - moment, before, after])
+		else:
+			_check(after > 0.05, "a moment the song doesn't read takes nothing back (rms %.3f)" % after)
+
+	engine.restart()
+	engine.set_state({"boom": 0.0})
+	await _load(engine, "setcps(1)\n$: on(\"boom\", s(\"bd\"), 1/8)")
+	var hit := _play(engine, moment, frame)
+	engine.set_state({"boom": 1.0}, PackedStringArray(["boom"]))
+	hit.append_array(_play(engine, 1.0, frame))
+	_check(_peak(hit, 0, _seconds(landing - 0.005)) < SILENCE and _peak(hit, _seconds(landing), _seconds(landing + 0.05)) > 0.3,
+			"on() moment: the one-shot lands %.3f s after the event, not after the lookahead" % (landing - moment))
+
+	# Taking back what is then asked for again unchanged: the same notes, none
+	# lost or doubled.
+	var steady := "setcps(1)\n$: note(\"a4 c5 [e5 g5] b4*3\").s(\"sawtooth\")\n$: on(\"boom\", s(\"bd\"))"
+	var runs: Array[Array] = []
+	engine.record_sink = _record_released
+	for moments: PackedStringArray in [PackedStringArray(), PackedStringArray(["boom"])]:
+		_released.clear()
+		engine.restart()
+		engine.set_state({"boom": 0.0})
+		await _load(engine, steady)
+		_play(engine, moment, frame)
+		engine.set_state({"boom": 0.0}, moments)
+		_play(engine, 1.0, frame)
+		runs.append(_released.duplicate())
+	engine.record_sink = Callable()
+	_check(not runs[0].is_empty() and runs[0] == runs[1],
+			"a take-back that changes nothing plays the same notes (%d vs %d)" % [runs[0].size(), runs[1].size()])
+	engine.set_state({})
+
+
+func _record_released(batch: PackedFloat64Array) -> void:
+	for i in range(0, batch.size(), F.COUNT):
+		_released.append([snappedf(batch[i + F.START], 1e-9), int(batch[i + F.SOURCE]), snappedf(batch[i + F.FREQ], 1e-6)])
 
 
 ## Songs a player could type that must not break the engine for the next one.
@@ -638,7 +706,7 @@ func _test_autoload() -> void:
 	var cue_changes: Array = []
 	var on_cue := func(cue: StringName, on: bool) -> void: cue_changes.append([cue, on])
 	Music.cue_changed.connect(on_cue)
-	for signal_name: StringName in [&"fighting", &"health_min", &"intensity", &"time_left", &"final_round",
+	for signal_name: StringName in [&"fighting", &"health_min", &"time_left", &"final_round",
 			&"last_wave", &"breather", &"downed"]:
 		Music.set_signal(signal_name, 1.0)
 	Music.set_signal(&"health_min", 0.1)
@@ -648,6 +716,17 @@ func _test_autoload() -> void:
 	_check(Music.is_cue_on(&"danger") and [&"danger", true] in cue_changes, "signals turn a cue on %s" % [cue_changes])
 	_check(Music._state_sent.get("danger") == 1.0 and Music._state_sent.get("ko", 0.0) >= 1.0
 			and is_equal_approx(Music._state_sent.get("health_min", 1.0), 0.1), "and the state went to the engine")
+	# A signal that only moved waits for state_interval; an event (or a cue
+	# change) goes out at once: the song may have to take back what it queued.
+	Music._state_wait = INF
+	Music.set_signal(&"health_min", 0.2)
+	await get_tree().process_frame
+	var waited := is_equal_approx(Music._state_sent.get("health_min", 1.0), 0.1)
+	Music.fire(&"ultimate")
+	await get_tree().process_frame
+	_check(waited and Music._state_sent.get("ultimate", 0.0) >= 1.0
+			and is_equal_approx(Music._state_sent.get("health_min", 1.0), 0.2),
+			"a moving signal waits for state_interval, an event goes out at once")
 	Music.clear_signals()
 	for i in AUDIO_SETTLE_FRAMES:
 		await get_tree().process_frame

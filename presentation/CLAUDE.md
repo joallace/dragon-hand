@@ -84,7 +84,12 @@ in an AudioWorklet on its own AudioContext, not through Godot's mixer
 `Music` mirrors the bus volume into it (`set_output_gain`) and bus effects
 don't apply; scheduling/results ticked on `process_frame` (audio stays
 suspended until the first click). Events are queued
-`Tuning.music.lookahead` ahead, a new song comes in on the cycle grid.
+`Tuning.music.lookahead` ahead and held until the synth reaches them
+(desktop: `StrudelEngine._held`, released in `render()`; web: in the
+AudioWorklet), so a moment can take them back: an event or cue flip the
+song reads re-queries from the first slice line past
+`take_back_margin` (`web_take_back_margin`), and the song reacts within
+about a quarter second. A new song comes in on the cycle grid.
 Never read by the sim. Tracks: `Tuning.music.tracks` (`menu`, `match`, one
 per stage -> `data/music/<name>.strudel`), started by the scene's
 `music_track()` (the match: `arena_tracks[arena_id]`, else `match`) or else
@@ -95,7 +100,8 @@ fails to load. Engine sources: `native/strudel/CLAUDE.md`.
 Songs follow the game (docs/music_hooks.md): `Music.set_signal` / `fire`
 feed a `MusicState` (signals, event counters, `MusicCue` conditions from
 `Tuning.music.cues`), handed to the engine as a flat name -> number map
-(`MusicEngine.set_state`, sent with the next event query) and read in
-songs with `game()` / `cue()` / `on()` / `since()` (`host.mjs`).
+(`MusicEngine.set_state`, sent with the next event query; events and cue
+flips at once, as moments) and read in songs with `game()` / `cue()` /
+`on()` / `since()` / `from()` (`host.mjs`).
 `audio/match_music.gd` (`MatchMusic`, in the match scene) publishes the
 match's; a new hook is a signal, an event or a cue line, not engine code.

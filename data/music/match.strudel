@@ -3,9 +3,8 @@
 // Chords, two bars each pass: Dm Dm Bb C | Dm Dm Bb A
 //
 // It follows the match (docs/music_hooks.md):
-//   calm     (intro, outro, co-op breather)  lead and snare sit out
-//   intensity                                bass and arpeggio open up
-//   heated   (a lot is happening)            sixteenth hats
+//   calm     (intro, outro, co-op breather)  lead and snare sit out; bass,
+//                                            arpeggio and hats settle down
 //   danger   (someone is nearly out)         four-on-the-floor, tense pedal
 //   hurry    (the clock is running out)      ticking rim
 //   finale   (the deciding round / wave)     lead doubled an octave up
@@ -14,14 +13,14 @@
 //   paused                                   everything turned down
 setcpm(140 / 4)
 
-const heat = game("intensity")
-const fought = cue("calm").inv()
+const calm = cue("calm")
+const fought = calm.inv()
 // A bar without melody after an ultimate, from the next beat.
 const afterUltimate = since("ultimate", 1 / 4).gte(1)
 
 // Bass: bouncing octaves that follow the chord roots.
 $: note("0 0 12 0 ~ 0 12 0").add(note("<38 38 34 36 38 38 34 33>"))
-  .s("sawtooth").lpf(heat.range(420, 950)).lpenv(3).lpdecay(.12).resonance(8)
+  .s("sawtooth").lpf(calm.range(950, 420)).lpenv(3).lpdecay(.12).resonance(8)
   .decay(.18).sustain(.2).release(.04).gain(.95)
 
 // Lead: sits out bars 9-12 so the arpeggio gets a turn.
@@ -46,7 +45,7 @@ $: note(`<
   [d4 f4 a4 d5]*4 [d4 f4 a4 d5]*4 [d4 f4 bb4 d5]*4 [c4 e4 g4 c5]*4
   [d4 f4 a4 d5]*4 [d4 f4 a4 d5]*4 [d4 f4 bb4 d5]*4 [cs4 e4 a4 cs5]*4
 >`).mask(afterUltimate).s("triangle").decay(.07).sustain(0)
-  .lpf("<1400!8 3800!4 1400!4>".add(heat.range(0, 1600))).pan(sine.range(.25, .75).slow(2))
+  .lpf("<1400!8 3800!4 1400!4>".add(calm.range(1600, 0))).pan(sine.range(.25, .75).slow(2))
   .room(.25).gain("<.45!8 .8!4 .45!4>")
 
 // Danger: a nagging pedal on the fifth.
@@ -56,7 +55,7 @@ $: note("a5 ~ a5 a5 ~ a5 ~ a5").mask(cue("danger"))
 // Drums: a fill closes every eighth bar.
 $: cue("danger").pick([s("bd ~ ~ bd ~ bd ~ ~"), s("bd*4")]).gain(.95)
 $: s("<[~ sd ~ sd]!7 [~ sd ~ [sd sd sd sd]]>").mask(fought).gain(.85)
-$: cue("heated").pick([s("hh*8").gain("[.55 .3]*4"), s("hh*16").gain("[.55 .25 .4 .25]*4")])
+$: calm.pick([s("hh*16").gain("[.55 .25 .4 .25]*4"), s("hh*8").gain("[.55 .3]*4")])
 $: s("<~!3 [~ ~ ~ ~ ~ ~ ~ oh]>").gain(.5)
 $: s("<cr ~!7>").gain(.45)
 $: s("rim*8").mask(cue("hurry")).gain("[.5 .3]*4")

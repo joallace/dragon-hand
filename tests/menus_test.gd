@@ -293,11 +293,36 @@ func _test_second_keyboard() -> void:
 	check(j.slots[1].state == Lobby.SlotState.EMPTY, "off: Enter again joins nobody else")
 	check(j.slots[0].state == Lobby.SlotState.READY, "off: it readies the keyboard player, like J")
 	await key_tap(KEY_ENTER)
-	check(j.slots[1].type == Lobby.SlotType.CPU and j.slots[0].state == Lobby.SlotState.READY and j.all_ready(),
-			"off: Enter while ready and alone seats a CPU opponent (still ready)")
+	check(j.slots[1].type == Lobby.SlotType.CPU and j.slots[0].state == Lobby.SlotState.JOINED and not j.all_ready(),
+			"off: Enter while ready and alone seats a CPU opponent and un-readies the player")
+	check(j.focus_of(0) == 1 and j._focus[0]["row"] == Lobby.Row.CPU_CHARACTER,
+			"off: the player's cursor is on the new CPU's fighter")
+	var cpu_char := j.slots[1].char_index
+	var cpu_level := j.slots[1].cpu_level
+	await key_tap(KEY_RIGHT)
+	check(j.slots[1].char_index != cpu_char and j.slots[0].state == Lobby.SlotState.JOINED,
+			"off: right changes the CPU's fighter")
+	await key_tap(KEY_DOWN)
+	await key_tap(KEY_RIGHT)
+	check(j.slots[1].cpu_level != cpu_level, "off: down, right changes the CPU's level")
 	await key_tap(KEY_ENTER)
-	check(j.slots.filter(func(s: LobbyModel.Slot) -> bool: return s.type == Lobby.SlotType.CPU).size() == 1,
-			"off: Enter with the CPU seated adds no other")
+	check(j.focus_of(0) == -1 and j.slots[0].state == Lobby.SlotState.READY and j.all_ready(),
+			"off: Enter on the CPU's card readies the player: the match can start")
+	await key_tap(KEY_ENTER)
+	check(j.slots.filter(func(s: LobbyModel.Slot) -> bool: return s.type == Lobby.SlotType.CPU).size() == 1
+			and j.slots[0].state == Lobby.SlotState.READY, "off: Enter with the CPU seated adds no other")
+	await key_tap(KEY_ESCAPE)
+	check(j.slots[0].state == Lobby.SlotState.JOINED, "Esc un-readies")
+	# B / Esc while setting the CPU up: back on their own card, still not ready.
+	j.change_seat(1, Lobby.Row.SEAT_TYPE, 1)  # out again: ready, then Enter re-seats it
+	await key_tap(KEY_ENTER)
+	await key_tap(KEY_ENTER)
+	check(j.slots[1].type == Lobby.SlotType.CPU and j.focus_of(0) == 1, "off: the cursor goes to the CPU again")
+	await key_tap(KEY_ESCAPE)
+	check(j.focus_of(0) == -1 and j.slots[0].state == Lobby.SlotState.JOINED and j.slots[1].type == Lobby.SlotType.CPU,
+			"off: Esc leaves the CPU's card, the CPU stays and the player isn't ready")
+	await key_tap(KEY_ENTER)
+	check(j.slots[0].state == Lobby.SlotState.READY, "off: Enter on their own card readies")
 	await key_tap(KEY_ESCAPE)
 	check(j.slots[0].state == Lobby.SlotState.JOINED, "Esc un-readies")
 	j.change_seat(1, Lobby.Row.SEAT_TYPE, 1)  # take it out: slot 1 is for the second keyboard below

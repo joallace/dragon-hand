@@ -351,8 +351,9 @@ func _test_model_teams() -> void:
 
 ## Four local players (pads + keyboards, a slot gap) read the Bindings
 ## profiles the lobby showed them, and a real local match runs with them.
-## Local versus: a lone ready player's A / ENTER seats a CPU opponent (they
-## stay ready, so the match can start); never once anyone else is seated.
+## Local versus: a lone ready player's A / ENTER seats a CPU opponent and
+## un-readies them, so they can set the CPU up before the match starts (the
+## lobby puts their cursor on its card); never once anyone else is seated.
 func _test_model_lone_confirm() -> void:
 	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
 	var a := m.join(Bindings.Kind.PAD, 0)
@@ -360,9 +361,11 @@ func _test_model_lone_confirm() -> void:
 			"the first A readies, no CPU yet")
 	var ev := m.command(a, LobbyModel.Cmd.CONFIRM)
 	var cpu := m.cpu_slot()
-	check(ev == LobbyModel.EV_SEAT and cpu >= 0 and cpu != a and m.slots[a].state == LobbyModel.SlotState.READY,
-			"A again while alone seats a CPU and keeps the player ready")
-	check(m.all_ready(), "player + CPU can start")
+	check(ev == LobbyModel.EV_SEAT and cpu >= 0 and cpu != a and m.slots[a].state == LobbyModel.SlotState.JOINED,
+			"A again while alone seats a CPU and un-readies the player (time to set it up)")
+	check(not m.all_ready(), "nothing starts while the player sets the CPU up")
+	check(m.command(a, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_READY and m.all_ready(),
+			"A again readies: player + CPU can start")
 	check(m.command(a, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_NONE and m.slots.filter(
 			func(s: LobbyModel.Slot) -> bool: return s.type == LobbyModel.SlotType.CPU).size() == 1,
 			"A with a CPU seated adds no other")
@@ -373,7 +376,7 @@ func _test_model_lone_confirm() -> void:
 	for s in t.slots:
 		s.team = 0
 	t.command(p, LobbyModel.Cmd.CONFIRM)
-	check(t.command(p, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_SEAT and t.teams_ok() and t.all_ready(),
+	check(t.command(p, LobbyModel.Cmd.CONFIRM) == LobbyModel.EV_SEAT and t.teams_ok(),
 			"a CPU seated for a team-A player is on another team")
 	# Another human joined: A does nothing more.
 	var h := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)

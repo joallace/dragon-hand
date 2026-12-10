@@ -132,10 +132,13 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
   portraits, lobby / results screenshots.
 - `compat_light_fit` (window), `shader_probe` — web (Compatibility) light
   correction per stage, renderer feature check for the effect shaders.
-- `music_render`, `music_check` — Strudel songs offline / engine end to end.
+- `music_render`, `music_check` — Strudel songs offline (also through a
+  scripted match) / engine end to end.
+- `music_moments_probe` — how often each music moment happens in CPU
+  matches.
 - `music/pipeline.sh` — writing a song: renders, mood/style analysis,
-  harmony check, listening page (`docs/music/pipeline.md`; rules in
-  `docs/music/style.md`: fight first, stage colour second).
+  harmony check, match story, listening page (`docs/music/pipeline.md`;
+  rules in `docs/music/style.md`: fight first, stage colour second).
 - `replay_hash` — replay determinism check, CPU match recording.
 - `web_tools.sh`, `crossplay_e2e.sh` — tools in the WASM build, cross-play.
 
@@ -164,7 +167,10 @@ sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesize
 only (sample names warn; editor widgets like `slider()` aren't there);
 the synth approximates Strudel's sound, it is not its audio engine.
 Eiffel Tower, Giza, Taj Mahal, Beach Bar and Cristo Redentor went
-through the music pipeline; the other tracks predate it.
+through the music pipeline; the other tracks predate it. Of the stage
+tracks only Beach Bar reacts to the fight's big moments yet
+(docs/music_hooks.md); the match track's reactions were written without
+being listened to.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested

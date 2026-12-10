@@ -23,11 +23,27 @@ Optional: `rustel` (`~/.rustel/bin/rustel`) for the reference render.
 2. **Write** the song with the fight skeleton from style.md: a 32-bar
    `arrange()` (A 8, B 8, break 4, build 4, A' 8; every layer's sections must
    add up to the same 32), the harmony and the form in the header comment.
-   Keep songs paste-able into strudel.cc: no game-only helpers.
+   Then its **reactions** to the fight's big moments
+   ([music_hooks.md](../music_hooks.md), "What gets noticed": sudden, on
+   the beat, rare; Beach Bar is the worked example), listed in the header
+   too. With no game state the song must play its plain form.
+   Keep songs paste-able into strudel.cc: the hooks (`game()`, `cue()`,
+   `on()`, `since()`, `from()`) are the only game-only names, and
+   `tools/music/strudel_prelude.js` pasted above a song defines them there
+   as a fight where nothing happens.
 3. **Take:** `tools/music/pipeline.sh <song> <take-label>`. It writes
    `builds/music_preview/<song>/<take>/`:
    - `ours.wav` (the game's synth, `tools/music_render.tscn`) and `ref.wav`
-     (rustel, closer to strudel.cc's own sound);
+     (rustel, closer to strudel.cc's own sound; the song under the
+     prelude);
+   - `story.wav` + `story.marks.json`: the song through the match story
+     (`tools/music/match_story.json`, a shortened first-to-2 match: FIGHT!,
+     super, vanish, ultimate, danger, round KO, round 2, an ultimate in
+     danger, the final KO, at fixed times as heard). On the page: the
+     level over time with the moments marked, a button per moment that
+     plays from 2 s before it. Judge each reaction by ear there: an event
+     (`on()`, `since()` on an eighth grid) lands within half a second, on
+     the beat; a cue on the bar grid (danger) on the next bar line;
    - `ours.png` / `ref.png`: mel spectrogram, chroma, loudness per 4 bars.
      Look at them (they are how a model "hears" density, register, the arc);
    - `analysis.txt`: loudness, bands, key / mode, arc, mood heads
@@ -59,8 +75,11 @@ Optional: `rustel` (`~/.rustel/bin/rustel`) for the reference render.
 Other options: `LAYERS=1` (each block alone, under "Layers alone" on the
 page), `SECONDS_LONG=` (render length; default one whole loop, `LOOP_BARS`
 = 32 bars at the song's `setcpm` / `setcps`: 40 s at 192 BPM, 59 s at
-130; 48 s if the tempo can't be read), `NO_REF=1`, `NO_MOOD=1`. Single tools:
-`tools/music_render.tscn -- song= seconds= out= events= solo=2,3 mute=1`,
+130; 48 s if the tempo can't be read), `NO_REF=1`, `NO_MOOD=1`,
+`NO_STORY=1`, `STORY=<another story.json>`. Single tools:
+`tools/music_render.tscn -- song= seconds= out= events= solo=2,3 mute=1`
+(`story=<json> marks=<json>` for the match story, `state=danger:1` for a
+fixed state),
 `tools/music/analyze.py a.wav b.wav --labels a,b --cps 0.8`,
 `tools/music/harmony.py events.json`.
 

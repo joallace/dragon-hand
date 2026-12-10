@@ -18,6 +18,10 @@ extends MusicEngine
 ## process_frame, from start() on) whether or not audio is running: the
 ## page's audio is suspended until the player first clicks or presses a key,
 ## but a song still loads and reports.
+##
+## Queued events wait in the audio thread until the 128-frame block that
+## plays them, so a moment the song reads can take back what was queued
+## past a point (see StrudelEngine; music_web.js takeBack()).
 
 const GLUE := "res://presentation/audio/music/music_web.js"
 const SYNTH_WASM := "res://presentation/audio/music/synth.wasm"
@@ -55,6 +59,7 @@ func _init(sample_rate: float) -> void:
 		"sample_rate": sample_rate,
 		"master_gain": t.master_gain,
 		"lookahead": t.lookahead,
+		"take_back_margin": t.web_take_back_margin,
 		"query_steps_per_cycle": t.query_steps_per_cycle,
 		"max_steps_per_cycle": StrudelEngine.MAX_STEPS_PER_CYCLE,
 		"max_steps_per_pump": t.max_steps_per_pump,
@@ -114,6 +119,11 @@ func restart() -> void:
 func halt() -> void:
 	if _host != null:
 		_host.halt(_id)
+
+
+func set_state(values: Dictionary, moments: PackedStringArray = PackedStringArray()) -> void:
+	if _host != null:
+		_host.state(_id, JSON.stringify(values), JSON.stringify(moments))
 
 
 ## One scheduling pass, then the song results and synth clock since the last.

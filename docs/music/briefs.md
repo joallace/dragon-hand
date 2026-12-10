@@ -81,6 +81,20 @@ that track, kept note for note, with the fight added under it.
   -15.9 -> -14.7 LUFS. Ablation: the bass carries "aggressive" (-0.40
   without it); Chiptune rose whenever the leads got louder than the
   batucada.
+- **Reacts** (the first stage track to; docs/music_hooks.md), each moment
+  as the bateria would play it. FIGHT!: the whistle calls, the form starts
+  over at A on the next bar. Ultimate: everything stops on the next
+  eighth under a long whistle blast, half a bar of caixa roll, the climax
+  (B) for 8 bars from the second bar line. Danger: the band (bass,
+  cavaquinho, brass, trumpets, cuíca) drops out on the bar line, 4 bars of
+  bateria in the tamborzão, the whistle calls them back into the climax
+  for the rest of the round. Round KO: the beat stops, one surdo hit and an
+  A7 stab ring out, a surdo heartbeat through the next round's intro.
+  Final KO: the song resolves to D minor (every phrase before ends on A7),
+  then silence. Left alone: supers, vanishes, dodges, hits (too frequent
+  to be noticed: 3-5 supers and ~13 vanishes a round). With no game state
+  it plays the same notes as before (checked: 3890 notes over 70 s, none
+  different).
 
 ## cristo_redentor: a roda under the statue (reworked, awaiting a listen)
 

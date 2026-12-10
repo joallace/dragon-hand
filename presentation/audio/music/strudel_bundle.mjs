@@ -27,11 +27,11 @@ var __export = (target, all7) => {
   for (var name3 in all7)
     __defProp(target, name3, { get: all7[name3], enumerable: true });
 };
-var __copyProps = (to2, from, except, desc) => {
-  if (from && typeof from === "object" || typeof from === "function") {
-    for (let key of __getOwnPropNames(from))
+var __copyProps = (to2, from2, except, desc) => {
+  if (from2 && typeof from2 === "object" || typeof from2 === "function") {
+    for (let key of __getOwnPropNames(from2))
       if (!__hasOwnProp.call(to2, key) && key !== except)
-        __defProp(to2, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+        __defProp(to2, key, { get: () => from2[key], enumerable: !(desc = __getOwnPropDesc(from2, key)) || desc.enumerable });
   }
   return to2;
 };
@@ -405,10 +405,10 @@ function tonicIntervalsTransposer(intervals2, tonic) {
   };
 }
 function distance(fromNote, toNote) {
-  const from = note(fromNote);
+  const from2 = note(fromNote);
   const to2 = note(toNote);
-  if (from.empty || to2.empty) return "";
-  const fcoord = from.coord;
+  if (from2.empty || to2.empty) return "";
+  const fcoord = from2.coord;
   const tcoord = to2.coord;
   const fifths = tcoord[0] - fcoord[0];
   if (fcoord.length === 2 && tcoord.length === 2) return coordToInterval([fifths, tcoord[1] - fcoord[1]]).name;
@@ -460,8 +460,8 @@ function scientificToAbcNotation(str) {
 function transpose2(note3, interval7) {
   return scientificToAbcNotation(transpose(abcToScientificNotation(note3), interval7));
 }
-function distance2(from, to2) {
-  return distance(abcToScientificNotation(from), abcToScientificNotation(to2));
+function distance2(from2, to2) {
+  return distance(abcToScientificNotation(from2), abcToScientificNotation(to2));
 }
 var fillStr3, REGEX3, abc_notation_default;
 var init_dist6 = __esm({
@@ -501,8 +501,8 @@ function descR(b2, n) {
   for (; n--; a2[n] = b2 - n) ;
   return a2;
 }
-function range(from, to2) {
-  return from < to2 ? ascR(from, to2 - from + 1) : descR(from, from - to2 + 1);
+function range(from2, to2) {
+  return from2 < to2 ? ascR(from2, to2 - from2 + 1) : descR(from2, from2 - to2 + 1);
 }
 function rotate(times, arr) {
   const len = arr.length;
@@ -557,8 +557,8 @@ function descR2(b2, n) {
   for (; n--; a2[n] = b2 - n) ;
   return a2;
 }
-function range2(from, to2) {
-  return from < to2 ? ascR2(from, to2 - from + 1) : descR2(from, from - to2 + 1);
+function range2(from2, to2) {
+  return from2 < to2 ? ascR2(from2, to2 - from2 + 1) : descR2(from2, from2 - to2 + 1);
 }
 function rotate2(times, arr) {
   const len = arr.length;
@@ -1791,16 +1791,16 @@ function tonicIntervalsTransposer2(intervals2, tonic) {
   };
 }
 function distance3(fromNote, toNote) {
-  const from = note2(fromNote);
+  const from2 = note2(fromNote);
   const to2 = note2(toNote);
-  if (from.empty || to2.empty) {
+  if (from2.empty || to2.empty) {
     return "";
   }
-  const fcoord = from.coord;
+  const fcoord = from2.coord;
   const tcoord = to2.coord;
   const fifths = tcoord[0] - fcoord[0];
   const octs = fcoord.length === 2 && tcoord.length === 2 ? tcoord[1] - fcoord[1] : -Math.floor(fifths * 7 / 12);
-  const forceDescending = to2.height === from.height && to2.midi !== null && from.midi !== null && from.step > to2.step;
+  const forceDescending = to2.height === from2.height && to2.midi !== null && from2.midi !== null && from2.step > to2.step;
   return coordToInterval2([fifths, octs], forceDescending).name;
 }
 var init_dist17 = __esm({
@@ -3227,8 +3227,8 @@ var init_dist29 = __esm({
         return targetTriads[index7].endsWith("m") ? minorRoot + "m7" : minorRoot + "m7b5";
       });
     };
-    distInFifths = (from, to2) => {
-      const f3 = note(from);
+    distInFifths = (from2, to2) => {
+      const f3 = note(from2);
       const t = note(to2);
       return f3.empty || t.empty ? 0 : t.coord[0] - f3.coord[0];
     };
@@ -3498,10 +3498,10 @@ function chords(chords2) {
   };
 }
 function distance6(destination, source) {
-  const from = get10(source);
+  const from2 = get10(source);
   const to2 = get10(destination);
-  if (from.empty || to2.empty) return "";
-  return simplify3(transposeFifths3("1P", to2.alt - from.alt));
+  if (from2.empty || to2.empty) return "";
+  return simplify3(transposeFifths3("1P", to2.alt - from2.alt));
 }
 function relativeTonic(destination, source, tonic) {
   return transpose(tonic, distance6(destination, source));
@@ -5161,10 +5161,10 @@ function getNoteNameOf(scale2) {
 function rangeOf(scale2) {
   const getName = getNoteNameOf(scale2);
   return (fromNote, toNote) => {
-    const from = note(fromNote).height;
+    const from2 = note(fromNote).height;
     const to2 = note(toNote).height;
-    if (from === void 0 || to2 === void 0) return [];
-    return range2(from, to2).map(getName).filter((x2) => x2);
+    if (from2 === void 0 || to2 === void 0) return [];
+    return range2(from2, to2).map(getName).filter((x2) => x2);
   };
 }
 function degrees2(scaleName) {
@@ -20773,9 +20773,9 @@ var lineBreakG = new RegExp(lineBreak.source, "g");
 function isNewLine(code) {
   return code === 10 || code === 13 || code === 8232 || code === 8233;
 }
-function nextLineBreak(code, from, end) {
+function nextLineBreak(code, from2, end) {
   if (end === void 0) end = code.length;
-  for (var i2 = from; i2 < end; i2++) {
+  for (var i2 = from2; i2 < end; i2++) {
     var next = code.charCodeAt(i2);
     if (isNewLine(next)) {
       return i2 < end - 1 && next === 13 && code.charCodeAt(i2 + 1) === 10 ? i2 + 2 : i2 + 1;
@@ -22140,14 +22140,14 @@ pp$8.enterClassBody = function() {
 pp$8.exitClassBody = function() {
   var ref2 = this.privateNameStack.pop();
   var declared = ref2.declared;
-  var used = ref2.used;
+  var used2 = ref2.used;
   if (!this.options.checkPrivateFields) {
     return;
   }
   var len = this.privateNameStack.length;
   var parent = len === 0 ? null : this.privateNameStack[len - 1];
-  for (var i2 = 0; i2 < used.length; ++i2) {
-    var id2 = used[i2];
+  for (var i2 = 0; i2 < used2.length; ++i2) {
+    var id2 = used2[i2];
     if (!hasOwn(declared, id2.name)) {
       if (parent) {
         parent.used.push(id2);
@@ -27112,6 +27112,144 @@ function record(out, hap, start, duration, cps) {
   out[base + F4.NOISE] = number(value2.noise, 0);
   extras(out, base, value2, source, cps);
 }
+var HISTORY_CYCLES = 64;
+var MAX_STATE_NAMES = 128;
+var MAX_HISTORY_ENTRIES = 1024;
+var NEVER = 1e9;
+var GRID_EPSILON = 1e-9;
+var timelines = /* @__PURE__ */ new Map();
+var stateSeen = false;
+var used = /* @__PURE__ */ new Set();
+var queriedUntil = -Infinity;
+function rewindState(cycle) {
+  for (const line of timelines.values()) {
+    while (line.length > 1 && line[line.length - 1].at >= cycle) line.pop();
+    if (line[0].at >= cycle) line[0] = { at: -Infinity, value: line[0].value, fire: false };
+  }
+}
+function commitState(values, cycle) {
+  if (values == null || typeof values !== "object") return;
+  const oldest = cycle - HISTORY_CYCLES;
+  for (const [name3, line] of timelines) {
+    if (!Object.hasOwn(values, name3) && line[line.length - 1].value !== null) {
+      line.push({ at: cycle, value: null, fire: false });
+    }
+    while (line.length > 1 && line[1].at <= oldest) line.shift();
+  }
+  for (const name3 of Object.keys(values)) {
+    const value2 = number(values[name3], null);
+    if (value2 === null) continue;
+    let line = timelines.get(name3);
+    if (!line) {
+      if (timelines.size >= MAX_STATE_NAMES) continue;
+      line = [{ at: -Infinity, value: stateSeen ? 0 : value2, fire: false }];
+      timelines.set(name3, line);
+    }
+    const last = line[line.length - 1];
+    if (last.value !== value2) line.push({ at: cycle, value: value2, fire: last.value !== null });
+    if (line.length > MAX_HISTORY_ENTRIES) line.splice(0, line.length - MAX_HISTORY_ENTRIES);
+  }
+  stateSeen = true;
+}
+function valueAt(name3, t) {
+  const line = timelines.get(name3);
+  if (!line) return void 0;
+  for (let i2 = line.length - 1; i2 > 0; i2--) {
+    if (line[i2].at <= t) return line[i2].value;
+  }
+  return line[0].value;
+}
+var gridFloor = (t, grid) => grid > 0 ? Math.floor(t / grid + GRID_EPSILON) * grid : t;
+var gridCeil = (t, grid) => grid > 0 ? Math.ceil(t / grid - GRID_EPSILON) * grid : t;
+function fireStarts(name3, grid) {
+  const line = timelines.get(name3);
+  const out = [];
+  if (!line) return out;
+  for (const entry of line) {
+    if (!entry.fire) continue;
+    const start = gridCeil(entry.at, grid);
+    if (out[out.length - 1] !== start) out.push(start);
+  }
+  return out;
+}
+function nameOf(value2) {
+  let name3 = null;
+  if (typeof value2 === "string") name3 = value2;
+  else if (value2 instanceof f2) {
+    const first2 = value2.queryArc(0, 1)[0];
+    if (first2 != null && first2.value != null) name3 = String(first2.value);
+  }
+  if (name3 === null) throw new Error("expected the name of a game signal");
+  used.add(name3);
+  return name3;
+}
+var gridOf = (grid, fallback) => Math.min(Math.max(number(grid, fallback), 0), HISTORY_CYCLES);
+var game = (name3, fallback = 0) => {
+  const key = nameOf(name3);
+  return j2((t) => valueAt(key, Number(t)) ?? fallback);
+};
+var cue = (name3, grid = 1) => {
+  const key = nameOf(name3);
+  const g3 = gridOf(grid, 1);
+  return j2((t) => valueAt(key, gridFloor(Number(t), g3)) ? 1 : 0);
+};
+var on2 = (name3, pattern2, grid = 1, cycles = 1) => {
+  const key = nameOf(name3);
+  const source = d(pattern2);
+  const g3 = gridOf(grid, 1);
+  const length = Math.min(Math.max(number(cycles, 1), 0), HISTORY_CYCLES);
+  return new f2((state) => {
+    const out = [];
+    const from2 = Number(state.span.begin);
+    const to2 = Number(state.span.end);
+    for (const start of fireStarts(key, g3)) {
+      const begin = Math.max(start, from2);
+      const end = Math.min(start + length, to2);
+      if (begin >= end) continue;
+      const span = new B2(m(begin), m(end));
+      out.push(...source.late(start).query(state.setSpan(span)));
+    }
+    return out;
+  });
+};
+var from = (name3, pattern2, grid = 1) => {
+  const key = nameOf(name3);
+  const source = d(pattern2);
+  const g3 = gridOf(grid, 1);
+  return new f2((state) => {
+    const begin = Number(state.span.begin);
+    const end = Number(state.span.end);
+    const starts = fireStarts(key, g3);
+    let offset2 = 0;
+    let next = 0;
+    while (next < starts.length && starts[next] <= begin) offset2 = starts[next++];
+    const out = [];
+    let at4 = begin;
+    while (at4 < end) {
+      const until = next < starts.length && starts[next] < end ? starts[next] : end;
+      if (until > at4) {
+        const span = new B2(m(at4), m(until));
+        out.push(...source.late(offset2).query(state.setSpan(span)));
+      }
+      if (until >= end) break;
+      offset2 = starts[next++];
+      at4 = until;
+    }
+    return out;
+  });
+};
+var since = (name3, grid = 0) => {
+  const key = nameOf(name3);
+  const g3 = gridOf(grid, 0);
+  return j2((t) => {
+    const now = Number(t);
+    let last = -Infinity;
+    for (const start of fireStarts(key, g3)) {
+      if (start <= now) last = start;
+    }
+    return last === -Infinity ? NEVER : now - last;
+  });
+};
 var evalError = null;
 var strudel = Dy({
   defaultOutput: () => {
@@ -27124,8 +27262,13 @@ var strudel = Dy({
 });
 await xn(dist_exports, dist_exports2, dist_exports6, {
   samples: () => {
-  }
+  },
   // synths only: sample packs are ignored
+  game,
+  cue,
+  on: on2,
+  since,
+  from
 });
 globalThis.music_fields = () => FIELDS;
 function collect(source, beginCycle, endCycle, beginSeconds, cps) {
@@ -27146,6 +27289,7 @@ function collect(source, beginCycle, endCycle, beginSeconds, cps) {
 }
 globalThis.music_load = async (code) => {
   evalError = null;
+  used.clear();
   strudel.setCps(DEFAULT_CPS);
   const evaluated = await strudel.evaluate(code, false);
   if (evalError) throw evalError;
@@ -27158,6 +27302,11 @@ globalThis.music_load = async (code) => {
     throw new Error([...warnings][0]);
   }
   pattern = evaluated;
-  return { cps: Number(strudel.scheduler.cps), warnings: [...warnings] };
+  return { cps: Number(strudel.scheduler.cps), warnings: [...warnings], names: [...used] };
 };
-globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps) => collect(pattern, beginCycle, endCycle, beginSeconds, cps);
+globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps, state) => {
+  if (beginCycle < queriedUntil - GRID_EPSILON) rewindState(beginCycle);
+  queriedUntil = endCycle;
+  commitState(state, beginCycle);
+  return collect(pattern, beginCycle, endCycle, beginSeconds, cps);
+};

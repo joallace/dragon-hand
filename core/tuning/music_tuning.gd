@@ -50,11 +50,49 @@ extends Resource
 ## Follow scene_tracks automatically (never headless; see Music.auto_play).
 @export var auto_play: bool = true
 
+@export_group("Game state")
+## Songs react to the game through named signals, events and cues
+## (MusicState; the names and what songs do with them: docs/music_hooks.md).
+## The state is handed to the music engine at most this often (seconds)...
+@export var state_interval: float = 0.05
+## ...and only when a signal has moved by at least this much.
+@export var state_precision: float = 0.01
+## On/off conditions over the signals. A song switches on them with
+## cue("danger"), on the bar line. A cue is worth having when it flips
+## rarely, at a moment players notice (a heat meter that was on for nearly
+## the whole fight was dropped: docs/music_hooks.md).
+@export var cues: Array[MusicCue] = [
+	# Someone still in the round is close to losing it, or a co-op player is
+	# down.
+	MusicCue.make(&"danger", "fighting > 0.5 and (health_min < 0.3 or downed > 0.5)",
+			"fighting < 0.5 or (health_min > 0.4 and downed < 0.5)", 4.0),
+	# The round clock is nearly out.
+	MusicCue.make(&"hurry", "fighting > 0.5 and time_left < 15.0", "fighting < 0.5 or time_left > 16.0"),
+	# The round (or co-op wave) that can end the match for either side.
+	MusicCue.make(&"finale", "final_round > 0.5 or last_wave > 0.5"),
+	# Nobody is fighting: round intro / outro, a co-op breather.
+	MusicCue.make(&"calm", "fighting < 0.5 or breather > 0.5"),
+]
+
+@export_group("Match signals")
+## `time_left` (seconds) when the round has no timer.
+@export var time_left_infinite: float = 9999.0
+
 @export_group("Scheduling")
 ## How far ahead of the synth clock events are queued. Must cover the stream
 ## buffer plus a slow frame; it is also how long a song change takes to be
 ## heard.
 @export var lookahead: float = 0.5
+## When an event or a cue the song reads changes, what was queued from this
+## far ahead of the synth clock on is taken back and asked for again with
+## the new state (docs/music_hooks.md): the song reacts after this plus the
+## output buffer, not the whole lookahead. Must cover asking for it again
+## (a query, a few ms) before the synth reaches it.
+@export var take_back_margin: float = 0.05
+## The same in a browser, where the synth clock is known from the audio
+## thread's last report (every 20 ms, read between frames): this is counted
+## from that report.
+@export var web_take_back_margin: float = 0.12
 ## A cycle is queried in at least this many slices (power of two, so slice
 ## boundaries are exact floats and no event is queried twice or skipped);
 ## slow tempos use more, keeping a slice under half the lookahead.

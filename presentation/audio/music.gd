@@ -13,6 +13,14 @@ extends Node
 ##   Music.play(code)      # e.g. text the player typed; errors -> song_failed
 ##   Music.stop()
 ##
+## Songs can follow the game (docs/music_hooks.md): publish named values
+## and a song reads them while it plays.
+##   Music.set_signal(&"health_min", 0.4)   # song: game("health_min")
+##   Music.fire(&"ko")                      # song: on("ko", ...), since("ko")
+##   cues (Tuning.music.cues: conditions over the signals) -> cue("danger")
+## MatchMusic publishes the match's; whoever sets signals clears them when it
+## goes (clear_signals), which puts songs back on their fallbacks.
+##
 ## A song replaces the current one on the beat grid (after about
 ## Tuning.music.lookahead seconds) unless `from_start` is set. A song that
 ## fails to evaluate leaves the current one playing. Engines: MusicEngine
@@ -25,6 +33,8 @@ extends Node
 ## synth doesn't have (e.g. sample names).
 signal song_started(warnings: PackedStringArray)
 signal song_failed(error: String)
+## A cue (Tuning.music.cues) went on or off.
+signal cue_changed(name: StringName, on: bool)
 
 const SONG_EXTENSION := ".strudel"
 
@@ -47,11 +57,14 @@ var _direct := false
 var _playing := false
 var _player: AudioStreamPlayer
 var _playback: AudioStreamGeneratorPlayback
+var _state := MusicState.new(Tuning.music.cues)
+var _state_wait := 0.0
+var _state_sent: Dictionary = {}
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_process(false)
+	_state.cue_changed.connect(func(cue: StringName, on: bool) -> void: cue_changed.emit(cue, on))
 	if not available():
 		return
 	var rate := AudioServer.get_mix_rate()
@@ -133,11 +146,9 @@ func play(code: String, from_start: bool = false) -> void:
 	_engine.load_song(code)
 	if _direct:
 		_playing = true
-		set_process(true)
 	elif not _player.playing:
 		_player.play()
 		_playback = _player.get_stream_playback() as AudioStreamGeneratorPlayback
-		set_process(true)
 
 
 func play_file(path: String, from_start: bool = false) -> void:
@@ -158,7 +169,6 @@ func stop() -> void:
 	if _player != null:
 		_player.stop()
 	_playback = null
-	set_process(false)
 
 
 func is_playing() -> bool:
@@ -172,15 +182,58 @@ func playback_time() -> float:
 	return _engine.synth_time() if _engine != null else 0.0
 
 
-func _process(_delta: float) -> void:
+## Publishes a value for songs to follow: game("<name>"), and the cue
+## conditions in Tuning.music.cues.
+func set_signal(signal_name: StringName, value: float) -> void:
+	_state.set_signal(signal_name, value)
+
+
+func signal_value(signal_name: StringName, fallback: float = 0.0) -> float:
+	return _state.signal_value(signal_name, fallback)
+
+
+## Something happened: songs play their on("<name>", ...) one-shots.
+func fire(event_name: StringName) -> void:
+	_state.fire(event_name)
+
+
+func is_cue_on(cue_name: StringName) -> bool:
+	return _state.is_cue_on(cue_name)
+
+
+## Drops every signal (cues go off, songs use their fallbacks).
+func clear_signals() -> void:
+	_state.clear()
+
+
+func _process(delta: float) -> void:
+	_push_state(delta)
 	if _direct:
 		_engine.set_output_gain(_bus_gain())
 		return
-	if _playback == null:
+	if _engine == null or _playback == null:
 		return
 	var frames := _playback.get_frames_available()
 	if frames > 0:
 		_playback.push_buffer(_engine.render(frames))
+
+
+## Cues (also with no engine or no song: is_cue_on / cue_changed stay
+## true to the signals), then the state to the engine when it has changed.
+func _push_state(delta: float) -> void:
+	_state.update(delta)
+	_state_wait -= delta
+	# An event or a cue change goes out at once (the song may take back what
+	# it had queued for it); signals that only moved wait for state_interval.
+	var moments := _state.take_moments()
+	if _engine == null or (_state_wait > 0.0 and moments.is_empty()):
+		return
+	var snapshot := _state.snapshot(Tuning.music.state_precision)
+	if snapshot == _state_sent:
+		return
+	_state_sent = snapshot
+	_state_wait = Tuning.music.state_interval
+	_engine.set_state(snapshot, moments)
 
 
 ## What the music bus would do to the player's volume (linear): the track

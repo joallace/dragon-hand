@@ -1,0 +1,31 @@
+{
+  "about": [
+    "A first-to-2 match, shortened, with every moment a stage song may react to at a fixed time (seconds as heard).",
+    "tools/music_render.tscn story=<this file> renders a song through it (tools/music/pipeline.sh does, as story.wav);",
+    "the listening page marks the moments. Each one sets signals and fires events the way MatchMusic does in a",
+    "match; the cues (Tuning.music.cues) follow from the signals. Round timings are the game's: a 1.5 s intro",
+    "before FIGHT!, a 2.5 s outro after a KO, the results screen 3.5 s after match_end. The moments are spaced so",
+    "that a song's reaction to one (an 8-bar climax after an ultimate, say) is over before the next."
+  ],
+  "seconds": 102.0,
+  "moments": [
+    {"t": 0.0, "label": "round 1", "mark": false, "fire": ["round_start"],
+     "set": {"fighting": 0, "health_min": 1, "health_local": 1, "ki_max": 0, "charging": 0, "combo": 0,
+             "timer": 1, "time_left": 99, "round_number": 1, "match_point": 0, "final_round": 0, "paused": 0,
+             "wave": 0, "last_wave": 0, "breather": 0, "enemies_left": 0, "downed": 0}},
+    {"t": 1.5, "label": "FIGHT!", "fire": ["fight"], "set": {"fighting": 1}},
+    {"t": 9.0, "label": "super", "fire": ["super"], "set": {"health_min": 0.8}},
+    {"t": 13.0, "label": "vanish", "fire": ["vanish"]},
+    {"t": 20.0, "label": "ultimate", "fire": ["ultimate"], "set": {"health_min": 0.55}},
+    {"t": 41.0, "label": "danger (under 30%)", "set": {"health_min": 0.25}},
+    {"t": 57.0, "label": "round KO", "fire": ["ko", "round_end"], "set": {"fighting": 0}},
+    {"t": 59.5, "label": "round 2", "mark": false, "fire": ["round_start"],
+     "set": {"round_number": 2, "match_point": 1, "health_min": 1, "health_local": 1}},
+    {"t": 61.0, "label": "FIGHT!", "fire": ["fight"], "set": {"fighting": 1}},
+    {"t": 68.0, "label": "super", "fire": ["super"], "set": {"health_min": 0.6}},
+    {"t": 76.0, "label": "danger", "set": {"health_min": 0.2}},
+    {"t": 88.0, "label": "ultimate in danger", "fire": ["ultimate"], "set": {"health_min": 0.1}},
+    {"t": 96.0, "label": "final KO", "fire": ["ko", "round_end", "final_ko"], "set": {"fighting": 0}},
+    {"t": 98.5, "label": "match_end", "mark": false, "fire": ["match_end"]}
+  ]
+}

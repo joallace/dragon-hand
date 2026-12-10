@@ -8,7 +8,13 @@
 //   Godot's mixer: in the single-threaded web build that one is fed from the
 //   main thread, and breaks up whenever frames are slower than its buffer
 //   (mobile Chrome). Events reach the processor by message, `lookahead`
-//   ahead; it reports its clock and output level back.
+//   ahead, and wait there until the 128-frame block that plays them; it
+//   reports its clock and output level back.
+// - Moments: when an event or a cue the song reads changes (state()'s
+//   `moments`), takeBack() has the processor drop what it holds past a
+//   point just ahead of its clock and asks the song for that stretch again
+//   with the new state, so the song reacts within `take_back_margin`
+//   instead of the whole lookahead (as StrudelEngine does on desktop).
 // - Songs: each one gets its own module Worker that imports the Strudel
 //   bundle, so songs are isolated from the page and from each other, and one
 //   that hangs or misbehaves is terminated. A new song replaces the playing
@@ -49,6 +55,10 @@
   const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'];
   // A worker's messages are untrusted: what is passed on is bounded.
   const MAX_WARNINGS = 16;
+  const MAX_SONG_NAMES = 128; // game state names a song reads
+  // Seconds: event starts are sums of floats, so "from this point on"
+  // allows this much rounding.
+  const TIME_EPSILON = 1e-6;
   const MAX_MESSAGE_CHARS = 500;
   const clip = (text) => String(text ?? '').slice(0, MAX_MESSAGE_CHARS);
   // Taken away from a song's worker once the bundle is imported.
@@ -75,14 +85,15 @@
       if (m.type === 'load') {
         try {
           const info = await load(m.code);
-          post({ type: 'loaded', ok: true, cps: Number(info.cps), warnings: [...info.warnings].map(String) });
+          post({ type: 'loaded', ok: true, cps: Number(info.cps), warnings: [...info.warnings].map(String),
+            names: [...(info.names ?? [])].map(String) });
         } catch (error) {
           post({ type: 'loaded', ok: false, error: String(error?.message ?? error) });
         }
       } else if (m.type === 'query') {
         let records;
         try {
-          records = Float64Array.from(query(m.begin, m.end, m.seconds, m.cps));
+          records = Float64Array.from(query(m.begin, m.end, m.seconds, m.cps, m.state ?? null));
         } catch (error) {
           records = new Float64Array(0);
         }
@@ -93,9 +104,11 @@
   `;
 
   // The synth, on the audio thread. Messages in: events { epoch, records },
-  // reset { epoch }, close. Out: state { epoch, time, voices, peak, sum,
-  // frames } (the level of what was rendered since the last one). Events
-  // from before the last reset are dropped.
+  // rewind { epoch, from }, reset { epoch }, close. Out: state { epoch,
+  // time, voices, peak, sum, frames } (the level of what was rendered since
+  // the last one). Events from before the last reset or rewind are dropped.
+  // Events wait here, by start time, until the block that plays them, so a
+  // rewind can still drop the ones from `from` (synth seconds) on.
   const PROCESSOR_SOURCE = `
     class GHMusicProcessor extends AudioWorkletProcessor {
       constructor(options) {
@@ -111,6 +124,9 @@
         this.reportFrames = Math.max(1, Math.floor(sampleRate * o.report_seconds));
         this.view = new Float32Array(0);
         this.epoch = 0;
+        this.held = []; // queued events (a record each) by start time
+        this.releasedUntil = 0; // synth seconds: what starts before is in the synth
+        this.floor = 0; // this epoch's events that start before it are dropped
         this.open = true;
         this.peak = 0;
         this.sum = 0;
@@ -119,22 +135,56 @@
       }
 
       onMessage(m) {
-        const synth = this.synth;
         if (m.type === 'events' && m.epoch === this.epoch) {
           const fields = this.fields;
+          const held = this.held;
           const total = Math.floor(m.records.length / fields);
-          for (let done = 0; done < total; done += this.capacity) {
-            const count = Math.min(this.capacity, total - done);
-            new Float64Array(synth.memory.buffer, synth.music_event_buffer(), count * fields)
-              .set(m.records.subarray(done * fields, (done + count) * fields));
-            synth.music_schedule(count);
+          let sorted = true;
+          for (let i = 0; i < total; i++) {
+            const record = m.records.subarray(i * fields, (i + 1) * fields);
+            if (record[0] < this.floor) continue;
+            if (held.length > 0 && record[0] < held[held.length - 1][0]) sorted = false;
+            held.push(record);
           }
+          // Replies come in time order, so this is rare (stable: equal
+          // starts keep their order).
+          if (!sorted) held.sort((a, b) => a[0] - b[0]);
+        } else if (m.type === 'rewind') {
+          // The scheduler went back to m.from: what is held from there on
+          // goes. Should it have reached the synth already, what is asked
+          // for again before that point is dropped instead (no doubles).
+          this.epoch = m.epoch;
+          const from = Number(m.from) - ${TIME_EPSILON};
+          let keep = this.held.length;
+          while (keep > 0 && this.held[keep - 1][0] >= from) keep--;
+          this.held.length = keep;
+          this.floor = Math.max(from, this.releasedUntil);
         } else if (m.type === 'reset') {
           this.epoch = m.epoch;
-          synth.music_reset();
+          this.held = [];
+          this.releasedUntil = 0;
+          this.floor = 0;
+          this.synth.music_reset();
         } else if (m.type === 'close') {
           this.open = false;
         }
+      }
+
+      // Hands the synth the held events that start before until (seconds).
+      release(until) {
+        const synth = this.synth;
+        const fields = this.fields;
+        const held = this.held;
+        let due = 0;
+        while (due < held.length && held[due][0] < until) due++;
+        for (let done = 0; done < due; done += this.capacity) {
+          const count = Math.min(this.capacity, due - done);
+          const buffer = new Float64Array(synth.memory.buffer, synth.music_event_buffer(), count * fields);
+          for (let i = 0; i < count; i++) buffer.set(held[done + i], i * fields);
+          synth.music_schedule(count);
+        }
+        if (due > 0) held.splice(0, due);
+        if (until > this.releasedUntil) this.releasedUntil = until;
       }
 
       process(inputs, outputs) {
@@ -144,6 +194,7 @@
         const right = outputs[0][1] || left;
         const synth = this.synth;
         const frames = Math.min(left.length, this.maxFrames);
+        this.release(synth.music_time() + frames / sampleRate);
         const at = synth.music_render(frames);
         let view = this.view;
         if (view.length !== frames * 2 || view.buffer !== synth.memory.buffer) {
@@ -284,7 +335,10 @@
       this.cycle = 0; // scheduled through this cycle
       this.scheduledUntil = 0; // synth seconds
       this.cps = config.default_cps;
-      this.epoch = 0; // bumped by rewind(): what is from before it is dropped
+      this.state = {}; // the game state songs read (name -> number)
+      this.stateVersion = 0;
+      this.moment = false; // the playing song reads a name that just changed
+      this.epoch = 0; // bumped by rewind() / takeBack(): what is from before it is dropped
       this.time = 0; // the synth clock, as last reported
       this.voices = 0;
       this.level = { peak: 0, sum: 0, frames: 0 }; // output since the last tick()
@@ -350,6 +404,23 @@
       this.level.peak = Math.max(this.level.peak, Number(m.peak));
       this.level.sum += Number(m.sum);
       this.level.frames += Number(m.frames) || 0;
+    }
+
+    // `momentsJson`: the events fired and cues changed since the last call.
+    setState(json, momentsJson) {
+      let values;
+      let moments;
+      try {
+        values = JSON.parse(json);
+        moments = JSON.parse(momentsJson);
+      } catch (error) {
+        return;
+      }
+      if (values === null || typeof values !== 'object' || Array.isArray(values)) return;
+      this.state = values;
+      this.stateVersion++;
+      const names = this.active?.names;
+      if (names && Array.isArray(moments) && moments.some((name) => names.has(String(name)))) this.moment = true;
     }
 
     setGain(value) {
@@ -486,6 +557,7 @@
         }
         this.loading = null;
         this.active = song;
+        song.names = new Set((Array.isArray(m.names) ? m.names : []).slice(0, MAX_SONG_NAMES).map(clip));
         const c = this.config;
         this.cps = Number.isFinite(m.cps) && m.cps > 0 ? Math.min(Math.max(m.cps, c.min_cps), c.max_cps) : c.default_cps;
         this.playing = true;
@@ -511,6 +583,38 @@
       this.node.port.postMessage({ type: 'events', epoch: this.epoch, records }, [records.buffer]);
     }
 
+    // Query slices per cycle: halved (boundaries stay exact floats) until one
+    // lasts at most half the lookahead.
+    stepsPerCycle() {
+      const c = this.config;
+      let steps = Math.max(c.query_steps_per_cycle, 1);
+      while (1 / (steps * this.cps) > c.lookahead * 0.5 && steps < c.max_steps_per_cycle) steps *= 2;
+      return steps;
+    }
+
+    // Something the song reads has just happened: the processor drops what
+    // it holds from a point just ahead of its clock on, and the scheduler
+    // goes back there to ask for it again, with the whole state (the song
+    // forgets what it was told from that point on). Replies to what was
+    // asked before are ignored (new epoch), so a stretch still waiting for
+    // its reply (a take-back right after another) is asked for again too.
+    takeBack() {
+      const song = this.active;
+      if (!this.node || !song) return;
+      const slice = 1 / this.stepsPerCycle();
+      const cut = this.time + this.config.take_back_margin;
+      let begin = Math.ceil((this.cycle - (this.scheduledUntil - cut) * this.cps) / slice - TIME_EPSILON) * slice;
+      const waiting = song.queries.find((q) => q.epoch === this.epoch);
+      if (waiting && waiting.begin < begin) begin = waiting.begin;
+      if (!(begin < this.cycle)) return;
+      const seconds = this.scheduledUntil - (this.cycle - begin) / this.cps;
+      this.epoch++;
+      this.node.port.postMessage({ type: 'rewind', epoch: this.epoch, from: seconds });
+      this.cycle = begin;
+      this.scheduledUntil = seconds;
+      song.stateVersion = -1; // the whole state goes with the next query
+    }
+
     // One scheduling pass.
     pump() {
       const song = this.active;
@@ -519,17 +623,23 @@
       if (song.queries.length > 0 && ++song.framesWaiting > c.reply_timeout_frames) {
         return this.fail(song, BAD_SONG);
       }
+      if (this.moment) {
+        this.moment = false;
+        this.takeBack();
+      }
       const now = this.time;
       // After a stall (or the first song), don't burst through the missed time.
       this.scheduledUntil = Math.max(this.scheduledUntil, now);
-      let steps = Math.max(c.query_steps_per_cycle, 1);
-      while (1 / (steps * this.cps) > c.lookahead * 0.5 && steps < c.max_steps_per_cycle) steps *= 2;
-      const slice = 1 / steps;
+      const slice = 1 / this.stepsPerCycle();
       const target = now + c.lookahead;
       while (this.scheduledUntil < target && song.queries.length < c.max_steps_per_pump) {
+        // The game state goes with the first query after it changed (and
+        // with a new song's first query).
+        const state = song.stateVersion === this.stateVersion ? undefined : this.state;
+        song.stateVersion = this.stateVersion;
         song.worker.postMessage({
           type: 'query', epoch: this.epoch, begin: this.cycle, end: this.cycle + slice,
-          seconds: this.scheduledUntil, cps: this.cps,
+          seconds: this.scheduledUntil, cps: this.cps, state,
         });
         song.queries.push({ epoch: this.epoch, begin: this.cycle, seconds: this.scheduledUntil });
         this.cycle += slice;
@@ -544,6 +654,7 @@
       this.cycle = 0;
       this.scheduledUntil = 0;
       this.playing = false;
+      this.moment = false;
       this.time = 0;
       this.voices = 0;
       if (this.node) this.node.port.postMessage({ type: 'reset', epoch: this.epoch });
@@ -613,5 +724,8 @@
     tick(id) { return engine(id)?.tick() ?? ''; },
     // The game's music volume (linear), applied after the synth.
     gain(id, value) { engine(id)?.setGain(value); },
+    // The game state for songs: JSON { name: number }, all of it, and JSON
+    // [name] of the events fired / cues changed since the last call.
+    state(id, json, moments) { engine(id)?.setState(String(json), String(moments ?? '[]')); },
   };
 })();

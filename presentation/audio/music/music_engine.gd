@@ -51,6 +51,18 @@ func halt() -> void:
 	pass
 
 
+## The game state songs read with game() / cue() / on() / since() / from()
+## (docs/music_hooks.md): every published name -> number. Always the whole
+## set; it reaches the song with its next event query, and a song loaded
+## later starts from it. `moments`: the events that fired and the cues that
+## changed since the last call; if the song reads one of them, what was
+## queued past a point just ahead of the audio is taken back and asked for
+## again, so the song reacts within Tuning.music.take_back_margin (plus the
+## output buffer) instead of the whole lookahead.
+func set_state(_values: Dictionary, _moments: PackedStringArray = PackedStringArray()) -> void:
+	pass
+
+
 ## One scheduling pass, for owners that run the engine unthreaded.
 func pump() -> void:
 	pass

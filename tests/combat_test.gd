@@ -24,7 +24,7 @@ func _ready() -> void:
 		_test_guard_teleport, _test_guard_vanish_escape, _test_guard_vanish, _test_guard_vanish_mash,
 		_test_guard_vanish_first_hit, _test_guard_vanish_window_hp, _test_attack_tracking,
 		_test_combo_scaling, _test_anti_loop_repeat, _test_anti_loop_relaunch, _test_air_tech,
-		_test_quick_rise, _test_getup_attack, _test_getup_attack_radial, _test_wakeup_roll, _test_stay_down, _test_dodge_chain, _test_duck_variants, _test_dodge_lengths, _test_dodge_queued_attack,
+		_test_quick_rise, _test_getup_attack, _test_getup_attack_radial, _test_wakeup_roll, _test_stay_down, _test_dodge_chain, _test_duck_variants, _test_dodge_lengths, _test_backflip_land_event, _test_dodge_queued_attack,
 		_test_walk_direction, _test_determinism, _test_determinism_bt3, _test_determinism_air,
 	]
 	for t in tests:
@@ -1307,6 +1307,32 @@ func _test_dodge_lengths() -> void:
 			frames += 1
 			d.step()
 		_check(frames == want, "dodge %d lasts %d frames (got %d)" % [dir, want, frames])
+
+
+## The backflip's hop (drawn over backflip_move_frames) touches down with a
+## dodge_land event on the first frame back at rest, at the feet; duck and
+## sway don't hop.
+func _test_backflip_land_event() -> void:
+	for dir: InputFrame.Dodge in [InputFrame.Dodge.FORWARD, InputFrame.Dodge.LEFT, InputFrame.Dodge.BACK]:
+		var d := _new_match(3.0)
+		var p1 := d.fighters[0]
+		var t := p1.tuning
+		_src(d, 0).flick(0, dir)
+		_run_until(d, func() -> bool: return p1.current_state_name() == &"dodge", 5)
+		var land_frame := -1
+		while p1.current_state_name() == &"dodge":
+			d.step()
+			if land_frame < 0 and _event_count(&"dodge_land", 0) > 0:
+				land_frame = p1.state_frame()
+		var n := _event_count(&"dodge_land", 0)
+		if dir != InputFrame.Dodge.BACK:
+			_check(n == 0, "dodge %d (no hop) emits no dodge_land (%d)" % [dir, n])
+			continue
+		_check(n == 1, "a backflip emits one dodge_land (%d)" % n)
+		_check(land_frame == t.backflip_move_frames + 1,
+			"dodge_land on the first frame after the hop, %d (got %d)" % [t.backflip_move_frames + 1, land_frame])
+		var at: Vector3 = _last_event(&"dodge_land").get("position", Vector3.INF)
+		_check(at.is_equal_approx(p1.global_position), "dodge_land at the landing feet")
 
 
 func _test_dodge_queued_attack() -> void:

@@ -70,7 +70,10 @@ extends CombatEntity
 ##                                                     downed, lying flat; a
 ##                                                     slam's bounce is
 ##                                                     ground_bounce instead)
-##   &"stagger"        {position}                     (perfect-ducked attacker,
+##   &"dodge_land"     {position}                     (backflip's hop touched
+##                                                     down; not airborne in
+##                                                     the sim, so no &"land")
+##   &"stagger"        {position}                   (perfect-ducked attacker,
 ##                                                     or stunned by a charge strike)
 ##   &"charge_start"   {button}                       (held LIGHT/HEAVY -> charge strike)
 ##   &"charge_release" {ratio, dir}                   (charge strike fires, 0..1;
@@ -1588,6 +1591,8 @@ func _tick_dodge() -> void:
 			var flip_frames := maxi(tuning.backflip_move_frames, 1)
 			var speed := tuning.backflip_distance / (flip_frames / float(Tuning.match_rules.tick_rate))
 			_set_ground_velocity(-_fwd() * speed if f <= flip_frames else Vector3.ZERO)
+			if f == flip_frames + 1:  # first frame at rest: the hop touched down
+				event.emit(&"dodge_land", {"slot": slot, "position": global_position})
 		_:
 			_set_ground_velocity(Vector3.ZERO)
 	if _try_dodge_attack(f):

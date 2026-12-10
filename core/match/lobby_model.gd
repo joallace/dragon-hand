@@ -77,7 +77,8 @@ const EV_READY := &"ready"
 const EV_UNREADY := &"unready"
 const EV_LEAVE := &"leave"
 const EV_JOIN := &"join"
-## A lone ready player's CONFIRM seated a CPU opponent (`_seat_lone_opponent`).
+## A lone ready player's CONFIRM seated a CPU opponent and un-readied them
+## (`_seat_lone_opponent`).
 const EV_SEAT := &"seat"
 
 ## Offline modes, in MODE row order.
@@ -691,8 +692,9 @@ func lone_opponent_place(idx: int) -> int:
 
 
 ## A lone ready player's CONFIRM: seat a CPU (lone_opponent_place) on
-## another team than theirs, so they can start without un-readying to reach
-## the seat rows. The player stays ready.
+## another team than theirs. The player goes back to JOINED so nothing
+## starts before they set the CPU up (the lobby puts their cursor on its
+## seat rows; their next CONFIRM readies them).
 func _seat_lone_opponent(idx: int) -> bool:
 	var free := lone_opponent_place(idx)
 	if free < 0:
@@ -700,6 +702,8 @@ func _seat_lone_opponent(idx: int) -> bool:
 	_toggle_cpu_seat(free)
 	if slots[free].team != TEAM_FFA and slots[free].team == slots[idx].team:
 		slots[free].team = TEAM_FFA
+	slots[idx].state = SlotState.JOINED
+	picking_stage = false
 	return true
 
 

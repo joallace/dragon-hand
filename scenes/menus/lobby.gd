@@ -23,7 +23,10 @@ extends Control
 ## Gamepad (joined): the cursor stays in the player's own card: D-pad / left
 ##   stick up-down picks fighter / colour / team, left-right changes it;
 ##   A/START = ready; B = un-ready, then leave. Local versus, alone and
-##   ready: A again seats a CPU opponent (LobbyModel.lone_opponent_place).
+##   ready: A again seats a CPU opponent (LobbyModel.lone_opponent_place),
+##   un-readies the player and puts their cursor on the CPU's fighter row
+##   (`_focus_new_cpu`) to set it up; A there readies them (B: back to their
+##   own card, not ready).
 ##   X (`cycle_seat`, the lobby's owner): the cursor hops to the next card
 ##   with seat rows (LobbyModel.seat_rows): an empty slot ("+ CPU": A or
 ##   left/right seats a CPU), a CPU (remove it, fighter, level, team), online
@@ -470,9 +473,13 @@ func _seat_command(idx: int, cmd: int) -> void:
 		Cmd.RIGHT:
 			change_seat(target, f["row"], 1)
 		Cmd.CONFIRM:
-			# A on "+ CPU" seats it; anywhere else the player is done here.
+			# A on "+ CPU" seats it; anywhere else the player is done here
+			# (done setting up the CPU they just seated: they're ready too).
 			if _seat_off(target, f["row"]):
 				change_seat(target, f["row"], 1)
+			elif f.get("ready_when_done", false):
+				_focus.erase(idx)
+				_play_for(_apply_cmd(idx, Cmd.CONFIRM), idx)
 			else:
 				_focus.erase(idx)
 				Sfx.play(&"ui_confirm")
@@ -925,8 +932,22 @@ func _command(idx: int, cmd: int) -> void:
 	if _focus.has(idx):
 		_seat_command(idx, cmd)
 	else:
-		_play_for(_apply_cmd(idx, cmd), idx)
+		var ev := _apply_cmd(idx, cmd)
+		_play_for(ev, idx)
+		if ev == LobbyModel.EV_SEAT:
+			_focus_new_cpu(idx)
 	_refresh()
+
+
+## The lone player just seated a CPU opponent: their cursor goes to its
+## fighter row, and A there (done setting it up) readies them.
+func _focus_new_cpu(idx: int) -> void:
+	var cpu := model.cpu_slot()
+	var rows := model.seat_rows(cpu)
+	if cpu < 0 or rows.is_empty() or slots[idx].state != SlotState.JOINED:
+		return
+	var row := Row.CPU_CHARACTER if Row.CPU_CHARACTER in rows else rows[0]
+	_focus[idx] = {"target": cpu, "row": row, "ready_when_done": true}
 
 
 ## Apply a LobbyModel.Cmd to a slot of this machine (online: ask the host).
@@ -1582,6 +1603,8 @@ func _refresh_card(i: int) -> void:
 		state.template = "AT SEAT %d" % (focus_of(i) + 1)
 		state.set_color(color)
 		tip = "%s next seat%s%s back" % [_key_pair("seat", i, "HEAVY"), br, _key_pair("back", i, "PAUSE")]
+		if _focus[i].get("ready_when_done", false):
+			tip = "%s ready%s%s" % [_key_pair("accept", i, "LIGHT"), br, tip]
 	else:
 		state.template = "CHOOSE!"
 		state.set_color(color)

@@ -1016,8 +1016,9 @@ func _stage_command(cmd: int) -> void:
 			if not can_manage():
 				_host_picks()
 				return
+			# One strip of cards: left / right move, up / down stay put.
 			set_stage(StagePicker.step(model.stage_index, cmd, ArenaCatalog.choice_count(),
-					UiTheme.tuning().stage_columns))
+					ArenaCatalog.choice_count()))
 		Cmd.CONFIRM:
 			confirm_stage()
 		Cmd.BACK:

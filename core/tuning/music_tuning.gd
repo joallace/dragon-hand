@@ -50,6 +50,44 @@ extends Resource
 ## Follow scene_tracks automatically (never headless; see Music.auto_play).
 @export var auto_play: bool = true
 
+@export_group("Game state")
+## Songs react to the game through named signals, events and cues
+## (MusicState; the names and what songs do with them: docs/music_hooks.md).
+## The state is handed to the music engine at most this often (seconds)...
+@export var state_interval: float = 0.05
+## ...and only when a signal has moved by at least this much.
+@export var state_precision: float = 0.01
+## On/off conditions over the signals. A song switches on them with
+## cue("danger"), on the bar line.
+@export var cues: Array[MusicCue] = [
+	# Someone still in the round is close to losing it, or a co-op player is
+	# down.
+	MusicCue.make(&"danger", "fighting > 0.5 and (health_min < 0.3 or downed > 0.5)",
+			"fighting < 0.5 or (health_min > 0.4 and downed < 0.5)", 4.0),
+	# A lot is happening (hits, supers, perfect dodges).
+	MusicCue.make(&"heated", "intensity > 0.5", "intensity < 0.2", 4.0),
+	# The round clock is nearly out.
+	MusicCue.make(&"hurry", "fighting > 0.5 and time_left < 15.0", "fighting < 0.5 or time_left > 16.0"),
+	# The round (or co-op wave) that can end the match for either side.
+	MusicCue.make(&"finale", "final_round > 0.5 or last_wave > 0.5"),
+	# Nobody is fighting: round intro / outro, a co-op breather.
+	MusicCue.make(&"calm", "fighting < 0.5 or breather > 0.5"),
+]
+
+@export_group("Match signals")
+## MatchMusic's `intensity` signal (0..1): what a hit adds, plus this much
+## per unit of the victim's health ratio it took...
+@export var intensity_hit: float = 0.05
+@export var intensity_per_damage: float = 3.0
+@export var intensity_blocked: float = 0.03
+## ...what a big moment adds (super, ultimate, guard break, perfect dodge,
+## vanish, KO)...
+@export var intensity_moment: float = 0.2
+## ...and the time (seconds of fighting) for it to fall by half.
+@export var intensity_half_life: float = 5.0
+## `time_left` (seconds) when the round has no timer.
+@export var time_left_infinite: float = 9999.0
+
 @export_group("Scheduling")
 ## How far ahead of the synth clock events are queued. Must cover the stream
 ## buffer plus a slow frame; it is also how long a song change takes to be

@@ -82,7 +82,7 @@
       } else if (m.type === 'query') {
         let records;
         try {
-          records = Float64Array.from(query(m.begin, m.end, m.seconds, m.cps));
+          records = Float64Array.from(query(m.begin, m.end, m.seconds, m.cps, m.state ?? null));
         } catch (error) {
           records = new Float64Array(0);
         }
@@ -284,6 +284,8 @@
       this.cycle = 0; // scheduled through this cycle
       this.scheduledUntil = 0; // synth seconds
       this.cps = config.default_cps;
+      this.state = {}; // the game state songs read (name -> number)
+      this.stateVersion = 0;
       this.epoch = 0; // bumped by rewind(): what is from before it is dropped
       this.time = 0; // the synth clock, as last reported
       this.voices = 0;
@@ -350,6 +352,18 @@
       this.level.peak = Math.max(this.level.peak, Number(m.peak));
       this.level.sum += Number(m.sum);
       this.level.frames += Number(m.frames) || 0;
+    }
+
+    setState(json) {
+      let values;
+      try {
+        values = JSON.parse(json);
+      } catch (error) {
+        return;
+      }
+      if (values === null || typeof values !== 'object' || Array.isArray(values)) return;
+      this.state = values;
+      this.stateVersion++;
     }
 
     setGain(value) {
@@ -527,9 +541,13 @@
       const slice = 1 / steps;
       const target = now + c.lookahead;
       while (this.scheduledUntil < target && song.queries.length < c.max_steps_per_pump) {
+        // The game state goes with the first query after it changed (and
+        // with a new song's first query).
+        const state = song.stateVersion === this.stateVersion ? undefined : this.state;
+        song.stateVersion = this.stateVersion;
         song.worker.postMessage({
           type: 'query', epoch: this.epoch, begin: this.cycle, end: this.cycle + slice,
-          seconds: this.scheduledUntil, cps: this.cps,
+          seconds: this.scheduledUntil, cps: this.cps, state,
         });
         song.queries.push({ epoch: this.epoch, begin: this.cycle, seconds: this.scheduledUntil });
         this.cycle += slice;
@@ -613,5 +631,7 @@
     tick(id) { return engine(id)?.tick() ?? ''; },
     // The game's music volume (linear), applied after the synth.
     gain(id, value) { engine(id)?.setGain(value); },
+    // The game state for songs: JSON { name: number }, all of it.
+    state(id, json) { engine(id)?.setState(String(json)); },
   };
 })();

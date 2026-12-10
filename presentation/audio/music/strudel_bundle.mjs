@@ -27112,6 +27112,107 @@ function record(out, hap, start, duration, cps) {
   out[base + F4.NOISE] = number(value2.noise, 0);
   extras(out, base, value2, source, cps);
 }
+var HISTORY_CYCLES = 64;
+var MAX_STATE_NAMES = 128;
+var MAX_HISTORY_ENTRIES = 1024;
+var NEVER = 1e9;
+var GRID_EPSILON = 1e-9;
+var timelines = /* @__PURE__ */ new Map();
+var stateSeen = false;
+function commitState(values, cycle) {
+  if (values == null || typeof values !== "object") return;
+  const oldest = cycle - HISTORY_CYCLES;
+  for (const [name3, line] of timelines) {
+    if (!Object.hasOwn(values, name3) && line[line.length - 1].value !== null) {
+      line.push({ at: cycle, value: null, fire: false });
+    }
+    while (line.length > 1 && line[1].at <= oldest) line.shift();
+  }
+  for (const name3 of Object.keys(values)) {
+    const value2 = number(values[name3], null);
+    if (value2 === null) continue;
+    let line = timelines.get(name3);
+    if (!line) {
+      if (timelines.size >= MAX_STATE_NAMES) continue;
+      line = [{ at: -Infinity, value: stateSeen ? 0 : value2, fire: false }];
+      timelines.set(name3, line);
+    }
+    const last = line[line.length - 1];
+    if (last.value !== value2) line.push({ at: cycle, value: value2, fire: last.value !== null });
+    if (line.length > MAX_HISTORY_ENTRIES) line.splice(0, line.length - MAX_HISTORY_ENTRIES);
+  }
+  stateSeen = true;
+}
+function valueAt(name3, t) {
+  const line = timelines.get(name3);
+  if (!line) return void 0;
+  for (let i2 = line.length - 1; i2 > 0; i2--) {
+    if (line[i2].at <= t) return line[i2].value;
+  }
+  return line[0].value;
+}
+var gridFloor = (t, grid) => grid > 0 ? Math.floor(t / grid + GRID_EPSILON) * grid : t;
+var gridCeil = (t, grid) => grid > 0 ? Math.ceil(t / grid - GRID_EPSILON) * grid : t;
+function fireStarts(name3, grid) {
+  const line = timelines.get(name3);
+  const out = [];
+  if (!line) return out;
+  for (const entry of line) {
+    if (!entry.fire) continue;
+    const start = gridCeil(entry.at, grid);
+    if (out[out.length - 1] !== start) out.push(start);
+  }
+  return out;
+}
+function nameOf(value2) {
+  if (typeof value2 === "string") return value2;
+  if (value2 instanceof f2) {
+    const first2 = value2.queryArc(0, 1)[0];
+    if (first2 != null && first2.value != null) return String(first2.value);
+  }
+  throw new Error("expected the name of a game signal");
+}
+var gridOf = (grid, fallback) => Math.min(Math.max(number(grid, fallback), 0), HISTORY_CYCLES);
+var game = (name3, fallback = 0) => {
+  const key = nameOf(name3);
+  return j2((t) => valueAt(key, Number(t)) ?? fallback);
+};
+var cue = (name3, grid = 1) => {
+  const key = nameOf(name3);
+  const g3 = gridOf(grid, 1);
+  return j2((t) => valueAt(key, gridFloor(Number(t), g3)) ? 1 : 0);
+};
+var on2 = (name3, pattern2, grid = 1, cycles = 1) => {
+  const key = nameOf(name3);
+  const source = d(pattern2);
+  const g3 = gridOf(grid, 1);
+  const length = Math.min(Math.max(number(cycles, 1), 0), HISTORY_CYCLES);
+  return new f2((state) => {
+    const out = [];
+    const from = Number(state.span.begin);
+    const to2 = Number(state.span.end);
+    for (const start of fireStarts(key, g3)) {
+      const begin = Math.max(start, from);
+      const end = Math.min(start + length, to2);
+      if (begin >= end) continue;
+      const span = new B2(m(begin), m(end));
+      out.push(...source.late(start).query(state.setSpan(span)));
+    }
+    return out;
+  });
+};
+var since = (name3, grid = 0) => {
+  const key = nameOf(name3);
+  const g3 = gridOf(grid, 0);
+  return j2((t) => {
+    const now = Number(t);
+    let last = -Infinity;
+    for (const start of fireStarts(key, g3)) {
+      if (start <= now) last = start;
+    }
+    return last === -Infinity ? NEVER : now - last;
+  });
+};
 var evalError = null;
 var strudel = Dy({
   defaultOutput: () => {
@@ -27124,8 +27225,12 @@ var strudel = Dy({
 });
 await xn(dist_exports, dist_exports2, dist_exports6, {
   samples: () => {
-  }
+  },
   // synths only: sample packs are ignored
+  game,
+  cue,
+  on: on2,
+  since
 });
 globalThis.music_fields = () => FIELDS;
 function collect(source, beginCycle, endCycle, beginSeconds, cps) {
@@ -27160,4 +27265,7 @@ globalThis.music_load = async (code) => {
   pattern = evaluated;
   return { cps: Number(strudel.scheduler.cps), warnings: [...warnings] };
 };
-globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps) => collect(pattern, beginCycle, endCycle, beginSeconds, cps);
+globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps, state) => {
+  commitState(state, beginCycle);
+  return collect(pattern, beginCycle, endCycle, beginSeconds, cps);
+};

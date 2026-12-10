@@ -51,6 +51,14 @@ func halt() -> void:
 	pass
 
 
+## The game state songs read with game() / cue() / on() / since()
+## (docs/music_hooks.md): every published name -> number. Always the whole
+## set; it reaches the song with its next event query, and a song loaded
+## later starts from it.
+func set_state(_values: Dictionary) -> void:
+	pass
+
+
 ## One scheduling pass, for owners that run the engine unthreaded.
 func pump() -> void:
 	pass

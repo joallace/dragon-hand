@@ -8,9 +8,15 @@
 // Globals for the host (one runtime per song: the game boots a fresh one
 // for every load, so a song can only ever damage itself):
 //   music_load(code)  -> { cps, warnings } ; throws on a bad song
-//   music_query(begin_cycle, end_cycle, begin_seconds, cps)
+//   music_query(begin_cycle, end_cycle, begin_seconds, cps, state)
 //                     -> flat array, FIELDS numbers per event; the game owns
-//                        the tempo (it clamps the song's cps)
+//                        the tempo (it clamps the song's cps). `state` is
+//                        the game state when it has changed since the last
+//                        query ({ name: number }, all of it), else null
+//
+// Game state in songs (docs/music_hooks.md): the game publishes named
+// numbers (signals, cues as 0/1, events as counters) and a song reads them
+// as patterns with game(), cue(), on() and since().
 //   music_fields()    -> FIELDS
 import './shim.mjs';
 import * as core from '@strudel/core';
@@ -245,6 +251,142 @@ function record(out, hap, start, duration, cps) {
   extras(out, base, value, source, cps);
 }
 
+// --- Game state ---------------------------------------------------------------
+// One timeline per name: the values it has had and the cycle each one took
+// effect from (the start of the query it arrived with, i.e. the scheduling
+// front: what is already queued is never revised). Keeping the history lets
+// a song hold a value until the next bar line (cue) and place a one-shot on
+// the grid (on) whichever slice of the bar is being queried.
+const HISTORY_CYCLES = 64; // also the coarsest grid
+const MAX_STATE_NAMES = 128;
+// Changes kept per name: a slow song's 64 cycles can be an hour of a busy
+// signal. Beyond it the oldest go, which only shortens how far back a
+// coarse grid can look.
+const MAX_HISTORY_ENTRIES = 1024;
+const NEVER = 1e9; // since() of an event that has not happened
+const GRID_EPSILON = 1e-9;
+const timelines = new Map(); // name -> [{ at, value (null = unset), fire }], oldest first
+let stateSeen = false;
+
+function commitState(values, cycle) {
+  if (values == null || typeof values !== 'object') return;
+  const oldest = cycle - HISTORY_CYCLES;
+  for (const [name, line] of timelines) {
+    // A name the game no longer publishes goes back to the song's fallback.
+    if (!Object.hasOwn(values, name) && line[line.length - 1].value !== null) {
+      line.push({ at: cycle, value: null, fire: false });
+    }
+    while (line.length > 1 && line[1].at <= oldest) line.shift();
+  }
+  for (const name of Object.keys(values)) {
+    const value = number(values[name], null);
+    if (value === null) continue;
+    let line = timelines.get(name);
+    if (!line) {
+      if (timelines.size >= MAX_STATE_NAMES) continue;
+      // What a song starts with is where things stand, not news; a name
+      // that turns up later counts from 0.
+      line = [{ at: -Infinity, value: stateSeen ? 0 : value, fire: false }];
+      timelines.set(name, line);
+    }
+    const last = line[line.length - 1];
+    if (last.value !== value) line.push({ at: cycle, value, fire: last.value !== null });
+    if (line.length > MAX_HISTORY_ENTRIES) line.splice(0, line.length - MAX_HISTORY_ENTRIES);
+  }
+  stateSeen = true;
+}
+
+// The value in force at cycle `t` (undefined / null when there is none).
+function valueAt(name, t) {
+  const line = timelines.get(name);
+  if (!line) return undefined;
+  for (let i = line.length - 1; i > 0; i--) {
+    if (line[i].at <= t) return line[i].value;
+  }
+  return line[0].value;
+}
+
+const gridFloor = (t, grid) => (grid > 0 ? Math.floor(t / grid + GRID_EPSILON) * grid : t);
+const gridCeil = (t, grid) => (grid > 0 ? Math.ceil(t / grid - GRID_EPSILON) * grid : t);
+
+// Cycles at which the changes of `name` (an event counter) land on the grid.
+function fireStarts(name, grid) {
+  const line = timelines.get(name);
+  const out = [];
+  if (!line) return out;
+  for (const entry of line) {
+    if (!entry.fire) continue;
+    const start = gridCeil(entry.at, grid);
+    if (out[out.length - 1] !== start) out.push(start);
+  }
+  return out;
+}
+
+// Song code is transpiled the way strudel.cc does it: a double-quoted string
+// arrives as a mini-notation pattern, so game("health") and game('health')
+// both have to work.
+function nameOf(value) {
+  if (typeof value === 'string') return value;
+  if (value instanceof core.Pattern) {
+    const first = value.queryArc(0, 1)[0];
+    if (first != null && first.value != null) return String(first.value);
+  }
+  throw new Error('expected the name of a game signal');
+}
+
+const gridOf = (grid, fallback) => Math.min(Math.max(number(grid, fallback), 0), HISTORY_CYCLES);
+
+// game(name, fallback = 0): the signal's value, followed as it changes.
+const game = (name, fallback = 0) => {
+  const key = nameOf(name);
+  return core.signal((t) => valueAt(key, Number(t)) ?? fallback);
+};
+
+// cue(name, grid = 1): 1 while the cue (or any signal) is on, else 0, read
+// at the last grid line: it switches on the bar, not in the middle of one.
+const cue = (name, grid = 1) => {
+  const key = nameOf(name);
+  const g = gridOf(grid, 1);
+  return core.signal((t) => (valueAt(key, gridFloor(Number(t), g)) ? 1 : 0));
+};
+
+// on(name, pattern, grid = 1, cycles = 1): each time the event happens,
+// the first `cycles` cycles of `pattern`, once, from the next grid line.
+const on = (name, pattern, grid = 1, cycles = 1) => {
+  const key = nameOf(name);
+  const source = core.reify(pattern);
+  const g = gridOf(grid, 1);
+  const length = Math.min(Math.max(number(cycles, 1), 0), HISTORY_CYCLES);
+  return new core.Pattern((state) => {
+    const out = [];
+    const from = Number(state.span.begin);
+    const to = Number(state.span.end);
+    for (const start of fireStarts(key, g)) {
+      const begin = Math.max(start, from);
+      const end = Math.min(start + length, to);
+      if (begin >= end) continue;
+      const span = new core.TimeSpan(core.Fraction(begin), core.Fraction(end));
+      out.push(...source.late(start).query(state.setSpan(span)));
+    }
+    return out;
+  });
+};
+
+// since(name, grid = 0): cycles since the event last happened (a very large
+// number if it has not), counted from the grid line it landed on.
+const since = (name, grid = 0) => {
+  const key = nameOf(name);
+  const g = gridOf(grid, 0);
+  return core.signal((t) => {
+    const now = Number(t);
+    let last = -Infinity;
+    for (const start of fireStarts(key, g)) {
+      if (start <= now) last = start;
+    }
+    return last === -Infinity ? NEVER : now - last;
+  });
+};
+
 // Strudel's REPL, used only to evaluate: it gives songs `$:` lines, all(),
 // hush(), setcpm() and friends. Its scheduler is never started; the game
 // schedules from music_query().
@@ -257,6 +399,7 @@ const strudel = core.repl({
 });
 await core.evalScope(core, mini, tonal, {
   samples: () => {}, // synths only: sample packs are ignored
+  game, cue, on, since,
 });
 
 globalThis.music_fields = () => FIELDS;
@@ -300,5 +443,7 @@ globalThis.music_load = async (code) => {
   return { cps: Number(strudel.scheduler.cps), warnings: [...warnings] };
 };
 
-globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps) =>
-  collect(pattern, beginCycle, endCycle, beginSeconds, cps);
+globalThis.music_query = (beginCycle, endCycle, beginSeconds, cps, state) => {
+  commitState(state, beginCycle);
+  return collect(pattern, beginCycle, endCycle, beginSeconds, cps);
+};

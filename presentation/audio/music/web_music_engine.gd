@@ -116,6 +116,11 @@ func halt() -> void:
 		_host.halt(_id)
 
 
+func set_state(values: Dictionary) -> void:
+	if _host != null:
+		_host.state(_id, JSON.stringify(values))
+
+
 ## One scheduling pass, then the song results and synth clock since the last.
 func pump() -> void:
 	if _host == null:

@@ -487,11 +487,72 @@ $: note("d5").s("sine").fm(3).fmdecay(.1).fmenv("lin").penv(12).pdecay(.05).room
 	_check(not result[0] and result[1].contains("larger"), "oversized song rejected")
 
 	await _test_hostile_songs(engine)
+	await _test_game_state(engine)
 
 	engine.restart()
 	engine.pump()
 	_check(engine.synth_time() == 0.0 and _peak(engine.render(_seconds(0.5))) < SILENCE, "restart rewinds to silence")
 	engine.stop()
+
+
+## Game state in songs (docs/music_hooks.md): game(), cue(), on(), since().
+## One cycle per second; _play renders in steps of half the lookahead.
+func _test_game_state(engine: StrudelEngine) -> void:
+	var step := Tuning.music.lookahead * 0.5
+	var front := Tuning.music.lookahead  # queued this far when the state changes
+
+	engine.restart()
+	engine.set_state({"level": 0.0})
+	var result: Array = await _load(engine, "setcps(1)\n$: note(\"a4*8\").s(\"sine\").gain(game(\"level\"))")
+	_check(result[0] and result[1] == "", "song reading game() loads %s" % [result])
+	var out := _play(engine, step)
+	engine.set_state({"level": 1.0})
+	out.append_array(_play(engine, 1.0))
+	_check(_peak(out, 0, _seconds(front - 0.02)) < SILENCE, "game(): silent while the signal is 0")
+	_check(_rms(out, _seconds(front + 0.15), _seconds(front + 0.6)) > 0.02,
+			"game(): follows the signal as soon as what was queued has played")
+
+	engine.restart()
+	result = await _load(engine, "setcps(1)\n$: note(\"a4*8\").s(\"sine\").gain(game(\"level\"))")
+	_check(_rms(_play(engine, 0.5)) > 0.02, "a song loaded later starts from the current state")
+	engine.set_state({})
+	result = await _load(engine, "setcps(1)\n$: note(\"a4*8\").s(\"sine\").gain(game('nobody', .8))")
+	_check(result[0] and _rms(_play(engine, 1.0)) > 0.02, "an unpublished signal reads as the song's fallback")
+
+	engine.restart()
+	engine.set_state({"go": 0.0})
+	result = await _load(engine, "setcps(1)\n$: s(\"bd*4\").mask(cue(\"go\"))")
+	out = _play(engine, step)
+	engine.set_state({"go": 1.0})
+	out.append_array(_play(engine, 2.0))
+	_check(_peak(out, 0, _seconds(0.98)) < SILENCE, "cue(): waits for the bar line")
+	_check(_peak(out, _seconds(1.0), _seconds(1.05)) > 0.3, "cue(): comes in on it")
+
+	engine.restart()
+	engine.set_state({"boom": 3.0})
+	result = await _load(engine, "setcps(1)\n$: on(\"boom\", s(\"bd\"))\n$: s(\"hh\").mask(since(\"boom\").lt(1))")
+	out = _play(engine, step)
+	_check(result[0] and _peak(out) < SILENCE, "on(): where an event counter stands at the start is not an event")
+	engine.set_state({"boom": 4.0})
+	out.append_array(_play(engine, 3.0))
+	_check(_peak(out, 0, _seconds(0.98)) < SILENCE and _peak(out, _seconds(1.0), _seconds(1.05)) > 0.3,
+			"on(): the one-shot plays on the next bar line")
+	_check(_peak(out, _seconds(2.0), _seconds(3.0)) < 0.02, "on(): once (and since() has moved on)")
+
+	# The match track in the busiest state the game can put it in.
+	engine.restart()
+	engine.set_state({"intensity": 1.0, "heated": 1.0, "danger": 1.0, "hurry": 1.0, "finale": 1.0})
+	result = await _load(engine, FileAccess.get_file_as_string(Music.track_path(&"match")))
+	out = _play(engine, 8.0)
+	_check(result[0] and result[1] == "" and _rms(out) > 0.03 and _peak(out) < 0.95,
+			"match track, every cue on: audible, not clipping (rms %.3f, peak %.3f)" % [_rms(out), _peak(out)])
+	var busy := _rms(out)
+	engine.restart()
+	engine.set_state({"calm": 1.0, "paused": 1.0})
+	result = await _load(engine, FileAccess.get_file_as_string(Music.track_path(&"match")))
+	out = _play(engine, 8.0)
+	_check(_rms(out) > SILENCE and _rms(out) < busy * 0.5, "match track, calm and paused: much quieter (rms %.3f vs %.3f)" % [_rms(out), busy])
+	engine.set_state({})
 
 
 ## Songs a player could type that must not break the engine for the next one.
@@ -573,6 +634,25 @@ func _test_autoload() -> void:
 	_check(Music.is_playing(), "playing after play_file")
 	await _wait_for_event()
 	_check(not _events.is_empty() and _events[0][0], "song_started from the worker thread %s" % [_events])
+	# Signals reach the cues while a song plays.
+	var cue_changes: Array = []
+	var on_cue := func(cue: StringName, on: bool) -> void: cue_changes.append([cue, on])
+	Music.cue_changed.connect(on_cue)
+	for signal_name: StringName in [&"fighting", &"health_min", &"intensity", &"time_left", &"final_round",
+			&"last_wave", &"breather", &"downed"]:
+		Music.set_signal(signal_name, 1.0)
+	Music.set_signal(&"health_min", 0.1)
+	Music.fire(&"ko")
+	for i in AUDIO_SETTLE_FRAMES:
+		await get_tree().process_frame
+	_check(Music.is_cue_on(&"danger") and [&"danger", true] in cue_changes, "signals turn a cue on %s" % [cue_changes])
+	_check(Music._state_sent.get("danger") == 1.0 and Music._state_sent.get("ko", 0.0) >= 1.0
+			and is_equal_approx(Music._state_sent.get("health_min", 1.0), 0.1), "and the state went to the engine")
+	Music.clear_signals()
+	for i in AUDIO_SETTLE_FRAMES:
+		await get_tree().process_frame
+	_check(not Music.is_cue_on(&"danger") and not Music._state_sent.has("health_min"), "clear_signals turns it off")
+	Music.cue_changed.disconnect(on_cue)
 	_events.clear()
 	Music.play("this is not a song(")
 	await _wait_for_event()

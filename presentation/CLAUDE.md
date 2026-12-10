@@ -92,3 +92,10 @@ by scene folder (`scene_tracks`; never headless, `Music.auto_play`); a file
 `user://music/<name>.strudel`
 replaces a track without a rebuild and falls back to the built-in one if it
 fails to load. Engine sources: `native/strudel/CLAUDE.md`.
+Songs follow the game (docs/music_hooks.md): `Music.set_signal` / `fire`
+feed a `MusicState` (signals, event counters, `MusicCue` conditions from
+`Tuning.music.cues`), handed to the engine as a flat name -> number map
+(`MusicEngine.set_state`, sent with the next event query) and read in
+songs with `game()` / `cue()` / `on()` / `since()` (`host.mjs`).
+`audio/match_music.gd` (`MatchMusic`, in the match scene) publishes the
+match's; a new hook is a signal, an event or a cue line, not engine code.

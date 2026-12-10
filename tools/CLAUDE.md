@@ -115,7 +115,8 @@ only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/
 voices; `solo=2,3` / `mute=1` by `$:` block, `events=<json>` the notes), or
 plays it through the `Music` autoload with `live=1` (no `--headless` to hear
-it). The tests check signals, not how it sounds.
+it); `state=danger:1,intensity:0.8` renders it in a game state. The tests
+check signals, not how it sounds.
 
 `tools/music/`: the music pipeline (docs/music/pipeline.md). `pipeline.sh
 <song> <take>` renders ours + a rustel reference, runs `analyze.py`

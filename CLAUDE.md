@@ -164,7 +164,9 @@ sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesize
 only (sample names warn; editor widgets like `slider()` aren't there);
 the synth approximates Strudel's sound, it is not its audio engine.
 Eiffel Tower, Giza, Taj Mahal, Beach Bar and Cristo Redentor went
-through the music pipeline; the other tracks predate it.
+through the music pipeline; the other tracks predate it. The match
+track's reactions to the game (docs/music_hooks.md) were written without
+being listened to, and the stage tracks don't react yet.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested

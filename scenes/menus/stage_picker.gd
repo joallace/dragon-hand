@@ -2,10 +2,13 @@ class_name StagePicker
 extends Control
 ## The lobby's stage select, shown once everyone is ready (LobbyModel
 ## picking_stage): a big preview of the focused stage with its name and
-## blurb, then a grid of cards, one per ArenaCatalog stage in IDS order and
-## Random last (an ArenaCatalog "choice"). More stages add cards and rows;
-## past Tuning.ui stage_visible_rows the grid scrolls. A stage without a
-## thumbnail yet (tools/stage_thumbnails.tscn) gets a placeholder card.
+## blurb, then one strip of cards, one per ArenaCatalog stage in IDS order
+## and Random last (an ArenaCatalog "choice"). The strip scrolls sideways to
+## keep the focused card centred; while more cards lie past an edge they are
+## cut off under a fade, a bobbing chevron (clickable) points that way, and
+## pips under the strip count the cards and light the focused one. A stage
+## without a thumbnail yet (tools/stage_thumbnails.tscn) gets a placeholder
+## card.
 ##
 ## Draw-only: the Lobby owns the cursor (LobbyModel.stage_index), calls
 ## `show_choice` and turns clicks / taps (`choice_clicked`) into commands.
@@ -26,7 +29,16 @@ var _blurb: Label
 var _status: PromptLabel
 var _hint: PromptLabel
 var _scroll: ScrollContainer
-var _grid: GridContainer
+## The scroll's content (glow margin) > centring box > the row of cards.
+var _content: MarginContainer
+var _center: CenterContainer
+var _grid: HBoxContainer
+var _arrows: Array[ScrollArrow] = []
+## The edge fades, left then right.
+var _fades: Array[Control] = []
+var _pips: PagePips
+var _scroll_tween: Tween
+var _bob_t := 0.0
 var _cycle := 0.0
 var _cycle_at := 0
 ## Every thumbnail / preview picture (pixel look: UiTheme.pixel_image_material).
@@ -52,6 +64,9 @@ func _apply_pixel_look() -> void:
 	var m := UiTheme.pixel_image_material()
 	for t in _pictures:
 		t.material = m
+	for a in _arrows:
+		a.queue_redraw()
+	_pips.queue_redraw()
 
 
 ## Where the cursor goes from `from` on a grid of `count` cards, `columns`
@@ -97,14 +112,50 @@ func show_choice(c: int, editable: bool = true, status: String = "") -> void:
 	_status.template = status
 	_hint.template = "{left_right} stage     {accept} fight!     {back} back" if editable \
 			else "The host picks the stage     {back} back"
+	_pips.current = choice
 	if moved:
 		_cycle = 0.0
 		if is_inside_tree() and choice < _cards.size():
 			MenuHelpers.punch(_cards[choice]["panel"])
 	_show_preview()
-	(func() -> void:
-		if is_inside_tree() and choice < _cards.size():
-			_scroll.ensure_control_visible(_cards[choice]["panel"])).call_deferred()
+	_center_on_choice.call_deferred(moved)
+
+
+## Scroll the strip so the focused card sits in the middle (clamped to the
+## ends), eased when `animate`.
+func _center_on_choice(animate: bool) -> void:
+	if not is_inside_tree() or choice >= _cards.size():
+		return
+	var target := scroll_target(choice)
+	if _scroll_tween != null:
+		_scroll_tween.kill()
+	var secs := UiTheme.tuning().stage_scroll_seconds
+	if animate and secs > 0.0 and is_visible_in_tree():
+		_scroll_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_scroll_tween.tween_property(_scroll, "scroll_horizontal", target, secs)
+	else:
+		_scroll.scroll_horizontal = target
+
+
+func _recenter_later() -> void:
+	_center_on_choice.call_deferred(false)
+
+
+## The strip's scroll offset that centres card `c`, clamped to the ends.
+func scroll_target(c: int) -> int:
+	var card: Control = _cards[c]["panel"]
+	var x := card.position.x + _grid.position.x + _center.position.x
+	var room := maxf(_content.size.x - _scroll.size.x, 0.0)
+	return roundi(clampf(x + card.size.x * 0.5 - _scroll.size.x * 0.5, 0.0, room))
+
+
+## Cards lie past the strip's left / right edge (scrolled out of view).
+func more_left() -> bool:
+	return _scroll.scroll_horizontal > 0
+
+
+func more_right() -> bool:
+	return _scroll.scroll_horizontal + _scroll.size.x < _content.size.x - 1.0
 
 
 ## The stage the big preview shows now (Random: the one it is flipping past).
@@ -115,14 +166,34 @@ func previewed_stage() -> StringName:
 
 
 func _process(delta: float) -> void:
+	if not visible:
+		return
+	_update_edges(delta)
 	var every := UiTheme.tuning().stage_random_cycle_seconds
-	if not visible or not ArenaCatalog.is_random(choice) or every <= 0.0:
+	if not ArenaCatalog.is_random(choice) or every <= 0.0:
 		return
 	_cycle += delta
 	if _cycle >= every:
 		_cycle -= every
 		_cycle_at += 1
 		_show_preview()
+
+
+## Chevrons and fades on the sides with more cards; the chevrons bob.
+func _update_edges(delta: float) -> void:
+	var u := UiTheme.tuning()
+	_bob_t = fposmod(_bob_t + delta * u.stage_arrow_bob_hz, 1.0)
+	# 0 -> 1 -> 0 once per cycle, eased at both ends.
+	var bob := u.stage_arrow_bob * 0.5 * (1.0 - cos(TAU * _bob_t))
+	var more: Array[bool] = [more_left(), more_right()]
+	for i in 2:
+		var a := _arrows[i]
+		a.modulate.a = 1.0 if more[i] else 0.0
+		a.mouse_filter = Control.MOUSE_FILTER_STOP if more[i] else Control.MOUSE_FILTER_IGNORE
+		_fades[i].visible = more[i]
+		if more[i] and not is_equal_approx(a.bob, bob):
+			a.bob = bob
+			a.queue_redraw()
 
 
 func _show_preview() -> void:
@@ -195,45 +266,89 @@ func _build() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(_status)
 
-	# Every choice as a card, in rows of stage_columns.
+	# Every choice as a card, in one strip: [chevron] [strip + fades] [chevron].
+	var strip_row := HBoxContainer.new()
+	strip_row.add_theme_constant_override("separation", u.stage_arrow_gap)
+	root.add_child(strip_row)
+	var strip := MarginContainer.new()  # the scroll with the fades over its edges
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	# Scrolls (to the focused card) without a bar.
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	root.add_child(_scroll)
-	var center := CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Scrolls (to centre the focused card) without a bar; as tall as the cards.
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Deferred: the scroll range catches up with a new size on its own sort.
+	_scroll.resized.connect(_recenter_later)
+	strip.add_child(_scroll)
 	# Room for the focused card's glow.
-	var pad := MarginContainer.new()
-	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content = MarginContainer.new()
+	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		pad.add_theme_constant_override(side, ceili(u.focus_glow_size))
-	pad.add_child(center)
-	_scroll.add_child(pad)
-	_grid = GridContainer.new()
-	_grid.columns = clampi(u.stage_columns, 1, ArenaCatalog.choice_count())
-	_grid.add_theme_constant_override("h_separation", u.stage_card_separation)
-	_grid.add_theme_constant_override("v_separation", u.stage_card_separation)
-	center.add_child(_grid)
+		_content.add_theme_constant_override(side, ceili(u.focus_glow_size))
+	_scroll.add_child(_content)
+	_content.resized.connect(_recenter_later)
+	_center = CenterContainer.new()  # centres the strip when it fits
+	_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_child(_center)
+	_grid = HBoxContainer.new()
+	_grid.add_theme_constant_override("separation", u.stage_card_separation)
+	_center.add_child(_grid)
 	for c in ArenaCatalog.choice_count():
 		var card := _build_card(c)
 		_cards.append(card)
 		_grid.add_child(card["panel"])
-	_grid.resized.connect(_fit_scroll)
+	var fades := HBoxContainer.new()
+	fades.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.add_child(fades)
+	for i in 2:
+		var fade := _edge_fade(i == 1)
+		fades.add_child(fade)
+		_fades.append(fade)
+		if i == 0:
+			var gap := Control.new()
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			fades.add_child(gap)
+	for i in 2:
+		var a := ScrollArrow.new(-1 if i == 0 else 1)
+		a.custom_minimum_size = u.stage_arrow_size
+		a.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		a.color = u.color_gold_light
+		a.shadow = u.color_outline
+		a.gui_input.connect(_on_arrow_input.bind(-1 if i == 0 else 1))
+		_arrows.append(a)
+	strip_row.add_child(_arrows[0])
+	strip_row.add_child(strip)
+	strip_row.add_child(_arrows[1])
+
+	_pips = PagePips.new()
+	_pips.count = ArenaCatalog.choice_count()
+	_pips.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	root.add_child(_pips)
 
 	_hint = MenuHelpers.prompt("")
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_hint)
 
 
-## The grid area: tall enough for stage_visible_rows rows (and the glow
-## margin); more rows scroll. Sized from the laid-out grid.
-func _fit_scroll() -> void:
+## Lacquer fading out from one edge of the strip over the cards cut off there.
+func _edge_fade(right: bool) -> TextureRect:
 	var u := UiTheme.tuning()
-	var rows := ceili(float(ArenaCatalog.choice_count()) / _grid.columns)
-	var row_h := (_grid.size.y + u.stage_card_separation) / rows
-	var shown := mini(rows, maxi(u.stage_visible_rows, 1))
-	_scroll.custom_minimum_size.y = shown * row_h - u.stage_card_separation + 2.0 * ceili(u.focus_glow_size)
+	var g := Gradient.new()
+	var edge := Color(u.color_lacquer, u.stage_edge_fade_alpha)
+	var clear := Color(u.color_lacquer, 0.0)
+	g.colors = PackedColorArray([clear, edge] if right else [edge, clear])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.width = 64
+	tex.height = 1
+	var r := TextureRect.new()
+	r.texture = tex
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size.x = u.stage_edge_fade_width
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.visible = false
+	return r
 
 
 func _build_card(c: int) -> Dictionary:
@@ -296,6 +411,13 @@ func _thumb_holder(min_size: Vector2) -> Dictionary:
 	fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(fallback)
 	return {"holder": holder, "texture": tex, "fallback": fallback}
+
+
+## A chevron click focuses the next card that way (like a card click).
+func _on_arrow_input(event: InputEvent, dir: int) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		choice_clicked.emit(posmod(choice + dir, _cards.size()))
+		accept_event()
 
 
 func _on_card_input(event: InputEvent, c: int) -> void:

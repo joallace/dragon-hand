@@ -108,6 +108,33 @@ func _test_picker() -> void:
 	p.show_choice(ArenaCatalog.random_choice(), false)
 	check(p._preview_fallback.visible and p._preview_fallback.text == "?" and p._hint.template.contains("host"),
 			"Random shows a '?'; a guest's legend says the host picks")
+	# The strip: cut-off cards are signalled on the side they lie.
+	check(p._pips.count == ArenaCatalog.choice_count() and p._pips.current == p.choice,
+			"a pip per card, the focused one lit")
+	var last := ArenaCatalog.choice_count() - 1
+	p.show_choice(0)
+	await seconds(UiTheme.tuning().stage_scroll_seconds + 0.1)
+	var overflows := p._content.size.x > p._scroll.size.x + 1.0
+	check(not overflows or (not p.more_left() and p.more_right() and p._arrows[1].modulate.a > 0.5
+			and p._arrows[0].modulate.a < 0.5 and p._fades[1].visible and not p._fades[0].visible),
+			"on the first card only the right chevron and fade show (more cards that way)")
+	var mid := last / 2
+	p.show_choice(mid)
+	await seconds(UiTheme.tuning().stage_scroll_seconds + 0.1)
+	check(p._scroll.scroll_horizontal == p.scroll_target(mid), "the strip settles on the focused card's offset")
+	check(not overflows or (p.more_left() and p.more_right()), "a middle card: more cards on both sides")
+	p.show_choice(last)
+	await seconds(UiTheme.tuning().stage_scroll_seconds + 0.1)
+	var card: Control = p._cards[last]["panel"]
+	var view := Rect2(p._scroll.global_position, p._scroll.size)
+	check(view.encloses(card.get_global_rect()), "the strip scrolls the focused last card fully into view")
+	check(not overflows or (p.more_left() and not p.more_right() and p._arrows[0].modulate.a > 0.5
+			and p._arrows[1].modulate.a < 0.5), "on the last card only the left chevron shows")
+	check(overflows, "with the current roster the strip overflows (so the cues are exercised)")
+	clicked.clear()
+	(p._arrows[1] as Control).gui_input.emit(_click())
+	check(clicked == [0], "the right chevron on the last card focuses the first (wraps like the cursor)")
+	p.show_choice(ArenaCatalog.random_choice(), false)
 	var first := p.previewed_stage()
 	await seconds(UiTheme.tuning().stage_random_cycle_seconds * 2.5)
 	check(p.previewed_stage() != first or ArenaCatalog.IDS.size() == 1, "Random's preview flips through the stages")

@@ -255,9 +255,29 @@ extends Resource
 ## Outer margin (x, y) and the gap between the header, preview and grid.
 @export var stage_margin: Vector2 = Vector2(40, 16)
 @export var stage_separation: int = 10
-## Stage cards per grid row; rows past stage_visible_rows scroll.
-@export var stage_columns: int = 5
-@export var stage_visible_rows: int = 1
+## The cards sit in one strip that scrolls sideways (eased over this many
+## seconds) to keep the focused card centred; past an edge cards are cut
+## off under a fade this wide (lacquer, this opaque at the very edge).
+@export var stage_scroll_seconds: float = 0.18
+@export var stage_edge_fade_width: float = 72.0
+@export var stage_edge_fade_alpha: float = 0.9
+## The chevrons beside the strip (shown only while more cards lie that
+## way): size, band thickness (share of the width), drop shadow offset, and
+## a nudge of stage_arrow_bob pixels the way they point, stage_arrow_bob_hz
+## times a second.
+@export var stage_arrow_size: Vector2 = Vector2(22, 44)
+@export var stage_arrow_thickness: float = 0.45
+@export var stage_arrow_shadow: float = 2.0
+@export var stage_arrow_bob: float = 5.0
+@export var stage_arrow_bob_hz: float = 1.1
+## Gap between a chevron and the strip.
+@export var stage_arrow_gap: int = 8
+## The pips under the strip (one per card, the focused one lit): size,
+## gap, the unlit ones' opacity and size.
+@export var stage_pip_size: float = 12.0
+@export var stage_pip_separation: int = 10
+@export var stage_pip_dim_alpha: float = 0.6
+@export var stage_pip_dim_scale: float = 0.7
 ## A card's thumbnail size and the gap between cards.
 @export var stage_card_size: Vector2 = Vector2(192, 108)
 @export var stage_card_separation: int = 14

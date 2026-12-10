@@ -1,7 +1,9 @@
 # ui/
 
 Widgets: `OptionSelector`, `NumberStepper`, `ConfirmPrompt`, `ResultsPlate`
-(versus results: a fighter's tag, character and win pips). Screens live in
+(versus results: a fighter's tag, character and win pips), `ScrollArrow` +
+`PagePips` ("more this way" chevron and position pips of a scrolling strip,
+the stage picker's; pixel-grid aware). Screens live in
 `scenes/menus/` (`scenes/menus/CLAUDE.md`).
 
 Skin "Jade Lacquer" (lacquer black, jade focus, gold frames, ember danger):

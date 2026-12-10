@@ -49,8 +49,10 @@ in `Tuning.anim.gait`, overrides in the `gait` key of its
 the dash runs on it (`GaitStyle.as_dash` at the dash speed) and skids
 (SKID) through its end lag. Grounded attacks keep their track's feet but
 hold them on the ground while the lunge carries the body, stepping when
-off (`WalkGait` STRIKE, `Tuning.anim` "Strike steps"; told the lunge left
-by `_update_walk`); `tests/strike_gait_test`. Head look-at (`_update_look`, toward
+off (`WalkGait` STRIKE, `Tuning.anim` "Strike steps"; `_update_walk`
+tells it the lunge still ahead: MoveData's lunge + the friction slide,
+stopped at the target);
+`tests/strike_gait_test`. Head look-at (`_update_look`, toward
 `aim_target()`: the soft target in free roam) and the victim's hitstop
 shake (`_update_hitstop_shake`, on `hitstop_left()`) are overlays after
 the pose; `tests/look_shake_test`. One breath cycle (`breath()`, faster

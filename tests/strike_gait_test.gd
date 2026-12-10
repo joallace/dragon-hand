@@ -29,6 +29,12 @@ const MAX_FLOOR_FRAME := 0.05
 ## An attack from standing draws at most this share of the walk's body
 ## overlay (it was eased in from nothing: up to ~0.85 on the first frames).
 const MAX_STANDING_OVERLAY := 0.01
+## Committed steps (play-test 2026-12-10: the feet flickered, 3-frame
+## swings one after another): a strike swing lasts at least
+## MIN_SWING_FRAMES, and a foot that lands stays down at least
+## MIN_PLANT_FRAMES before stepping again.
+const MIN_SWING_FRAMES := 6
+const MIN_PLANT_FRAMES := 4
 ## An attack cut short by hitstun: over INTERRUPT_FRAMES after, no ankle
 ## moves more than this (m, world) further in one drawn frame than it does
 ## with the track alone (the kicking leg dropped to the floor at once).
@@ -165,8 +171,9 @@ func _cut_run(id: StringName, strike_steps: bool) -> Array:
 				jumps.append(now[i].distance_to(prev[i]))
 		if strike_steps and OS.get_environment("STRIKE_TRACE") == "%s cut" % id and frame < 40:
 			var g := v.gait()
-			print("%3d %-8s mode %d w %.2f  L %s %.3f  R %s %.3f" % [frame, st, g.mode(), g.weight,
-				now[0], now[0].distance_to(prev[0]), now[1], now[1].distance_to(prev[1])])
+			print("%3d %-8s mode %d w %.2f  L %s %.3f  R %s %.3f | body %s sf %d L swing %s p %.2f off %s to %s free %s" % [
+				frame, st, g.mode(), g.weight, now[0], now[0].distance_to(prev[0]), now[1], now[1].distance_to(prev[1]),
+				v.global_position, f.state_frame(), g._swinging[0], g._progress[0], g._s_off[0], g._s_to[0], g._s_free[0]])
 		prev = now
 	return [cut, jumps]
 
@@ -200,14 +207,53 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	# attack's pose: weight * (1 - strike_share) is what of it is drawn.
 	var from_standing := walk_frames == 0 and what != "dash attack"
 	var overlay := 0.0
+	# Committed steps, not flicker: per foot, the current run of frames in
+	# the air (or down), whether it began striking, and the shortest whole
+	# swing / the shortest stay down between two strike steps.
+	var run: Array[int] = [0, 0]
+	var run_air: Array[bool] = [false, false]
+	var run_strike: Array[bool] = [false, false]
+	var shortest_swing := 1000
+	var shortest_plant := 1000
+	# A planted boot past the reach (strike_max_reach_legs) is dragged: it
+	# never falls further behind from one frame to the next (the legs would
+	# stretch past full extension).
+	var stretch := 0.0
+	var off_was: Array[float] = [-1.0, -1.0]
 	while frames < 240:
 		_tick(d)
 		frames += 1
 		var st := f.current_state_name()
 		attacked = attacked or st == &"attack"
 		var gait := v.gait()
-		if st == &"attack" and gait.mode() == WalkGait.Mode.STRIKE:
+		var striking := st == &"attack" and gait.mode() == WalkGait.Mode.STRIKE
+		if striking:
 			overlay = maxf(overlay, gait.weight * (1.0 - gait.strike_share))
+		var reach := Tuning.anim.strike_max_reach_legs * gait.leg
+		for i in 2:
+			var held := striking and gait.planted(i) and not gait._s_free[i]
+			var dist := gait.strike_offset(i).length() if held else -1.0
+			if held and off_was[i] >= 0.0 and dist > reach + 1e-3:
+				stretch = maxf(stretch, dist - maxf(off_was[i], reach))
+			off_was[i] = dist
+		for i in 2:
+			var air := not gait.planted(i)
+			if air == run_air[i]:
+				run[i] += 1
+				continue
+			# A run ended, striking: a swing counts if it began striking (a
+			# walk's swing carried in is partly done); a stay down counts if
+			# it began with a landing (from a walk's step too: the strike
+			# must not flick that foot straight back up).
+			if striking:
+				if run_air[i] and run_strike[i]:
+					shortest_swing = mini(shortest_swing, run[i])
+				elif not run_air[i] and run_strike[i]:
+					shortest_plant = mini(shortest_plant, run[i])
+			# For a stay down, run_strike = it began with a landing.
+			run_strike[i] = striking if air else run_air[i]
+			run_air[i] = air
+			run[i] = 1
 		var now := _ankles(v)
 		for i in 2:
 			var dh := Vector2(now[i].x - prev[i].x, now[i].z - prev[i].z).length()
@@ -222,10 +268,11 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 				glide[i] += dh
 		if OS.get_environment("STRIKE_TRACE") == "%s %s" % [id, what]:
 			var g := v.gait()
-			print("%3d %-7s f%-3d mode %d body %.3f,%.3f  L %.3f,%.3f,%.3f %s off %s  R %.3f,%.3f,%.3f %s off %s" % [
+			print("%3d %-7s f%-3d mode %d body %.3f,%.3f  L %.3f,%.3f,%.3f %s off %s  R %.3f,%.3f,%.3f %s off %s  ahead %.3f to %s" % [
 				frames, st, f.state_frame(), g.mode(), v.global_position.x, v.global_position.z,
 				now[0].x, now[0].y, now[0].z, "air" if not g.planted(0) else "dn", g.strike_offset(0),
-				now[1].x, now[1].y, now[1].z, "air" if not g.planted(1) else "dn", g.strike_offset(1)])
+				now[1].x, now[1].y, now[1].z, "air" if not g.planted(1) else "dn", g.strike_offset(1),
+				g._s_lunge, g._s_to[0]])
 		prev = now
 		if attacked and st != &"attack":
 			break
@@ -239,6 +286,12 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 			"%s: %s boot glides %.2f m on the floor over %.2f m of travel (<= %.0f%%)"
 			% [tag, "left" if i == 0 else "right", glide[i], travel, GLIDE_SHARE * 100.0])
 	_check(steps[0] >= 1, "%s: the feet step (%d footfalls)" % [tag, steps[0]])
+	_check(stretch <= 1e-3, "%s: a planted boot past its reach is dragged, never left further behind (+%.3f m)"
+		% [tag, stretch])
+	_check(shortest_swing >= MIN_SWING_FRAMES, "%s: committed steps, the shortest swing %d frames (>= %d)"
+		% [tag, shortest_swing, MIN_SWING_FRAMES])
+	_check(shortest_plant >= MIN_PLANT_FRAMES, "%s: a foot stays down %d frames at least between steps (>= %d)"
+		% [tag, shortest_plant, MIN_PLANT_FRAMES])
 	if from_standing:
 		_check(overlay <= MAX_STANDING_OVERLAY, "%s: no walk overlay on the attack (%.2f drawn)" % [tag, overlay])
 	_check(pop <= MAX_FLOOR_FRAME, "%s: no boot jumps on the floor (largest frame %.3f m)" % [tag, pop])

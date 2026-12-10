@@ -49,6 +49,24 @@ lunge. What `tests/strike_gait_test` measured instead, on all four bodies:
   only), not looked at.
 
 ## Re-check
-(none: no earlier notes in this area were fixed by ingest)
+- [ ] (feel note below, round 2) Jab string from ~3 m: per lunge, the front
+      foot takes one long step to where the lunge ends and the rear foot
+      follows once it is down; no 3-frame flicks. Steps last 7+ frames
+      (0.11-0.18 s) and a foot stays down 4+ frames before stepping again
+      (round 1: 3-frame swings, re-lifting 1-3 frames after landing).
+- [ ] Heavy from ~3 m: one step in, then the stance holds still through
+      the kick and its recovery (round 1: 2-4 small steps as the pose
+      drifted back; small drifts are now held, up to 0.3 leg lengths).
+- [ ] Heavy from close range (already in reach, no lunge): the feet stay
+      put. Round 1 stepped forward for a lunge that never happened, then
+      snapped the foot back: the "strange positions".
 
 ## Notes
+- feel: the feet sit in strange positions and keep flickering while
+  attacking, as if they never commit to a step (many small steps)
+  → fixed (round 2, same branch; tests/strike_gait_test "committed steps"
+  / "stays down"): causes were 3-frame swings re-stepping at every 10 cm
+  of drift, a first step aimed before the lunge started (it went
+  backwards), a step-in for a lunge already stopped at the target, steps
+  aimed short of the slide after the lunge, and a drag clamp that
+  snapped a landed foot

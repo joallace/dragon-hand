@@ -209,25 +209,36 @@ extends Resource
 @export_group("Strike steps")
 ## Grounded attacks (WalkGait STRIKE): the move's track poses the feet, but
 ## a boot on the floor stays where it is on the ground while the lunge (or
-## the attack's turn to its target) carries the body over it. Once it is
-## this many leg lengths (or deg of yaw) off where the track puts it, it
-## steps there.
-@export_range(0.02, 1.0) var strike_step_legs: float = 0.1
-@export_range(1.0, 90.0) var strike_step_deg: float = 25.0
+## the attack's turn to its target) carries the body over it. While the
+## move lunges, a foot steps as soon as it is (or will be, by the lunge's
+## end) this many leg lengths off where the track puts it, so one step
+## covers the lunge; otherwise only once it is strike_hold_legs off (or
+## strike_step_deg of yaw): the track's own small drifts are held through
+## (play-test 2026-12-10: re-stepping for each read as flicker) and settle
+## in IDLE.
+@export_range(0.02, 1.0) var strike_step_legs: float = 0.15
+@export_range(0.02, 1.0) var strike_hold_legs: float = 0.3
+@export_range(1.0, 90.0) var strike_step_deg: float = 30.0
 ## One strike step's swing (s) for a whole walk step's way (GaitStyle
-## step_legs); a shorter way is quicker, down to walk_settle_min_share of it.
-@export var strike_swing_time: float = 0.14
+## step_legs); a shorter way is quicker, but never under
+## strike_min_swing_time (s). A foot that lands stays down at least
+## strike_min_plant_time (s) before it steps again (even if dragged
+## meanwhile: a flick reads worse than a short skid).
+@export var strike_swing_time: float = 0.18
+@export var strike_min_swing_time: float = 0.11
+@export var strike_min_plant_time: float = 0.08
 ## Its lift, as a share of the walk's (GaitStyle.lift), and the share of
 ## the swing at each end the boot only rises / sets down, not moving along
 ## the ground (a quick step-in doesn't scuff the floor).
 @export_range(0.1, 2.0) var strike_lift: float = 1.2
 @export_range(0.0, 0.45) var strike_lift_first: float = 0.15
 ## The other foot may lift once a swing is this far along (0..1; under 1
-## both feet are up a moment: a bounding step-in on a fast lunge).
-@export_range(0.0, 1.0) var strike_overlap: float = 0.5
-## A step lands ahead of the track's spot by the lunge the body still has
-## left after it lands, at most this many leg lengths.
-@export var strike_max_lead_legs: float = 0.5
+## both feet are up a moment). 1 = one foot at a time (a foot about to be
+## dragged still goes).
+@export_range(0.0, 1.0) var strike_overlap: float = 1.0
+## A step lands where the track's spot will be when the move's lunge ends
+## (the body ends over it), at most this many leg lengths ahead of it now.
+@export var strike_max_stride_legs: float = 1.6
 ## A boot on the floor further than this many leg lengths off its spot is
 ## dragged along (a skid: the lunge outran the steps).
 @export var strike_max_reach_legs: float = 0.6

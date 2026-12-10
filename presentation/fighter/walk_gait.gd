@@ -71,17 +71,22 @@ extends RefCounted
 ## puts it, so a boot on the floor stays where it is while the lunge (or
 ## the attack's turn to its target) carries the body over it, and the
 ## track moving a foot doesn't slide it either (the track turning a boot on
-## its spot still turns it: only the body's turn is taken out). Once a foot
-## is Tuning.anim.strike_step_legs (or strike_step_deg) off its spot it
-## steps there, the lead foot first (a step-in), landing ahead by the lunge
-## the body still has left (FighterVisual passes it in); a lunge faster than
-## the steps drags the boot past strike_max_reach_legs (a skid). A foot the
+## its spot still turns it: only the body's turn is taken out). While the
+## move lunges (FighterVisual passes in the lunge still ahead), a foot that
+## is or will be Tuning.anim.strike_step_legs off its spot by the lunge's
+## end steps there, so one committed step per foot covers the lunge: the
+## lead foot first (a step-in), then the other, one at a time. Otherwise
+## a foot steps only once strike_hold_legs (or strike_step_deg) off: the
+## track's small drifts are held through. Swings last at least
+## strike_min_swing_time, a landed foot stays down strike_min_plant_time; a
+## lunge faster than the steps drags the boot past strike_max_reach_legs (a
+## skid, never a snap). A foot the
 ## track lifts off the floor (strike_free_height) follows the track, its
 ## offset easing out. The strike starts with the walk's body overlay as it
 ## was shown (none from standing), fading. Leaving the attack into a walk,
 ## IDLE or a skid, the feet carry on from where they are (walking, settling,
-## skidding); cut short by anything else (hitstun, a dodge), the strike's
-## feet just fade into the new pose where they are. Moves that spin the
+## skidding); cut short by anything else (hitstun, a dodge), a step in the
+## air sets down where it is and the strike's feet fade into the new pose. Moves that spin the
 ## whole body (MoveTracks.spins) don't strike.
 ##
 ## foot_down(i) fires each time foot `i` comes down from a swing (walking,
@@ -159,14 +164,23 @@ var _s_to: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _s_yaw := PackedFloat32Array([0.0, 0.0])
 var _s_h := PackedFloat32Array([0.0, 0.0])
 var _s_free: Array[bool] = [false, false]
+## STRIKE, per foot: seconds down since it last landed, and a swing that
+## only sets the foot down where it is (a step cut short), no arc.
+var _s_down := PackedFloat32Array([0.0, 0.0])
+var _s_drop: Array[bool] = [false, false]
+## Per foot: seconds down since it last landed from any swing (or since
+## the gait started: standing feet count as long down).
+var _since_land := PackedFloat32Array([INF, INF])
+## STRIKE, per foot: how far off its spot it was before this frame's travel.
+var _s_len := PackedFloat32Array([0.0, 0.0])
 ## STRIKE fading out: the attack was cut short by a state that isn't a
 ## walk, idle or skid (no steps, weight easing to 0, the new pose taking
 ## the feet back).
 var _strike_out := false
 ## STRIKE: the drawn body's travel this frame (fighter space, m/s), and how
-## long the lunge still carries it (s).
+## far forward the move's lunge will still carry it (m).
 var _s_vel := Vector2.ZERO
-var _s_lunge_left := 0.0
+var _s_lunge := 0.0
 ## _rest holds a frame's pose (advance ran before).
 var _rest_seen := false
 var _psi_r := 0.0
@@ -300,6 +314,8 @@ func reset() -> void:
 	for i in 2:
 		_swinging[i] = false
 		_settled[i] = false
+		_s_drop[i] = false
+		_since_land[i] = INF
 
 
 ## One drawn frame. `moved`: the drawn body's travel since the last frame
@@ -313,11 +329,11 @@ func reset() -> void:
 ## ankles now (ground space); `skid`: braking to a stop (the dash's end lag,
 ## SKID): the feet step into the pose's stance and slide on with
 ## Tuning.anim.dash_skid_slide of the travel; `strike`: a grounded attack
-## (STRIKE: the pose's feet, held on the ground and stepping), the body
-## still lunging for `lunge_left` s.
+## (STRIKE: the pose's feet, held on the ground and stepping), the move's
+## lunge still to carry the body `lunge_ahead` m forward.
 func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool,
 		turn_amount: float, rest_l: Vector3, rest_r: Vector3, skid := false, strike := false,
-		lunge_left := 0.0) -> void:
+		lunge_ahead := 0.0) -> void:
 	var a := Tuning.anim
 	var travel := moved.length()
 	var v := travel / delta if delta > 0.0 else 0.0
@@ -327,7 +343,10 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 		_vel = _vel.lerp(moved / delta, k_speed)
 		_turn_rate = lerpf(_turn_rate, turned / delta, 1.0 - exp(-a.turn_rate_smoothing * delta))
 		_s_vel = moved / delta
-	_s_lunge_left = lunge_left
+	_s_lunge = lunge_ahead
+	for i in 2:
+		if not _swinging[i]:
+			_since_land[i] += delta
 	var was_rest: Array[Vector3] = [_rest[LEFT], _rest[RIGHT]]
 	_rest[LEFT] = rest_l
 	_rest[RIGHT] = rest_r
@@ -336,6 +355,10 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 	_rest_seen = true
 	var dir := moved / travel if v > MIN_TRAVEL_SPEED else Vector2.ZERO
 	if _mode == Mode.STRIKE:
+		# How far off the feet were before this frame's travel (the drag
+		# clamp keeps a planted one from falling further behind).
+		for i in 2:
+			_s_len[i] = strike_offset(i).length()
 		_strike_carry(moved, turned, was_rest)
 	elif _mode != Mode.OFF:
 		_carry(moved, turned, skid)
@@ -347,7 +370,18 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 		else:
 			# Cut short (hitstun, a dodge...): the strike's feet fade into the
 			# new pose where they are (converting would drop a kicking leg to
-			# the floor and square the boots at once).
+			# the floor and square the boots at once); a step under way stops
+			# where it is and sets down there (its spot was the lunge's end).
+			if not _strike_out:
+				for i in 2:
+					if _swinging[i]:
+						_s_h[i] = strike_height(i)
+						_s_yaw[i] = _strike_yaw(i)
+						_s_off[i] = strike_offset(i)
+						_s_to[i] = _s_off[i]
+						_progress[i] = 0.0
+						_swing_rate[i] = 1.0 / maxf(Tuning.anim.strike_min_swing_time, 1e-3)
+						_s_drop[i] = true
 			_strike_out = true
 	var pivot := turn_amount * (1.0 - stride_amount(speed, walk_speed))
 	var hold := a.turn_gait_exit if _mode == Mode.TURN else a.turn_gait_enter
@@ -430,7 +464,7 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 	elif _mode == Mode.STRIKE:
 		_roll = lerpf(_roll, 0.0, k)
 		_derive()
-		_strike_step(delta, lunge_left)
+		_strike_step(delta)
 		want = 0.0 if _strike_out else 1.0
 	else:
 		_roll = lerpf(_roll, 0.0, k)
@@ -711,10 +745,14 @@ func _begin_strike(moved: Vector2, turned: float, was_rest: Array[Vector3]) -> v
 		_s_yaw[i] = yaw
 		_s_h[i] = h
 		_s_free[i] = false
+		# Down as long as it has been (a walk's step just landed stays a
+		# moment, a foot from standing may step at once).
+		_s_down[i] = _since_land[i]
+		_s_drop[i] = false
 		_settled[i] = false
 		_progress[i] = 0.0
 		if _swinging[i]:
-			_strike_aim(i, _s_lunge_left)
+			_strike_aim(i)
 	_mode = Mode.STRIKE
 	_strike_out = false
 	# The walk's body overlay was shown at weight * (1 - strike_share): kept
@@ -781,17 +819,22 @@ func _strike_carry(moved: Vector2, turned: float, was_rest: Array[Vector3]) -> v
 ## travel first, once the other is down or strike_overlap through its swing
 ## (at once if it is as far as strike_max_reach_legs); a foot still on the
 ## floor further off than that is dragged.
-func _strike_step(delta: float, lunge_left: float) -> void:
-	_strike_lift_off(delta, lunge_left, not _strike_out)
+func _strike_step(delta: float) -> void:
+	var swung: Array[bool] = [_swinging[LEFT], _swinging[RIGHT]]
+	_strike_lift_off(delta, not _strike_out)
 	var reach := Tuning.anim.strike_max_reach_legs * leg
 	for i in 2:
-		if not _swinging[i] and not _s_free[i]:
-			_s_off[i] = _s_off[i].limit_length(reach)
+		# (A foot landing this frame lands where it aimed: held from the next.)
+		if not _swinging[i] and not _s_free[i] and not swung[i]:
+			# Past the reach it is dragged: kept from falling further behind
+			# than last frame (_s_len), never snapped in (a step that landed
+			# short of a long lunge).
+			_s_off[i] = _s_off[i].limit_length(maxf(reach, _s_len[i]))
 
 
 ## Swings land and lifted feet follow the track; with `step`, a foot off its
 ## spot lifts off.
-func _strike_lift_off(delta: float, lunge_left: float, step: bool) -> void:
+func _strike_lift_off(delta: float, step: bool) -> void:
 	var a := Tuning.anim
 	var flat := sole * body_scale.y
 	for i in 2:
@@ -804,23 +847,33 @@ func _strike_lift_off(delta: float, lunge_left: float, step: bool) -> void:
 				_s_h[i] = 0.0
 				_swinging[i] = false
 				_progress[i] = 0.0
+				_s_down[i] = 0.0
+				_since_land[i] = 0.0
+				_s_drop[i] = false
 				foot_down.emit(i)
 		elif _s_free[i]:
 			var k := exp(-a.strike_free_rate * delta)
 			_s_off[i] *= k
 			_s_yaw[i] *= k
+		else:
+			_s_down[i] += delta
 	if not step:
 		return
 	var pick := -1
-	var u := Vector3(_s_vel.x, 0.0, -_s_vel.y)
-	var moving := _s_vel.length() > MIN_TRAVEL_SPEED
+	var t := _strike_travel()
+	var u := Vector3(t.x, 0.0, -t.y)
+	var moving := t != Vector2.ZERO
 	for i in 2:
 		var other := 1 - i
 		if _swinging[i] or _s_free[i] or strike_lag(i) < 1.0:
 			continue
-		# Waiting on the other's swing, unless this one would be dragged.
-		var stretched := _s_off[i].length() >= a.strike_max_reach_legs * leg - 1e-4
+		# Waiting on the other's swing, unless this one would be dragged; and
+		# a foot just landed stays down a moment whatever (a step, not a flick).
+		# (Behind only: a foot planted ahead for the lunge isn't stretched.)
+		var stretched := _behind(Vector2(_s_off[i].x, -_s_off[i].z)) >= a.strike_max_reach_legs * leg - 1e-4
 		if _swinging[other] and _progress[other] < a.strike_overlap and not stretched:
+			continue
+		if _s_down[i] < a.strike_min_plant_time:
 			continue
 		if pick < 0:
 			pick = i
@@ -832,51 +885,65 @@ func _strike_lift_off(delta: float, lunge_left: float, step: bool) -> void:
 	if pick < 0:
 		return
 	_swinging[pick] = true
+	_s_drop[pick] = false
 	_progress[pick] = 0.0
 	_s_h[pick] = 0.0
-	_strike_aim(pick, lunge_left)
+	_strike_aim(pick)
 
 
 ## Aim swinging strike foot `i` (and time its swing): on the ground where
-## the track's spot will be when it lands (the lunge carries the body on
-## for the swing), ahead by the lunge the body still has left after it, at
-## most strike_max_lead_legs, so the body ends over it.
-func _strike_aim(i: int, lunge_left: float) -> void:
-	var a := Tuning.anim
-	var u := Vector3(_s_vel.x, 0.0, -_s_vel.y)
-	var lead := lunge_left
-	if lead <= 0.0:
-		u = Vector3.ZERO
-	# The swing's time depends on its way, the way on its time: twice is close.
-	_s_to[i] = Vector3.ZERO
-	for pass_i in 2:
-		_swing_rate[i] = _strike_rate(i)
-		var swing := 1.0 / _swing_rate[i]
-		var during := u * minf(lead, swing)
-		var after := (u * maxf(lead - swing, 0.0)).limit_length(a.strike_max_lead_legs * leg)
-		_s_to[i] = during + after
+## the track's spot will be once the move's lunge has carried the body on
+## (at most strike_max_stride_legs ahead of it now), so one step covers the
+## lunge and the body ends over it; with no lunge, the track's spot.
+func _strike_aim(i: int) -> void:
+	var ahead := Vector3(0.0, 0.0, -_s_lunge).limit_length(Tuning.anim.strike_max_stride_legs * leg)
+	_s_to[i] = ahead
+	_swing_rate[i] = _strike_rate(i)
 
 
-## How far strike foot `i` is off the track's spot: its offset over
-## strike_step_legs, or its yaw over strike_step_deg, whichever is further
-## (1 = time to step). A foot ahead along the travel isn't off: the body is
-## still coming onto it (a step landed with the lunge's lead).
+## Which way the body travels (fighter space, unit; zero standing): forward
+## while the move still lunges, else the drawn travel.
+func _strike_travel() -> Vector2:
+	if _s_lunge > 0.0:
+		return Vector2(0.0, 1.0)
+	if _s_vel.length() > MIN_TRAVEL_SPEED:
+		return _s_vel.normalized()
+	return Vector2.ZERO
+
+
+## How far strike foot `i` is off the track's spot (1 = time to step): its
+## yaw over strike_step_deg, or its offset over strike_step_legs while the
+## move lunges (where it is, or will be once the lunge has carried the body
+## on: one step covers the lunge), else over strike_hold_legs (the track's
+## small drifts are held through). A foot ahead along the travel isn't off:
+## the body is still coming onto it (a step landed for the lunge's end).
 func strike_lag(i: int) -> float:
 	var a := Tuning.anim
 	var d := Vector2(_s_off[i].x, -_s_off[i].z)  # fighter space
-	if _s_vel.length() > MIN_TRAVEL_SPEED:
-		var u := _s_vel.normalized()
+	var lunging := _s_lunge > 0.0
+	var dist := _behind(d)
+	if lunging:
+		dist = maxf(dist, _behind(d - Vector2(0.0, _s_lunge)))
+	var limit := a.strike_step_legs if lunging else a.strike_hold_legs
+	return maxf(dist / maxf(limit * leg, 1e-3), absf(_s_yaw[i]) / deg_to_rad(a.strike_step_deg))
+
+
+## Length of fighter-space offset `d` less any part ahead along the travel.
+func _behind(d: Vector2) -> float:
+	var u := _strike_travel()
+	if u != Vector2.ZERO:
 		d -= u * maxf(d.dot(u), 0.0)
-	var dist := d.length() / maxf(a.strike_step_legs * leg, 1e-3)
-	return maxf(dist, absf(_s_yaw[i]) / deg_to_rad(a.strike_step_deg))
+	return d.length()
 
 
 ## Progress per second of strike foot `i`'s swing: strike_swing_time for a
-## full walk step's way, a shorter way quicker.
+## full walk step's way, a shorter way quicker, never under
+## strike_min_swing_time (a quick flick reads as flicker).
 func _strike_rate(i: int) -> float:
+	var a := Tuning.anim
 	var d := Vector2(_s_to[i].x - _s_off[i].x, _s_to[i].z - _s_off[i].z).length()
-	var share := clampf(d / maxf(style.step_legs * leg, 1e-3), Tuning.anim.walk_settle_min_share, 1.0)
-	return 1.0 / maxf(Tuning.anim.strike_swing_time * share, 1e-3)
+	var share := clampf(d / maxf(style.step_legs * leg, 1e-3), 0.0, 1.0)
+	return 1.0 / maxf(a.strike_swing_time * share, maxf(a.strike_min_swing_time, 1e-3))
 
 
 ## Strike foot `i`'s offset from the track's spot now (ground space, m).
@@ -904,6 +971,8 @@ func strike_height(i: int) -> float:
 	if not _swinging[i]:
 		return 0.0
 	var s := _shape(i)
+	if _s_drop[i]:
+		return lerpf(_s_h[i], 0.0, _ease(s))
 	var lift := style.lift * Tuning.anim.strike_lift
 	return lerpf(_s_h[i], 0.0, _ease(s)) + maxf(lift - _s_h[i], 0.0) * sin(PI * s)
 
@@ -989,6 +1058,7 @@ func _land(i: int) -> void:
 	_spot_yaw[i] = _aim_yaw[i] if full else lerp_angle(_spot_yaw[i], _aim_yaw[i], _ease(_shape(i)))
 	_swinging[i] = false
 	_progress[i] = 0.0
+	_since_land[i] = 0.0
 	foot_down.emit(i)
 
 

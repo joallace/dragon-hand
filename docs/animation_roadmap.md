@@ -84,15 +84,24 @@ Strike steps (done): grounded attacks no longer slide the feet while the
 lunge (or the attack's turn to its target) carries the body. The move's
 track still poses the feet (stance, kicking leg), but `WalkGait` STRIKE
 keeps each boot on the floor where it is (a per-foot ground offset from the
-track's spot); once one is `strike_step_legs` / `strike_step_deg` off, it
-steps there, the lead foot first (a step-in), lifting first and setting
-down last (`strike_lift_first`), landing ahead by the lunge the body still
-has left (from the move's `lunge_*` frames), so the body ends over it. A
-lunge that outruns the steps drags the boot past `strike_max_reach_legs`;
-a foot the track lifts (a kick) follows the track. Walking or dashing in,
-the walk's feet carry on into it; back in IDLE they settle. Tuning:
-`Tuning.anim` "Strike steps"; test: `tests/strike_gait_test` (boot glide
-on the floor went from 35-240% of the body's travel to under 5%).
+track's spot). While the move lunges, a foot steps as soon as it will be
+`strike_step_legs` off by the lunge's end (the lunge still ahead comes
+from the move's `lunge_*` frames plus the friction slide after them,
+capped where it will stop at the target along the facing line)
+and lands there, so one step per foot covers it: the lead foot first (a
+step-in), then the other, one at a time, lifting first and setting down
+last (`strike_lift_first`). Out of a lunge, the track's small drifts are
+held through (`strike_hold_legs`) and settle in IDLE. Swings last at least
+`strike_min_swing_time`, a landed foot stays down `strike_min_plant_time`
+(play-test 2026-12-10: 3-frame flicks re-stepping every few frames read as
+flicker). A lunge that outruns the steps drags the boot past
+`strike_max_reach_legs`; a foot the track lifts (a kick) follows the
+track. Walking or dashing in, the walk's feet carry on into it; back in
+IDLE they settle; cut short (hitstun), a step sets down where it is and
+the feet fade into the new pose. Tuning: `Tuning.anim` "Strike steps";
+test: `tests/strike_gait_test` (boot glide on the floor went from
+35-240% of the body's travel to under 5%; shortest swing 7 frames,
+shortest stay down 4).
 Head look-at (done): in control (`FighterVisual.LOOK_STATES`: idle, walk,
 guard, charge, attack, dash) the head turns toward the aim target's drawn
 head, the chest taking a share of the turn (`Tuning.anim` "Look at"). In

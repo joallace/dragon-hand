@@ -53,6 +53,13 @@ const ANKLE_AT := Vector3(0, -0.42, 0)
 ## Hip joints' height above the body's origin (the floor at rest): the leg
 ## length WalkGait's step lengths are measured in.
 const HIP_HEIGHT := 0.95
+## Sim ticks after a lunge's first before a still body means it stopped:
+## the first tick's travel is drawn one tick late.
+const LUNGE_SEEN_TICKS := 1
+## The attack's lunge was seen stopping (latched; see _update_walk), and the
+## last state frame looked at.
+var _lunge_stopped := false
+var _lunge_tick := -1
 ## Leg joints per leg ([0] = left): hip, knee, ankle.
 const LEG_JOINTS: Array[Array] = [[&"hip_l", &"kn_l", &"an_l"], [&"hip_r", &"kn_r", &"an_r"]]
 ## Spring channel of the body offset (POSES' "root").
@@ -953,13 +960,75 @@ func _update_walk(delta: float) -> void:
 	var m := _fighter.current_move()
 	var strike := strike_steps and st == &"attack" and m != null and not _fighter.is_airborne() \
 			and not MoveTracks.spins(m.pose)
-	var lunge_left := 0.0
+	# The lunge still ahead (m, forward), from the move's lunge frames, so a
+	# step goes where the lunge ends even before the body starts moving;
+	# none once a started lunge has stopped (it reached its target).
+	var lunge_ahead := 0.0
 	if strike and m.lunge_frames > 0 and m.lunge_speed > 0.0:
-		var frames := float(m.lunge_start + m.lunge_frames) - _anim_frame if _tracked \
-				else float(m.lunge_start + m.lunge_frames - _fighter.state_frame())
-		lunge_left = maxf(frames, 0.0) / Tuning.match_rules.tick_rate
+		var at := _anim_frame if _tracked else float(_fighter.state_frame())
+		# The lunge stopped (at the target, or a hit connected): a sim tick
+		# past its first (whose travel is drawn a tick late) that moved the
+		# body nowhere, outside hitstop. Hitstop and world freezes don't
+		# tick the state frame; latched for the attack so the smoothed frames
+		# between ticks can't undo it.
+		var sf := _fighter.state_frame()
+		if sf <= m.lunge_start:
+			_lunge_stopped = false
+		elif sf != _lunge_tick and sf > m.lunge_start + LUNGE_SEEN_TICKS \
+				and _fighter.hitstop_left() == 0 and moved.is_zero_approx():
+			_lunge_stopped = true
+		_lunge_tick = sf
+		var end := float(m.lunge_start + m.lunge_frames)
+		var frames := end - maxf(at, float(m.lunge_start))
+		if not _lunge_stopped:
+			# The window drives the body at lunge_speed; after it, ground
+			# friction brakes it to a stop (Fighter._apply_motion).
+			var rate := Tuning.match_rules.tick_rate
+			var fric := _fighter.tuning.ground_friction
+			var v := maxf(m.lunge_speed - fric * maxf(at - end, 0.0) / rate, 0.0)
+			lunge_ahead = maxf(frames, 0.0) * m.lunge_speed / rate + _braking_distance(v, fric, 1.0 / rate)
+			lunge_ahead = minf(lunge_ahead, _lunge_room(m))
 	_drive_gait(moved, turned, delta, st == &"walk" or dash == 0 or dash == 1, st == &"idle", dash == 2,
-		dash >= 0, strike, lunge_left)
+		dash >= 0, strike, lunge_ahead)
+
+
+## How far a body sliding at `v` (m/s) goes as `fric` (m/s^2) brakes it
+## to a stop, in ticks of `dt` (s): each tick slows it, then moves it.
+static func _braking_distance(v: float, fric: float, dt: float) -> float:
+	if v <= 0.0 or fric <= 0.0 or dt <= 0.0:
+		return 0.0
+	var dv := fric * dt
+	var n := floorf(v / dv)
+	return dt * (n * v - dv * n * (n + 1.0) / 2.0)
+
+
+## How far a ground lunge of `m` can still go (m) before it stops at its
+## target: the lunge runs straight ahead until the hitbox center comes
+## within the target's body radius + lunge_stop_reach (Fighter.
+## _lunge_arrived); INF if that never happens on this line (no target, a
+## radial move, a target off to the side or behind: the full lunge runs).
+func _lunge_room(m: MoveData) -> float:
+	var f := _fighter
+	var at := f.aim_target()
+	if at == null or at == f or m.radial or at.is_vanished():
+		return INF
+	# The hitbox offset is fighter space (+z forward; forward is -basis.z).
+	var b := f.global_transform.basis.orthonormalized()
+	var fwd := -b.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var off := b.x * m.hitbox_offset.x - b.z * m.hitbox_offset.z
+	var d := at.global_position - (f.global_position + off)
+	d.y = 0.0
+	var r := at.tuning.body_radius + f.tuning.lunge_stop_reach
+	if d.length() <= r:
+		return 0.0
+	# Smallest s >= 0 with |d - fwd * s| <= r.
+	var along := d.dot(fwd)
+	var disc := along * along - d.length_squared() + r * r
+	if disc < 0.0 or along < 0.0:
+		return INF
+	return maxf(along - sqrt(disc), 0.0)
 
 
 ## The gait walks (the character's GaitStyle at its walk speed) or, `dash`,
@@ -976,14 +1045,14 @@ static func _yaw_of(b: Basis) -> float:
 ## One frame of the walk (WalkGait.advance; the pose's own ankles are where
 ## it starts from and settles onto), then its body overlay on the joints.
 func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool,
-		skid := false, dashing := false, strike := false, lunge_left := 0.0) -> void:
+		skid := false, dashing := false, strike := false, lunge_ahead := 0.0) -> void:
 	var pelvis := _pelvis()
 	var ground_from_body := _ground_frame().affine_inverse() * _body.global_transform
 	# A dash runs (or skids), never pivots: a turn just before it doesn't
 	# hold its push-off in pivot steps.
 	_gait.advance(moved, turned, delta, walking, settle, 0.0 if dashing else _turn_amount,
 			ground_from_body * _ankle(0, pelvis).origin, ground_from_body * _ankle(1, pelvis).origin, skid,
-			strike, lunge_left)
+			strike, lunge_ahead)
 	var w := _gait.weight
 	if w <= 0.0:
 		return

@@ -552,6 +552,9 @@ var _walk_style := GaitStyle.new()
 var _dash_style := GaitStyle.new()
 var _walk_speed := 0.0
 var _dash_speed := 0.0
+## Grounded attacks hold the feet on the ground and step (WalkGait STRIKE);
+## off, the move's track alone poses them (before/after comparisons, tests).
+var strike_steps := true
 var _walk_from := Transform3D()
 var _walk_seen := false
 ## Turn in place (turn_overlay): drawn yaw last frame (rad, NAN = none
@@ -944,8 +947,19 @@ func _update_walk(delta: float) -> void:
 	# Dashing, the gait runs (startup and travel) and skids (end lag).
 	var dash := _fighter.dash_phase()
 	_run(dash >= 0)
+	# A grounded attack holds the track's feet on the ground (WalkGait
+	# STRIKE), told how long its lunge still carries the body. Not for a move
+	# that turns the whole body on the spin joint (spinning kicks).
+	var m := _fighter.current_move()
+	var strike := strike_steps and st == &"attack" and m != null and not _fighter.is_airborne() \
+			and not MoveTracks.spins(m.pose)
+	var lunge_left := 0.0
+	if strike and m.lunge_frames > 0 and m.lunge_speed > 0.0:
+		var frames := float(m.lunge_start + m.lunge_frames) - _anim_frame if _tracked \
+				else float(m.lunge_start + m.lunge_frames - _fighter.state_frame())
+		lunge_left = maxf(frames, 0.0) / Tuning.match_rules.tick_rate
 	_drive_gait(moved, turned, delta, st == &"walk" or dash == 0 or dash == 1, st == &"idle", dash == 2,
-		dash >= 0)
+		dash >= 0, strike, lunge_left)
 
 
 ## The gait walks (the character's GaitStyle at its walk speed) or, `dash`,
@@ -962,13 +976,14 @@ static func _yaw_of(b: Basis) -> float:
 ## One frame of the walk (WalkGait.advance; the pose's own ankles are where
 ## it starts from and settles onto), then its body overlay on the joints.
 func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, settle: bool,
-		skid := false, dashing := false) -> void:
+		skid := false, dashing := false, strike := false, lunge_left := 0.0) -> void:
 	var pelvis := _pelvis()
 	var ground_from_body := _ground_frame().affine_inverse() * _body.global_transform
 	# A dash runs (or skids), never pivots: a turn just before it doesn't
 	# hold its push-off in pivot steps.
 	_gait.advance(moved, turned, delta, walking, settle, 0.0 if dashing else _turn_amount,
-			ground_from_body * _ankle(0, pelvis).origin, ground_from_body * _ankle(1, pelvis).origin, skid)
+			ground_from_body * _ankle(0, pelvis).origin, ground_from_body * _ankle(1, pelvis).origin, skid,
+			strike, lunge_left)
 	var w := _gait.weight
 	if w <= 0.0:
 		return
@@ -994,9 +1009,11 @@ func _walk_legs() -> void:
 		return
 	var pelvis := _pelvis()
 	var body_from_ground := _body.global_transform.affine_inverse() * _ground_frame()
+	var strike := _gait.mode() == WalkGait.Mode.STRIKE
 	for i in 2:
-		var f := _gait.foot(i, body_from_ground)
 		var cur := _ankle(i, pelvis)
+		# Striking, the track's own ankle held on the ground (and stepping).
+		var f := _gait.strike_foot(i, cur, body_from_ground) if strike else _gait.foot(i, body_from_ground)
 		_reach_leg(i, pelvis, cur.origin.lerp(f.origin, w), cur.basis.orthonormalized().slerp(f.basis, w), w)
 
 

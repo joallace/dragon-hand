@@ -651,6 +651,28 @@ static func has_track(pose: StringName) -> bool:
 	return TRACKS.has(pose)
 
 
+## Procedural spins on top of a track (FighterVisual._apply_procedural).
+const SPIN_PROCEDURAL: Array[StringName] = [&"getup_kick"]
+static var _spins := {}
+
+
+## The move with `pose` turns the whole body on the spin joint (a key of its
+## track does, or a procedural spin): its feet can't be held on the ground.
+static func spins(pose: StringName) -> bool:
+	if pose in SPIN_PROCEDURAL:
+		return true
+	if not TRACKS.has(pose):
+		return false
+	if not _spins.has(pose):
+		var any := false
+		for k: Array in TRACKS[pose]:
+			var p := pose_of(k[1] as StringName) if k[1] is StringName else k[1] as Dictionary
+			if not (p.get(&"spin", Vector3.ZERO) as Vector3).is_zero_approx():
+				any = true
+		_spins[pose] = any
+	return _spins[pose]
+
+
 ## Track played for a move with `pose`: its air variant while `airborne`
 ## (a ki blast fired mid-jump), else the pose's own track.
 static func track_for(pose: StringName, airborne: bool) -> StringName:

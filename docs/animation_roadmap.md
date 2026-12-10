@@ -80,6 +80,19 @@ a flight phase) at its dash speed, and its end lag skids (`WalkGait` SKID:
 the feet step into the `dash_stop` stance and slide on with
 `dash_skid_slide` of the travel). Viewer: `anim_viewer` "dash" (`frame=`
 plays a walk / turn / dash up to that frame).
+Strike steps (done): grounded attacks no longer slide the feet while the
+lunge (or the attack's turn to its target) carries the body. The move's
+track still poses the feet (stance, kicking leg), but `WalkGait` STRIKE
+keeps each boot on the floor where it is (a per-foot ground offset from the
+track's spot); once one is `strike_step_legs` / `strike_step_deg` off, it
+steps there, the lead foot first (a step-in), lifting first and setting
+down last (`strike_lift_first`), landing ahead by the lunge the body still
+has left (from the move's `lunge_*` frames), so the body ends over it. A
+lunge that outruns the steps drags the boot past `strike_max_reach_legs`;
+a foot the track lifts (a kick) follows the track. Walking or dashing in,
+the walk's feet carry on into it; back in IDLE they settle. Tuning:
+`Tuning.anim` "Strike steps"; test: `tests/strike_gait_test` (boot glide
+on the floor went from 35-240% of the body's travel to under 5%).
 Head look-at (done): in control (`FighterVisual.LOOK_STATES`: idle, walk,
 guard, charge, attack, dash) the head turns toward the aim target's drawn
 head, the chest taking a share of the turn (`Tuning.anim` "Look at"). In

@@ -206,6 +206,37 @@ extends Resource
 ## this share of the body's travel (0 = stuck, 1 = gliding with the body).
 @export_range(0.0, 1.0) var dash_skid_slide: float = 0.7
 
+@export_group("Strike steps")
+## Grounded attacks (WalkGait STRIKE): the move's track poses the feet, but
+## a boot on the floor stays where it is on the ground while the lunge (or
+## the attack's turn to its target) carries the body over it. Once it is
+## this many leg lengths (or deg of yaw) off where the track puts it, it
+## steps there.
+@export_range(0.02, 1.0) var strike_step_legs: float = 0.1
+@export_range(1.0, 90.0) var strike_step_deg: float = 25.0
+## One strike step's swing (s) for a whole walk step's way (GaitStyle
+## step_legs); a shorter way is quicker, down to walk_settle_min_share of it.
+@export var strike_swing_time: float = 0.14
+## Its lift, as a share of the walk's (GaitStyle.lift), and the share of
+## the swing at each end the boot only rises / sets down, not moving along
+## the ground (a quick step-in doesn't scuff the floor).
+@export_range(0.1, 2.0) var strike_lift: float = 1.2
+@export_range(0.0, 0.45) var strike_lift_first: float = 0.15
+## The other foot may lift once a swing is this far along (0..1; under 1
+## both feet are up a moment: a bounding step-in on a fast lunge).
+@export_range(0.0, 1.0) var strike_overlap: float = 0.5
+## A step lands ahead of the track's spot by the lunge the body still has
+## left after it lands, at most this many leg lengths.
+@export var strike_max_lead_legs: float = 0.5
+## A boot on the floor further than this many leg lengths off its spot is
+## dragged along (a skid: the lunge outran the steps).
+@export var strike_max_reach_legs: float = 0.6
+## The track lifting a foot more than this (m) over the floor (a kick, a
+## knee) takes it over: it follows the track, any offset easing out at
+## strike_free_rate (1/s).
+@export var strike_free_height: float = 0.06
+@export var strike_free_rate: float = 20.0
+
 @export_group("Feet")
 ## After every overlay, each leg's boot is held out of the floor by bending
 ## the knee and re-aiming the thigh (two-bone IK; the boot keeps its angle),

@@ -21,7 +21,8 @@ extends Node3D
 ## still covers them.
 ##
 ## Handled events: &"hit" {position, heavy, blocked, attacker_slot},
-## &"perfect_dodge", &"dodge", &"land" (body only: fall dust), &"teleport" / &"vanish" / &"reappear"
+## &"perfect_dodge", &"dodge", &"dodge_land" (backflip touchdown: dodge dust),
+## &"land" (body only: fall dust), &"teleport" / &"vanish" / &"reappear"
 ## {position}, &"guard_break", &"ko", &"ultimate_start", &"push_off",
 ## &"counter_guard", &"throw", &"throw_break", &"ground_bounce",
 ## &"taunt_done", &"ki_blast", &"beam", &"ki_swallow" / &"ki_clash" (a ki
@@ -169,6 +170,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"dodge":
 			if not f.is_airborne() and data.get("kind", &"") != &"air_tech":
 				dust(f.global_position, v.dodge_dust_count, v.dodge_dust_size, v.dodge_dust_size)
+		&"dodge_land":
+			dust(hub.event_position(f, data, 0.0), v.dodge_dust_count, v.dodge_dust_size, v.dodge_dust_size)
 		&"land":
 			if data.get("body", false):
 				var feet := hub.event_position(f, data, 0.0)

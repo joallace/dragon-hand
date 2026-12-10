@@ -120,6 +120,10 @@ func _test_fall_dust(vfx: VfxManager, f: Fighter) -> void:
 	vfx._on_fighter_event(f, &"land", {"slot": f.slot, "position": feet, "body": true})
 	_check(vfx.active_count() > 0, "a body falling flat kicks up dust")
 	await _settle(vfx)
+	vfx._on_fighter_event(f, &"dodge_land", {"slot": f.slot, "position": feet})
+	_check(vfx.active_count() == Tuning.vfx.dodge_dust_count,
+		"a backflip landing kicks up dodge dust (%d puffs)" % vfx.active_count())
+	await _settle(vfx)
 	var small := _fall_dust_extent(vfx, feet, Vector3(0.78, 0.8, 0.78))
 	await _settle(vfx)
 	var big := _fall_dust_extent(vfx, feet, Vector3(1.45, 1.02, 1.4))

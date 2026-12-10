@@ -75,6 +75,10 @@ var _env: Environment
 var _sun_energy := 0.0
 var _ambient_energy := 0.0
 var _exposure := 1.0
+## Build parts still to run (build_next).
+var _build_todo: Array[Callable] = []
+var _build_started := false
+var _build_done := 0
 
 
 func _init() -> void:
@@ -102,17 +106,65 @@ static func create(id: StringName) -> Arena:
 	return Arena.new()
 
 
+## Whatever build_next() hasn't built yet is built here, then the renderer's
+## light correction applied (a shader global: only for a stage in the tree).
 func _ready() -> void:
-	if radius <= 0.0:
-		radius = Tuning.match_rules.arena_radius
+	while build_next():
+		pass
+	_apply_renderer_light()
+
+
+## Build the stage's next part (set `radius` first); false once it is all
+## built (then this does nothing). The loading curtain calls it once per
+## frame before the arena enters the tree, so a big stage never builds in
+## one frame; _ready builds whatever is left, so adding a fresh arena to the
+## tree still builds it whole.
+func build_next() -> bool:
+	if not _build_started:
+		_build_started = true
+		if radius <= 0.0:
+			radius = Tuning.match_rules.arena_radius
+		_build_todo = build_parts()
+	if _build_todo.is_empty():
+		return false
+	var part: Callable = _build_todo.pop_front()
+	part.call()
+	_build_done += 1
+	return not _build_todo.is_empty()
+
+
+## 0..1: the share of the build parts run so far (a part can split into
+## more while it runs, so this can step back a little).
+func build_progress() -> float:
+	if not _build_started:
+		return 0.0
+	return float(_build_done) / float(_build_done + _build_todo.size())
+
+
+## The build parts in order, each run in one go (seeded layouts depend on
+## the order): light, ground, ring, scenery. A stage overrides the builders,
+## adds its own setup in front, or splits a heavy part with _then().
+func build_parts() -> Array[Callable]:
+	return [_build_light, _build_ground, _build_ring, _build_scenery]
+
+
+## Run `parts` (Callables) right after the part now building, in this
+## order, each as its own build step: the same order as calling them at the
+## end of that part, so put only a part's last calls here.
+func _then(parts: Array) -> void:
+	var next: Array[Callable] = []
+	next.assign(parts)
+	next.append_array(_build_todo)
+	_build_todo = next
+
+
+## Sky, sun and environment; the Forward+ look kept before any renderer
+## correction (applied in _ready).
+func _build_light() -> void:
 	_build_environment()
 	_sun_energy = _sun.light_energy
 	_ambient_energy = _env.ambient_light_energy
 	_exposure = _env.tonemap_exposure
-	_apply_renderer_light()
-	_build_ground()
-	_build_ring()
-	_build_scenery()
 
 
 ## Camera for this stage's picker thumbnail (tools/stage_thumbnails.tscn):

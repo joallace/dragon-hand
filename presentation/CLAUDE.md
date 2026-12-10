@@ -1,6 +1,9 @@
 # presentation/
 
-Match scene, arena (`Arena.create(MatchConfig.arena_id)`, stages listed in
+Match scene, arena (`Arena.create(MatchConfig.arena_id)`, built from its
+`build_parts()` one `build_next()` at a time: the loading curtain builds it
+a part per frame and the match takes it, `Game.take_arena`; a slow part
+splits with `_then([...])`, order kept; stages listed in
 `core/match/ArenaCatalog` (adding one: its checklist there), picked on the
 lobby's `StagePicker` after everyone readies (`LobbyModel.picking_stage`;
 online the host steers, `OP_STAGE`); visual only, the

@@ -55,6 +55,49 @@ service worker for repeat visits (`progressive_web_app/enabled`, needs that
 certificate too); a custom size-optimized engine template; profiling boot
 after the wasm is up (about 8 s of a 10.6 s load at 6x CPU throttle).
 
+## Load hitches (loading screen, lobby)
+
+WebGL compiles a shader program on its first draw, synchronously: about
+200-1000 ms per shader (with its shadow / extra light passes) on a desktop
+GPU through ANGLE, so every new shader on screen is a frozen frame. Measure
+with `HEADLESS=1 tools/web_probe.sh mode=load arena=<id>` (headless Chrome
+on the real GPU: `--use-angle=gl`; FRAME_PROBE lines: the main menu, the
+lobby, each character's first show, the curtain by row with each slow
+frame's staged shader group, the first match frames) and `godot --headless
+res://tools/frame_probe.tscn -- mode=stages` (script cost of each stage
+build part). Done:
+
+- **Lobby lineup warm-up** (`LobbyLineup.warm_up`, from the main menu's
+  `_ready`): an unseen lineup draws every character powered up plus every
+  effect material once, in the game's first frame, behind the boot splash.
+  A character's first show in the lobby went from a 965 ms frame to 24 ms,
+  its first ki aura from 942 ms to 18 ms; the first frame (splash) grew by
+  about 2 s. `CharacterRegistry` keeps defs for the session (the resource
+  cache dropped them as the pick moved on).
+- **Stage built under the curtain** (`Arena.build_next`, parts listed by
+  `build_parts()`, big ones split with `_then`): the STAGE row builds it a
+  part per frame and `MatchScene` takes it (`Game.take_arena`). Cristo's
+  build was ~1.2 s of script in the BUILD frame; its worst part now is
+  `_build_terrain` (~350 ms web, 227 ms native).
+- **Staged first draw** (`LoadingCurtain._stage_first_draw`): after the
+  scene change every visible mesh leaves its render layers and the SHADERS
+  row puts them back a shader group per frame (more while frames are fast),
+  with `FxMaterials.warm_up`'s meshes held until the curtain lifts. The
+  curtain's longest frozen frame: Cristo 5.8 s -> ~1.1 s, the default
+  stage 3.8 s -> ~0.95 s; total time to the reveal about the same (it is
+  the compiles). Slowest groups left (Cristo): the curb's StandardMaterial3D
+  ~1 s, the sea / city / terrace shaders ~0.55-0.65 s each.
+- **SFX registered at boot** (`Sfx._register_sample`): every sound's Web
+  Audio sample is made when the bank loads, not on its first play mid-match.
+
+Still open: fewer distinct shaders per stage (each one is a compile: e.g.
+the curb could share the prop material); splitting the terrain / city grid
+loops further; the boot script cascade (`coop_tuning.gd` exporting
+`CoopConfig.Structure` pulls the sim graph into the autoloads); the lobby
+scene's own open (~280-510 ms: load + instantiate); the co-op KO fade
+(`GeometryInstance3D.transparency`) may compile a transparent variant on
+the first fade (not seen: no CPU co-op probe run reached a KO fade).
+
 ## Already done
 
 - **Effect shaders kept alive** (`presentation/vfx/fx_materials.gd`): every

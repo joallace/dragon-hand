@@ -18,6 +18,16 @@ extends Node
 ##   frame's wall time, `reps` rounds.
 ## - bench: per-call cost of the building blocks effects use (nodes,
 ##   materials, tweens, audio playback), averaged over a batch.
+## - load: the hitches around a match (tools/load_probe.gd): the lobby
+##   opening and its lineup showing each character for the first time
+##   (`chars`, 0 = the roster), a CPU match on `arena` through the real
+##   loading curtain (frames per curtain row), then its first `frames`
+##   frames. In Chrome on this machine's GPU without a window:
+##   `HEADLESS=1 tools/web_probe.sh mode=load frames=600`. `shadows=0|1|2`
+##   sets the shadow quality for the run (not saved), `warm=0` skips the
+##   main menu's lobby warm-up, `coop=1` makes the match co-op.
+## - stages: every stage built a part at a time (Arena.build_next), its
+##   parts over `part_ms` named (the curtain spends a frame per part).
 ## Lines start with FRAME_PROBE; the last one is "FRAME_PROBE DONE".
 ## Args: `-- key=value` on desktop, `?key=value&...` in the page URL on web.
 
@@ -37,7 +47,7 @@ const SETTLE := 240
 const BENCH_BATCH := 20
 
 var _args := {"mode": "fight", "frames": 2400, "level": 9, "spike_ms": 25.0, "gap": 40, "reps": 3,
-		"max_spikes": 40}
+		"max_spikes": 40, "arena": "cristo_redentor", "chars": 0, "shadows": -1, "part_ms": 8.0, "warm": 1, "coop": 0}
 var _match: MatchScene
 var _frame := 0
 var _t0 := 0
@@ -55,6 +65,11 @@ func _ready() -> void:
 	process_priority = -1000000  # first each frame: the previous frame is complete
 	_parse_args()
 	var mode: String = _args.mode
+	if mode == "load" or mode == "stages":
+		# Goes through scene changes, which free this scene: runs on the root.
+		set_process(false)
+		get_tree().root.add_child.call_deferred(preload("res://tools/load_probe.gd").new(_args))
+		return
 	var cfg := MatchConfig.from_defaults()
 	cfg.round_time_seconds = 0
 	cfg.rounds_to_win = MatchConfig.MAX_ROUNDS_TO_WIN

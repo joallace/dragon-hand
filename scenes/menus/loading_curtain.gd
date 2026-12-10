@@ -8,11 +8,17 @@ extends CanvasLayer
 ## steps so the screen keeps moving and says what it is on:
 ##   FIGHTER  each character's def + model (threaded load, FighterModel cache)
 ##   HORDE    co-op enemy characters
-##   STAGE    the match scene and every script under it (threaded load)
+##   STAGE    the match scene and every script under it (threaded load), then
+##            the stage itself, one Arena.build_next() part per frame (the
+##            match scene takes it: take_arena)
 ##   EFFECTS  FxMaterials templates and shared shaders
 ##   RING     change_scene_to_packed: MatchScene._ready builds the match
-##   SHADERS  frames drawn under the curtain until frame times settle
-##            (first-draw shader/pipeline compiles; Tuning.loading)
+##   SHADERS  the match's first draw, staged: everything 3D starts on no
+##            render layer and comes back one shader at a time, so each
+##            frame compiles a few shaders instead of the first frame
+##            compiling them all (seconds on the web build, where WebGL
+##            compiles every shader on first use, stalling the frame);
+##            then frames until frame times settle (Tuning.loading)
 ## then emits `revealed` (Game.match_revealed: an offline match scene holds
 ## its director until then, so the round intro isn't spent behind the
 ## curtain) and slides away. Online, nothing is held: the RollbackDriver
@@ -29,6 +35,8 @@ signal revealed
 ## load them, and everything they use, with this script).
 const FIGHTER_MODEL_PATH := "res://presentation/fighter/fighter_model.gd"
 const FX_MATERIALS_PATH := "res://presentation/vfx/fx_materials.gd"
+const ARENA_PATH := "res://presentation/arena/arena.gd"
+const MATCH_DIRECTOR_PATH := "res://core/match/match_director.gd"
 
 enum Step { FIGHTER, HORDE, STAGE, EFFECTS, BUILD, WARMUP }
 enum RowState { PENDING, ACTIVE, DONE }
@@ -44,6 +52,16 @@ var is_revealed := false
 ## drops anything nobody holds).
 var _keep: Array[Resource] = []
 var _packed: PackedScene
+## The stage built in the STAGE row (an Arena, untyped: see ARENA_PATH) for
+## _arena_id at _arena_radius, until the match scene takes it.
+var _arena: Node3D
+var _arena_id: StringName
+var _arena_radius := 0.0
+## The match's first draw, staged: groups of [GeometryInstance3D, layers]
+## (one shader each), put back one group (or a few) per frame; the next
+## group to put back.
+var _staged: Array[Array] = []
+var _staged_next := 0
 ## The scene under the curtain (disabled while loading) and its mode.
 var _old_scene: Node
 var _old_mode := Node.PROCESS_MODE_INHERIT
@@ -173,9 +191,16 @@ func _run() -> void:
 		_finish(r)
 	_running = false
 	if cancelled:
+		_unstage_all()
+		_drop_arena()
 		queue_free()
 		return
 	_reveal()
+
+
+func _exit_tree() -> void:
+	_unstage_all()
+	_drop_arena()
 
 
 func _work(r: Row) -> void:
@@ -191,7 +216,10 @@ func _work(r: Row) -> void:
 					return
 			_light(&"")
 		Step.STAGE:
-			_packed = await _load(scene_path, r, 0.0, 1.0) as PackedScene
+			var t := Tuning.loading
+			_packed = await _load(scene_path, r, 0.0, t.stage_scene_share) as PackedScene
+			if not cancelled:
+				await _build_arena(r, t.stage_scene_share, 1.0 - t.stage_scene_share)
 		Step.EFFECTS:
 			var fx := load(FX_MATERIALS_PATH) as Script
 			if fx != null:
@@ -207,6 +235,8 @@ func _work(r: Row) -> void:
 				cancelled = true
 				return
 			await get_tree().scene_changed
+			# Right after MatchScene._ready, before the match is drawn once.
+			_stage_first_draw(get_tree().current_scene)
 		Step.WARMUP:
 			await _warm_up(r)
 
@@ -249,13 +279,131 @@ func _load(path: String, r: Row, from: float, span: float) -> Resource:
 	return res
 
 
-## Frames under the curtain until warmup_settled_frames in a row come in
-## under warmup_settled_msec (after at least warmup_min_frames and
+## The stage for this match, built one Arena.build_next() part per frame
+## (the row's progress going from..from+span) and kept for take_arena.
+func _build_arena(r: Row, from: float, span: float) -> void:
+	var arena_script := load(ARENA_PATH) as Script
+	var director_script := load(MATCH_DIRECTOR_PATH) as Script
+	if arena_script == null or director_script == null or config == null:
+		return
+	_drop_arena()
+	_arena = arena_script.call(&"create", config.arena_id) as Node3D
+	_arena_id = config.arena_id
+	_arena_radius = director_script.call(&"arena_radius_for", config)
+	_arena.set(&"radius", _arena_radius)
+	while _arena.call(&"build_next"):
+		# A part can split into more (Arena._then): never let the gauge drop.
+		r.sub = maxf(r.sub, from + span * float(_arena.call(&"build_progress")))
+		await _frame()
+		if cancelled:
+			return
+	r.sub = from + span
+
+
+## The stage built for arena `id` at `radius`, handed over once (MatchScene
+## adds it instead of building its own); null when none was built for that
+## stage and radius.
+func take_arena(id: StringName, radius: float) -> Node3D:
+	if _arena == null or not is_instance_valid(_arena) or id != _arena_id \
+			or not is_equal_approx(radius, _arena_radius):
+		return null
+	var a := _arena
+	_arena = null
+	return a
+
+
+## Free a built stage nobody took (cancelled, or another stage was played).
+func _drop_arena() -> void:
+	if _arena != null and is_instance_valid(_arena) and not _arena.is_inside_tree():
+		_arena.free()
+	_arena = null
+
+
+# --- staged first draw -------------------------------------------------------------
+
+## Take every visible 3D mesh under `scene` off all render layers (no camera
+## or light sees it, so its shaders don't compile yet), grouped by shader in
+## tree order: _warm_up puts them back a group at a time.
+func _stage_first_draw(scene: Node) -> void:
+	_staged.clear()
+	if scene == null:
+		return
+	var groups := {}  # draw key -> index in _staged
+	for n in scene.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if gi.layers == 0 or not gi.is_visible_in_tree():
+			continue
+		var key: Variant = draw_key(gi)
+		if not groups.has(key):
+			groups[key] = _staged.size()
+			_staged.append([])
+		(_staged[groups[key]] as Array).append([gi, gi.layers])
+		gi.layers = 0
+
+
+## Put staged group `i` back on its render layers.
+func _unstage(i: int) -> void:
+	for entry: Array in _staged[i]:
+		var gi: Object = entry[0]
+		if is_instance_valid(gi):
+			(gi as GeometryInstance3D).layers = entry[1]
+
+
+func _unstage_all() -> void:
+	for i in _staged.size():
+		_unstage(i)
+	_staged.clear()
+
+
+## What a mesh compiles when first drawn: its ShaderMaterial's Shader (every
+## material on one Shader shares its compiled variants), else the material
+## itself (null for none).
+static func draw_key(gi: GeometryInstance3D) -> Variant:
+	var m: Material = gi.material_override
+	if m == null and gi is MeshInstance3D and (gi as MeshInstance3D).mesh != null:
+		m = (gi as MeshInstance3D).get_active_material(0)
+	elif m == null and gi is MultiMeshInstance3D:
+		var mm := (gi as MultiMeshInstance3D).multimesh
+		if mm != null and mm.mesh != null and mm.mesh.get_surface_count() > 0:
+			m = mm.mesh.surface_get_material(0)
+	if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+		return (m as ShaderMaterial).shader
+	return m
+
+
+## Number of shader groups the match's first draw was staged in (tests).
+func staged_groups() -> int:
+	return _staged.size()
+
+
+## The staged first draw: a group per frame, doubling while frames stay
+## under warmup_settled_msec (up to staged_max_groups); then frames under
+## the curtain until warmup_settled_frames in a row come in under
+## warmup_settled_msec (after at least warmup_min_frames and
 ## min_visible_sec), or warmup_max_frames.
 func _warm_up(r: Row) -> void:
 	var t := Tuning.loading
-	var settled := 0
 	var last := Time.get_ticks_usec()
+	var total := _staged.size()
+	var batch := 1
+	_staged_next = 0
+	while _staged_next < total:
+		for k in batch:
+			if _staged_next >= total:
+				break
+			_unstage(_staged_next)
+			_staged_next += 1
+		r.sub = t.staged_gauge_share * _staged_next / total
+		await _frame()
+		if cancelled:
+			return
+		var now := Time.get_ticks_usec()
+		var staged_ms := (now - last) / 1000.0
+		last = now
+		batch = mini(batch * 2, t.staged_max_groups) if staged_ms < t.warmup_settled_msec else 1
+	_staged.clear()
+	var from := t.staged_gauge_share if total > 0 else 0.0
+	var settled := 0
 	for i in t.warmup_max_frames:
 		await _frame()
 		if cancelled:
@@ -264,7 +412,8 @@ func _warm_up(r: Row) -> void:
 		var ms := (now - last) / 1000.0
 		last = now
 		settled = settled + 1 if ms < t.warmup_settled_msec else 0
-		r.sub = minf(float(i + 1) / t.warmup_min_frames, float(settled) / t.warmup_settled_frames)
+		r.sub = maxf(r.sub, from + (1.0 - from) * minf(float(i + 1) / t.warmup_min_frames,
+				float(settled) / t.warmup_settled_frames))
 		# Online the match already runs under the curtain: lift it as soon as
 		# frames settle instead of holding it for the minimum time.
 		var shown := config.is_online() or (Time.get_ticks_msec() - _start_msec) / 1000.0 >= t.min_visible_sec

@@ -640,9 +640,7 @@ func _build_ground() -> void:
 			joists.block(Vector3(c, y - 0.05, u), Vector3(length, e.joist_depth * 0.8, 0.18), e.frame_color.darkened(0.2))
 	var joists_mi := _add_static("Joists", joists.commit())
 	joists_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	_build_floor_body()
-	_build_city_ground()
+	_then([_build_floor_body, _build_city_ground])
 
 
 ## The play boundary: a chain on short cast-iron bollards, in place of the
@@ -677,15 +675,8 @@ func _build_ring() -> void:
 
 func _build_scenery() -> void:
 	_rng.seed = look().scenery_seed
-	_build_tower()
-	_build_railings()
-	_build_deck_props()
-	_build_pavilions()
-	_build_city()
-	_build_monuments()
-	_build_trees()
-	_build_people()
-	_build_boats()
+	_then([_build_tower, _build_railings, _build_deck_props, _build_pavilions, _build_city, _build_monuments,
+			_build_trees, _build_people, _build_boats])
 
 
 # --- tower ----------------------------------------------------------------------

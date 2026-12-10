@@ -47,6 +47,16 @@ func _load_streams() -> void:
 			s = w
 		if s != null:
 			_streams[id] = s
+			_register_sample(s)
+
+
+## Web plays sounds as Web Audio samples: a stream's first play() registers
+## it (decodes it into a JS buffer), ~1-3 ms more than later plays, which
+## lands on the first hit, KO or pause of a session. Done for every sound
+## here instead, at boot (behind the boot splash).
+static func _register_sample(s: AudioStream) -> void:
+	if OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(s):
+		AudioServer.register_stream_as_sample(s)
 
 
 func has(id: StringName) -> bool:

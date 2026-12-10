@@ -20,6 +20,17 @@ extends Resource
 @export var warmup_settled_frames: int = 4
 ## Lift the curtain after this many warm-up frames even if they never settle.
 @export var warmup_max_frames: int = 240
+## Staged first draw (before the settling frames): the match's 3D comes
+## back one shader group per frame, more while frames stay under
+## warmup_settled_msec (the group count doubles each such frame, up to
+## this many), so groups that compile nothing new pass quickly.
+@export var staged_max_groups: int = 16
+## Share of the SHADERS row's gauge the staged first draw fills (the rest:
+## the settling frames).
+@export var staged_gauge_share: float = 0.8
+## Share of the STAGE row's gauge loading the match scene fills (the rest:
+## building the stage, a part per frame).
+@export var stage_scene_share: float = 0.3
 ## Seconds each controls tip stays up.
 @export var tip_interval_sec: float = 4.5
 ## The ki gauge's shown fill chases the real progress at this rate (1/s).

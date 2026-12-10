@@ -32,13 +32,19 @@ var _rng := RandomNumberGenerator.new()
 var placements: Dictionary = {}
 
 
-func _ready() -> void:
+## The props' node, material and layout RNG come first.
+func build_parts() -> Array[Callable]:
+	var parts: Array[Callable] = [_setup_props]
+	parts.append_array(super())
+	return parts
+
+
+func _setup_props() -> void:
 	_prop_mat = PropMesh.material()
 	_props = Node3D.new()
 	_props.name = "Props"
 	add_child(_props)
 	_rng.seed = look().scenery_seed
-	super()
 
 
 static func _shader_material(code: String) -> ShaderMaterial:

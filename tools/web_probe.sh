@@ -6,17 +6,26 @@
 #   tools/web_probe.sh                       # mode=fight
 #   tools/web_probe.sh mode=events reps=3
 #   tools/web_probe.sh mode=bench
+#   tools/web_probe.sh mode=load frames=600  # lobby, loading curtain, match start
 #   NO_EXPORT=1 tools/web_probe.sh ...       # reuse builds/web-probe/
+#   HEADLESS=1 tools/web_probe.sh ...        # no window, still the real GPU
 # Exports the "Web Probe" preset (feature tag web_probe makes the probe the
 # main scene; tools/ included) to builds/web-probe/, serves it with
 # tools/serve_web.py on https://localhost:$PORT (default 8443, localhost
 # only) and opens it in a fresh Chrome profile on $DISPLAY (a real GPU:
-# headless Chrome would measure a software rasterizer). Needs the 4.7.2 web
-# export templates and google-chrome (or CHROME=<binary>).
+# plain headless Chrome would measure a software rasterizer). HEADLESS=1
+# runs headless Chrome on the GPU through ANGLE's GL backend instead
+# (--use-angle=gl; WebGL then reports the real GPU, not SwiftShader). Needs
+# the 4.7.2 web export templates and google-chrome, else chromium (or
+# CHROME=<binary>). Each run is a fresh profile: no shader cache, the
+# first visit's compile costs.
 set -u
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
-CHROME="${CHROME:-google-chrome}"
+if [[ -z "${CHROME:-}" ]]; then
+	CHROME=google-chrome
+	command -v "$CHROME" >/dev/null || CHROME=chromium
+fi
 PORT="${PORT:-8443}"
 LIMIT="${LIMIT:-300}"  # seconds before giving up
 OUT=builds/web-probe
@@ -33,7 +42,9 @@ python3 tools/serve_web.py --port "$PORT" --bind 127.0.0.1 --dir "$OUT" --no-com
 SRV=$!
 trap 'kill "$SRV" 2>/dev/null; pkill -f "user-data-dir=$PROFILE" 2>/dev/null; rm -rf "$PROFILE"' EXIT
 sleep 2
-"$CHROME" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check \
+HEADLESS_ARGS=()
+[[ "${HEADLESS:-0}" == "1" ]] && HEADLESS_ARGS=(--headless=new --use-angle=gl --ignore-gpu-blocklist)
+"$CHROME" "${HEADLESS_ARGS[@]}" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check \
 	--autoplay-policy=no-user-gesture-required --ignore-certificate-errors \
 	--enable-logging=stderr --v=0 --window-size=1280,720 \
 	"https://localhost:$PORT/index.html?$QUERY" >"$LOG" 2>&1 &

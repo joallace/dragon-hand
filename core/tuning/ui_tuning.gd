@@ -219,6 +219,13 @@ extends Resource
 ## CharacterDef move roles a fighter shows off when picked, the first one
 ## with a move (an animated MoveTracks track reads best).
 @export var lineup_showcase_roles: Array[StringName] = [&"heavy_high", &"finisher", &"heavy"]
+## Boot warm-up (LobbyLineup.warm_up, on the main menu's first frames,
+## behind the boot splash): an unseen lineup this many pixels square shows
+## the whole roster powered up for this many frames, so the lobby's first
+## fighter and first ki aura don't compile their shaders (about a second
+## each on the web build) or load their character then.
+@export var lineup_warmup_frames: int = 3
+@export var lineup_warmup_size: float = 8.0
 ## Card info under the fighter's name: tagline, traits and stat bar fonts.
 @export var lobby_info_font: int = 15
 @export var lobby_compact_info_font: int = 13

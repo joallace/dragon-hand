@@ -343,9 +343,7 @@ func _build_ground() -> void:
 	floor_mi.mesh = plane
 	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_mi)
-	_build_floor_body()
-	_build_terrain()
-	_build_mist()
+	_then([_build_floor_body, _build_terrain, _build_mist])
 
 
 ## The play boundary: a red cord on short stone posts, in place of the
@@ -379,13 +377,8 @@ func _build_ring() -> void:
 
 func _build_scenery() -> void:
 	_rng.seed = look().scenery_seed
-	_build_bastion()
-	_build_gate_tower()
-	_build_wall(1.0)
-	_build_wall(-1.0)
-	_build_low_props()
-	_build_banners()
-	_build_trees()
+	_then([_build_bastion, _build_gate_tower, _build_wall.bind(1.0), _build_wall.bind(-1.0), _build_low_props,
+			_build_banners, _build_trees])
 
 
 func _build_terrain() -> void:

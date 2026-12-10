@@ -64,7 +64,7 @@ lunge. What `tests/strike_gait_test` measured instead, on all four bodies:
 ## Notes
 - feel: the feet sit in strange positions and keep flickering while
   attacking, as if they never commit to a step (many small steps)
-  → fixed (round 2, same branch; tests/strike_gait_test "committed steps"
+  → fixed a92da9a (tests/strike_gait_test "committed steps"
   / "stays down"): causes were 3-frame swings re-stepping at every 10 cm
   of drift, a first step aimed before the lunge started (it went
   backwards), a step-in for a lunge already stopped at the target, steps

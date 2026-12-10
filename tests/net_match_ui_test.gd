@@ -145,6 +145,7 @@ func _test_online() -> void:
 		and (hud.panels[1]["name"] as Label).text.contains(GUEST_NAME), "HUD names are display names")
 	_check(menu.find_children("RestartRun", "Button", true, false).is_empty()
 		and menu.find_children("RestartMatch", "Button", true, false).is_empty()
+		and menu.find_children("ChangeSetup", "Button", true, false).is_empty()
 		and menu.find_children("Forfeit", "Button", true, false).size() == 1
 		and menu.find_children("NetStats", "Button", true, false).size() == 1, "online pause items (Forfeit, Net Stats)")
 

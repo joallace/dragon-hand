@@ -24,6 +24,7 @@ func _ready() -> void:
 	_test_model_cpu_levels()
 	_test_model_seat_memory()
 	_test_model_stage()
+	_test_pause_change_setup()
 	_test_rooms()
 	await _test_scene_hosting()
 	print("LOBBY %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
@@ -34,6 +35,43 @@ func check(cond: bool, what: String) -> void:
 	print("%s: %s" % ["PASS" if cond else "FAIL", what])
 	if not cond:
 		_fails += 1
+
+
+## The offline pause menu's Change Setup does what the results screen's does:
+## back to the lobby in the match's mode, the same players seated again.
+func _test_pause_change_setup() -> void:
+	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.VERSUS_CPU)
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		cfg.players.append(p)
+	var d := MatchDirector.new()
+	d.auto_step = false
+	d.source_factory = func(_p: PlayerSlotConfig) -> InputSource: return ScriptedInput.new()
+	add_child(d)
+	var pm := PauseMenu.new()
+	add_child(pm)
+	pm.setup(d)
+	d.setup(cfg)
+	var names: Array[String] = []
+	for b in pm._buttons:
+		names.append(String(b.name))
+	check(names == (["Resume", "RestartMatch", "Settings", "ChangeSetup", "QuittoMenu"] as Array[String]),
+			"offline pause items: Resume, Restart Match, Settings, Change Setup, Quit (%s)" % str(names))
+	var went: Array[String] = []
+	pm.navigate = func(path: String) -> void: went.append(path)
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	Lobby.pending_players = false
+	(pm.find_child("ChangeSetup", true, false) as Button).pressed.emit()
+	check(went == ([Game.SCENE_LOBBY] as Array[String]) and pm.went_to == Game.SCENE_LOBBY,
+			"pause Change Setup opens the lobby")
+	check(Lobby.pending_mode == MatchConfig.Mode.VERSUS_CPU and Lobby.pending_players,
+			"in the match's mode with the same players seated (like the results screen)")
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	Lobby.pending_players = false
+	for n: Node in [pm, d]:
+		remove_child(n)
+		n.free()
 
 
 # --- model --------------------------------------------------------------------

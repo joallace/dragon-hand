@@ -562,10 +562,7 @@ func _on_rematch() -> void:
 
 
 func _on_change_setup() -> void:
-	var cfg: MatchConfig = Game.last_result.get("config") as MatchConfig
-	if cfg != null:
-		Lobby.pending_mode = cfg.mode
-	Lobby.pending_players = true  # the same players, seated again
+	Lobby.prepare_return(Game.last_result.get("config") as MatchConfig)
 	_goto(Game.SCENE_LOBBY)
 
 

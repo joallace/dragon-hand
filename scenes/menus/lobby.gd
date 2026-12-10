@@ -99,6 +99,14 @@ static var pending_mode: MatchConfig.Mode = MatchConfig.Mode.LOCAL_VERSUS
 ## players who were joined are seated again (LobbyModel.restore).
 static var pending_players := false
 
+
+## Change Setup (results screen, pause menu): the next lobby opens on `cfg`'s
+## mode with the same players seated again. Call before going to SCENE_LOBBY.
+static func prepare_return(cfg: MatchConfig) -> void:
+	if cfg != null:
+		pending_mode = cfg.mode
+	pending_players = true
+
 var model: LobbyModel
 ## Tests set this false to inspect match_requested without changing scene.
 var auto_start: bool = true

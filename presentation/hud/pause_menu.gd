@@ -7,7 +7,8 @@ extends CanvasLayer
 ## binding again (the director doesn't poll inputs while paused, so this menu
 ## polls the bindings itself). The subtitle names who paused; offline matches
 ## add "Restart Run" (co-op) / "Restart Match" (versus): same config, fresh
-## match scene.
+## match scene; and "Change Setup", the results screen's button: back to the
+## lobby in the match's mode with the same players seated (Lobby.prepare_return).
 ##
 ## Online (`setup_online(driver)`, SPEC_ONLINE.md §10.3): the sim never
 ## pauses. The menu opens / closes on the driver's `pause_pressed` (a local
@@ -23,6 +24,10 @@ var director: MatchDirector
 ## Online only: the match's RollbackDriver (null offline).
 var driver: RollbackDriver
 var is_open := false
+## Scene changes go through this when set (tests); else Game.goto.
+var navigate: Callable
+## The scene path the menu left for ("" until then).
+var went_to := ""
 
 var _dim: ColorRect
 var _panel: Control
@@ -87,6 +92,7 @@ func _build() -> void:
 
 	_add_button(box, "Resume", resume)
 	_add_button(box, "Settings", _open_settings)
+	_add_button(box, "Change Setup", _change_setup)  # offline; setup_online rebuilds
 	_add_button(box, "Quit to Menu", _quit)
 	_wire_focus()
 
@@ -204,7 +210,22 @@ func _quit() -> void:
 		# Leaving is a disconnect: the host forfeits / CPU-takes-over our slots.
 		Net.end_with_message("")
 		return
-	Game.goto(Game.SCENE_MAIN_MENU)
+	_goto(Game.SCENE_MAIN_MENU)
+
+
+## Offline only: the results screen's Change Setup, mid-match.
+func _change_setup() -> void:
+	is_open = false
+	Lobby.prepare_return(director.config if director != null else null)
+	_goto(Game.SCENE_LOBBY)
+
+
+func _goto(path: String) -> void:
+	went_to = path
+	if navigate.is_valid():
+		navigate.call(path)
+	else:
+		Game.goto(path)
 
 
 # --- online ----------------------------------------------------------------------

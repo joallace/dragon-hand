@@ -37,8 +37,10 @@ const form = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]], [8, p[4]
 // line after FIGHT!.
 const calm = cue("calm", 1 / 8).add(cue("calm"))
 // An ultimate: from the next eighth until the climax after it ends (8 bars
-// from the second bar line).
+// from the second bar line), or until the next FIGHT! (an ultimate that
+// wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
+  .mul(since("fight").gt(since("ultimate")))
 // A layer through the fight: its form, from A at every FIGHT!; the climax
 // while danger lasts (a band layer only after 4 bars of bateria); after an
 // ultimate, out until the second bar line, then the climax for 8 bars.

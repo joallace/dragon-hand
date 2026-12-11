@@ -3,7 +3,8 @@
 // unchanged in its tune, pompe, brushes and violin; the fight is under it:
 // a kick that ducks the pompe, a bass that walks then drives in 8ths, a
 // backbeat, the b9 on every E7, and an arc (push, break, build).
-// A minor, 192 BPM, swung. Strudel code (https://strudel.cc). One cycle = one bar.
+// A minor, 192 BPM, swung. Strudel code (https://strudel.cc: paste
+// tools/music/strudel_prelude.js above it there). One cycle = one bar.
 // Chords, eight bars: Am6 Dm6 E7b9 Am6 | F7 E7b9 Am6 E7b9
 // Form, 32 bars, loops back to bar 1:
 //   1-8    accordion tune, upright bass in four, brushes + a soft kick
@@ -14,17 +15,61 @@
 //   25-28  break on an E pedal: violin tremolo on F (the b9), toms, then a
 //          snare roll and a riser; E falls into F7 (Phrygian, half step up)
 //   29-32  accordion, second half of the tune, everything in
+// It follows the fight (docs/music_hooks.md):
+//   FIGHT!    the accordion flourishes up to a high A; the form starts over
+//             at bar 1 on the next bar
+//   ultimate  everything stops on the next eighth under the violin's
+//             tremolo on F (the break's b9); half a bar of snare roll, then
+//             the push for 8 bars from the second bar line
+//   danger    the band (pompe, bass, accordion, violin, clarinet) drops out
+//             on the bar line: 4 bars of drums in the push's groove, then an
+//             accordion run up the E7b9 brings the band back into the push
+//             until the round ends
+//   round KO  the beat stops on the next eighth: one deep kick and an E7b9
+//             on the accordion ring out, then a kick heartbeat until FIGHT!
+//   final KO  the beat stops and the band plays its last cadence, E7b9 to
+//             Am6, ringing out; silence until the results
 setcpm(192 / 4)
+
+// A layer's parts [bars 1-16, push, break, last four] as the 32-bar form.
+const form = (p) => arrange([16, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+// Where the fight stands, as .pick() indexes (0 = no): read once per
+// scheduling slice, an eighth, and every change lands on the eighth grid.
+// Picking (not masking) keeps a layer from working out the parts it isn't
+// playing.
+// Calm: from the eighth after a KO (or a co-op breather), until the bar
+// line after FIGHT!.
+const calm = cue("calm", 1 / 8).add(cue("calm"))
+// An ultimate: from the next eighth until the push after it ends (8 bars
+// from the second bar line), or until the next FIGHT! (an ultimate that
+// wins a round is not carried into the next one).
+const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
+  .mul(since("fight").gt(since("ultimate")))
+// A layer through the fight: its form, from bar 1 at every FIGHT!; the
+// push while danger lasts (a band layer only after 4 bars of drums); after
+// an ultimate, out until the second bar line, then the push for 8 bars.
+// `extra`: the layer's own moments.
+const layer = (p, band = false, extra = silence) => calm.pick([stack(
+  ultimate.pick([
+    cue("danger").pick([
+      from("fight", form(p)),
+      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
+    ]),
+    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+  ]),
+  extra,
+), silence])
+const swing = (p) => p.swingBy(1 / 3, 4)
 
 // Kick: soft under the band, four on the floor in the push; ducks the
 // pompe (orbit 2) so it pumps.
-$: arrange(
-  [16, s("<[sbd ~ sbd ~]!3 [sbd ~ sbd [~ sbd]]>").gain(.7)],
-  [8, s("sbd*4").gain(1.2)],
-  [4, s("<[sbd ~ ~ ~] [sbd ~ ~ ~] sbd*4 sbd*8>").gain(.9)],
-  [4, s("sbd*4").gain(1.2)],
-).note("a1").decay(.4).pdecay(.06)
-  .duck(2).duckattack(.18).duckdepth(.4)
+const kick = (p) => p.note("a1").decay(.4).pdecay(.06)
+$: kick(layer([
+  s("<[sbd ~ sbd ~]!3 [sbd ~ sbd [~ sbd]]>").gain(.7),
+  s("sbd*4").gain(1.2),
+  s("<[sbd ~ ~ ~] [sbd ~ ~ ~] sbd*4 sbd*8>").gain(.9),
+  s("sbd*4").gain(1.2),
+])).duck(2).duckattack(.18).duckdepth(.4)
 
 // La pompe: bass-string downstroke on 1 and 3, a ghost upstroke, the
 // chord chopped short on 2 and 4. Harder in the push; one stab per bar
@@ -35,13 +80,13 @@ const pompe = note(`<
 >`).struct("[x ~ x] x [x ~ x] x")
 const pompeEnd = note("<[f3,a3,eb4,f4] [e3,gs3,d4,f4] [a3,c4,e4,fs4] [e3,gs3,d4,f4]>")
   .struct("[x ~ x] x [x ~ x] x")
-$: arrange(
-  [16, pompe.gain("[[.42 .42 .14] .6]*2")],
-  [8, pompe.gain("[[.46 .46 .18] .66]*2").shape(.2)],
-  [4, note("[e3,gs3,d4,f4]").struct("<[x ~ ~ ~] [x ~ ~ ~] [x ~ x ~] x*8>")
-    .gain("<.4 .4 .45 [.3 .35 .4 .45 .5 .55 .6 .65]>")],
-  [4, pompeEnd.gain("[[.46 .46 .18] .66]*2").shape(.2)],
-).s("sawtooth").lpf(2200).hpf(180).decay(.06).sustain(0).release(.03)
+$: layer([
+  pompe.gain("[[.42 .42 .14] .6]*2"),
+  pompe.gain("[[.46 .46 .18] .66]*2").shape(.2),
+  note("[e3,gs3,d4,f4]").struct("<[x ~ ~ ~] [x ~ ~ ~] [x ~ x ~] x*8>")
+    .gain("<.4 .4 .45 [.3 .35 .4 .45 .5 .55 .6 .65]>"),
+  pompeEnd.gain("[[.46 .46 .18] .66]*2").shape(.2),
+], true).s("sawtooth").lpf(2200).hpf(180).decay(.06).sustain(0).release(.03)
   .pan(.4).room(.15).orbit(2)
 
 // Bass: an 8th-note ostinato (root, octave, fifth, a chromatic step into
@@ -59,85 +104,113 @@ const drive = note(`<
 const driveEnd = note(`<
   [f1 f1 f2 f1 c2 f1 a1 eb2] [e1 e1 e2 e1 b1 e1 d2 gs1]
   [a1 a1 a2 a1 e2 a1 c2 ds2] [e2 e2 e1 e2 f2 d2 b1 gs1]>`)
-$: arrange(
-  [16, upright(drive.struct("x ~ x ~ x ~ x ~"))],
-  [8, stack(upright(drive.struct("x ~ x ~ x ~ x ~")), growl(drive))],
-  [4, stack(upright(note("<e1 e1 e1 e1>")),
-    growl(note("<e1*8 e1*8 [e1 e1 e2 e1]*2 [b1 b1 c2 c2 d2 d2 e2 e2]>")))],
-  [4, stack(upright(driveEnd.struct("x ~ x ~ x ~ x ~")), growl(driveEnd))],
-).postgain(1)
+$: layer([
+  upright(drive.struct("x ~ x ~ x ~ x ~")),
+  stack(upright(drive.struct("x ~ x ~ x ~ x ~")), growl(drive)),
+  stack(upright(note("<e1 e1 e1 e1>")),
+    growl(note("<e1*8 e1*8 [e1 e1 e2 e1]*2 [b1 b1 c2 c2 d2 d2 e2 e2]>"))),
+  stack(upright(driveEnd.struct("x ~ x ~ x ~ x ~")), growl(driveEnd)),
+], true).postgain(1)
 
 // Snare: the brush swish on 2 and 4 all the way; a driven backbeat with
-// ghost notes in the push; out in the break, then a roll.
-$: s("~ sd ~ sd").hpf(1200).decay(.12).sustain(0).gain(.38)
-$: arrange(
-  [16, silence],
-  [8, stack(s("~ sd ~ sd").gain(1), s("[~ sd]*4").gain(.22))],
-  [4, s("<~ ~ sd*8 sd*16>").gain("<0 0 [.2 .25 .3 .35 .4 .45 .5 .55] .6>")],
-  [4, stack(s("~ sd ~ sd").gain(1), s("[~ sd]*4").gain(.22))],
-).swingBy(1 / 3, 4).shape(.4).lpf(6000).room(.15).postgain(.8)
+// ghost notes in the push; out in the break, then a roll. Half a bar of
+// roll into the push after an ultimate.
+const brush = s("~ sd ~ sd")
+$: layer([brush, brush, brush, brush]).hpf(1200).decay(.12).sustain(0).gain(.38)
+const backbeat = swing(stack(s("~ sd ~ sd").gain(1), s("[~ sd]*4").gain(.22)))
+$: layer([
+  silence,
+  backbeat,
+  swing(s("<~ ~ sd*8 sd*16>").gain("<0 0 [.2 .25 .3 .35 .4 .45 .5 .55] .6>")),
+  backbeat,
+], false, on("ultimate", s("~ sd*8").gain(saw.range(-.2, .9)), 1))
+  .shape(.4).lpf(6000).room(.15).postgain(.8)
 
 // Ride: the swung brush ride; leans in for the push, thins in the break.
-$: arrange(
-  [16, s("rd [rd ~ rd] rd [rd ~ rd]").gain("[.26 [.2 .14]]*2")],
-  [8, s("rd [rd ~ rd] rd [rd ~ rd]").gain("[.36 [.28 .2]]*2")],
-  [2, s("~ rd ~ rd").gain(.18)],
-  [2, s("rd [rd ~ rd] rd [rd ~ rd]").gain("[.26 [.2 .14]]*2")],
-  [4, s("rd [rd ~ rd] rd [rd ~ rd]").gain("[.36 [.28 .2]]*2")],
-)
+const ride = s("rd [rd ~ rd] rd [rd ~ rd]")
+$: layer([
+  ride.gain("[.26 [.2 .14]]*2"),
+  ride.gain("[.36 [.28 .2]]*2"),
+  arrange([2, s("~ rd ~ rd").gain(.18)], [2, ride.gain("[.26 [.2 .14]]*2")]),
+  ride.gain("[.36 [.28 .2]]*2"),
+])
 
-// Fill every eighth bar, crash into the push and the last four.
-$: s("<~!7 [~ ~ [sd sd sd] [sd ~ sd]]>").hpf(900).gain(.45)
-$: s("<cr ~!15 cr ~!11 cr ~!3>").gain(.38)
+// Fill every eighth bar, crash into the push and the last four (and into
+// the band's return in danger).
+const fill = s("<~!7 [~ ~ [sd sd sd] [sd ~ sd]]>")
+$: layer([fill, fill, silence, s("<~!3 [~ ~ [sd sd sd] [sd ~ sd]]>")]).hpf(900).gain(.45)
+$: layer([s("<cr ~!15>"), s("<cr ~!7>"), silence, s("<cr ~!3>")], false,
+  on("danger", arrange([4, silence], [1, s("cr")]), 1, 5).mask(cue("danger"))).gain(.38)
 
 // Toms: the break's pulse.
-$: arrange(
-  [24, silence],
-  [2, s("[lt ~ ~ lt] ~ [mt ~ lt] ~")],
-  [6, silence],
-).gain(.6)
+$: layer([silence, silence, arrange([2, s("[lt ~ ~ lt] ~ [mt ~ lt] ~")], [2, silence]), silence]).gain(.6)
 
 // Accordion: musette tuning, three reeds (one in tune, one sharp, one
 // flat) so they beat; reedy pulse with a little drive. In the push a low
-// reed an octave down joins it.
-const tune = note(`<
+// reed an octave down joins it. In danger, a run up the E7b9 calls the
+// band back.
+const tuneA = note(`<
   [e5 a5 c6 e6 ~ d6 c6 b5]
   [a5 ~ f5 d5 ~ f5 a5 d6]
   [c6 b5 gs5 e5 f5 gs5 b5 d6]
-  [c6 ~ a5 ~ e5 ~ ~ ~]
+  [c6 ~ a5 ~ e5 ~ ~ ~]>`)
+const tuneEnd = note(`<
   [eb6 ~ c6 a5 f5 a5 c6 eb6]
   [d6 ~ b5 gs5 e5 gs5 b5 d6]
   [c6 b5 a5 gs5 a5 c6 e6 a6]
-  [gs6 ~ f6 e6 d6 ~ b5 gs5]
->`).swingBy(1 / 3, 4)
-$: tune.mask("<1!8 0!4 1!4>")
-  .superimpose((x) => x.add(note(.14)), (x) => x.add(note(-.1)))
+  [gs6 ~ f6 e6 d6 ~ b5 gs5]>`)
+const tune = swing(arrange([4, tuneA], [4, tuneEnd]))
+const accordion = (p) => p.superimpose((x) => x.add(note(.14)), (x) => x.add(note(-.1)))
   .s("sawtooth").lpf(1800).lpenv(1.5).lpdecay(.12).lpsustain(.6).resonance(3).shape(.25)
   .attack(.012).decay(.15).sustain(.6).release(.06)
   .room(.25).delay(.12).delaytime(.156).gain(.36)
-$: tune.mask("<0!16 1!8 0!4 1!4>").add(note(-12))
+$: accordion(layer([tune.mask("<1!8 0!4 1!4>"), tune, silence, swing(tuneEnd)], true,
+  on("danger", swing(arrange([3, silence], [1, note("[~ ~ ~ ~ gs5 b5 d6 f6]")])), 1, 4).mask(cue("danger"))))
+$: layer([silence, tune, silence, swing(tuneEnd)], true).add(note(-12))
   .s("pulse").pw(.3).lpf(1800).shape(.2).attack(.012).decay(.15).sustain(.6).release(.06)
   .room(.2).gain(.22)
+// FIGHT!: the accordion flourishes up to a high A.
+$: accordion(on("fight", note("[[e5 a5 c6 e6] a6@3]"), 1 / 8)).gain(.5)
 
 // Violin: the tune over bars 9-12; guide tones under the accordion in
-// the push; tremolo on F, the b9 over E, through the break.
-$: arrange(
-  [8, silence],
-  [4, note("<[e6@3 d6] [f6@2 d6 a5] [gs5@2 b5 d6] [c6@3 ~]>").gain(.68)],
-  [4, silence],
-  [8, note("<[c5@2 e5@2] [f5@2 d5@2] [d5@2 gs4@2] [a4@2 c5@2] [eb5@2 a4@2] [d5@2 gs4@2] [c5@2 e5@2] [f5@2 d5 b4]>").gain(.42)],
-  [4, note("<f6*16 f6*16 f6*16 [f6*8 gs6*8]>").gain("<.4 .45 .55 .7>")],
-  [4, silence],
-).s("sawtooth").attack(.06).decay(.3).sustain(.75).release(.22).lpf(3400).resonance(2)
+// the push; tremolo on F, the b9 over E, through the break, and while an
+// ultimate stops the band.
+$: layer([
+  arrange([8, silence], [4, note("<[e6@3 d6] [f6@2 d6 a5] [gs5@2 b5 d6] [c6@3 ~]>").gain(.68)], [4, silence]),
+  note("<[c5@2 e5@2] [f5@2 d5@2] [d5@2 gs4@2] [a4@2 c5@2] [eb5@2 a4@2] [d5@2 gs4@2] [c5@2 e5@2] [f5@2 d5 b4]>").gain(.42),
+  note("<f6*16 f6*16 f6*16 [f6*8 gs6*8]>").gain("<.4 .45 .55 .7>"),
+  silence,
+], true, on("ultimate", note("f6*8 ~").gain(.7), 1 / 8))
+  .s("sawtooth").attack(.06).decay(.3).sustain(.75).release(.22).lpf(3400).resonance(2)
   .shape(.15).vib(6).vibmod(.22).room(.4).roomsize(2)
 
 // Clarinet-like counterline: low thirds under the violin.
-$: arrange(
-  [8, silence],
-  [4, note("<[c5@3 b4] [a4@2 f4 a4] [b4@2 gs4 b4] [a4@3 ~]>")],
-  [20, silence],
-).s("triangle").attack(.04).sustain(.7).release(.2).vib(5).vibmod(.1).room(.35).gain(.55)
+$: layer([
+  arrange([8, silence], [4, note("<[c5@3 b4] [a4@2 f4 a4] [b4@2 gs4 b4] [a4@3 ~]>")], [4, silence]),
+  silence,
+  silence,
+  silence,
+], true).s("triangle").attack(.04).sustain(.7).release(.2).vib(5).vibmod(.1).room(.35).gain(.55)
 
 // Riser: pink noise swelling over the last two bars of the break.
-$: arrange([26, silence], [2, s("pink").slow(2)], [4, silence])
+$: layer([silence, silence, arrange([2, silence], [2, s("pink").slow(2)]), silence], true)
   .attack(2.3).sustain(1).release(.05).hpf(1200).gain(.3)
+
+// Between rounds (and co-op waves): a kick heartbeat from the bar line
+// after the KO (under the chord still ringing) until the band is back;
+// never after the final KO.
+$: kick(stack(s("sbd ~ ~ ~ ~ ~ ~ ~ sbd ~ ~ ~ ~ ~ ~ ~"), s("~ ~ sbd ~ ~ ~ ~ ~ ~ ~ sbd ~ ~ ~ ~ ~").gain(.6))
+  .mask(cue("calm")).mask(since("final_ko").gt(1e8))).decay(.5).postgain(.75)
+
+// Round KO: one deep kick and an E7b9 on the accordion ring out (the
+// final KO has its own).
+$: accordion(on("round_end", note("[e4,gs4,d5,f5] ~@7"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1)))
+  .release(1.6).gain(.55)
+$: kick(on("round_end", s("sbd"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1)))
+  .pdecay(.08).decay(1.2).postgain(1.3)
+
+// Final KO: the band's last cadence, E7b9 to Am6, ringing out.
+$: accordion(on("final_ko", note("[[e4,gs4,d5,f5] [a3,c4,e4,fs4,a4]@3]"), 1 / 8)).release(2.5).gain(.55)
+$: on("final_ko", note("[e1 a1@3]"), 1 / 8).s("sawtooth").lpf(320).shape(.5)
+  .attack(.005).decay(.6).sustain(.5).release(2).postgain(1.6)
+$: on("final_ko", stack(kick(s("[~ sbd@3]")).decay(1.5), s("[~ cr@3]").gain(.8)), 1 / 8).postgain(1.1)

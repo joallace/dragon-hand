@@ -167,10 +167,10 @@ sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesize
 only (sample names warn; editor widgets like `slider()` aren't there);
 the synth approximates Strudel's sound, it is not its audio engine.
 Eiffel Tower, Giza, Taj Mahal, Beach Bar and Cristo Redentor went
-through the music pipeline; the other tracks predate it. Of the stage
-tracks only Beach Bar reacts to the fight's big moments yet
-(docs/music_hooks.md); the match track's reactions were written without
-being listened to.
+through the music pipeline; the other tracks predate it. Every stage
+track (the match theme too) reacts to the fight's big moments
+(docs/music_hooks.md), checked note by note through a scripted match
+render, not yet by ear in a real match.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested

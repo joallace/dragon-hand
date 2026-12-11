@@ -47,8 +47,9 @@ $: on("ultimate", s("cr"), 1 / 8)
 // A threshold of the song's own (followed once what is queued has played).
 $: s("rim*8").mask(game("health_min").lt(.5))
 
-// The whole song at once.
-all((song) => song.postgain(game("paused").range(1, .35)))
+// The whole song at once. velocity, not postgain: the three multiply, and
+// a control set on the whole song replaces the one its layers set.
+all((song) => song.velocity(game("paused").range(1, .35)))
 ```
 
 Things to know:
@@ -72,6 +73,12 @@ Things to know:
   (the default bar is fine).
 - `on()`, `since()` and `from()` react to any change of the value: give
   them events. On a signal or a cue they trigger both ways (on and off).
+- A window counted with `since()` knows nothing of rounds: an ultimate's
+  8-bar climax would carry on into the next round when the ultimate won
+  the round, so the stage tracks end it at the next FIGHT!
+  (`.mul(since("fight").gt(since("ultimate")))`).
+  `tests/music_reactions_test` plays every match track through scripted
+  rounds and checks it.
 - The tempo cannot follow the game: it is read once, when the song loads.
 
 ## What gets noticed
@@ -87,11 +94,18 @@ for the last 30 s or so (a third of the fight); supers 3-5 and vanishes
 12-14 a round (too common to mark); ultimates rare (a full ki gauge; the
 CPU spends its ki on supers); `final_ko` once a match.
 
-`data/music/beach_bar.strudel` is the worked example: a `layer()` helper
-gives every `$:` block its form (restarted at FIGHT!), its climax in
-danger and after an ultimate, and silence while calm, so each moment is
-one line per instrument, not one per layer and moment. With no state (the
-prelude on strudel.cc) it plays its plain form. Hear the reactions in a
+Every stage track follows the fight the same way (the moments, each
+track's take on them: the "Reacts" lines in `docs/music/briefs.md`).
+`data/music/beach_bar.strudel` was the first and is the worked example: a
+`layer()` helper gives every `$:` block its form (restarted at FIGHT!),
+its climax in danger and after an ultimate, and silence while calm, so
+each moment is one line per instrument, not one per layer and moment. The
+16-bar loops (Great Wall, Times Square, the match theme) give it `[loop,
+climax]`, the climax being their eight chords with everything in. A part's
+section-dependent controls (`.lpf("<...>")`, `.mask("<...>")`) go inside
+the part, or they would not start over with it. With no state (the
+prelude on strudel.cc) a song plays its plain form, note for note as it
+did before it reacted. Hear the reactions in a
 scripted match: `tools/music/pipeline.sh <song> <take>` renders the match
 story (`tools/music/match_story.json`), and the listening page marks
 each moment.
@@ -137,7 +151,8 @@ threshold) and a minimum time on.
 
 Thresholds live here, not in songs, so every song (and a player's
 replacement song) agrees on what "danger" means; a song that wants its own
-reads the signal with `game()`.
+reads the signal with `game()`. No built-in track reads `hurry` or
+`finale` (left alone, like supers); they stay for replacement songs.
 
 ## Adding a hook
 

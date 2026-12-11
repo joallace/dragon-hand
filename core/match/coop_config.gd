@@ -6,6 +6,8 @@ extends Resource
 ## director from this config (not listed in players). See SPEC.md.
 
 enum Structure { BRAWL, WAVES }
+## enemy_health_percent of an unchanged enemy.
+const FULL_HEALTH_PERCENT := 100
 
 @export var structure: Structure = Structure.BRAWL
 ## Brawl: total enemies. Waves: enemies per wave unless the wave overrides it.
@@ -22,6 +24,12 @@ enum Structure { BRAWL, WAVES }
 @export var ally_enabled: bool = false
 @export var ally_level: int = -1
 @export var ally_character: StringName = &""
+## Enemies may use supers (rush, beam, ultimate; CpuBrain.allow_specials).
+## Ki blasts and charging stay.
+@export var enemy_specials: bool = true
+## Enemy max health in percent of their normal one (0..100; the director
+## floors it at Tuning.coop.min_enemy_health, Fighter.health_scale).
+@export_range(0, 100) var enemy_health_percent: int = FULL_HEALTH_PERCENT
 
 
 ## Plain-data copy (int/bool/String/Array only) for the wire and replay files.
@@ -33,7 +41,13 @@ func to_dict() -> Dictionary:
 		"structure": structure, "enemy_count": enemy_count, "waves": ws, "endless": endless,
 		"enemy_level": enemy_level, "enemy_character": String(enemy_character),
 		"ally_enabled": ally_enabled, "ally_level": ally_level, "ally_character": String(ally_character),
+		"enemy_specials": enemy_specials, "enemy_health_percent": enemy_health_percent,
 	}
+
+
+## Enemy max health as a multiplier of their normal one (before the floor).
+func enemy_health_scale() -> float:
+	return clampi(enemy_health_percent, 0, FULL_HEALTH_PERCENT) / float(FULL_HEALTH_PERCENT)
 
 
 ## Inverse of to_dict(); null on wrong types / unknown characters, numbers
@@ -52,8 +66,13 @@ static func from_dict(d: Variant) -> CoopConfig:
 	var endless_v: Variant = d.get("endless", false)
 	var ally_v: Variant = d.get("ally_enabled", false)
 	var ws: Variant = d.get("waves", [])
+	# Missing in older replays: the defaults (full health, specials on).
+	var specials_v: Variant = d.get("enemy_specials", true)
+	var health_v: Variant = MatchConfig.dict_int(d, "enemy_health_percent", FULL_HEALTH_PERCENT, 0,
+			FULL_HEALTH_PERCENT)
 	if structure_v == null or count_v == null or level_v == null or ally_level_v == null or enemy_ch == null \
 			or ally_ch == null or not endless_v is bool or not ally_v is bool or not ws is Array \
+			or not specials_v is bool or health_v == null \
 			or (ws as Array).size() > Tuning.coop.max_wave_count:
 		return null
 	for wd: Variant in ws:
@@ -69,4 +88,6 @@ static func from_dict(d: Variant) -> CoopConfig:
 	c.ally_character = ally_ch
 	c.endless = endless_v
 	c.ally_enabled = ally_v
+	c.enemy_specials = specials_v
+	c.enemy_health_percent = health_v
 	return c

@@ -11,10 +11,13 @@ extends Control
 ## Any device, joined or not (the lobby's owner: anyone offline, the host
 ## online):
 ##   LB / RB (Q / E, PageUp / PageDown): game mode, the tabs at the top.
-##   Y (TAB): the options screen (`open_options`): the mode's rules, one per
-##     row (up/down row, left/right value), then the room actions (open an
+##   Y (TAB): the options screen (`open_options`), in pages (`option_pages`,
+##     LB / RB or Q / E or a click on a tab while it is open; co-op: Run,
+##     Enemies, Ally, versus: Match, then Room): the mode's rules, one per
+##     row (up/down row, left/right value), the room actions on Room (open an
 ##     online room, by room code where PlatformCaps.room_codes() and / or by
-##     direct IP; copy what to share; close / leave the room). While it is
+##     direct IP; copy what to share; close / leave the room), Done on every
+##     page. While it is
 ##     open every device steers it and nobody can ready up (opening it
 ##     un-readies this machine's players); guests see the host's rules
 ##     read-only. B / Y closes it.
@@ -84,10 +87,24 @@ const CMD_SEAT := 100
 const CMD_OPTIONS := 101
 const CMD_MODE_PREV := 102
 const CMD_MODE_NEXT := 103
-## Every rule row, in the order the options screen lists them.
+## Every rule row (a control each on the options screen; a page lists its
+## rows in LobbyModel.rule_rows() order).
 const RULE_ROWS: Array[int] = [
 	Row.LOCK_TEAMS, Row.ROUNDS, Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL,
-	Row.ENEMY_ROSTER, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER, Row.FRIENDLY_FIRE, Row.TIMER]
+	Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER,
+	Row.FRIENDLY_FIRE, Row.TIMER]
+## The options screen's pages (tabs, LB / RB while it is open): a name and
+## the rule rows it may hold. A mode's page with none of its rows is left
+## out; the room actions get a page of their own (ROOM_PAGE).
+const COOP_PAGES: Array = [
+	["Run", [Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.TIMER, Row.FRIENDLY_FIRE]],
+	["Enemies", [Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH]],
+	["Ally", [Row.ALLY, Row.ALLY_CHARACTER, Row.ALLY_LEVEL]],
+]
+const VERSUS_PAGES: Array = [
+	["Match", [Row.LOCK_TEAMS, Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER]],
+]
+const ROOM_PAGE := "Room"
 ## Action items of the options screen (after the rule rows; negative, so an
 ## item is either a Row or one of these).
 const ACT_COPY := -1
@@ -138,6 +155,8 @@ var _focus: Dictionary = {}
 var _options_open := false
 ## The options screen's cursor: a Row or an ACT_* (see option_items).
 var _options_item: int = ACT_DONE
+## The options screen's page: an index into option_pages().
+var _options_page: int = 0
 
 # UI refs
 var _ui: Array[Dictionary] = []
@@ -160,6 +179,12 @@ var _copy_button: Button
 var _direct_button: Button
 var _options: Control
 var _options_header: Label
+## The options pages' tabs (LB / RB glyphs around a button per page).
+var _page_bar: HBoxContainer
+var _page_buttons: Array[Button] = []
+var _page_names: PackedStringArray = []
+## The rows' column (reordered to the page's order on refresh).
+var _options_col: VBoxContainer
 var _options_hint: PromptLabel
 var _options_scroll: ScrollContainer
 ## Rule Row -> its Label on the options screen.
@@ -522,11 +547,79 @@ func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 
 # --- Options screen -------------------------------------------------------------------
 
-## What the options screen lists, top to bottom: the mode's rule rows, then
-## the room actions this machine has, then Done.
+## Everything the options screen has, page after page: the mode's rule
+## rows, then the room actions this machine has, then Done.
 func option_items() -> Array[int]:
 	var items: Array[int] = []
-	items.append_array(model.rule_rows())
+	for page in option_pages():
+		var page_items: Array[int] = page["items"]
+		items.append_array(page_items.slice(0, -1))  # each page ends with Done
+	items.append(ACT_DONE)
+	return items
+
+
+## The options screen's pages, in tab order: {"name": String, "items":
+## Array[int]}, the items top to bottom, each page ending with Done. Rule
+## rows follow LobbyModel.rule_rows() order; a row no page names goes on
+## the first page.
+func option_pages() -> Array[Dictionary]:
+	var pages: Array[Dictionary] = []
+	var rules := model.rule_rows()
+	var placed: Array[int] = []
+	for def: Array in (COOP_PAGES if is_coop() else VERSUS_PAGES):
+		var rows: Array[int] = []
+		for r in rules:
+			if r in def[1]:
+				rows.append(r)
+		placed.append_array(rows)
+		if not rows.is_empty():
+			pages.append({"name": def[0], "items": rows})
+	var loose: Array[int] = []
+	for r in rules:
+		if not r in placed:
+			loose.append(r)
+	if not loose.is_empty():
+		if pages.is_empty():
+			pages.append({"name": (COOP_PAGES if is_coop() else VERSUS_PAGES)[0][0], "items": loose})
+		else:
+			(pages[0]["items"] as Array[int]).append_array(loose)
+	var actions := _room_actions()
+	if not actions.is_empty():
+		pages.append({"name": ROOM_PAGE, "items": actions})
+	if pages.is_empty():
+		pages.append({"name": ROOM_PAGE, "items": [] as Array[int]})
+	for page in pages:
+		(page["items"] as Array[int]).append(ACT_DONE)
+	return pages
+
+
+## The items of the page on screen (see option_pages).
+func page_items() -> Array[int]:
+	var pages := option_pages()
+	return pages[clampi(_options_page, 0, pages.size() - 1)]["items"]
+
+
+## LB / RB (Q / E) while the options screen is open: the next / previous
+## page, its cursor on the page's first item.
+func cycle_options_page(dir: int) -> void:
+	select_options_page(posmod(_options_page + dir, option_pages().size()))
+
+
+## A page's tab: show page `i` (an index into option_pages()).
+func select_options_page(i: int) -> void:
+	var pages := option_pages()
+	if i < 0 or i >= pages.size():
+		return
+	if i != _options_page:
+		Sfx.play(&"ui_move")
+	_options_page = i
+	_options_item = pages[i]["items"][0]
+	_refresh()
+
+
+## The room actions this machine has (open / direct IP, copy, close / leave).
+func _room_actions() -> Array[int]:
+	var items: Array[int] = []
 	if Net.online_available():
 		if not is_online():
 			items.append(ACT_ROOM)
@@ -536,7 +629,6 @@ func option_items() -> Array[int]:
 			if _can_copy():
 				items.append(ACT_COPY)
 			items.append(ACT_ROOM)
-	items.append(ACT_DONE)
 	return items
 
 
@@ -550,7 +642,8 @@ func open_options() -> void:
 	if _options_open or _started or picking_stage():
 		return
 	_options_open = true
-	_options_item = option_items()[0]
+	_options_page = 0
+	_options_item = page_items()[0]
 	_focus.clear()
 	for i in local_slots():
 		if slots[i].state == SlotState.READY:
@@ -575,9 +668,11 @@ func toggle_options() -> void:
 
 
 func _options_command(cmd: int) -> void:
-	var items := option_items()
+	var items := page_items()
 	var at := maxi(items.find(_options_item), 0)
 	match cmd:
+		CMD_MODE_PREV, CMD_MODE_NEXT:
+			cycle_options_page(-1 if cmd == CMD_MODE_PREV else 1)
 		Cmd.UP, Cmd.DOWN:
 			_options_item = items[posmod(at + (1 if cmd == Cmd.DOWN else -1), items.size())]
 			Sfx.play(&"ui_move")
@@ -680,6 +775,9 @@ func _screen_command(cmd: int) -> bool:
 	if picking_stage():
 		_stage_command(cmd)
 		return true
+	if _options_open:  # LB / RB turn the options' pages here, not the mode
+		_options_command(cmd)
+		return true
 	match cmd:
 		CMD_MODE_PREV:
 			cycle_mode(-1)
@@ -687,9 +785,6 @@ func _screen_command(cmd: int) -> bool:
 		CMD_MODE_NEXT:
 			cycle_mode(1)
 			return true
-	if _options_open:
-		_options_command(cmd)
-		return true
 	if cmd == CMD_OPTIONS:
 		open_options()
 		return true
@@ -1388,6 +1483,10 @@ func _build_options() -> void:
 	panel.add_child(outer)
 	_options_header = _fit_label("", &"HeaderLabel")
 	outer.add_child(_options_header)
+	_page_bar = HBoxContainer.new()
+	_page_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_page_bar.add_theme_constant_override("separation", u.join_tab_separation)
+	outer.add_child(_page_bar)
 	_options_scroll = ScrollContainer.new()
 	_options_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_options_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1398,6 +1497,7 @@ func _build_options() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", u.join_row_separation)
 	_options_scroll.add_child(col)
+	_options_col = col
 	for r in RULE_ROWS:
 		var row := HBoxContainer.new()
 		row.add_child(_arrow_button("<", r, -1))
@@ -1419,6 +1519,28 @@ func _build_options() -> void:
 	_options_hint = MenuHelpers.prompt("")
 	_options_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	outer.add_child(_options_hint)
+
+
+## The options pages' tabs: a flat button per page, LB / RB glyphs around
+## them (only with more than one page).
+func _rebuild_page_tabs(names: PackedStringArray) -> void:
+	for c in _page_bar.get_children():
+		_page_bar.remove_child(c)
+		c.queue_free()
+	_page_buttons.clear()
+	_page_names = names
+	var u := UiTheme.tuning()
+	_page_bar.add_child(MenuHelpers.prompt("{tab_prev}", &"PromptText"))
+	for i in names.size():
+		var b := Button.new()
+		b.text = names[i].to_upper()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", u.join_options_row_font)
+		b.pressed.connect(select_options_page.bind(i))
+		_page_bar.add_child(b)
+		_page_buttons.append(b)
+	_page_bar.add_child(MenuHelpers.prompt("{tab_next}", &"PromptText"))
 
 
 func _arrow_button(text: String, row: int, dir: int) -> Button:
@@ -1667,6 +1789,10 @@ func _refresh_rules() -> void:
 		else:
 			parts.append("%d waves of %d" % [model.coop_waves, model.coop_enemy_count])
 		parts.append(Tuning.cpu.level_name(model.level_of(model.coop_enemy_level)))
+		if model.coop_enemy_health != CoopConfig.FULL_HEALTH_PERCENT:
+			parts.append("Enemy health %d%%" % model.coop_enemy_health)
+		if not model.coop_enemy_specials:
+			parts.append("No enemy specials")
 		if model.friendly_fire:
 			parts.append("Friendly fire")
 		if time > 0:
@@ -1722,7 +1848,23 @@ func _rule_text(r: int) -> Array:
 			return ["Ally fighter", MenuHelpers.character_name(ids[clampi(model.coop_ally_char, 0, ids.size() - 1)])]
 		Row.FRIENDLY_FIRE:
 			return ["Friendly fire", "On" if model.friendly_fire else "Off"]
+		Row.ENEMY_SPECIALS:
+			return ["Enemy specials", "On" if model.coop_enemy_specials else "Off"]
+		Row.ENEMY_HEALTH:
+			return ["Enemy health", "%d%%" % model.coop_enemy_health + (" (one hit)" if model.coop_enemy_health == 0 else "")]
 	return ["", ""]
+
+
+## A line under the options explaining the focused row ("" = none).
+func _rule_blurb(item: int) -> String:
+	match item:
+		Row.CPU_LEVEL_ALL:
+			return "Every CPU whose level reads (all): enemies, the ally, seated CPUs"
+		Row.ENEMY_SPECIALS:
+			return "Off: enemies never use rushes, beams or ultimates (ki blasts stay)"
+		Row.ENEMY_HEALTH:
+			return "Enemy max health, from a full bar down to one hit"
+	return ""
 
 
 func _action_text(a: int) -> String:
@@ -1744,9 +1886,27 @@ func _refresh_options() -> void:
 	if not _options_open:
 		return
 	var u := UiTheme.tuning()
-	var items := option_items()
+	var pages := option_pages()
+	var names := PackedStringArray()
+	for page in pages:
+		names.append(page["name"])
+	if names != _page_names:
+		# The pages changed (the host switched mode, a room opened): stay on
+		# the same page by name, else the first.
+		var shown := _page_names[_options_page] if _options_page >= 0 and _options_page < _page_names.size() else ""
+		_options_page = maxi(names.find(shown), 0) if not _page_names.is_empty() else _options_page
+		_rebuild_page_tabs(names)
+	_options_page = clampi(_options_page, 0, pages.size() - 1)
+	var items: Array[int] = pages[_options_page]["items"]
 	if not _options_item in items:
 		_options_item = items[0]
+	_page_bar.visible = names.size() > 1
+	for i in _page_buttons.size():
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			_page_buttons[i].add_theme_color_override(c, u.color_focus if i == _options_page else u.color_text_dim)
+	# The page's items in its order (the column holds every item's control).
+	for i in items.size():
+		_options_col.move_child(_option_controls[items[i]], i)
 	var mine := can_manage()
 	for item: int in _option_controls:
 		var c: Control = _option_controls[item]
@@ -1765,8 +1925,12 @@ func _refresh_options() -> void:
 			for col in ["font_color", "font_hover_color"]:
 				c.add_theme_color_override(col, u.color_focus if on else u.color_text)
 	_options_header.text = ("CO-OP RUN" if is_coop() else "MATCH RULES") + ("" if mine else "  (THE HOST'S)")
-	_options_hint.template = "{up_down} row     {left_right} change     {accept} select     {back} back" if mine \
+	var keys := "{up_down} row     {left_right} change     {accept} select     {back} back" if mine \
 		else "The host sets the rules     {back} back"
+	if names.size() > 1:
+		keys = "{tab_prev}/{tab_next} page     " + keys
+	var blurb := _rule_blurb(_options_item)
+	_options_hint.template = keys if blurb == "" else "%s\n%s" % [blurb, keys]
 	(func() -> void:
 		if _options_open and _option_controls.has(_options_item):
 			_options_scroll.ensure_control_visible(_option_controls[_options_item])).call_deferred()

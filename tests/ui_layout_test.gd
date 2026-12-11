@@ -241,15 +241,22 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 	cut = truncated(j._options, "")
 	check(cut.is_empty(), what + "options untrimmed %s %s" % [tag, cut])
 	var items := j.option_items()
-	check(items.size() >= j.model.rule_rows().size() + 2 and j._options_item == items[0],
+	check(items.size() >= j.model.rule_rows().size() + 2 and j._options_item == j.page_items()[0],
 			what + "options list the rules and the room actions " + tag)
-	for i in items.size() - 1:
-		j._options_command(Lobby.Cmd.DOWN)
-	await frames(3)
-	var view := j._options_scroll.get_global_rect().grow(TOLERANCE)
-	var last: Control = j._option_controls[items[-1]]
-	check(j._options_item == Lobby.ACT_DONE and last.is_visible_in_tree() and view.encloses(last.get_global_rect()),
-			what + "options list follows the cursor to the last item " + tag)
+	# Every page: it fits, and the cursor walked to its end stays in view.
+	for p in j.option_pages().size():
+		j.select_options_page(p)
+		await _assert_fits(j, what + "(options page %d) %s" % [p, tag])
+		var page := j.page_items()
+		for i in page.size() - 1:
+			j._options_command(Lobby.Cmd.DOWN)
+		await frames(3)
+		var view := j._options_scroll.get_global_rect().grow(TOLERANCE)
+		var last: Control = j._option_controls[page[-1]]
+		check(j._options_item == Lobby.ACT_DONE and last.is_visible_in_tree() and view.encloses(last.get_global_rect()),
+				what + "options page %d follows the cursor to the last item %s" % [p, tag])
+		cut = truncated(j._options, "")
+		check(cut.is_empty(), what + "options page %d untrimmed %s %s" % [p, tag, cut])
 	j.close_options()
 	# The stage picker (covers the lobby): every card and the preview on screen.
 	for s in j.slots:

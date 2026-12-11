@@ -2,7 +2,9 @@
 
 Main menu, unified lobby (`Lobby`, local and online: mode tabs on LB/RB, a
 card per slot holding that player's own rows, X hops to other seats (CPUs,
-the co-op ally), rules on the Y options overlay; rules/data in
+the co-op ally), rules on the Y options overlay (pages on LB/RB while it is
+open, `Lobby.option_pages`: co-op Run / Enemies / Ally, versus Match, then
+Room for the room actions; a new rule row goes in a page list); rules/data in
 `core/match/LobbyModel`: `rows_for` / `rule_rows` / `seat_rows`; one top
 bar = room status + rules summary + Options / room buttons; character
 preview: `LobbyLineup` strip of FighterVisuals in preview mode over the

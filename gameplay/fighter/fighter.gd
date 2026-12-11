@@ -299,6 +299,11 @@ var target: Fighter
 ## Co-op: at 0 HP this fighter goes DOWNED (revivable) instead of KO. Set by
 ## the MatchDirector from the config (team 0 in a co-op run), not saved.
 var downable: bool = false
+## Multiplier of the character's max health (co-op enemies: the run's enemy
+## health setting), floored at Tuning.coop.min_enemy_health when below 1.
+## Set by the MatchDirector from the config before the fighter enters the
+## tree (applied in _ready), not saved.
+var health_scale: float = 1.0
 var health: float
 var ki: float
 var combo_hits: int = 0
@@ -445,6 +450,9 @@ func _ready() -> void:
 	if def == null:
 		def = CharacterRegistry.load_def(&"brawler")
 	tuning = def.build_tuning(Tuning.fighter)
+	if health_scale != 1.0:
+		tuning = tuning.duplicate()  # build_tuning may hand back the shared base
+		tuning.max_health = maxf(tuning.max_health * health_scale, Tuning.coop.min_enemy_health)
 	health = tuning.max_health
 	ki = tuning.ki_start
 

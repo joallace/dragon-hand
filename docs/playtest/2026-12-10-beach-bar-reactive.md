@@ -54,7 +54,9 @@ merge). Listen on the page first, then in a match:
       feedback); the other stages' tracks don't react and sound as before.
       Stone Ring's track (the generic `match` one) lost its heat meter: it
       plays at full drive (open bass filter, 16th hats, bright arp)
-      throughout a round and thins out only between rounds.
+      throughout a round and thins out only between rounds. (In that
+      worktree; since `worktree-stage-music-reactive`, every stage's track,
+      Stone Ring's included, reacts like Beach Bar: docs/music/briefs.md.)
 
 ## Not verified by the agent
 - How any of it sounds: judged from note timings and the level envelope of

@@ -1,38 +1,98 @@
 // Times Square stage: neon, traffic, LED walls at midnight. Electro in
-// C minor, 150 BPM, 16-bar loop. Strudel code (https://strudel.cc).
+// C minor, 150 BPM, 16-bar loop. Strudel code (https://strudel.cc: paste
+// tools/music/strudel_prelude.js above it there).
 // One cycle = one bar. Chords, eight bars, played twice:
 // Cm Cm Ab Bb | Cm Cm Ab G
 // Bars 9-12: the lead drops out, the arpeggio and the bass filter open up.
+// It follows the fight (docs/music_hooks.md):
+//   FIGHT!    a police siren whoops twice; the loop starts over at bar 1 on
+//             the next bar
+//   ultimate  everything stops on the next eighth under the siren's wail;
+//             half a bar of clap roll, then the climax for 8 bars from the
+//             second bar line: the eight chords with everything in, the
+//             lead over the open arpeggio and bass
+//   danger    the band (bass, stabs, arpeggio, lead, crash, riser) drops out
+//             on the bar line: 4 bars of drums, the siren whooping the band
+//             back into the climax until the round ends
+//   round KO  the beat stops on the next eighth: an 808 boom and a G7 stab
+//             ring out, then a kick heartbeat until FIGHT!
+//   final KO  the beat stops and the song resolves to C minor; silence
+//             until the results
 setcpm(150 / 4)
 
-// Kick four on the floor, doubled before the turnaround.
-$: s("<[bd bd bd bd]!7 [bd bd bd [bd bd]]>").gain(1)
-$: s("~ cp ~ cp").room(.2).gain(.75)
-$: s("hh*16").gain("[.32 .14 .22 .14]*4")
-$: s("[~ oh]*4").gain(.3)
-$: s("<cr ~!7>").gain(.4)
+// A layer's parts [loop, climax]: the 16-bar loop, and 8 bars of the
+// chords with everything in.
+const form = (p) => p[0]
+// Where the fight stands, as .pick() indexes (0 = no): read once per
+// scheduling slice, an eighth, and every change lands on the eighth grid.
+// Picking (not masking) keeps a layer from working out the parts it isn't
+// playing.
+// Calm: from the eighth after a KO (or a co-op breather), until the bar
+// line after FIGHT!.
+const calm = cue("calm", 1 / 8).add(cue("calm"))
+// An ultimate: from the next eighth until the climax after it ends (8 bars
+// from the second bar line), or until the next FIGHT! (an ultimate that
+// wins a round is not carried into the next one).
+const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
+  .mul(since("fight").gt(since("ultimate")))
+// A layer through the fight: its loop, from bar 1 at every FIGHT!; the
+// climax while danger lasts (a band layer only after 4 bars of drums);
+// after an ultimate, out until the second bar line, then the climax for 8
+// bars. `extra`: the layer's own moments.
+const layer = (p, band = false, extra = silence) => calm.pick([stack(
+  ultimate.pick([
+    cue("danger").pick([
+      from("fight", form(p)),
+      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
+    ]),
+    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+  ]),
+  extra,
+), silence])
 
-// Bass: rolling 16ths that leave the beat to the kick (a sidechain feel).
-$: note("[~ 0 0 12]*4").add(note("<36 36 32 34 36 36 32 31>"))
-  .s("sawtooth").lpf("<520!8 900!4 520!4>").lpenv(2.5).lpdecay(.09).resonance(9).shape(.3)
+// Kick four on the floor, doubled before the turnaround.
+const kick = s("<[bd bd bd bd]!7 [bd bd bd [bd bd]]>").gain(1)
+$: layer([kick, kick])
+// Claps on 2 and 4; half a bar of clap roll into the climax after an
+// ultimate.
+const clap = s("~ cp ~ cp").gain(.75)
+$: layer([clap, clap], false, on("ultimate", s("~ cp*8").gain(saw.range(-.2, .9)), 1)).room(.2)
+const hats = s("hh*16").gain("[.32 .14 .22 .14]*4")
+$: layer([hats, hats])
+const open = s("[~ oh]*4").gain(.3)
+$: layer([open, open])
+const crash = s("<cr ~!7>")
+$: layer([crash, crash], true).gain(.4)
+
+// Bass: rolling 16ths that leave the beat to the kick (a sidechain feel);
+// the filter opens in bars 9-12 and in the climax.
+const bass = note("[~ 0 0 12]*4").add(note("<36 36 32 34 36 36 32 31>"))
+$: layer([bass.lpf("<520!8 900!4 520!4>"), bass.lpf(900)], true)
+  .s("sawtooth").lpenv(2.5).lpdecay(.09).resonance(9).shape(.3)
   .decay(.12).sustain(.2).release(.03).gain(.85)
 
 // Chord stabs on the syncopation.
-$: note(`<
+const chords = note(`<
   [c4,eb4,g4,c5] [c4,eb4,g4,c5] [c4,eb4,ab4,c5] [d4,f4,bb4,d5]
   [c4,eb4,g4,c5] [c4,eb4,g4,c5] [c4,eb4,ab4,c5] [d4,g4,b4,d5]
->`).struct("x ~ ~ x ~ ~ x ~").s("sawtooth").lpf(2600).decay(.14).sustain(0).release(.06)
+>`).struct("x ~ ~ x ~ ~ x ~")
+const stab = (p) => p.s("sawtooth").lpf(2600).decay(.14).sustain(0).release(.06)
   .room(.3).delay(.2).delaytime(.3).delayfeedback(.25).gain(.42)
+$: stab(layer([chords, chords], true))
 
-// Arpeggio: a ticking 16th line panned across the street.
-$: note(`<
+// Arpeggio: a ticking 16th line panned across the street; bright and up
+// front in bars 9-12 and in the climax.
+const arp = note(`<
   [c5 g5 eb5 g5]*4 [c5 g5 eb5 bb5]*4 [ab4 eb5 c5 eb5]*4 [bb4 f5 d5 f5]*4
   [c5 g5 eb5 g5]*4 [c5 g5 eb5 c6]*4 [ab4 eb5 c5 ab5]*4 [g4 d5 b4 f5]*4
->`).s("square").decay(.06).sustain(0).lpf("<1600!8 4200!4 1600!4>")
-  .pan(sine.range(.2, .8).slow(4)).gain("<.32!8 .62!4 .32!4>")
+>`)
+$: layer([
+  arp.lpf("<1600!8 4200!4 1600!4>").gain("<.32!8 .62!4 .32!4>"),
+  arp.lpf(4200).gain(.5),
+], true).s("square").decay(.06).sustain(0).pan(sine.range(.2, .8).slow(4))
 
 // Lead: a bit-crushed square like an LED sign, sitting out bars 9-12.
-$: note(`<
+const lead = note(`<
   [g5 ~ g5 f5 eb5 ~ f5 g5]
   [~ c6 ~ bb5 g5 ~ f5 eb5]
   [ab5 ~ eb5 g5 ~ c5 eb5 ~]
@@ -41,9 +101,41 @@ $: note(`<
   [c6 ~ d6 eb6 ~ d6 c6 bb5]
   [ab5 ~ c6 ab5 ~ eb5 ab5 c6]
   [b5 ~ ~ d6 ~ b5 g5 ~]
->`).mask("<1!8 0!4 1!4>")
+>`)
+$: layer([lead.mask("<1!8 0!4 1!4>"), lead], true)
   .s("square").crush(7).lpf(3600).decay(.18).sustain(.4).release(.08)
   .vib(6).vibmod(.08).delay(.3).delaytime(.2).delayfeedback(.35).gain(.48)
 
 // Riser: a noise sweep into each eighth bar's turnaround.
-$: s("<~!7 white>").attack(1.4).release(.05).hpf(1800).gain(.12)
+const riser = s("<~!7 white>")
+$: layer([riser, riser], true).attack(1.4).release(.05).hpf(1800).gain(.12)
+
+// A police siren down the street: whoops (bending up into the note) call
+// the fight and call the band back in danger; it wails while an ultimate
+// stops the band.
+$: stack(
+  on("fight", note("[c6@2 ~ c6@2 ~ ~ ~]"), 1 / 8),
+  stack(
+    on("ultimate", note("c6 ~").vib(1.5).vibmod(5), 1 / 8),
+    on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ c6@2 c6@2]")]), 1, 4).mask(cue("danger")),
+  ).mask(calm.lt(1)),
+).s("square").lpf(2200).penv(-12).pdecay(.25).attack(.01).decay(.1).sustain(.8).release(.1)
+  .room(.3).delay(.2).delaytime(.2).delayfeedback(.3).gain(.4)
+
+// Between rounds (and co-op waves): a kick heartbeat from the bar line
+// after the KO (under the stab still ringing) until the band is back;
+// never after the final KO.
+$: stack(s("bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~"), s("~ ~ bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").gain(.6))
+  .mask(cue("calm")).mask(since("final_ko").gt(1e8)).postgain(.9)
+
+// Round KO: an 808 boom and a G7 stab ring out (the final KO has its own).
+$: stab(on("round_end", note("[g3,b3,d4,f4] ~@7"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1)))
+  .decay(.4).sustain(.5).release(1.6).gain(.5)
+$: on("round_end", s("sbd"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1))
+  .note("c1").pdecay(.08).decay(1.4).postgain(1.2)
+
+// Final KO: the song resolves to C minor and rings out.
+$: stab(on("final_ko", note("[c3,g3,c4,eb4,g4,c5]"), 1 / 8)).decay(.8).sustain(.4).release(2.5).gain(.45)
+$: on("final_ko", note("c2"), 1 / 8).s("sawtooth").lpf(320).shape(.5)
+  .attack(.005).decay(.6).sustain(.5).release(2).postgain(1.6)
+$: on("final_ko", stack(s("sbd").note("c1").decay(1.5), s("cr").gain(.8)), 1 / 8).postgain(1.1)

@@ -30,6 +30,17 @@ that track, kept note for note, with the fight added under it.
   the reference lists Polka second); happy 0.74 -> 0.80 (uncalibrated).
   The ablation: the accordion carries "relaxed" (-0.22 without it), the
   pompe and the bass carry "happy" (-0.10 each): both are the character.
+- **Reacts** (Beach Bar's moments; the push is the climax). FIGHT!: the
+  accordion flourishes up to a high A, the form starts over at bar 1 on
+  the next bar. Ultimate: everything stops on the next eighth under the
+  violin's tremolo on F (the break's b9), half a bar of snare roll, the
+  push for 8 bars from the second bar line. Danger: the band (pompe, bass,
+  accordion, violin, clarinet) drops out on the bar line, 4 bars of drums
+  (kick, brushes, backbeat, ride) in the push's groove, an accordion run up the E7b9
+  calls the band back into the push, on a crash. Round KO: a deep kick
+  and an E7b9 on the accordion ring out, a kick heartbeat. Final KO: the
+  band's last cadence, E7b9 to Am6. With no game state: the same 3641
+  notes over 70 s as before.
 
 ## giza: a fight at the dig (reworked, awaiting a listen)
 
@@ -44,6 +55,14 @@ that track, kept note for note, with the fight added under it.
   counter-line).
 - **Before -> take 2:** Chiptune 0.73 -> 0.08, relaxed 0.86 -> 0.18,
   aggressive 0.06 -> 0.59, arc 0.7 -> 3.2 dB.
+- **Reacts** (Beach Bar's moments). FIGHT!: the mizmar calls. Ultimate:
+  everything stops under a long mizmar cry on F (the b2), half a bar of
+  darbuka roll, the climax (B) for 8 bars. Danger: the band (bass, stabs,
+  mizmar, oud, saws) drops out, 4 bars of drums (darbuka, riq, sagat, kick,
+  snare) in B's groove, a bar of darbuka roll calls the band back into B. Round KO: a
+  deep doum and the F chord (bII) ring out, a doum heartbeat. Final KO:
+  the cadence's last step, F falling to E, ringing out. With no game
+  state: the same 2243 notes over 70 s.
 
 ## taj_mahal: a fight on the terrace (reworked, awaiting a listen)
 
@@ -62,6 +81,14 @@ that track, kept note for note, with the fight added under it.
   0.23), relaxed 0.51 -> 0.18, aggressive 0.46 -> 0.70, arc 0.4 -> 4.5 dB,
   -17.0 -> -15.3 LUFS. Most strong-beat rubs are Eb over the D drone (the
   raga's b2): on purpose.
+- **Reacts** (Beach Bar's moments). FIGHT!: a conch (shankh) is blown.
+  Ultimate: everything stops under a long conch blast, a tabla tihai (a
+  phrase played three times) lands on the first beat of the climax (B, 8
+  bars). Danger: the band (tanpura, bass, harmonium, sitar, esraj, saws)
+  drops out, 4 bars of tabla and drums in B's groove, the conch calls the
+  band back. Round KO: a deep bayan stroke and an A7b9 on the harmonium
+  ring out, a bayan heartbeat. Final KO: D major over the tanpura. With no
+  game state: the same 3542 notes over 70 s.
 
 ## beach_bar: a fight at the kiosk (reworked, awaiting a listen)
 
@@ -112,18 +139,47 @@ that track, kept note for note, with the fight added under it.
 - **Before -> take 10 (60 s):** G major-ish -> E minor, arc 0.9 -> 3.2 dB,
   aggressive 0.24 -> 0.45, relaxed 0.39 -> 0.23, Techno/Trance ->
   Synth-pop/Electro, -16.0 -> -15.3 LUFS; happy 0.65 (uncalibrated).
+- **Reacts** (Beach Bar's moments). FIGHT!: the berimbau calls the roda.
+  Ultimate: everything stops under the choir holding the b9 (C over B),
+  half a bar of atabaque roll, the climax (B) for 8 bars. Danger: the band
+  (bass, strings, choir, horns) drops out, 4 bars of the roda and drums in
+  B's groove, a horn call up the B7b9 brings the band back. Round KO: a
+  deep hit and a B7 stab ring out, an atabaque heartbeat. Final KO: E
+  minor. With no game state: the same 3044 notes over 70 s.
 
 ## Not reworked yet (old versions, judged "platformer")
 
-Use the ones above as the model; write each as a 32-bar fight form.
+Use the ones above as the model; write each as a 32-bar fight form. The
+three fight tracks already react, on their old 16-bar loops (Beach Bar's
+moments; the climax is their eight chords with everything in; with no
+game state each plays the same notes as before): a rework keeps the
+reactions, moved onto its new form.
 
 - **great_wall**. Big drums (taiko: `lt`/`sbd` low, roomy), a pentatonic
   minor erhu line (sawtooth, `penv` slides, `vib`) with tritone stabs for
   menace, a guzheng-like pluck (triangle + FM envelope) for the riff.
+  Reacts: taiko strokes call FIGHT!; an ultimate stops the band under the
+  gong and a crash (the opera's "kuang"), half a bar of taiko roll, the
+  climax with the erhu and the guzheng up front together; danger: the band
+  (gong and crash with it) drops out for 4 bars of taiko, the closing roll
+  calls it back; round KO: a deep drum and an E7 on strings, a taiko
+  heartbeat; final KO: A minor under the gong.
 - **times_square** (night, neon). Hard-hitting: drum'n'bass or breakbeat at
   170-174 with a reese-style bass (`supersaw` low, `lpf`, `shape`) and brass
-  stabs; minor with chromatic bass moves.
-- **match** (default battle, Deltarune-inspired). Already the most "fight"
-  of the old tracks; give it the 32-bar arc and the new sounds.
+  stabs; minor with chromatic bass moves. Reacts: a police siren whoops
+  FIGHT!, wails while an ultimate stops the band (half a bar of clap roll,
+  then the lead over the open arpeggio and bass), whoops the band back
+  after 4 bars of drums in danger; round KO: an 808 boom and a G7 stab, a
+  kick heartbeat; final KO: C minor.
+- **match** (default battle, Deltarune-inspired; the Stone Ring stage).
+  Already the most "fight" of the old tracks; give it the 32-bar arc and
+  the new sounds. Reacts: a fanfare on the lead calls FIGHT!; the lead
+  holds the fifth while an ultimate stops the band, half a bar of snare
+  roll, then the climax (four on the floor, the lead doubled an octave up,
+  the open arpeggio, the A pedal: its old danger and finale reactions);
+  the lead runs up the A7 to call the band back in danger; round KO: a
+  deep hit and an A7; final KO: D minor. It still turns down behind the
+  pause menu (the only track that does); its old hurry (a ticking rim) and
+  calm (the band settling down) reactions are gone, as in Beach Bar.
 - **menu**. Not a fight: anticipation. Slower, a pulse that promises the
   fight (a held pedal, a filtered riff), the match theme's motif.

@@ -70,7 +70,8 @@ Optional: `rustel` (`~/.rustel/bin/rustel`) for the reference render.
    (or a style.md rule when it is general). Numbers flag a track; the
    user's ears close it.
 7. **Gate:** `tests/run_all.sh music` (every track loads without warnings,
-   is audible, does not clip).
+   is audible, does not clip; every match track starts over at the next
+   round's FIGHT!, even after an ultimate won the round).
 
 Other options: `LAYERS=1` (each block alone, under "Layers alone" on the
 page), `SECONDS_LONG=` (render length; default one whole loop, `LOOP_BARS`

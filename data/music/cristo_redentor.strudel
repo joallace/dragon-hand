@@ -5,82 +5,130 @@
 // answering the berimbau, the epic i - bVI - bVII - V with a choir and the
 // horns up high in the climax.
 // E minor (harmonic: B7 / B7b9 as the dominant), 140 BPM.
-// Strudel code (https://strudel.cc). One cycle = one bar.
+// Strudel code (https://strudel.cc: paste tools/music/strudel_prelude.js
+// above it there). One cycle = one bar.
 // Form, 32 bars, loops back to A:
 //   A 8      Em  C/E  D/E  B7/E | (x2) over an E pedal; strings and horns at bar 5
 //   B 8      Em  C  D  B7 | Em  C  Am  B7b9   choir, horns up high, 4-on-floor
 //   break 4  B pedal, the choir holding C against it (the b9), the roda alone
 //   build 4  B7, bass climbing C C# D D#, snare roll, toms, riser
 //   A' 8     as A, the horns' counter-line
+// It follows the fight (docs/music_hooks.md):
+//   FIGHT!    the berimbau calls the roda; the form starts over at A on the
+//             next bar
+//   ultimate  everything stops on the next eighth under the choir holding
+//             the b9 (C over B); half a bar of atabaque roll, then the
+//             climax (B) for 8 bars from the second bar line
+//   danger    the band (bass, strings, choir, horns) drops out on the bar
+//             line: 4 bars of the roda and drums in the climax's groove, the
+//             horns calling the band back into the climax until the round ends
+//   round KO  the beat stops on the next eighth: one deep hit and a B7 stab
+//             ring out, then an atabaque heartbeat until FIGHT!
+//   final KO  the beat stops and the song resolves to E minor; silence
+//             until the results
 setcpm(140 / 4)
+
+// A layer's parts [A, B, break, build, A'] as the 32-bar form.
+const form = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]], [8, p[4]])
+// Where the fight stands, as .pick() indexes (0 = no): read once per
+// scheduling slice, an eighth, and every change lands on the eighth grid.
+// Picking (not masking) keeps a layer from working out the parts it isn't
+// playing.
+// Calm: from the eighth after a KO (or a co-op breather), until the bar
+// line after FIGHT!.
+const calm = cue("calm", 1 / 8).add(cue("calm"))
+// An ultimate: from the next eighth until the climax after it ends (8 bars
+// from the second bar line), or until the next FIGHT! (an ultimate that
+// wins a round is not carried into the next one).
+const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
+  .mul(since("fight").gt(since("ultimate")))
+// A layer through the fight: its form, from A at every FIGHT!; the climax
+// while danger lasts (a band layer only after 4 bars of drums); after an
+// ultimate, out until the second bar line, then the climax for 8 bars.
+// `extra`: the layer's own moments.
+const layer = (p, band = false, extra = silence) => calm.pick([stack(
+  ultimate.pick([
+    cue("danger").pick([
+      from("fight", form(p)),
+      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
+    ]),
+    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+  ]),
+  extra,
+), silence])
 
 // Kick: 1, the and of 2, 3 in the riff; four on the floor in the climax;
 // ducks orbit 2 (strings, choir).
-$: arrange(
-  [8, s("sbd ~ ~ ~ ~ ~ sbd ~ sbd ~ ~ ~ ~ ~ <~ ~ ~ sbd> ~")],
-  [8, s("sbd sbd sbd [sbd ~ ~ sbd]").gain(1.1)],
-  [4, silence],
-  [4, s("<sbd*4 sbd*4 sbd*8 sbd*8>")],
-  [8, s("sbd ~ ~ ~ ~ ~ sbd ~ sbd ~ ~ sbd ~ ~ <~ ~ ~ sbd> ~")],
-).note("e1").decay(.45).pdecay(.07).duck(2).duckattack(.2).duckdepth(.55).postgain(.8)
+$: layer([
+  s("sbd ~ ~ ~ ~ ~ sbd ~ sbd ~ ~ ~ ~ ~ <~ ~ ~ sbd> ~"),
+  s("sbd sbd sbd [sbd ~ ~ sbd]").gain(1.1),
+  silence,
+  s("<sbd*4 sbd*4 sbd*8 sbd*8>"),
+  s("sbd ~ ~ ~ ~ ~ sbd ~ sbd ~ ~ sbd ~ ~ <~ ~ ~ sbd> ~"),
+]).note("e1").decay(.45).pdecay(.07).duck(2).duckattack(.2).duckdepth(.55).postgain(.8)
 
 // Snare: a driven backbeat, ghost notes in the climax, a roll in the build.
-$: arrange(
-  [8, s("~ sd ~ sd")],
-  [8, stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28))],
-  [4, silence],
-  [4, s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .8).slow(4))],
-  [8, s("~ sd ~ <sd sd sd [sd [sd sd]]>")],
-).shape(.45).lpf(6000).room(.22).roomsize(1).postgain(.8)
+$: layer([
+  s("~ sd ~ sd"),
+  stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28)),
+  silence,
+  s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .8).slow(4)),
+  s("~ sd ~ <sd sd sd [sd [sd sd]]>"),
+]).shape(.45).lpf(6000).room(.22).roomsize(1).postgain(.8)
 
-// Atabaque: open tones that drop in pitch, slaps before the beat.
+// Atabaque: open tones that drop in pitch, slaps before the beat; half a
+// bar of roll into the climax after an ultimate.
+const tone = (p) => p.s("sine").penv(4).pdecay(.04).attack(.002).decay(.3).sustain(0)
 const atabaque = stack(
-  note("e2 ~ ~ e2 ~ ~ ~ ~ e2 ~ ~ e2 ~ ~ ~ ~").s("sine").penv(4).pdecay(.04)
-    .attack(.002).decay(.3).sustain(0).gain(1.1),
+  tone(note("e2 ~ ~ e2 ~ ~ ~ ~ e2 ~ ~ e2 ~ ~ ~ ~")).gain(1.1),
   s("~ ~ ~ ~ ~ ~ rim ~ ~ ~ ~ ~ ~ ~ rim rim").hpf(1500).gain(.45))
-$: arrange(
-  [16, atabaque],
-  [4, stack(
-    note("<[e2 ~ e2 e2 ~ ~ e2 ~ e2 ~ ~ e2 ~ e2 e2 ~] [e2 ~ ~ e2 ~ e2 ~ e2 e2 ~ e2 ~ e2 e2 e2 e2]>")
-      .s("sine").penv(4).pdecay(.04).attack(.002).decay(.3).sustain(0).gain(1.1),
-    s("~ ~ rim ~ ~ ~ rim ~ ~ ~ rim ~ ~ rim ~ rim").hpf(1500).gain(.45))],
-  [4, note("<e2*8 e2*8 e2*16 e2*16>").s("sine").penv(4).pdecay(.04)
-    .attack(.002).decay(.2).sustain(0).gain(saw.range(.5, 1.1).slow(4))],
-  [8, atabaque],
-).pan(.4)
+$: layer([
+  atabaque,
+  atabaque,
+  stack(
+    tone(note("<[e2 ~ e2 e2 ~ ~ e2 ~ e2 ~ ~ e2 ~ e2 e2 ~] [e2 ~ ~ e2 ~ e2 ~ e2 e2 ~ e2 ~ e2 e2 e2 e2]>")).gain(1.1),
+    s("~ ~ rim ~ ~ ~ rim ~ ~ ~ rim ~ ~ rim ~ rim").hpf(1500).gain(.45)),
+  tone(note("<e2*8 e2*8 e2*16 e2*16>")).decay(.2).gain(saw.range(.5, 1.1).slow(4)),
+  atabaque,
+], false, tone(on("ultimate", note("~ e2*8").gain(saw.range(-.2, 1.3)), 1)).decay(.2)).pan(.4)
 
 // Pandeiro jingles; the caxixi's "tch tch" before each berimbau stroke.
-$: arrange(
-  [8, s("hh*8").gain("[.32 .16]*4")],
-  [8, s("hh*16").gain("[.38 .14 .24 .14]*4")],
-  [4, silence],
-  [4, s("hh*16").gain(saw.range(.1, .38).slow(4))],
-  [8, s("hh*8").gain("[.32 .16]*4")],
-).pan(.6)
-$: s("white*16").gain("[.42 .38 .08 .08 .12 .08 .08 .08]*2")
+$: layer([
+  s("hh*8").gain("[.32 .16]*4"),
+  s("hh*16").gain("[.38 .14 .24 .14]*4"),
+  silence,
+  s("hh*16").gain(saw.range(.1, .38).slow(4)),
+  s("hh*8").gain("[.32 .16]*4"),
+]).pan(.6)
+const caxixi = s("white*16").gain("[.42 .38 .08 .08 .12 .08 .08 .08]*2")
+$: layer([caxixi, caxixi, caxixi, caxixi, caxixi])
   .hpf(4500).attack(.002).decay(.035).sustain(0).pan(.68).postgain(.6)
-$: arrange([8, s("<cr ~!7>")], [8, s("<cr ~!3>")], [4, s("<cr ~!3>")], [4, silence], [8, s("<cr ~!7>")]).gain(.45)
-$: arrange([20, silence], [4, s("<~ ~ ~ [ht ht mt mt lt lt lt lt]>")], [8, silence]).gain(.7)
+$: layer([s("<cr ~!7>"), s("<cr ~!3>"), s("<cr ~!3>"), silence, s("<cr ~!7>")]).gain(.45)
+$: layer([silence, silence, silence, s("<~ ~ ~ [ht ht mt mt lt lt lt lt]>"), silence]).gain(.7)
 
 // Berimbau: the open string (E) and the stone pressed on it (F#), a twang
 // that settles, the gourd opening and closing (the moving filter).
+const berimbau = (p) => p.s("sawtooth").fmi(.8).fmh(2).penv(.8).pdecay(.03)
+  .lpf(sine.range(500, 1800).slow(2)).resonance(12)
+  .attack(.002).decay(.35).sustain(0).release(.1).pan(.55).room(.2).postgain(.75)
 const toque = note(`<
   [~ ~ e3 ~ fs3 ~ ~ ~ ~ ~ e3 ~ fs3 ~ ~ ~]
   [~ ~ e3 ~ fs3 ~ ~ ~ ~ ~ e3 ~ fs3 ~ fs3 ~]
   [~ ~ e3 ~ fs3 ~ ~ ~ ~ ~ e3 ~ fs3 ~ ~ ~]
   [~ ~ e3 ~ fs3 ~ e3 ~ fs3 ~ e3 ~ fs3 fs3 e3 ~]>`)
-$: arrange(
-  [16, toque],
-  [4, note(`<
+$: berimbau(layer([
+  toque,
+  toque,
+  note(`<
     [~ ~ e3 ~ fs3 ~ ~ ~ ~ ~ e3 ~ fs3 ~ ~ ~]
     [~ ~ e3 e3 fs3 ~ e3 ~ ~ ~ e3 ~ fs3 ~ fs3 fs3]
     [~ ~ e3 ~ fs3 ~ ~ ~ ~ ~ e3 ~ fs3 ~ ~ ~]
-    [e3 ~ fs3 ~ e3 ~ fs3 ~ e3 fs3 e3 fs3 e3 fs3 e3 fs3]>`)],
-  [4, silence],
-  [8, toque],
-).s("sawtooth").fmi(.8).fmh(2).penv(.8).pdecay(.03)
-  .lpf(sine.range(500, 1800).slow(2)).resonance(12)
-  .attack(.002).decay(.35).sustain(0).release(.1).pan(.55).room(.2).postgain(.75)
+    [e3 ~ fs3 ~ e3 ~ fs3 ~ e3 fs3 e3 fs3 e3 fs3 e3 fs3]>`),
+  silence,
+  toque,
+]))
+// FIGHT!: the berimbau calls the roda, the gourd open.
+$: berimbau(on("fight", note("[e3 ~ e3 fs3 ~ ~ e3 ~]"), 1 / 8)).lpf(1800).postgain(1.1)
 
 // Bass: a gallop (an eighth and two sixteenths) on the E pedal, turning to
 // B with a pickup back to E; on the chord roots in the climax.
@@ -89,14 +137,14 @@ const gallop = note(`<
   [e1 ~ e1 e1 e2 ~ e1 e1 e1 ~ e1 e1 c2 ~ b1 g1]
   [e1 ~ e1 e1 e2 ~ e1 e1 e1 ~ e1 e1 d2 ~ c2 a1]
   [b1 ~ b1 b1 b2 ~ b1 b1 b1 ~ b1 b1 c2 ~ ds2 fs2]>`)
-$: arrange(
-  [8, gallop.gain(.85)],
-  [8, note("0 ~ 0 0 12 ~ 0 0 0 ~ 0 0 12 ~ 7 12")
-    .add(note("<28 36 38 35 28 36 33 35>")).gain(1.05)],
-  [4, note("b1").tremolosync(4).tremolodepth(.5).tremoloshape("sine").gain(.45)],
-  [4, note("<c2*8 cs2*8 d2*8 ds2*8>")],
-  [8, gallop.gain(.95)],
-).s("sawtooth").lpf(440).lpenv(3).lpdecay(.12).lpsustain(.25).resonance(9)
+$: layer([
+  gallop.gain(.85),
+  note("0 ~ 0 0 12 ~ 0 0 0 ~ 0 0 12 ~ 7 12")
+    .add(note("<28 36 38 35 28 36 33 35>")).gain(1.05),
+  note("b1").tremolosync(4).tremolodepth(.5).tremoloshape("sine").gain(.45),
+  note("<c2*8 cs2*8 d2*8 ds2*8>"),
+  gallop.gain(.95),
+], true).s("sawtooth").lpf(440).lpenv(3).lpdecay(.12).lpsustain(.25).resonance(9)
   .shape(.4).decay(.18).sustain(.6).release(.05).postgain(1.3)
 
 // Low strings: an eighth-note ostinato on each chord, over the E pedal in
@@ -104,46 +152,74 @@ $: arrange(
 const ostinato = note(`<
   [e3 b3 e4 b3 g4 b3 e4 b3] [e3 c4 e4 c4 g4 c4 e4 c4]
   [e3 d4 fs4 d4 a4 d4 fs4 d4] [e3 b3 ds4 b3 a4 b3 fs4 b3]>`)
-$: arrange(
-  [8, ostinato.mask("<0!4 1!4>").lpf(1900)],
-  [8, note(`<
+$: layer([
+  ostinato.mask("<0!4 1!4>").lpf(1900),
+  note(`<
     [e3 b3 e4 b3 g4 b3 e4 b3] [c3 g3 c4 g3 e4 g3 c4 g3]
     [d3 a3 d4 a3 fs4 a3 d4 a3] [b2 fs3 b3 fs3 ds4 a3 b3 fs3]
     [e3 b3 e4 b3 g4 b3 e4 b3] [c3 g3 c4 g3 e4 g3 c4 g3]
-    [a2 e3 a3 e3 c4 e3 a3 e3] [b2 fs3 b3 fs3 ds4 c4 a3 fs3]>`).lpf(1900)],
-  [4, silence],
-  [4, note("[b2 fs3 b3 fs3]*4").lpf(saw.range(700, 3500).slow(4))],
-  [8, ostinato.lpf(1900)],
-).s("sawtooth").superimpose((x) => x.add(note(.12)))
+    [a2 e3 a3 e3 c4 e3 a3 e3] [b2 fs3 b3 fs3 ds4 c4 a3 fs3]>`).lpf(1900),
+  silence,
+  note("[b2 fs3 b3 fs3]*4").lpf(saw.range(700, 3500).slow(4)),
+  ostinato.lpf(1900),
+], true).s("sawtooth").superimpose((x) => x.add(note(.12)))
   .lpenv(1.5).lpdecay(.08).resonance(3).shape(.25)
   .attack(.004).decay(.13).sustain(.15).release(.05).pan(.42).orbit(2).postgain(.55)
 
 // Choir: detuned saws with a slow attack; the climax's chords, a held b9
 // over the break's B pedal.
-$: arrange(
-  [8, silence],
-  [8, note(`<[e3,b3,e4,g4] [c3,g3,e4,g4] [d3,a3,fs4,a4] [b2,fs3,ds4,a4]
-    [e3,b3,e4,g4] [c3,g3,e4,g4] [a2,e3,c4,e4] [b2,ds3,a3,c4]>`)],
-  [4, note("[b2,fs3,c4]").gain(.45)],
-  [12, silence],
-).s("supersaw").unison(5).detune(.18).spread(.9).lpf(1700)
-  .attack(.3).sustain(.9).release(.6).room(.4).roomsize(2).orbit(2).postgain(.6)
+const choir = (p) => p.s("supersaw").unison(5).detune(.18).spread(.9).lpf(1700)
+  .attack(.3).sustain(.9).release(.6).room(.4).roomsize(2)
+$: choir(layer([
+  silence,
+  note(`<[e3,b3,e4,g4] [c3,g3,e4,g4] [d3,a3,fs4,a4] [b2,fs3,ds4,a4]
+    [e3,b3,e4,g4] [c3,g3,e4,g4] [a2,e3,c4,e4] [b2,ds3,a3,c4]>`),
+  note("[b2,fs3,c4]").gain(.45),
+  silence,
+  silence,
+], true)).orbit(2).postgain(.6)
+// Ultimate: the choir comes in at once on the b9 and holds it, alone.
+$: choir(on("ultimate", note("[b2,fs3,c4,fs4] ~"), 1 / 8).mask(calm.lt(1)))
+  .lpf(2200).attack(.06).release(.9).postgain(.75)
 
 // Horns: climbing answers to the berimbau (bars 2 and 4 of each four, from
 // bar 5); the climax's line up high, doubled an octave down; a counter-line
-// in A'.
+// in A'; the answer that leads into B7 calling the band back in danger.
 const calls = note("<~ [~ ~ ~ ~ e4 g4 b4 c5] ~ [~ ~ ~ ~ ds4 fs4 a4 c5]>")
-$: arrange(
-  [8, calls.mask("<0!4 1!4>")],
-  [8, note("<[e5@3 g5] [g5@2 e5 c5] [fs5@3 a5] [b5@2 a5 fs5] [g5@2 b5 e6] [e6@2 c6 g5] [a5@2 c6 e6] [ds6@2 c6 b5]>")
-    .superimpose((x) => x.add(note(-12)))],
-  [8, silence],
-  [8, note("<[g4@3 ~] [e4@3 ~] [fs4@3 ~] [ds4@2 fs4 a4] [b4@3 ~] [c5@3 ~] [a4@3 ~] [b4@2 c5 ds5]>")],
-).s("sawtooth").superimpose((x) => x.add(note(.1)))
+$: layer([
+  calls.mask("<0!4 1!4>"),
+  note("<[e5@3 g5] [g5@2 e5 c5] [fs5@3 a5] [b5@2 a5 fs5] [g5@2 b5 e6] [e6@2 c6 g5] [a5@2 c6 e6] [ds6@2 c6 b5]>")
+    .superimpose((x) => x.add(note(-12))),
+  silence,
+  silence,
+  note("<[g4@3 ~] [e4@3 ~] [fs4@3 ~] [ds4@2 fs4 a4] [b4@3 ~] [c5@3 ~] [a4@3 ~] [b4@2 c5 ds5]>"),
+], true, on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ ds4 fs4 a4 c5]")]), 1, 4).mask(cue("danger")))
+  .s("sawtooth").superimpose((x) => x.add(note(.1)))
   .attack(.04).decay(.3).sustain(.75).release(.15)
   .lpf(2600).lpenv(1.5).lpattack(.05).lpdecay(.25).shape(.3).vib(5).vibmod(.08)
   .room(.35).roomsize(1.5).postgain(.6)
 
 // Riser into A.
-$: arrange([20, silence], [4, s("pink").slow(4)], [8, silence])
+$: layer([silence, silence, silence, s("pink").slow(4), silence], true)
   .attack(5).sustain(1).release(.05).hpf(1200).gain(.35)
+
+// Between rounds (and co-op waves): an atabaque heartbeat from the bar line
+// after the KO (under the stab still ringing) until the band is back;
+// never after the final KO.
+$: tone(stack(note("e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ ~ ~ ~ ~ ~ ~"), note("~ ~ e2 ~ ~ ~ ~ ~ ~ ~ e2 ~ ~ ~ ~ ~").gain(.6))
+  .mask(cue("calm")).mask(since("final_ko").gt(1e8))).decay(.45).postgain(2.1)
+
+// Round KO: one deep hit and a B7 stab ring out (the final KO has its own).
+$: on("round_end", note("[b2,fs3,ds4,a4] ~@7"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1))
+  .s("supersaw").unison(5).detune(.3).spread(.7).lpf(2400).lpenv(2).lpdecay(.3)
+  .attack(.005).decay(.4).sustain(.45).release(1.6).shape(.25).room(.35).roomsize(1.2).postgain(1)
+$: on("round_end", s("sbd"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1))
+  .note("e1").pdecay(.08).decay(1.2).postgain(1.2)
+
+// Final KO: the song resolves to E minor and rings out.
+$: on("final_ko", note("[e3,b3,e4,g4,b4,e5]"), 1 / 8)
+  .s("supersaw").unison(5).detune(.3).spread(.7).lpf(3000).lpenv(1.5).lpdecay(.4)
+  .attack(.005).decay(.8).sustain(.4).release(2.5).shape(.25).room(.45).roomsize(1.6).postgain(1)
+$: on("final_ko", note("e1"), 1 / 8).s("sawtooth").lpf(320).shape(.5)
+  .attack(.005).decay(.6).sustain(.5).release(2).postgain(1.6)
+$: on("final_ko", stack(s("sbd").note("e1").decay(1.5), s("cr").gain(.8)), 1 / 8).postgain(1.1)

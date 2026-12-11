@@ -1,36 +1,90 @@
 // Great Wall stage: war drums on the ramparts. A minor pentatonic, 148 BPM,
-// 16-bar loop. Strudel code (https://strudel.cc). One cycle = one bar.
+// 16-bar loop. Strudel code (https://strudel.cc: paste
+// tools/music/strudel_prelude.js above it there). One cycle = one bar.
 // Chords, eight bars, played twice: Am Am F G | Am Am Dm E
 // Bars 9-12 the lead rests and the plucked strings take over.
+// It follows the fight (docs/music_hooks.md):
+//   FIGHT!    taiko strokes call it; the loop starts over at bar 1 on the
+//             next bar
+//   ultimate  everything stops on the next eighth under the gong and a crash
+//             (the opera's "kuang"); half a bar of taiko roll, then the
+//             climax for 8 bars from the second bar line: the eight chords
+//             with everything in, the lead and the plucked strings up front
+//             together
+//   danger    the band (bass, strings, lead, gong, crash) drops out on the
+//             bar line: 4 bars of taiko, the closing roll calling the band
+//             back into the climax until the round ends
+//   round KO  the beat stops on the next eighth: one deep drum and an E7 on
+//             the strings ring out, then a taiko heartbeat until FIGHT!
+//   final KO  the beat stops and the song resolves to A minor under the
+//             gong; silence until the results
 setcpm(148 / 4)
 
-// Gong: a metallic FM hit with a crash on top, opening each half.
-$: note("<a1 ~!7>").s("sine").fmi(3.2).fmh(1.41).attack(.005).decay(2.8).sustain(0).release(.5)
+// A layer's parts [loop, climax]: the 16-bar loop, and 8 bars of the
+// chords with everything in.
+const form = (p) => p[0]
+// Where the fight stands, as .pick() indexes (0 = no): read once per
+// scheduling slice, an eighth, and every change lands on the eighth grid.
+// Picking (not masking) keeps a layer from working out the parts it isn't
+// playing.
+// Calm: from the eighth after a KO (or a co-op breather), until the bar
+// line after FIGHT!.
+const calm = cue("calm", 1 / 8).add(cue("calm"))
+// An ultimate: from the next eighth until the climax after it ends (8 bars
+// from the second bar line), or until the next FIGHT! (an ultimate that
+// wins a round is not carried into the next one).
+const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
+  .mul(since("fight").gt(since("ultimate")))
+// A layer through the fight: its loop, from bar 1 at every FIGHT!; the
+// climax while danger lasts (a band layer only after 4 bars of drums);
+// after an ultimate, out until the second bar line, then the climax for 8
+// bars. `extra`: the layer's own moments.
+const layer = (p, band = false, extra = silence) => calm.pick([stack(
+  ultimate.pick([
+    cue("danger").pick([
+      from("fight", form(p)),
+      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
+    ]),
+    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+  ]),
+  extra,
+), silence])
+
+// Gong: a metallic FM hit with a crash on top, opening each half; the
+// "kuang" that stops the band for an ultimate.
+const gong = (p) => p.s("sine").fmi(3.2).fmh(1.41).attack(.005).decay(2.8).sustain(0).release(.5)
   .room(.6).roomsize(4).gain(.75)
-$: s("<cr ~!7>").room(.5).gain(.4)
+const opening = note("<a1 ~!7>")
+$: gong(layer([opening, opening], true, on("ultimate", note("a1"), 1 / 8)))
+$: layer([s("<cr ~!7>"), s("<cr ~!7>")], true, on("ultimate", s("cr"), 1 / 8)).room(.5).gain(.4)
 
 // Bass: driving low saw on the roots, a fifth kick at the end of each bar.
-$: note("0 ~ 0 12 0 ~ 7 0").add(note("<33 33 29 31 33 33 26 28>"))
+const bass = note("0 ~ 0 12 0 ~ 7 0").add(note("<33 33 29 31 33 33 26 28>"))
+$: layer([bass, bass], true)
   .s("sawtooth").lpf(420).lpenv(2.5).lpdecay(.1).resonance(6)
   .decay(.16).sustain(.25).release(.04).gain(.8)
 
 // Strings drone: a low, slow pad so the pentatonic lines have ground.
-$: note("<[a2,e3,a3] [a2,e3,a3] [f2,c3,a3] [g2,d3,b3] [a2,e3,a3] [a2,e3,c4] [d3,a3,f4] [e2,b2,gs3]>")
-  .s("sawtooth").attack(.3).release(.5).lpf(900).room(.4).gain(.24)
+const drone = note("<[a2,e3,a3] [a2,e3,a3] [f2,c3,a3] [g2,d3,b3] [a2,e3,a3] [a2,e3,c4] [d3,a3,f4] [e2,b2,gs3]>")
+$: layer([drone, drone], true).s("sawtooth").attack(.3).release(.5).lpf(900).room(.4).gain(.24)
 
 // Plucked strings (guzheng-like): a 16th ostinato on the chord, quiet under
-// the lead, up front in bars 9-12.
-$: note(`<
+// the lead, up front in bars 9-12 (and with the lead in the climax).
+const guzheng = note(`<
   [a4 e5 c5 e5 a5 e5 c5 e5]*2 [a4 e5 c5 e5 a5 e5 d5 e5]*2
   [f4 c5 a4 c5 f5 c5 a4 c5]*2 [g4 d5 b4 d5 g5 d5 b4 d5]*2
   [a4 e5 c5 e5 a5 e5 c5 e5]*2 [a4 e5 c5 e5 g5 e5 c5 a4]*2
   [d4 a4 f4 a4 d5 a4 f4 a4]*2 [e4 b4 gs4 b4 e5 b4 gs4 d5]*2
->`).s("triangle").fmi(1.6).fmh(3).decay(.11).sustain(0).release(.05)
-  .lpf("<2400!8 4200!4 2400!4>").pan(sine.range(.3, .7).slow(2))
-  .delay(.22).delaytime(.203).delayfeedback(.3).gain("<.42!8 .8!4 .42!4>")
+>`)
+$: layer([
+  guzheng.lpf("<2400!8 4200!4 2400!4>").gain("<.42!8 .8!4 .42!4>"),
+  guzheng.lpf(4200).gain(.6),
+], true).s("triangle").fmi(1.6).fmh(3).decay(.11).sustain(0).release(.05)
+  .pan(sine.range(.3, .7).slow(2))
+  .delay(.22).delaytime(.203).delayfeedback(.3)
 
 // Lead (erhu-like): bowed saw with a slow attack and wide vibrato.
-$: note(`<
+const erhu = note(`<
   [a4 ~ c5 d5 e5 ~ d5 c5]
   [d5 e5 ~ g5 e5 ~ d5 ~]
   [c5 ~ a4 c5 d5 ~ c5 a4]
@@ -39,14 +93,50 @@ $: note(`<
   [e5 ~ d5 c5 ~ d5 e5 ~]
   [f5 ~ e5 d5 ~ a4 d5 f5]
   [e5 ~ ~ gs4 b4 ~ e5 ~]
->`).mask("<1!8 0!4 1!4>")
+>`)
+$: layer([erhu.mask("<1!8 0!4 1!4>"), erhu], true)
   .s("sawtooth").attack(.03).decay(.2).sustain(.6).release(.12).lpf(2200).resonance(3)
   .vib(5.5).vibmod(.22).room(.35).delay(.18).delaytime(.203).gain(.6)
 
-// Taiko: heavy kick and toms, a roll closes every eighth bar.
-$: s("bd ~ ~ bd ~ ~ bd ~").gain(.85)
-$: s("<[~ ~ mt ~ lt ~ ~ [lt lt]]!7 [ht ht mt mt lt lt [lt lt] [bd bd]]>").room(.3).gain(.65)
-$: s("~ sd ~ sd").room(.35).gain(.7)
+// Taiko: heavy kick and toms, a roll closes every eighth bar. Half a bar
+// of roll into the climax after an ultimate; the closing roll calls the
+// band back in danger.
+const taiko = s("bd ~ ~ bd ~ ~ bd ~")
+$: layer([taiko, taiko]).gain(.85)
+const toms = s("<[~ ~ mt ~ lt ~ ~ [lt lt]]!7 [ht ht mt mt lt lt [lt lt] [bd bd]]>").gain(.65)
+$: layer([toms, toms], false, stack(
+  on("ultimate", s("~ [ht ht mt mt lt lt lt lt]").gain(saw.range(.2, .9)), 1),
+  on("danger", arrange([3, silence], [1, s("[ht ht mt mt lt lt [lt lt] [bd bd]]").gain(.8)]), 1, 4)
+    .mask(cue("danger")),
+)).room(.3)
+const snare = s("~ sd ~ sd")
+$: layer([snare, snare]).room(.35).gain(.7)
 // Woodblock on the offbeats keeps the eighths moving.
-$: s("[~ rim]*4").gain("[.3 .2]*2")
-$: s("hh*8").gain("[.25 .12]*4")
+const woodblock = s("[~ rim]*4").gain("[.3 .2]*2")
+$: layer([woodblock, woodblock])
+const hats = s("hh*8").gain("[.25 .12]*4")
+$: layer([hats, hats])
+
+// FIGHT!: taiko strokes, the last one big.
+$: on("fight", s("[lt ~ lt lt bd ~ ~ ~]"), 1 / 8).room(.5).gain(.9)
+
+// Between rounds (and co-op waves): a taiko heartbeat from the bar line
+// after the KO (under the chord still ringing) until the band is back;
+// never after the final KO.
+$: stack(s("bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~ ~ ~"), s("~ ~ bd ~ ~ ~ ~ ~ ~ ~ bd ~ ~ ~ ~ ~").gain(.6))
+  .mask(cue("calm")).mask(since("final_ko").gt(1e8)).room(.3).postgain(.9)
+
+// Round KO: one deep drum and an E7 on the strings ring out (the final KO
+// has its own).
+const stab = (p) => p.s("sawtooth").superimpose((x) => x.add(note(.1)))
+  .attack(.01).decay(.5).sustain(.5).release(1.6).lpf(1600).room(.4).roomsize(2)
+$: stab(on("round_end", note("[e2,b2,gs3,d4] ~@7"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1))).gain(.45)
+$: on("round_end", s("sbd"), 1 / 8).mask(since("final_ko", 1 / 8).gte(1))
+  .note("a1").pdecay(.08).decay(1.2).postgain(1.2)
+
+// Final KO: the song resolves to A minor under the gong and rings out.
+$: gong(on("final_ko", note("a1"), 1 / 8))
+$: stab(on("final_ko", note("[a2,e3,a3,c4,e4,a4]"), 1 / 8)).release(2.5).gain(.4)
+$: on("final_ko", note("a1"), 1 / 8).s("sawtooth").lpf(320).shape(.5)
+  .attack(.005).decay(.6).sustain(.5).release(2).postgain(1.6)
+$: on("final_ko", stack(s("sbd").note("a1").decay(1.5), s("cr").gain(.8)), 1 / 8).postgain(1.1)

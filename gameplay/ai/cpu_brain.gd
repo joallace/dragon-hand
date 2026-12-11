@@ -105,6 +105,11 @@ const SAVED: Array[StringName] = [
 const KEPT_ON_RESET: Array[StringName] = [&"_habit_move", &"_habit_heat", &"_habit_delay"]
 
 var level: int
+## False: never starts a super (rush, beam, ultimate), in neutral or as a
+## cancel; blasts and ki charging stay. From the config (co-op
+## CoopConfig.enemy_specials, set by the MatchDirector), so not saved; reset()
+## keeps it. On (the default) the decisions and RNG draws are unchanged.
+var allow_specials: bool = true
 ## 0 (weakest) .. 1 (strongest), from the level.
 var skill: float
 var cfg: CpuTuning
@@ -746,7 +751,7 @@ func _follow_up() -> void:
 		_string_left = 0
 		return
 	var super_cost := t.super1_cost_bars * t.ki_bar_size
-	if landed and m.special_cancelable and me.ki >= super_cost and _roll(cfg.special_chance) \
+	if landed and allow_specials and m.special_cancelable and me.ki >= super_cost and _roll(cfg.special_chance) \
 			and rng.randf() < cfg.super_cancel_share:
 		_link_special(m, 1.0 if rng.randf() < cfg.super_cancel_rush_share else 0.0)
 		return
@@ -948,6 +953,8 @@ func _neutral_options(d: float) -> Dictionary:
 	if d >= cfg.safe_charge_distance and me.ki_bars_full() < roundi(_p(cfg.charge_target_bars)) \
 			and me.ki < me.ki_max():
 		options[&"charge"] = _p(cfg.charge_chance) * cfg.charge_weight
+	if not allow_specials:
+		return options
 	if me.ki >= t.super2_cost_bars * bar and d > t.close_combat_range:
 		options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
 	if me.ki >= t.ultimate_cost_bars * bar:
@@ -1016,7 +1023,8 @@ func _close_attack() -> void:
 			_charge_strike(B.LIGHT)
 		else:
 			_tap(B.HEAVY, _clock, _rand_height_stick())
-	elif me.ki >= t.super1_cost_bars * t.ki_bar_size and _roll(cfg.special_chance) and rng.randf() < cfg.close_rush_share:
+	elif allow_specials and me.ki >= t.super1_cost_bars * t.ki_bar_size and _roll(cfg.special_chance) \
+			and rng.randf() < cfg.close_rush_share:
 		_special(_clock, 1.0)
 	else:
 		_start_string(_clock)

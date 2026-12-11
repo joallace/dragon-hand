@@ -66,7 +66,8 @@ enum Row {
 	CHARACTER, CPU_CHARACTER, CPU_LEVEL, ROUNDS, TIMER,
 	COOP_STRUCTURE, ENEMY_COUNT, WAVES, ENEMY_LEVEL, ENEMY_ROSTER,
 	ALLY, ALLY_LEVEL, ALLY_CHARACTER, FRIENDLY_FIRE, MODE,
-	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE, CPU_LEVEL_ALL
+	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE, CPU_LEVEL_ALL,
+	ENEMY_SPECIALS, ENEMY_HEALTH,
 }  # SEAT and STAGE are unused (they keep the other rows' wire values; the
    # stage is picked on the stage picker, `set_stage`)
 
@@ -146,6 +147,11 @@ var coop_ally: bool = false
 var coop_ally_level: int = LEVEL_ALL
 var coop_ally_char: int = 0
 var friendly_fire: bool = false
+## Enemies may use supers (CoopConfig.enemy_specials).
+var coop_enemy_specials: bool = Tuning.coop.default_enemy_specials
+## Enemy max health, percent (CoopConfig.enemy_health_percent), in steps of
+## Tuning.coop.enemy_health_step_percent.
+var coop_enemy_health: int = Tuning.coop.default_enemy_health_percent
 ## Online team versus: guests can't change their team.
 var lock_teams: bool = false
 ## Level of every CPU left on LEVEL_ALL (the CPU_LEVEL_ALL rule).
@@ -414,16 +420,19 @@ func rows_for(idx: int) -> Array[int]:
 
 ## The shared rules this mode has, top to bottom (the mode itself, Row.MODE,
 ## is not listed: change_rule takes it whenever modes() has a choice).
+## Co-op lists them grouped as the lobby's options pages show them: the run,
+## the enemies, the ally.
 func rule_rows() -> Array[int]:
 	var r: Array[int] = []
 	if is_coop():
 		r.append_array([Row.COOP_STRUCTURE, Row.ENEMY_COUNT])
 		if coop_structure == CoopConfig.Structure.WAVES:
 			r.append(Row.WAVES)
-		r.append_array([Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ALLY])
+		r.append_array([Row.TIMER, Row.FRIENDLY_FIRE])
+		r.append_array([Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH])
+		r.append(Row.ALLY)
 		if coop_ally:
-			r.append_array([Row.ALLY_LEVEL, Row.ALLY_CHARACTER])
-		r.append_array([Row.FRIENDLY_FIRE, Row.TIMER])
+			r.append_array([Row.ALLY_CHARACTER, Row.ALLY_LEVEL])
 		return r
 	if team_mode() and online:
 		r.append(Row.LOCK_TEAMS)
@@ -548,6 +557,11 @@ func change_rule(row: int, dir: int) -> bool:
 			coop_ally_char = posmod(coop_ally_char + dir, maxi(n, 1))
 		Row.FRIENDLY_FIRE:
 			friendly_fire = not friendly_fire
+		Row.ENEMY_SPECIALS:
+			coop_enemy_specials = not coop_enemy_specials
+		Row.ENEMY_HEALTH:
+			coop_enemy_health = clampi(coop_enemy_health + dir * Tuning.coop.enemy_health_step_percent, 0,
+					CoopConfig.FULL_HEALTH_PERCENT)
 		Row.CPU_LEVEL_ALL:
 			cpu_level_all = clampi(cpu_level_all + dir, 0, Tuning.cpu.level_count() - 1)
 	unready_all()
@@ -885,6 +899,8 @@ func build_coop_config(seed_value: int) -> MatchConfig:
 	c.ally_enabled = coop_ally
 	c.ally_level = level_of(coop_ally_level)
 	c.ally_character = ids[clampi(coop_ally_char, 0, ids.size() - 1)]
+	c.enemy_specials = coop_enemy_specials
+	c.enemy_health_percent = coop_enemy_health
 	if coop_ally:
 		var a := PlayerSlotConfig.new()
 		a.slot = cfg.players.size()
@@ -913,6 +929,8 @@ func carry_rules_from(local: LobbyModel) -> void:
 	coop_ally_char = local.coop_ally_char
 	cpu_level_all = local.cpu_level_all
 	friendly_fire = local.friendly_fire
+	coop_enemy_specials = local.coop_enemy_specials
+	coop_enemy_health = local.coop_enemy_health
 	set_mode(MatchConfig.Mode.COOP if local.is_coop() and MatchConfig.Mode.COOP in modes() else MatchConfig.Mode.ONLINE)
 	time_index = local.time_index
 
@@ -933,6 +951,7 @@ func to_dict() -> Dictionary:
 		"coop": [coop_structure, coop_enemy_count, coop_waves, coop_enemy_level, coop_roster,
 			coop_ally, coop_ally_level, coop_ally_char],
 		"ff": friendly_fire, "lock": lock_teams, "cpu_all": cpu_level_all,
+		"especials": coop_enemy_specials, "ehealth": coop_enemy_health,
 	}
 
 
@@ -981,6 +1000,8 @@ func apply_dict(d: Dictionary) -> bool:
 	friendly_fire = d.get("ff", friendly_fire) == true
 	lock_teams = d.get("lock", lock_teams) == true
 	cpu_level_all = Tuning.cpu.clamp_level(_int(d, "cpu_all", cpu_level_all))
+	coop_enemy_specials = d.get("especials", coop_enemy_specials) == true
+	coop_enemy_health = clampi(_int(d, "ehealth", coop_enemy_health), 0, CoopConfig.FULL_HEALTH_PERCENT)
 	return true
 
 
@@ -1014,7 +1035,7 @@ func remember() -> void:
 			"enemies": coop_enemy_count, "waves": coop_waves, "enemy_level": coop_enemy_level,
 			"roster": coop_roster, "ally": coop_ally, "ally_level": coop_ally_level,
 			"ally_char": coop_ally_char, "friendly_fire": friendly_fire, "stage": stage_index,
-			"seats": seats,
+			"seats": seats, "enemy_specials": coop_enemy_specials, "enemy_health": coop_enemy_health,
 		}
 		return
 	_memory = {"rounds": rounds_to_win, "time": time_options[time_index], "chars": chars, "colors": colors,
@@ -1057,6 +1078,8 @@ func restore(with_players := false, pads: PackedInt32Array = PackedInt32Array())
 	coop_ally_level = clamp_seat_level(int(m.get("ally_level", coop_ally_level)))
 	coop_ally_char = clampi(int(m.get("ally_char", coop_ally_char)), 0, n - 1)
 	friendly_fire = bool(m.get("friendly_fire", friendly_fire))
+	coop_enemy_specials = bool(m.get("enemy_specials", coop_enemy_specials))
+	coop_enemy_health = clampi(int(m.get("enemy_health", coop_enemy_health)), 0, CoopConfig.FULL_HEALTH_PERCENT)
 
 
 ## CPU seats (and their levels) come back; joined players with

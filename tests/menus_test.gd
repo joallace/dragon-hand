@@ -459,6 +459,40 @@ func _test_join_screen_coop() -> void:
 	j.change_rule(Lobby.Row.COOP_STRUCTURE, 1)
 	check(j.model.coop_structure == CoopConfig.Structure.BRAWL and j._options_item == Lobby.Row.COOP_STRUCTURE
 			and not (j._row_labels[Lobby.Row.WAVES] as Label).is_visible_in_tree(), "cursor on a hidden row falls back to the first row")
+	# Pages: LB / RB (Q / E, a tab click) turn them while the options are open.
+	var names := j.option_pages().map(func(p: Dictionary) -> String: return p["name"])
+	check(names.slice(0, 3) == ["Run", "Enemies", "Ally"] and j._page_bar.visible
+			and j._page_buttons.size() == names.size(), "co-op options in pages: Run, Enemies, Ally (%s)" % [names])
+	await pad_tap(0, JOY_BUTTON_RIGHT_SHOULDER)
+	check(j.is_coop() and j._options_page == 1 and j._options_item == Lobby.Row.CPU_LEVEL_ALL,
+			"RB in the options: the Enemies page (not the next mode), cursor on its first row")
+	check((j._row_labels[Lobby.Row.ENEMY_SPECIALS] as Label).is_visible_in_tree()
+			and (j._row_labels[Lobby.Row.ENEMY_HEALTH] as Label).is_visible_in_tree()
+			and not (j._row_labels[Lobby.Row.COOP_STRUCTURE] as Label).is_visible_in_tree(),
+			"Enemies shows enemy specials and health, not the Run rows")
+	var page := j.page_items()
+	check(page.find(Lobby.Row.ENEMY_HEALTH) > page.find(Lobby.Row.ENEMY_SPECIALS)
+			and j._options_col.get_children().find(j._option_controls[Lobby.Row.ENEMY_HEALTH])
+				> j._options_col.get_children().find(j._option_controls[Lobby.Row.ENEMY_SPECIALS]),
+			"the rows sit in the page's order")
+	while j._options_item != Lobby.Row.ENEMY_SPECIALS:
+		await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
+	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
+	check(not j.model.coop_enemy_specials and (j._row_labels[Lobby.Row.ENEMY_SPECIALS] as Label).text.contains("Off")
+			and j._rules_label.text.contains("No enemy specials"), "enemy specials off (row and top bar)")
+	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
+	await pad_tap(0, JOY_BUTTON_DPAD_LEFT)
+	var hp := CoopConfig.FULL_HEALTH_PERCENT - Tuning.coop.enemy_health_step_percent
+	check(j.model.coop_enemy_health == hp and (j._row_labels[Lobby.Row.ENEMY_HEALTH] as Label).text.contains("%d%%" % hp)
+			and j._options_hint.template.contains("health"), "enemy health stepped down, with its blurb")
+	await key_tap(KEY_Q)
+	check(j.is_coop() and j._options_page == 0, "Q: back to the Run page")
+	j._page_buttons[2].pressed.emit()
+	check(j._options_page == 2 and j._options_item == Lobby.Row.ALLY, "a page tab can be clicked")
+	await pad_tap(0, JOY_BUTTON_LEFT_SHOULDER)
+	await pad_tap(0, JOY_BUTTON_LEFT_SHOULDER)
+	j.model.coop_enemy_specials = true
+	j.model.coop_enemy_health = CoopConfig.FULL_HEALTH_PERCENT
 	j.change_rule(Lobby.Row.ALLY, 1)
 	check(j.model.coop_ally and rules.call().has(Lobby.Row.ALLY_LEVEL) and rules.call().has(Lobby.Row.ALLY_CHARACTER),
 			"Ally -> CPU shows ally level and fighter rows")

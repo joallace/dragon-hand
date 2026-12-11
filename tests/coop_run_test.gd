@@ -14,6 +14,7 @@ func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_build_and_cap, _test_edge_spawn, _test_refill, _test_cleared,
 		_test_wipe, _test_time_out, _test_save_load, _test_versus_radius,
+		_test_enemy_health, _test_enemy_specials,
 	]
 	for t in tests:
 		t.call()
@@ -32,7 +33,7 @@ func _check(cond: bool, label: String) -> bool:
 
 ## Co-op run with `humans` CPU-driven team-0 players (weakest level, so
 ## nobody gets beaten up during a test) against `enemies` enemies, in FIGHT.
-func _new_run(humans: int, enemies: int, seconds: int = 0) -> MatchDirector:
+func _new_run(humans: int, enemies: int, seconds: int = 0, setup := Callable()) -> MatchDirector:
 	for c in get_children():
 		c.queue_free()
 	_run_end.clear()
@@ -49,6 +50,8 @@ func _new_run(humans: int, enemies: int, seconds: int = 0) -> MatchDirector:
 		p.input_kind = PlayerSlotConfig.InputKind.CPU
 		p.cpu_level = 0
 		cfg.players.append(p)
+	if setup.is_valid():
+		setup.call(cfg)
 	var d := MatchDirector.new()
 	d.auto_step = false
 	add_child(d)
@@ -189,3 +192,92 @@ func _test_save_load() -> void:
 func _test_versus_radius() -> void:
 	var cfg := MatchConfig.from_defaults()
 	_check(is_equal_approx(MatchDirector.arena_radius_for(cfg), Tuning.match_rules.arena_radius), "versus arena radius unchanged")
+
+
+## CoopConfig.enemy_health_percent scales every enemy's max health (spawned
+## at the start, refilled later, rebuilt by load_state), never team 0's; 0%
+## is floored at Tuning.coop.min_enemy_health.
+func _scaled(f: Fighter, ratio: float) -> bool:
+	return f != null and is_equal_approx(f.tuning.max_health, f.def.build_tuning(Tuning.fighter).max_health * ratio)
+
+
+func _all_scaled(fs: Array, ratio: float) -> bool:
+	for f: Fighter in fs:
+		if not _scaled(f, ratio):
+			return false
+	return not fs.is_empty()
+
+
+func _test_enemy_health() -> void:
+	var base := Tuning.fighter.max_health
+	var half := func(cfg: MatchConfig) -> void: cfg.coop.enemy_health_percent = 50
+	var d := _new_run(2, 10, 0, half)
+	var full_ok := _team(d, 1).all(func(f: Fighter) -> bool: return is_equal_approx(f.health, f.tuning.max_health))
+	_check(_all_scaled(_team(d, 1), 0.5) and full_ok, "50%: enemies start with half their max health")
+	_check(_all_scaled(_team(d, 0), 1.0), "50%: team 0 keeps full health")
+	_check(is_equal_approx(Tuning.fighter.max_health, base), "the shared fighter tuning is untouched")
+	var victim := _team(d, 1)[0]
+	var slot := victim.slot
+	_ko(victim)
+	_run(d, 10)
+	var snap := d.save_state()
+	_run(d, Tuning.coop.enemy_fade_frames + Tuning.coop.refill_delay_frames + 30)
+	var fresh := _team(d, 1).filter(func(f: Fighter) -> bool: return f.slot >= 2 + Tuning.coop.field_cap - 2)
+	_check(_all_scaled(fresh, 0.5), "50%: a refill enemy is scaled too")
+	var a := _hash(d)
+	d.load_state(snap)
+	_check(_scaled(d.fighter_for_slot(slot), 0.5), "load_state rebuilds a removed enemy with the scaled max health")
+	_run(d, Tuning.coop.enemy_fade_frames + Tuning.coop.refill_delay_frames + 30)
+	_check(_hash(d) == a, "scaled-health run re-sims identically after save/load")
+	var none := func(cfg: MatchConfig) -> void: cfg.coop.enemy_health_percent = 0
+	d = _new_run(1, 2, 0, none)
+	var floor_ok := _team(d, 1).all(func(f: Fighter) -> bool: return is_equal_approx(f.tuning.max_health, Tuning.coop.min_enemy_health))
+	_check(floor_ok, "0%: enemies have the minimum health (one hit)")
+	var c := CoopConfig.new()
+	c.enemy_health_percent = 30
+	c.enemy_specials = false
+	var rt := CoopConfig.from_dict(c.to_dict())
+	_check(rt != null and rt.enemy_health_percent == 30 and not rt.enemy_specials, "CoopConfig dict round trip keeps both settings")
+	var old := c.to_dict()
+	old.erase("enemy_health_percent")
+	old.erase("enemy_specials")
+	var legacy := CoopConfig.from_dict(old)
+	_check(legacy != null and legacy.enemy_health_percent == CoopConfig.FULL_HEALTH_PERCENT and legacy.enemy_specials,
+		"an older config without them reads as full health, specials on")
+	var bad := c.to_dict()
+	bad["enemy_specials"] = 1
+	_check(CoopConfig.from_dict(bad) == null, "a non-bool enemy_specials is rejected")
+
+
+## CoopConfig.enemy_specials off: enemy brains never start a super, even
+## with full ki at the strongest level; team 0's CPUs still may.
+func _test_enemy_specials() -> void:
+	var counts := []
+	for on: bool in [true, false]:
+		var setup := func(cfg: MatchConfig) -> void:
+			cfg.coop.enemy_specials = on
+			cfg.coop.enemy_level = Tuning.cpu.level_count() - 1
+		var d := _new_run(1, 3, 0, setup)
+		var me := _team(d, 0)[0]
+		var supers := 0
+		var last := {}
+		for i in 1800:
+			for f in d.fighters:
+				f.ki = f.ki_max()
+			me.health = me.tuning.max_health  # keep the run going
+			d.step()
+			for f in _team(d, 1):
+				var m := f.current_move()
+				var id := m.id if m != null else &""
+				if id != &"" and id in [f.def.super1, f.def.super2, f.def.ultimate] and last.get(f.slot, &"") != id:
+					supers += 1
+				last[f.slot] = id
+		counts.append(supers)
+		var brains_ok := true
+		for i in d.fighters.size():
+			var src := d.sources[i] as CpuInput
+			if src != null:
+				brains_ok = brains_ok and src.brain.allow_specials == (on or d.fighters[i].team == 0)
+		_check(brains_ok, "specials %s: enemy brains %s, team 0 allowed" % ["on" if on else "off", "allowed" if on else "barred"])
+	_check(counts[0] > 0, "specials on: enemies with full ki use supers (%d)" % counts[0])
+	_check(counts[1] == 0, "specials off: no enemy super in 30 s with full ki (%d)" % counts[1])

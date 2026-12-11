@@ -551,7 +551,10 @@ func _add_fighter(f: Fighter, src: InputSource) -> void:
 func _source_for(f: Fighter) -> InputSource:
 	var level: int = f.spawn_init.get("cpu_level", -1)
 	if level >= 0:
-		return CpuInput.new(level)
+		var cpu := CpuInput.new(level)
+		if _is_coop_enemy(f):
+			cpu.brain.allow_specials = config.coop.enemy_specials
+		return cpu
 	var pi := config_index(f.slot)
 	if pi >= 0:
 		return _controlled_source(pi)
@@ -773,6 +776,11 @@ func _config_team(p: PlayerSlotConfig) -> int:
 func _apply_mode_flags(f: Fighter) -> void:
 	f.downable = coop != null and f.team == CoopRun.HUMAN_TEAM
 	f.body_color = config.color_of(f.slot)
+	f.health_scale = config.coop.enemy_health_scale() if _is_coop_enemy(f) else 1.0
+
+
+func _is_coop_enemy(f: Fighter) -> bool:
+	return coop != null and config.coop != null and f.team == CoopRun.ENEMY_TEAM
 
 
 func _free_node(e: SimEntity) -> void:

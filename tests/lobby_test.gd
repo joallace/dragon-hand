@@ -21,6 +21,7 @@ func _ready() -> void:
 	_test_model_lone_confirm()
 	_test_binding_profiles()
 	_test_model_carry_coop()
+	_test_model_enemy_rules()
 	_test_model_cpu_levels()
 	_test_model_seat_memory()
 	_test_model_stage()
@@ -622,6 +623,49 @@ func _test_model_carry_coop() -> void:
 	var room2 := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
 	room2.carry_rules_from(versus)
 	check(room2.mode == MatchConfig.Mode.ONLINE, "opening a room from local versus gives online versus")
+
+
+## Co-op Enemy specials / Enemy health rules: co-op only, stepping and
+## clamping, into the CoopConfig, the wire form, the memory and a new room.
+func _test_model_enemy_rules() -> void:
+	const R := LobbyModel.Row
+	var vs := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
+	check(not R.ENEMY_SPECIALS in vs.rule_rows() and not vs.change_rule(R.ENEMY_HEALTH, -1), "versus has no enemy rules")
+	var m := LobbyModel.new(MatchConfig.Mode.COOP)
+	m.join(Bindings.Kind.PAD, 5)
+	check(R.ENEMY_SPECIALS in m.rule_rows() and R.ENEMY_HEALTH in m.rule_rows(), "co-op lists enemy specials and health")
+	check(m.coop_enemy_specials == Tuning.coop.default_enemy_specials
+			and m.coop_enemy_health == Tuning.coop.default_enemy_health_percent, "defaults from Tuning.coop")
+	var step := Tuning.coop.enemy_health_step_percent
+	m.change_rule(R.ENEMY_HEALTH, 1)
+	check(m.coop_enemy_health == CoopConfig.FULL_HEALTH_PERCENT, "health can't go past 100%")
+	m.change_rule(R.ENEMY_HEALTH, -1)
+	check(m.coop_enemy_health == CoopConfig.FULL_HEALTH_PERCENT - step, "left steps health down")
+	for i in 20:
+		m.change_rule(R.ENEMY_HEALTH, -1)
+	check(m.coop_enemy_health == 0, "down to 0%, no further")
+	m.change_rule(R.ENEMY_HEALTH, 1)
+	m.change_rule(R.ENEMY_HEALTH, 1)
+	m.change_rule(R.ENEMY_SPECIALS, 1)
+	check(not m.coop_enemy_specials, "the specials row toggles")
+	var cfg := m.build_config(3)
+	check(cfg.coop.enemy_health_percent == 2 * step and not cfg.coop.enemy_specials, "both reach the CoopConfig")
+	var copy := LobbyModel.new(MatchConfig.Mode.COOP)
+	check(copy.apply_dict(m.to_dict()) and copy.coop_enemy_health == 2 * step and not copy.coop_enemy_specials,
+			"both go over the wire")
+	var bad := m.to_dict()
+	bad["ehealth"] = 400
+	check(copy.apply_dict(bad) and copy.coop_enemy_health == CoopConfig.FULL_HEALTH_PERCENT, "wire health is clamped")
+	var room := LobbyModel.new(MatchConfig.Mode.ONLINE, true)
+	room.carry_rules_from(m)
+	check(room.coop_enemy_health == 2 * step and not room.coop_enemy_specials, "a new room keeps them")
+	var saved := [LobbyModel._coop_memory, LobbyModel._memory_level_all]
+	m.remember()
+	var back := LobbyModel.new(MatchConfig.Mode.COOP)
+	back.restore()
+	check(back.coop_enemy_health == 2 * step and not back.coop_enemy_specials, "remembered for the next visit")
+	LobbyModel._coop_memory = saved[0]
+	LobbyModel._memory_level_all = saved[1]
 
 
 # --- rooms over loopback ---------------------------------------------------------

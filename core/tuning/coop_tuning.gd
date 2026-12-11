@@ -75,6 +75,14 @@ extends Resource
 @export_range(1, 50) var default_wave_count: int = 3
 @export_range(1, 64) var max_enemy_count: int = 30
 @export_range(1, 50) var max_wave_count: int = 20
+## Enemies may use supers (rush, beam, ultimate) by default.
+@export var default_enemy_specials: bool = true
+## Enemy max health, percent of their normal max health (lobby default).
+@export_range(0, 100) var default_enemy_health_percent: int = CoopConfig.FULL_HEALTH_PERCENT
+## Lobby step of the enemy health row (percent).
+@export_range(1, 100) var enemy_health_step_percent: int = 10
+## Floor of a scaled enemy max health (0% = this much: one hit downs it).
+@export_range(0.1, 1000.0) var min_enemy_health: float = 1.0
 
 @export_group("Cross-play (desktop <-> browser)")
 ## online_field_cap for a session with a browser peer (the host puts it in

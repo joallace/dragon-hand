@@ -7,6 +7,10 @@ extends Control
 const TITLE := "DRAGON HAND"
 const TAGLINE := "FORGE THE HAND  ·  WAKE THE DRAGON"
 
+## The lobby's fighters are compiled and loaded once per session, on the
+## first main menu frames (behind the boot splash): LobbyLineup.warm_up.
+static var _lineup_warmed := false
+
 var _title: Label
 var _emblem: DragonEmblem
 var _list: VBoxContainer
@@ -52,6 +56,9 @@ func _ready() -> void:
 	col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
 	add_child(MenuHelpers.centered(col))
 	MenuHelpers.focus_first(_list)
+	if not _lineup_warmed and DisplayServer.get_name() != "headless":
+		_lineup_warmed = true
+		LobbyLineup.warm_up(self)
 	# Web invite link (?room=CODE at boot): straight into joining that room.
 	if not Net.boot_join_code.is_empty() and Net.online_available():
 		JoinOnlineScreen.pending_code = Net.boot_join_code

@@ -138,7 +138,8 @@ static func prepare() -> void:
 ## Draw every template and shared material once under `parent` (a tiny,
 ## never-culled mesh each, at its origin) for Tuning.vfx.material_warmup_frames
 ## frames, so shaders and pipelines compile while the match loads instead of
-## on the first hit.
+## on the first hit. Under the loading curtain they stay until it lifts: it
+## stages the match's first draw, putting meshes back a shader at a time.
 static func warm_up(parent: Node3D) -> void:
 	var v := Tuning.vfx
 	var holder := Node3D.new()
@@ -172,6 +173,8 @@ static func warm_up(parent: Node3D) -> void:
 		gi.custom_aabb = AABB(-half, half * 2.0)
 		holder.add_child(gi)
 	var tree := parent.get_tree()
+	while Game.is_loading() and is_instance_valid(holder):
+		await tree.process_frame
 	for i in v.material_warmup_frames:
 		await tree.process_frame
 	if is_instance_valid(holder):

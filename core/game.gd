@@ -42,6 +42,14 @@ func is_loading() -> bool:
 	return curtain != null and not curtain.get(&"is_revealed")
 
 
+## The stage the loading curtain built ahead for arena `id` at `radius`
+## (an Arena; handed over once), or null: the match scene builds its own.
+func take_arena(id: StringName, radius: float) -> Node3D:
+	if curtain == null or not curtain.has_method(&"take_arena"):
+		return null
+	return curtain.call(&"take_arena", id, radius) as Node3D
+
+
 ## Start the current match/run over with the same config (pause menu
 ## "Restart run", results "Retry"). Does nothing without a config.
 func restart_match() -> void:

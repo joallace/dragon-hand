@@ -403,10 +403,7 @@ func _build_ground() -> void:
 		_tri_facing(floor_mesh, Vector3.ZERO, Vector3(b.x, 0.0, b.y), Vector3(a.x, 0.0, a.y), Color.WHITE, Vector3.UP)
 	var floor_mi := _add_static("Terrace", floor_mesh.commit(), mat)
 	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_build_floor_body()
-	_build_terrain()
-	_build_sea()
-	_build_clouds()
+	_then([_build_floor_body, _build_terrain, _build_sea, _build_clouds])
 
 
 ## The play boundary: a low granite curb just outside the circle.
@@ -431,16 +428,8 @@ func _build_ring() -> void:
 
 func _build_scenery() -> void:
 	_rng.seed = look().scenery_seed
-	_build_terrace_body()
-	_build_balustrades()
-	_build_upper_terrace()
-	_build_statue()
-	_build_low_props()
-	_build_tall_props()
-	_build_sugarloaf()
-	_build_city()
-	_build_trees()
-	_build_boats()
+	_then([_build_terrace_body, _build_balustrades, _build_upper_terrace, _build_statue, _build_low_props,
+			_build_tall_props, _build_sugarloaf, _build_city, _build_trees, _build_boats])
 
 
 func _build_terrain() -> void:

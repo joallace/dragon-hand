@@ -11,17 +11,29 @@ const IDS: Array[StringName] = [&"brawler", &"titan", &"bulk", &"sprite"]
 ## Lobby portraits: PORTRAIT_DIR/<id>.webp (tools/character_portraits.tscn).
 const PORTRAIT_DIR := "res://assets/ui/portraits"
 
+## Every def loaded so far, kept for the session (read-only data). The
+## resource cache alone drops one as soon as nobody holds it, and the lobby
+## lets go of a character each time the pick moves on: loading it again
+## (moves and all) is a frame hitch on the web build.
+static var _defs: Dictionary = {}
+
 
 static func ids() -> Array[StringName]:
 	return IDS.duplicate()
 
 
 static func load_def(id: StringName) -> CharacterDef:
+	var d: CharacterDef = _defs.get(id)
+	if d != null:
+		return d
 	var path := DIR + String(id) + ".tres"
 	if not ResourceLoader.exists(path):
 		push_error("CharacterRegistry: missing %s (run tools/generate_moves.gd)" % path)
 		return CharacterDef.new()
-	return load(path) as CharacterDef
+	d = load(path) as CharacterDef
+	if d != null:
+		_defs[id] = d
+	return d
 
 
 static func display_name(id: StringName) -> String:

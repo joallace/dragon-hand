@@ -318,8 +318,7 @@ func _build_ground() -> void:
 	floor_mi.mesh = plane
 	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_mi)
-	_build_floor_body()
-	_build_terrain()
+	_then([_build_floor_body, _build_terrain])
 
 
 ## The play boundary: a rope on wooden stakes, in place of the energy wall.
@@ -353,13 +352,8 @@ func _build_ring() -> void:
 
 func _build_scenery() -> void:
 	_rng.seed = look().scenery_seed
-	_build_kerb()
-	_build_pyramids()
-	_build_sphinx()
-	_build_low_props()
-	_build_braziers()
-	_build_palms()
-	_build_caravan()
+	_then([_build_kerb, _build_pyramids, _build_sphinx, _build_low_props, _build_braziers, _build_palms,
+			_build_caravan])
 
 
 func _build_terrain() -> void:

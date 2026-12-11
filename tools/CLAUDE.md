@@ -45,7 +45,13 @@ enemies, clamped by `coop.field_cap`. Record results in SPEC_ONLINE.md §12.1.
 (what a player sees; the headless benches only time the sim). `mode=fight`
 (CPU vs CPU: frame spikes tagged with that frame's events, pipeline compiles
 after warm-up), `mode=events` (each VFX/SFX suspect fired alone: call cost +
-next frame), `mode=bench` (per-call cost of nodes, materials, tweens, audio).
+next frame), `mode=bench` (per-call cost of nodes, materials, tweens, audio),
+`mode=load` (`tools/load_probe.gd`: main menu, lobby, each character's first
+show, the loading curtain by row with each slow frame's shader group, the
+first match frames; `arena= chars= shadows=0|1|2 warm=0 coop=1`),
+`mode=stages` (script cost of every stage's build parts, `part_ms=`).
+`HEADLESS=1 tools/web_probe.sh mode=load` runs the web build in headless
+Chrome on the real GPU (ANGLE GL), no window needed.
 Desktop: `godot res://tools/frame_probe.tscn -- mode=fight frames=2400`
 (rendered = real pacing; `--headless --fixed-fps 60` = CPU only). Web, where
 GDScript is several times slower (WASM, single thread): `tools/web_probe.sh

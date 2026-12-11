@@ -442,14 +442,8 @@ func _build_ring() -> void:
 
 func _build_scenery() -> void:
 	_rng.seed = look().scenery_seed
-	_build_dais()
-	_build_low_props()
-	_build_lamps()
-	_build_garden()
-	_build_walls()
-	_build_gate()
-	_build_mausoleum()
-	_build_mosques()
+	_then([_build_dais, _build_low_props, _build_lamps, _build_garden, _build_walls, _build_gate, _build_mausoleum,
+			_build_mosques])
 
 
 ## The dais's sides down to the garden, its balustrade, the steps in the

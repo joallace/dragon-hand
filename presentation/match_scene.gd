@@ -63,8 +63,13 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 
-	arena = Arena.create(config.arena_id)
-	arena.radius = MatchDirector.arena_radius_for(config)
+	# The loading curtain builds the stage ahead, a part per frame; built
+	# here (in one frame) otherwise.
+	var radius := MatchDirector.arena_radius_for(config)
+	arena = Game.take_arena(config.arena_id, radius) as Arena
+	if arena == null:
+		arena = Arena.create(config.arena_id)
+		arena.radius = radius
 	world.add_child(arena)
 
 	hub = MatchEventHub.new()

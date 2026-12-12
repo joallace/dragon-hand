@@ -39,6 +39,14 @@ extends Resource
 @export var charge_breath_hz: float = 1.4
 @export var charge_breath_scale: float = 2.5
 @export var charge_breath_blend: float = 4.0
+## Hurt idle: on its last health bar (HudHealthBar.is_low_health) an
+## idling / walking fighter slumps into FighterVisual's "idle_hurt" pose
+## and pants: the breath eases (at charge_breath_blend /s, the cycle never
+## jumps) to hurt_breath_hz, hurt_breath_scale deeper, the weight shift
+## scaled by hurt_weight_shift_scale. Charging ki still takes over.
+@export var hurt_breath_hz: float = 0.95
+@export var hurt_breath_scale: float = 1.8
+@export var hurt_weight_shift_scale: float = 0.5
 
 @export_group("Landing")
 ## Coming down on its feet from the air, the body dips and springs back

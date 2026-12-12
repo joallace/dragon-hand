@@ -66,6 +66,32 @@ func _ready() -> void:
 	hb.set_ratio(0.1, true)
 	_check(hb.flash_left() == 0.0, "instant set doesn't flash")
 
+	# Low health: the last layer (one bar: under health_one_bar_low_ratio).
+	_check(HudHealthBar.is_low_health(0.2, 4) and not HudHealthBar.is_low_health(0.3, 4), "4 bars: low on the last layer only")
+	_check(HudHealthBar.is_low_health(1.0 / 3.0, 3) and not HudHealthBar.is_low_health(0.34, 3), "3 bars: a full last layer is low")
+	_check(not HudHealthBar.is_low_health(0.0, 4), "KO'd is not low (no glow on an empty bar)")
+	var one := t.health_one_bar_low_ratio
+	_check(HudHealthBar.is_low_health(one, 1) and not HudHealthBar.is_low_health(one + 0.05, 1), "one bar: low at health_one_bar_low_ratio")
+	# The glow pulses while low, and is off otherwise.
+	hb.set_ratio(0.9, true)
+	hb._process(0.1)
+	_check(hb.glow_strength() == 0.0, "no glow above the last bar")
+	hb.set_ratio(0.2, true)
+	var lo := 1.0
+	var hi := 0.0
+	var period := 1.0 / t.health_low_glow_hz
+	for i in roundi(period * 60.0):
+		hb._process(1.0 / 60.0)
+		lo = minf(lo, hb.glow_strength())
+		hi = maxf(hi, hb.glow_strength())
+	_check(lo < 0.1 and hi > 0.9, "last bar: the glow pulses through a full cycle (%.2f..%.2f)" % [lo, hi])
+	hb.set_ratio(0.6, true)
+	hb._process(1.0 / 60.0)
+	_check(hb.glow_strength() == 0.0 and hb._glow_time == 0.0, "healed off the last bar: glow off, pulse restarts")
+	hb.set_ratio(0.2, true)
+	hb._process(1.0 / 60.0)
+	_check(hb.glow_strength() < 0.05, "back on the last bar: the glow fades in from nothing")
+
 	await _check_match_hud()
 	get_tree().quit(0 if _ok else 1)
 

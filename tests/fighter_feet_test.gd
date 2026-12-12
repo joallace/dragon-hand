@@ -15,12 +15,12 @@ const SINK_TOLERANCE := 0.003
 const PLANT_TOLERANCE := 0.004
 ## Standing poses (feet down) checked after grounding: visual_pose_test's.
 const STANDING: Array[StringName] = [
-	&"idle", &"guard", &"guard_high", &"guard_low", &"counter_guard", &"recoil",
+	&"idle", &"idle_hurt", &"guard", &"guard_high", &"guard_low", &"counter_guard", &"recoil",
 	&"throw_hold", &"throw_toss", &"dash_start", &"dash_stop", &"charge_end",
 	&"sway_l_dip", &"sway_r_dip", &"backflip_load", &"backflip_land", &"charge_gather",
 	&"hitstun", &"hitstun_body", &"hitstun_low",
 ]
-const PLANTED: Array[StringName] = [&"idle", &"guard"]
+const PLANTED: Array[StringName] = [&"idle", &"idle_hurt", &"guard"]
 ## Free roam run: ticks turning, the stick (mostly turn, a little forward).
 const TURN_TICKS := 90
 const TURN_STICK := Vector2(1.0, 0.12)

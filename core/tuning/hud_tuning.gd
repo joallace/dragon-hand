@@ -94,6 +94,19 @@ extends Resource
 ## of the bar height, gap in px.
 @export_range(0.0, 1.0) var health_stock_ratio: float = 0.32
 @export var health_stock_gap: float = 3.0
+## Low health: on its last layer (a one-bar fighter: at or under
+## health_one_bar_low_ratio) the bar glows, a halo around it and a
+## brightening of the fill pulsing at health_low_glow_hz (alpha
+## health_low_glow_min..max of health_low_glow_color, halo
+## health_low_glow_width px; the fill lightens by up to
+## health_low_glow_fill). The fighter plays its hurt idle (AnimTuning).
+@export_range(0.0, 1.0) var health_one_bar_low_ratio: float = 0.3
+@export var health_low_glow_color: Color = Color(1.0, 0.42, 0.25, 1.0)
+@export var health_low_glow_hz: float = 1.6
+@export_range(0.0, 1.0) var health_low_glow_min: float = 0.15
+@export_range(0.0, 1.0) var health_low_glow_max: float = 0.7
+@export var health_low_glow_width: float = 6.0
+@export_range(0.0, 1.0) var health_low_glow_fill: float = 0.35
 
 @export_group("Timings (seconds)")
 @export var health_trail_delay: float = 0.5

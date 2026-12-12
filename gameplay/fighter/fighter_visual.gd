@@ -70,6 +70,10 @@ const GROUNDED_STATES: Array[StringName] = [&"knockdown", &"ko", &"downed", &"ou
 enum HitZone { HEAD, BODY, LOW }
 ## Hitstun pose per HitZone.
 const HITSTUN_POSES: Array[StringName] = [&"hitstun", &"hitstun_body", &"hitstun_low"]
+## States whose stance turns into the hurt idle ("idle_hurt", heavier
+## breathing) on the fighter's last health bar (HudHealthBar.is_low_health).
+const HURT_STATES: Array[StringName] = [&"idle", &"walk"]
+
 ## States that breathe and shift their weight (Tuning.anim idle).
 const IDLE_STATES: Array[StringName] = [&"idle", &"walk", &"guard"]
 ## The dash's pose per Fighter.dash_phase (startup, travel, end lag).
@@ -107,6 +111,19 @@ const POSES := {
 		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0),
 		&"wr_l": Vector3.ZERO, &"wr_r": Vector3.ZERO,
 		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.04, 0),
+	},
+	# Hurt idle (last health bar): slumped forward over bent knees, leaning
+	# onto the lead leg, the lead fist dropped to a tired low guard, the rear
+	# forearm clutched over the ribs, the head lifted back up to keep the
+	# opponent in sight.
+	&"idle_hurt": {
+		&"torso": Vector3(-20, -8, 7), &"head": Vector3(14, 10, -5),
+		&"sh_l": Vector3(22, 0, -14), &"el_l": Vector3(80, 0, 0),
+		&"sh_r": Vector3(8, 0, 32), &"el_r": Vector3(128, 0, 0),
+		&"hip_l": Vector3(24, 0, -6), &"kn_l": Vector3(-34, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-28, 0, 0),
+		&"wr_l": Vector3(0, 0, 15), &"wr_r": Vector3(-20, 0, 0),
+		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.07, 0),
 	},
 	# Get-up strike: pushes off the floor onto both hands, legs tucked...
 	&"getup_kick_windup": {&"torso": Vector3(70, 0, 0), &"head": Vector3(-35, 0, 0),
@@ -533,6 +550,10 @@ var _last_land_scale := 0.0
 ## 0 = idle breath, 1 = the charge breath (eased like the rate): its depth
 ## and the weight shift fading out.
 var _charge_mix := 0.0
+## Last health bar this frame (HudHealthBar.fighter_low_health), and its
+## breath eased in like _charge_mix (0 = normal, 1 = panting).
+var _hurt := false
+var _hurt_mix := 0.0
 var _body: Node3D
 ## Glowing material: the model's toon material or the primitives' body colour.
 var _mat: Material
@@ -609,7 +630,9 @@ func _process(delta: float) -> void:
 		return
 	_time += delta
 	_body.visible = not _fighter.is_vanished()
-	_advance_breath(delta, _fighter.current_state_name() == &"charge" or _fighter.is_gaining_ki())
+	_hurt = HudHealthBar.fighter_low_health(_fighter)
+	_advance_breath(delta, _fighter.current_state_name() == &"charge" or _fighter.is_gaining_ki(),
+			_hurt and _fighter.current_state_name() in HURT_STATES)
 	_track_fall()
 	var a := Tuning.anim
 	var pose := _with_idle_motion(complete_pose(_target_pose()))
@@ -675,7 +698,15 @@ func _target_pose() -> Dictionary:
 	var pose_id := pose_id_for(id, f.current_state_name(), f.state_frame(), f.tuning, f.duck_variant())
 	if pose_id == &"hitstun":
 		pose_id = HITSTUN_POSES[_hit_zone]
+	elif pose_id == &"idle" and _hurt and f.current_state_name() in HURT_STATES:
+		pose_id = &"idle_hurt"
 	return POSES.get(pose_id, POSES[&"idle"])
+
+
+## Whether the visual is drawing the hurt idle stance (last health bar,
+## idling or walking).
+func is_hurt_idle() -> bool:
+	return _hurt and _fighter != null and _fighter.current_state_name() in HURT_STATES
 
 
 ## Target of a state with a StateTracks track, on the same kind of smoothed
@@ -713,12 +744,16 @@ func _with_idle_motion(pose: Dictionary) -> Dictionary:
 	var st := _fighter.current_state_name()
 	if st != &"charge" and st not in IDLE_STATES:
 		return pose
-	return _add_idle_motion(pose, true, _charge_depth(), 1.0 - _charge_mix)
+	var a := Tuning.anim
+	var shift := lerpf(1.0, a.hurt_weight_shift_scale, _hurt_mix) * (1.0 - _charge_mix)
+	return _add_idle_motion(pose, true, _charge_depth(), shift)
 
 
-## Breath depth for the current charge mix (1 idle .. charge_breath_scale).
+## Breath depth for the current charge / hurt mix (1 idle .. the hurt pant's
+## hurt_breath_scale .. charge_breath_scale).
 func _charge_depth() -> float:
-	return lerpf(1.0, Tuning.anim.charge_breath_scale, _charge_mix)
+	var a := Tuning.anim
+	return lerpf(lerpf(1.0, a.hurt_breath_scale, _hurt_mix), a.charge_breath_scale, _charge_mix)
 
 
 ## Breath now, -1..1 (+ = in-breath: chest up, aura swelling).
@@ -727,12 +762,14 @@ func breath() -> float:
 
 
 ## Advance the breath cycle `delta` s, its rate easing toward the charge
-## breath while `charging` (a rate change never jumps the cycle).
-func _advance_breath(delta: float, charging: bool) -> void:
+## breath while `charging`, else toward the hurt pant while `hurt` (a rate
+## change never jumps the cycle).
+func _advance_breath(delta: float, charging: bool, hurt := false) -> void:
 	var a := Tuning.anim
 	var blend := 1.0 - exp(-a.charge_breath_blend * delta)
 	_charge_mix = lerpf(_charge_mix, 1.0 if charging else 0.0, blend)
-	var want := a.charge_breath_hz if charging else a.breath_hz
+	_hurt_mix = lerpf(_hurt_mix, 1.0 if hurt and not charging else 0.0, blend)
+	var want := a.charge_breath_hz if charging else (a.hurt_breath_hz if hurt else a.breath_hz)
 	_breath_hz = want if _breath_hz < 0.0 else lerpf(_breath_hz, want, blend)
 	_breath_phase = fmod(_breath_phase + _breath_hz * delta, 1.0)
 

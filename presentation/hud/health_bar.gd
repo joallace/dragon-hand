@@ -11,6 +11,9 @@ extends Control
 ## flips it for the right-hand player (drains toward the outer screen edge).
 ## With one bar it is a single bar shading low -> mid -> high.
 
+## Rings the low-health halo is drawn with (softness, not a tuning knob).
+const GLOW_RINGS := 4
+
 var mirrored := false
 var ratio := 1.0
 var trail := 1.0
@@ -21,6 +24,9 @@ var bars := 1:
 		queue_redraw()
 var _trail_wait := 0.0
 var _flash := 0.0
+## Clock of the low-health pulse (s); restarts each time the bar turns low
+## so the glow fades in from nothing.
+var _glow_time := 0.0
 
 
 func _init() -> void:
@@ -64,6 +70,30 @@ static func layer_fill(r: float, n: int) -> float:
 	return clampf(clampf(r, 0.0, 1.0) * n - layer_at(r, n), 0.0, 1.0)
 
 
+## Low health: alive and on the last of `n` layers (one bar: at or under
+## Tuning.hud.health_one_bar_low_ratio). The bar glows, the fighter plays
+## its hurt idle (FighterVisual).
+static func is_low_health(r: float, n: int) -> bool:
+	if r <= 0.0:
+		return false
+	if n <= 1:
+		return r <= Tuning.hud.health_one_bar_low_ratio
+	return layer_at(r, n) == 0
+
+
+## is_low_health for fighter `f`.
+static func fighter_low_health(f: Fighter) -> bool:
+	return is_low_health(f.health_ratio(), bars_of(f))
+
+
+## Low-health glow strength at `time` (s): 0 when not low, else a sine pulse
+## at health_low_glow_hz between 0 and 1 (tests read it).
+func glow_strength() -> float:
+	if not is_low_health(ratio, bars):
+		return 0.0
+	return 0.5 - 0.5 * cos(_glow_time * TAU * Tuning.hud.health_low_glow_hz)
+
+
 ## Colour of layer `layer` (0 = the last one), cycling the palette.
 static func layer_color(layer: int) -> Color:
 	var cols := Tuning.hud.health_layer_colors
@@ -100,6 +130,12 @@ func flash_left() -> float:
 
 
 func _process(delta: float) -> void:
+	if is_low_health(ratio, bars):
+		_glow_time += delta
+		queue_redraw()
+	elif _glow_time > 0.0:
+		_glow_time = 0.0
+		queue_redraw()
 	if _flash > 0.0:
 		_flash = maxf(_flash - delta, 0.0)
 		queue_redraw()
@@ -128,6 +164,9 @@ func _draw() -> void:
 	var s := t.bar_skew
 	var layer := layer_at(ratio, bars)
 	var fill := layer_fill(ratio, bars) if ratio > 0.0 else 0.0
+	var glow := glow_strength()
+	if glow > 0.0:
+		_draw_glow(w, h, s, glow)
 	_poly(slanted(-3, w + 3, h + 3, s), t.outline_color)
 	_poly(slanted(0, w, h, s), under_color(layer))
 	# Trail: the whole width while it is still in a layer above this one.
@@ -135,7 +174,10 @@ func _draw() -> void:
 		var trail_w := 1.0 if layer_at(trail, bars) > layer else layer_fill(trail, bars)
 		_poly(slanted(0, w * trail_w, h, s), t.health_trail_color)
 	if fill > 0.0:
-		_poly(slanted(0, w * fill, h, s), _fill_color(layer))
+		var c := _fill_color(layer)
+		if glow > 0.0:
+			c = c.lerp(Color(t.health_low_glow_color, c.a), glow * t.health_low_glow_fill).lightened(glow * t.health_low_glow_fill * 0.5)
+		_poly(slanted(0, w * fill, h, s), c)
 		# glossy highlight
 		_poly(slanted(0, maxf(w * fill - s * 0.6, 0.0), h * 0.35, s * 0.35), Color(1, 1, 1, 0.18))
 	if _flash > 0.0 and t.health_break_flash > 0.0:
@@ -147,6 +189,21 @@ func _draw() -> void:
 		border.append(border[0])
 		draw_polyline(border, t.bar_border_color, 2.0)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Soft halo around the whole bar: a few widening slanted rings, fainter
+## outward, at `glow` (0..1) of the pulse.
+func _draw_glow(w: float, h: float, s: float, glow: float) -> void:
+	var t := Tuning.hud
+	var a := lerpf(t.health_low_glow_min, t.health_low_glow_max, glow)
+	var rings := GLOW_RINGS
+	for i in rings:
+		var k := float(rings - i) / rings  # outermost first
+		var g := t.health_low_glow_width * k
+		var pts := slanted(-3.0 - g, w + 3.0 + g, h + 3.0 + g, s)
+		for p in pts.size():
+			pts[p].y -= g * 0.5 if pts[p].y == 0.0 else -g * 0.5
+		_poly(pts, Color(t.health_low_glow_color, a * (1.0 - k * 0.75) / rings * 2.0))
 
 
 func _fill_color(layer: int) -> Color:

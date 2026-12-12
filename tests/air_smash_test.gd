@@ -14,7 +14,8 @@ var _events: Array = []  # [slot, kind, data]
 func _ready() -> void:
 	Tuning.fighter.ki_regen_per_frame = 0.0  # exact ki accounting
 	for t: Callable in [_test_juggle_smash, _test_jump_in_smash, _test_grounded_sweeps, _test_out_of_range,
-			_test_not_enough_ki, _test_combo_cap, _test_from_jump, _test_save_load, _test_roster, _test_failed_smash_keeps_cancel]:
+			_test_not_enough_ki, _test_combo_cap, _test_from_jump, _test_save_load, _test_roster, _test_failed_smash_keeps_cancel,
+			_test_no_second_smash]:
 		t.call()
 	print("AIR SMASH TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
@@ -124,6 +125,10 @@ func _test_juggle_smash() -> void:
 	var flat := Vector2(p1.global_position.x - p2.global_position.x, p1.global_position.z - p2.global_position.z)
 	_check(flat.length() <= p1.tuning.air_smash_back + 0.01,
 		"attacker reappears on top of the victim (%.2f m off)" % flat.length())
+	var rel := p1.global_position - p2.global_position
+	rel.y = 0.0
+	_check(rel.dot(p2._fwd()) < 0.0, "attacker reappears on the victim's back")
+	_check(above - p2.tuning.body_height < 0.1, "feet just over the head (%.2f m)" % (above - p2.tuning.body_height))
 	var hit := _run_until(d, func() -> bool: return _event_count(&"hit", 1) >= 2, 40)
 	_check(hit and p2.current_state_name() == &"knockdown" and p2._vel.y < 0.0,
 		"the smash hits and drives the victim down (%s, vy %.1f)" % [p2.current_state_name(), p2._vel.y])
@@ -242,6 +247,46 @@ func _test_failed_smash_keeps_cancel() -> void:
 			and p1.current_move().id == p1.def.heavy_low, 10)
 		_check(swept and _event_count(&"teleport") == 0,
 			"%s air smash leaves back + HEAVY to the sweep cancel" % ("a capped" if capped else "an unaffordable"))
+
+
+## One air smash per combo: the bounce off a landed one can't be air smashed
+## again (juggle, and a jump-in, whose hit opens the combo), until the combo
+## ends.
+func _test_no_second_smash() -> void:
+	for jump_in: bool in [false, true]:
+		var label := "jump-in" if jump_in else "juggle"
+		var d := _new_match(5.0 if jump_in else 1.4)
+		var p1 := d.fighters[0]
+		var p2 := d.fighters[1]
+		if jump_in:
+			_src(d, 1).press(0, B.JUMP)
+			_run_until(d, func() -> bool: return p2.global_position.y > 0.6, 30)
+		elif not _launch(d):
+			_check(false, "launch for the second smash test")
+			return
+		var hits := _event_count(&"hit", 1)
+		_back_heavy(d)
+		var landed := _run_until(d, func() -> bool: return _event_count(&"hit", 1) > hits, 40)
+		var bounced := _run_until(d, func() -> bool: return _event_count(&"ground_bounce", 1) >= 1, 60)
+		d.step()
+		if not _check(landed and bounced and p2.is_airborne(), "%s: smash lands, victim bounces up" % label):
+			continue
+		var ki_before := p1.ki
+		_back_heavy(d)
+		for i in 5:
+			d.step()
+		_check(_event_count(&"teleport", 0) == 1 and p1.ki == ki_before,
+			"%s: no second air smash on the bounce (%d teleports)" % [label, _event_count(&"teleport", 0)])
+	# Once that combo is over, the next one gets its air smash back.
+	var d2 := _new_match()
+	var a := d2.fighters[0]
+	a._air_smashed_in_combo = true
+	if not _launch(d2):
+		_check(false, "launch for the fresh combo test")
+		return
+	_back_heavy(d2)
+	_check(_run_until(d2, func() -> bool: return a.current_state_name() == &"teleport", 5),
+		"a new combo can air smash again")
 
 
 ## A combo already at teleport_max_per_combo can't air smash again.

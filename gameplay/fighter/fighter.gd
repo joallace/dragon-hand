@@ -154,11 +154,12 @@ extends CombatEntity
 ##   - Stick back + HEAVY while the aim target is airborne (within
 ##     air_smash_range; from the ground, a jump, or after a hit in an
 ##     attack) = air smash: pay air_smash_cost_bars, vanish and reappear on
-##     top of them, riding above their head through CharacterDef.air_smash's
-##     startup, which slams them into a ground bounce. A target reeling from
-##     a hit hangs in the air for it and it counts toward
-##     teleport_max_per_combo; a jumper keeps falling. Otherwise back + HEAVY
-##     is the sweep / ki blast / jump heavy as usual.
+##     their back, just over their head, riding there through
+##     CharacterDef.air_smash's startup, which slams them into a ground
+##     bounce. A target reeling from a hit hangs in the air for it; inside a
+##     combo it counts toward teleport_max_per_combo and only one lands per
+##     combo (no smashing the bounce). A jumper keeps falling. Otherwise
+##     back + HEAVY is the sweep / ki blast / jump heavy as usual.
 ##   Every other teleport reappears around its anchor (the fighter last hit for an
 ##   offensive teleport, the vanish battle partner for an escape) where the
 ##   left stick points (see FighterTuning.teleport_dir_threshold); neutral =
@@ -370,6 +371,9 @@ var _combo_last_melee: int = -1
 ## anti-loop segment it isn't reset by a teleport.
 var _combo_hits_taken: int = 0
 var _teleports_in_combo: int = 0
+## An air smash of ours landed in the current combo: no second one until
+## the combo ends (set on the hit, after a fresh victim's combo reset).
+var _air_smashed_in_combo: bool = false
 ## Partners by slot (-1 = none), so locks and chases never assume that
 ## target.target == self: the fighter that last swung at us (our combo's
 ## attacker, vanish escape anchor), the fighter we last hit (teleport chase),
@@ -602,6 +606,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_move_opens_string = true
 	_clear_combo_segment()
 	_teleports_in_combo = 0
+	_air_smashed_in_combo = false
 	_last_attacker_slot = -1
 	_last_victim_slot = -1
 	_grab_partner_slot = -1
@@ -2099,7 +2104,7 @@ func _try_air_smash() -> bool:
 	if victim == null:
 		return false
 	var reeling := victim._is_teleport_target()
-	if reeling and _teleports_in_combo >= tuning.teleport_max_per_combo:
+	if reeling and _air_smash_spent_in_combo():
 		return false
 	if not _spend_ki(tuning.air_smash_cost_bars * tuning.ki_bar_size):
 		return false
@@ -2118,9 +2123,14 @@ func _air_smash_affordable() -> bool:
 	var victim := _air_smash_target()
 	if victim == null:
 		return false
-	if victim._is_teleport_target() and _teleports_in_combo >= tuning.teleport_max_per_combo:
+	if victim._is_teleport_target() and _air_smash_spent_in_combo():
 		return false
 	return ki + 0.0001 >= tuning.air_smash_cost_bars * tuning.ki_bar_size
+
+
+## Inside a combo: one air smash landed already, or the teleports are used up.
+func _air_smash_spent_in_combo() -> bool:
+	return _air_smashed_in_combo or _teleports_in_combo >= tuning.teleport_max_per_combo
 
 
 ## The aim target, if an air smash can reach it: airborne, targetable, not
@@ -2279,24 +2289,29 @@ func _tick_teleport() -> void:
 ## Air smash reappear: on top of the anchor, straight into the smash.
 ## False when the anchor is gone or down (plain reappear instead).
 func _reappear_above() -> bool:
-	if not _ride_anchor():
+	if not _ride_anchor(true):
 		return false
 	event.emit(&"reappear", {"slot": slot, "position": global_position})
 	_start_move_id(def.air_smash)
 	return true
 
 
-## Keep on top of the air smash anchor (feet air_smash_clearance over its
-## head, air_smash_back toward our side, facing it): on reappearing and
-## through the smash's startup and active frames, so it comes down on a
-## target still moving (a jump). False when the anchor is gone or down.
-func _ride_anchor() -> bool:
+## Keep on the air smash anchor's back (feet air_smash_clearance over its
+## head, air_smash_back behind it, facing it): on reappearing (`appear`:
+## behind its facing) and through the smash's startup and active frames on
+## the side we're on (a jumper turning to face us doesn't swing us round),
+## so it comes down on a target still moving. False when the anchor is gone
+## or down.
+func _ride_anchor(appear: bool = false) -> bool:
 	var anchor := _fighter(_tp_anchor_slot)
 	if anchor == null or not anchor.is_targetable() or anchor._is_down():
 		return false
-	var away := global_position - anchor.global_position
-	away.y = 0.0
-	away = away.normalized() if away.length_squared() > 0.0001 else -anchor._fwd()
+	var away := -anchor._fwd()
+	if not appear:
+		var rel := global_position - anchor.global_position
+		rel.y = 0.0
+		if rel.length_squared() > 0.0001:
+			away = rel.normalized()
 	global_position = anchor.global_position + away * tuning.air_smash_back \
 		+ Vector3.UP * (anchor.tuning.body_height + tuning.air_smash_clearance)
 	_face_toward(anchor, PI)
@@ -2508,6 +2523,7 @@ func _take_hit(hb: Hitbox) -> void:
 		if attacker != null and not attacker._has_victim_in_combo(self):
 			attacker._set_combo(0)
 			attacker._teleports_in_combo = 0
+			attacker._air_smashed_in_combo = false
 	var scaled_hits := maxi(_combo_hits_taken - tuning.combo_scaling_start_hit + 1, 0)
 	var scale := maxf(1.0 - tuning.combo_scaling_step * scaled_hits, tuning.combo_scaling_min)
 	_combo_hits_taken += 1
@@ -2743,6 +2759,8 @@ func _on_hit_dealt(m: MoveData, victim: Fighter) -> void:
 	_last_victim_slot = victim.slot
 	_set_combo(combo_hits + 1)
 	_momentum = minf(_momentum + tuning.momentum_per_hit, 1.0)
+	if m.id == def.air_smash:
+		_air_smashed_in_combo = true
 	if m.grants_hit_ki:
 		_add_ki(tuning.ki_gain_on_hit_dealt + m.ki_gain)
 
@@ -2770,6 +2788,7 @@ func _end_attacker_combo() -> void:
 		return
 	attacker._set_combo(0)
 	attacker._teleports_in_combo = 0
+	attacker._air_smashed_in_combo = false
 
 
 # =============================================================================
@@ -3121,6 +3140,7 @@ func save_state() -> Dictionary:
 		"dodge_dir": _dodge_dir, "counter_frames": _counter_frames,
 		"invuln_frames": _invuln_frames, "land_frame": _land_frame,
 		"since_hit_landed": _since_hit_landed, "teleports": _teleports_in_combo,
+		"air_smashed": _air_smashed_in_combo,
 		"tp_kind": _tp_kind, "air_hold": _air_hold_frames,
 		"vanish": _vanish_battle.to_dict() if _vanish_battle else {},
 		"buffer": _buffer.duplicate(), "dodge_buf_dir": _dodge_buf_dir,
@@ -3179,6 +3199,7 @@ func load_state(s: Dictionary) -> void:
 	_land_frame = s["land_frame"]
 	_since_hit_landed = s["since_hit_landed"]
 	_teleports_in_combo = s["teleports"]
+	_air_smashed_in_combo = s["air_smashed"]
 	_tp_kind = s["tp_kind"]
 	_air_hold_frames = s["air_hold"]
 	load_contacts(s)

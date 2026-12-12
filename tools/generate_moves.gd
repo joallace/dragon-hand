@@ -287,16 +287,17 @@ func _brawler() -> Resource:
 		"guard_stun": 16, "guard_ki_cost": KI_GUARD_COST, "hitbox_offset": Vector3(0.1, 0.45, 0.75),
 		"hitbox_radius": 0.55, "lunge_speed": 9.0, "lunge_start": 6, "lunge_frames": 14, "land_cancel": true,
 	}))
-	# Back + HEAVY at an airborne target (Fighter._try_air_smash): teleport on
-	# top of them (FighterTuning.air_smash_*), hang through a double axe
-	# handle and slam them into a ground bounce; the attacker drops after it.
-	# The hitbox sits low in front: the victim's head and shoulders below.
+	# Back + HEAVY at an airborne target (Fighter._try_air_smash): teleport
+	# onto their back (FighterTuning.air_smash_*), hang through a double axe
+	# handle (MoveTracks air_hammer) and slam them into a ground bounce; the
+	# attacker drops after it. The hitbox sits just over the feet, ahead:
+	# the head and shoulders right below.
 	moves.append(_mk({}, {
 		"id": &"brawler_air_smash", "button": HEAVY, "pose": &"hammer", "guard_results": G_KI,
 		"startup": 10, "active": 5, "recovery": 24, "damage": 80.0, "hitstun": 30,
 		"knockback": Vector3(0, -12.0, 1.5), "knockdown": true, "ground_bounce": true, "loop_group": &"slam",
 		"is_heavy": true, "shake": 0.45, "z_counterable": true, "guard_stun": 16, "guard_ki_cost": KI_GUARD_COST,
-		"hitbox_offset": Vector3(0.1, 0.3, 0.6), "hitbox_radius": 0.7,
+		"hitbox_offset": Vector3(0.05, 0.2, 0.4), "hitbox_radius": 0.6,
 		"air_hang_frames": 15, "land_cancel": true,
 	}))
 	# --- Duck kick: HEAVY during a duck, God Hand style low kick that stays

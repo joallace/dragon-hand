@@ -240,6 +240,27 @@ const KEY_POSES := {
 		&"el_l": Vector3(100, 0, 0), &"sh_r": Vector3(50, 0, 10), &"el_r": Vector3(100, 0, 0),
 		&"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-35, 0, 0), &"hip_r": Vector3(-15, 0, 5),
 		&"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.086, -0.03)},
+	# --- air_hammer: the air smash (Fighter._try_air_smash), on the
+	# target's back over its head: knees tucked, both fists raised high
+	# behind the head, then the chest jack-knifes over them and the body
+	# drops into the swing, fists driven down onto the head and shoulders
+	# just past the feet; it unfolds back into the fall's tuck ---
+	&"air_hammer_load": {&"torso": Vector3(22, 0, 0), &"head": Vector3(-14, 0, 0), &"sh_l": Vector3(195, 0, 12),
+		&"el_l": Vector3(45, 0, 0), &"sh_r": Vector3(195, 0, -12), &"el_r": Vector3(45, 0, 0),
+		&"hip_l": Vector3(85, 0, -8), &"kn_l": Vector3(-115, 0, 0), &"hip_r": Vector3(60, 0, 8),
+		&"kn_r": Vector3(-100, 0, 0), &"root": Vector3(0, 0.12, 0.05)},
+	&"air_hammer_hit": {&"torso": Vector3(-70, 0, 0), &"head": Vector3(50, 0, 0), &"sh_l": Vector3(60, 0, 24),
+		&"el_l": Vector3(10, 0, 0), &"sh_r": Vector3(60, 0, -24), &"el_r": Vector3(10, 0, 0),
+		&"hip_l": Vector3(20, 0, -8), &"kn_l": Vector3(-115, 0, 0), &"hip_r": Vector3(5, 0, 8),
+		&"kn_r": Vector3(-105, 0, 0), &"root": Vector3(0, -0.42, 0.1)},
+	&"air_hammer_over": {&"torso": Vector3(-70, 0, 0), &"head": Vector3(48, 0, 0), &"sh_l": Vector3(20, 0, 22),
+		&"el_l": Vector3(15, 0, 0), &"sh_r": Vector3(20, 0, -22), &"el_r": Vector3(15, 0, 0),
+		&"hip_l": Vector3(20, 0, -8), &"kn_l": Vector3(-115, 0, 0), &"hip_r": Vector3(5, 0, 8),
+		&"kn_r": Vector3(-105, 0, 0), &"root": Vector3(0, -0.32, 0.12)},
+	&"air_hammer_back": {&"torso": Vector3(-20, 0, 0), &"head": Vector3(14, 0, 0), &"sh_l": Vector3(45, 0, -15),
+		&"el_l": Vector3(90, 0, 0), &"sh_r": Vector3(45, 0, 15), &"el_r": Vector3(90, 0, 0),
+		&"hip_l": Vector3(70, 0, -5), &"kn_l": Vector3(-105, 0, 0), &"hip_r": Vector3(45, 0, 5),
+		&"kn_r": Vector3(-85, 0, 0), &"root": Vector3(0, -0.05, 0.05)},
 	# --- uppercut: from a deep crouch, rising through it ---
 	&"uppercut_load": {&"torso": Vector3(-22, -30, 0), &"head": Vector3(15, 25, 0),
 		&"sh_l": Vector3(60, 0, -10), &"el_l": Vector3(110, 0, 0), &"sh_r": Vector3(5, 0, 10),
@@ -548,6 +569,12 @@ const TRACKS := {
 		[1.0, &"jump_kick_hit", EASE_IN], [1.3, &"jump_kick_over", EASE_OUT], [2.0, &"jump_kick_hit", LINEAR],
 		[2.5, &"jump_kick_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# Played whenever the hammer is swung off the floor (the air smash).
+	&"air_hammer": [
+		[0.0, &"air_hammer_load", EASE_OUT], [0.7, &"air_hammer_load", LINEAR],
+		[1.0, &"air_hammer_hit", EASE_IN], [1.4, &"air_hammer_over", EASE_OUT], [2.0, &"air_hammer_over", LINEAR],
+		[2.5, &"air_hammer_back", EASE_OUT], [3.0, &"jump", EASE_IN_OUT],
+	],
 	&"dive_kick": [
 		[0.0, &"dive_kick_load", EASE_OUT], [0.6, &"dive_kick_load", LINEAR],
 		[1.0, &"dive_kick_hit", EASE_IN], [1.3, &"dive_kick_over", EASE_OUT], [2.0, &"dive_kick_hit", LINEAR],
@@ -617,6 +644,7 @@ const CONTACTS := {
 	&"throw_hit": [&"el_r", &"brawler_throw"],
 	&"jump_kick_hit": [&"kn_r", &"brawler_jump_kick"],
 	&"dive_kick_hit": [&"kn_r", &"brawler_dive_kick"],
+	&"air_hammer_hit": [&"el_r", &"brawler_air_smash"],
 	&"duck_kick_hit": [&"kn_r", &"brawler_duck_kick"],
 	# Projectiles: the palm on the shot's spawn point.
 	&"ki_blast_shot": [&"el_r", &"brawler_ki_blast_shot"],
@@ -630,7 +658,7 @@ const CONTACTS := {
 ## ring around the body).
 const NO_CONTACT: Array[StringName] = [&"belly_bump", &"getup_kick"]
 ## Tracks played in the air: their key poses aren't held to the floor.
-const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam",
+const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
 	&"air_dash_punch"]
 ## A move's track, played off the floor, is AIR_PREFIX + its pose when that
 ## track exists (track_for), else its own.

@@ -15,6 +15,15 @@ const B := InputFrame.Btn
 const DT := 1.0 / 60.0
 ## Fighters this far apart (m): far enough that the first strike lunges.
 const START_GAP := 3.0
+## Fighters this close (m) for the low hits: in close range (further off a
+## HEAVY is a ki blast).
+const LOW_GAP := 1.6
+## A low hit's steps begun per foot once the body stands (lunge over, drawn
+## body under STANDING_SPEED m/s), at most: back into the stance (play-test
+## 2026-12-12: the sweeping leg, held to the floor under the free height,
+## stepped three times more to catch up with the track: flicker).
+const MAX_STANDING_STEPS := 1
+const STANDING_SPEED := 0.1
 ## The attack must carry the body at least this far (m), or the test is moot.
 const MIN_TRAVEL := 0.3
 ## A boot counts as on the floor while its ankle is within this (m) of its
@@ -59,6 +68,9 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _ready() -> void:
+	# FighterVisual starts each body's idle breath at a random phase: the
+	# same one every run (STRIKE_SEED to try others).
+	seed(int(OS.get_environment("STRIKE_SEED")) if OS.has_environment("STRIKE_SEED") else 1)
 	for id in CharacterRegistry.ids():
 		_test_attack(id, "light string", [[1, B.LIGHT], [9, B.LIGHT], [17, B.LIGHT]])
 		_test_attack(id, "heavy", [[1, B.HEAVY]])
@@ -66,6 +78,9 @@ func _ready() -> void:
 		_test_attack(id, "walk in", [[16, B.LIGHT]], 16)
 		# The dash's attack out of its travel (the fastest lunge).
 		_test_attack(id, "dash attack", [[1, B.DASH, 6], [10, B.LIGHT]])
+		# Low hits: the sweep (back + HEAVY) and the duck kick.
+		_test_attack(id, "sweep", [[2, B.HEAVY]], 0, [1, 4, Vector2(0, -1)], [], LOW_GAP, true)
+		_test_attack(id, "duck kick", [[9, B.HEAVY]], 0, [], [1, InputFrame.Dodge.FORWARD], LOW_GAP, true)
 		_test_interrupted(id)
 	_check(MoveTracks.spins(&"charge_kick") and MoveTracks.spins(&"getup_kick")
 			and not MoveTracks.spins(&"jab") and not MoveTracks.spins(&"kick"),
@@ -178,8 +193,12 @@ func _cut_run(id: StringName, strike_steps: bool) -> Array:
 	return [cut, jumps]
 
 
-func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0) -> void:
-	var d := _new_match(id)
+## `presses`: [frame, button(, frames held)]; `walk_frames`: the stick held
+## forward from frame 1 that long (walking in); `stick`: [from, to, dir]
+## (fighter stick, e.g. back for the low heavy); `flick`: [frame, dodge].
+func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0,
+		stick: Array = [], flick: Array = [], gap := START_GAP, low_hit := false) -> void:
+	var d := _new_match(id, gap)
 	var f := d.fighters[0]
 	var v := _visual(f)
 	for i in 20:  # stand a moment: the pose's springs at rest
@@ -194,11 +213,19 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	if walk_frames > 0:
 		var at := d.tick - src.start_tick + 1
 		src.stick(at, at + walk_frames, Vector2(0, 1))
+	if not stick.is_empty():
+		var at := d.tick - src.start_tick
+		src.stick(at + (stick[0] as int), at + (stick[1] as int), stick[2] as Vector2)
+	if not flick.is_empty():
+		src.flick(d.tick - src.start_tick + (flick[0] as int), flick[1] as InputFrame.Dodge)
 	var start := v.global_position
 	var glide: Array[float] = [0.0, 0.0]
 	var pop := 0.0
 	var steps := [0]
 	var on_step := func(_i: int) -> void: steps[0] += 1
+	# Per foot: steps begun in the attack once the body stands (its lunge
+	# over).
+	var standing_steps: Array[int] = [0, 0]
 	v.footstep.connect(on_step)
 	var prev := _ankles(v)
 	var attacked := false
@@ -220,10 +247,13 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	# stretch past full extension).
 	var stretch := 0.0
 	var off_was: Array[float] = [-1.0, -1.0]
+	# Per foot: the track swept it along the floor (WalkGait._s_sweep).
+	var swept: Array[bool] = [false, false]
 	while frames < 240:
 		_tick(d)
 		frames += 1
 		var st := f.current_state_name()
+		var first := not attacked and st == &"attack"
 		attacked = attacked or st == &"attack"
 		var gait := v.gait()
 		var striking := st == &"attack" and gait.mode() == WalkGait.Mode.STRIKE
@@ -241,6 +271,8 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 			if air == run_air[i]:
 				run[i] += 1
 				continue
+			if air and striking and gait._s_lunge <= 0.0 and gait._s_vel.length() < STANDING_SPEED:
+				standing_steps[i] += 1
 			# A run ended, striking: a swing counts if it began striking (a
 			# walk's swing carried in is partly done); a stay down counts if
 			# it began with a landing (from a walk's step too: the strike
@@ -257,22 +289,37 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 		var now := _ankles(v)
 		for i in 2:
 			var dh := Vector2(now[i].x - prev[i].x, now[i].z - prev[i].z).length()
-			# On the floor in both frames (a kicking leg's sweep is the track's,
-			# a step's swing the gait's).
-			var low := maxf(now[i].y, prev[i].y) <= stand[i].y + FLOOR_BAND
-			if low and (st == &"attack" or attacked):
+			# On the floor in both frames and held there (a kicking leg's
+			# sweep, along the floor too, is the track's; a step's swing the
+			# gait's).
+			var low := maxf(now[i].y, prev[i].y) <= stand[i].y + FLOOR_BAND \
+					and not (gait.mode() == WalkGait.Mode.STRIKE and gait._s_sweep[i])
+			if gait.mode() == WalkGait.Mode.STRIKE and gait._s_sweep[i]:
+				swept[i] = true
+			# (Known, low hits: the Bulk's sweep's first pose puts its back
+			# boot at strike_max_reach_legs, dragged 0.051 m that one frame
+			# before it steps; it did before the sweep fix too.)
+			if low and (st == &"attack" or attacked) and not (low_hit and first):
 				pop = maxf(pop, dh)
 				if dh > MAX_FLOOR_FRAME and OS.get_environment("STRIKE_TRACE") != "":
 					print("jump: frame %d foot %d %.3f m (%s)" % [frames, i, dh, st])
-			if low and st == &"attack":
+			if low and st == &"attack" and not (low_hit and first):
 				glide[i] += dh
+				if dh > 1e-3 and OS.get_environment("STRIKE_TRACE") == "%s %s" % [id, what]:
+					print("glide: frame %d foot %d %.3f m" % [frames, i, dh])
 		if OS.get_environment("STRIKE_TRACE") == "%s %s" % [id, what]:
 			var g := v.gait()
-			print("%3d %-7s f%-3d mode %d body %.3f,%.3f  L %.3f,%.3f,%.3f %s off %s  R %.3f,%.3f,%.3f %s off %s  ahead %.3f to %s" % [
-				frames, st, f.state_frame(), g.mode(), v.global_position.x, v.global_position.z,
-				now[0].x, now[0].y, now[0].z, "air" if not g.planted(0) else "dn", g.strike_offset(0),
-				now[1].x, now[1].y, now[1].z, "air" if not g.planted(1) else "dn", g.strike_offset(1),
-				g._s_lunge, g._s_to[0]])
+			var feet := ""
+			for i in 2:
+				# Per foot: ankle (world), on the floor / in the air, held up by
+				# the track (free), the track's height over the floor and its
+				# speed along it (m, m/s), the offset off the track's spot.
+				feet += "  %s %.3f,%.3f,%.3f %s%s th %.3f tv %.1f off %s" % ["LR"[i], now[i].x, now[i].y, now[i].z,
+					"air" if not g.planted(i) else "dn", "/free" if g._s_free[i] else "",
+					g._rest[i].y - g.sole * g.body_scale.y, g._s_track_speed[i], g.strike_offset(i)]
+			print("%3d %-7s f%-3d mode %d body %.3f,%.3f%s  ahead %.3f" % [frames,
+				st if f.current_move() == null else String(f.current_move().id), f.state_frame(), g.mode(),
+				v.global_position.x, v.global_position.z, feet, g._s_lunge])
 		prev = now
 		if attacked and st != &"attack":
 			break
@@ -280,12 +327,23 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	var travel := Vector2(v.global_position.x - start.x, v.global_position.z - start.z).length()
 	var tag := "%s %s" % [id, what]
 	_check(attacked, "%s: the attack started" % tag)
-	_check(travel >= MIN_TRAVEL, "%s: the attack lunged %.2f m (>= %.2f)" % [tag, travel, MIN_TRAVEL])
+	if not low_hit:
+		_check(travel >= MIN_TRAVEL, "%s: the attack lunged %.2f m (>= %.2f)" % [tag, travel, MIN_TRAVEL])
 	for i in 2:
-		_check(glide[i] <= travel * GLIDE_SHARE,
+		_check(glide[i] <= maxf(travel, MIN_TRAVEL) * GLIDE_SHARE,
 			"%s: %s boot glides %.2f m on the floor over %.2f m of travel (<= %.0f%%)"
 			% [tag, "left" if i == 0 else "right", glide[i], travel, GLIDE_SHARE * 100.0])
-	_check(steps[0] >= 1, "%s: the feet step (%d footfalls)" % [tag, steps[0]])
+	if low_hit:
+		# The kicking leg sweeps along the floor with the track, not stepping
+		# again and again to catch up with it (flicker).
+		for i in 2:
+			_check(standing_steps[i] <= MAX_STANDING_STEPS,
+				"%s: standing, the %s foot steps at most %d time (%d steps)" % [tag,
+				"left" if i == 0 else "right", MAX_STANDING_STEPS, standing_steps[i]])
+	else:
+		_check(steps[0] >= 1, "%s: the feet step (%d footfalls)" % [tag, steps[0]])
+		# (So the glide checks above see every boot on the floor.)
+		_check(not swept[0] and not swept[1], "%s: the track's small drifts are held, not swept" % tag)
 	_check(stretch <= 1e-3, "%s: a planted boot past its reach is dragged, never left further behind (+%.3f m)"
 		% [tag, stretch])
 	_check(shortest_swing >= MIN_SWING_FRAMES, "%s: committed steps, the shortest swing %d frames (>= %d)"

@@ -82,7 +82,9 @@ extends RefCounted
 ## lunge faster than the steps drags the boot past strike_max_reach_legs (a
 ## skid, never a snap). A foot the
 ## track lifts off the floor (strike_free_height) follows the track, its
-## offset easing out. The strike starts with the walk's body overlay as it
+## offset easing out; so does one the track sweeps along the floor (a low
+## kick: due to step mostly because its spot moved, strike_sweep_rest_share)
+## until its spot holds still. The strike starts with the walk's body overlay as it
 ## was shown (none from standing), fading. Leaving the attack into a walk,
 ## IDLE or a skid, the feet carry on from where they are (walking, settling,
 ## skidding); cut short by anything else (hitstun, a dodge), a step in the
@@ -164,6 +166,16 @@ var _s_to: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _s_yaw := PackedFloat32Array([0.0, 0.0])
 var _s_h := PackedFloat32Array([0.0, 0.0])
 var _s_free: Array[bool] = [false, false]
+## STRIKE, per foot: how fast the track moves its spot along the floor now
+## (ground space, m/s); the track's spot when the foot was last set down
+## (ground space, on the floor); whether the track sweeps it (due to step
+## mostly because the track carried its spot from there, Tuning.anim
+## strike_sweep_rest_share: a low kick skimming the floor, free like a
+## lifted foot) and for how long its spot has been still since (s).
+var _s_track_speed := PackedFloat32Array([0.0, 0.0])
+var _s_anchor: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _s_sweep: Array[bool] = [false, false]
+var _s_still := PackedFloat32Array([0.0, 0.0])
 ## STRIKE, per foot: seconds down since it last landed, and a swing that
 ## only sets the foot down where it is (a step cut short), no arc.
 var _s_down := PackedFloat32Array([0.0, 0.0])
@@ -359,6 +371,8 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 		# clamp keeps a planted one from falling further behind).
 		for i in 2:
 			_s_len[i] = strike_offset(i).length()
+			var slid := Vector2(_rest[i].x - was_rest[i].x, _rest[i].z - was_rest[i].z).length()
+			_s_track_speed[i] = slid / delta if delta > 0.0 else 0.0
 		_strike_carry(moved, turned, was_rest)
 	elif _mode != Mode.OFF:
 		_carry(moved, turned, skid)
@@ -745,6 +759,10 @@ func _begin_strike(moved: Vector2, turned: float, was_rest: Array[Vector3]) -> v
 		_s_yaw[i] = yaw
 		_s_h[i] = h
 		_s_free[i] = false
+		_s_sweep[i] = false
+		_s_still[i] = 0.0
+		_s_track_speed[i] = 0.0
+		_s_anchor[i] = Vector3(_rest[i].x, 0.0, _rest[i].z)
 		# Down as long as it has been (a walk's step just landed stays a
 		# moment, a foot from standing may step at once).
 		_s_down[i] = _since_land[i]
@@ -838,7 +856,33 @@ func _strike_lift_off(delta: float, step: bool) -> void:
 	var a := Tuning.anim
 	var flat := sole * body_scale.y
 	for i in 2:
-		_s_free[i] = _rest[i].y - flat > a.strike_free_height
+		var spot := Vector3(_rest[i].x, 0.0, _rest[i].z)
+		var lifted := _rest[i].y - flat > a.strike_free_height
+		# A foot due to step mostly because the track carried its spot along
+		# the floor (a sweep) would only chase it, step after step: the track
+		# takes it over as a lift does, until its spot holds still a moment
+		# (a sweep slowing at its ends doesn't flip it back and forth); the
+		# foot is then down where the track has it.
+		if _s_sweep[i]:
+			if _s_track_speed[i] < a.strike_sweep_still_legs_per_s * leg:
+				_s_still[i] += delta
+			else:
+				_s_still[i] = 0.0
+			if _s_still[i] >= a.strike_sweep_hold_time:
+				_s_sweep[i] = false
+		elif step and not _swinging[i] and not lifted and strike_lag(i) >= 1.0:
+			# The track's part of the offset (a foot held still while its spot
+			# moves is off by minus that move), and the rest (the body's
+			# travel carried it); a drift under a step's own length isn't a
+			# sweep (a foot due for its yaw alone steps).
+			var drift := _s_anchor[i] - spot
+			if drift.length() >= a.strike_step_legs * leg \
+					and (_s_off[i] - drift).length() <= a.strike_sweep_rest_share * drift.length():
+				_s_sweep[i] = true
+				_s_still[i] = 0.0
+		if _swinging[i] or lifted or _s_sweep[i]:
+			_s_anchor[i] = spot
+		_s_free[i] = lifted or _s_sweep[i]
 		if _swinging[i]:
 			_progress[i] = minf(_progress[i] + _swing_rate[i] * delta, 1.0)
 			if _progress[i] >= 1.0:

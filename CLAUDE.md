@@ -1,9 +1,10 @@
 # Dragon Hand
 
-3D Godot 4.7 fighting game (formerly "God Hand Tenkaichi"; the repo folder
+3D Godot 4.8 fighting game (formerly "God Hand Tenkaichi"; the repo folder
 keeps that name): God Hand (right-stick dodges) x Budokai Tenkaichi
 (ki charging, specials, teleport/vanish), ground-only — fighters never fly.
-Typed GDScript. Godot binary: `/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64`.
+Typed GDScript. Godot binary: `godot` on PATH (a link to the current
+engine); scripts default to it, `GODOT=<binary>` overrides.
 
 ## Testing
 

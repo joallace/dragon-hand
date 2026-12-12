@@ -23,7 +23,7 @@
 # cost it measures is WASM GDScript on this CPU.
 set -u
 cd "$(dirname "$0")/.."
-GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
+GODOT="${GODOT:-godot}"
 CHROME="${CHROME:-google-chrome}"
 PORT="${PORT:-18000}"
 LIMIT="${LIMIT:-900}"  # seconds before giving up

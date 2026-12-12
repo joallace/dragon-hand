@@ -4,7 +4,7 @@
 #   GODOT=/path/to/godot tests/run_all.sh            # all tests
 #   tests/run_all.sh combat_test                     # just one (name filter)
 set -u
-GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
+GODOT="${GODOT:-godot}"
 cd "$(dirname "$0")/.."
 
 timeout 180 "$GODOT" --headless --import >/dev/null 2>&1

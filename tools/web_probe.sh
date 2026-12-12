@@ -16,12 +16,12 @@
 # plain headless Chrome would measure a software rasterizer). HEADLESS=1
 # runs headless Chrome on the GPU through ANGLE's GL backend instead
 # (--use-angle=gl; WebGL then reports the real GPU, not SwiftShader). Needs
-# the 4.7.2 web export templates and google-chrome, else chromium (or
+# the engine's web export templates and google-chrome, else chromium (or
 # CHROME=<binary>). Each run is a fresh profile: no shader cache, the
 # first visit's compile costs.
 set -u
 cd "$(dirname "$0")/.."
-GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
+GODOT="${GODOT:-godot}"
 if [[ -z "${CHROME:-}" ]]; then
 	CHROME=google-chrome
 	command -v "$CHROME" >/dev/null || CHROME=chromium

@@ -30,7 +30,7 @@ import time
 import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GODOT = os.environ.get("GODOT", "/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64")
+GODOT = os.environ.get("GODOT", "godot")
 CHROME = os.environ.get("CHROME", "google-chrome")
 OUT = os.path.join(ROOT, "builds", "web-tools")
 LOGS = os.path.join(OUT, "e2e")

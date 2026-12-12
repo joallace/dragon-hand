@@ -2,8 +2,8 @@
 
 `export_presets.cfg` has "Linux" and "Windows Desktop" (x86_64, embedded pck,
 excludes `tests/ tools/ docs/ *.md`) writing to `builds/` (gitignored). Needs
-the 4.7.2 export templates (editor: Editor → Manage Export Templates →
-Download, or install the 4.7.2 `.tpz` from godotengine.org), then
+the 4.8 export templates (editor: Editor → Manage Export Templates →
+Download, or install the 4.8 `.tpz` from godotengine.org), then
 `mkdir -p builds/linux && godot --headless --export-release "Linux" builds/linux/dragon_hand.x86_64`
 (or `"Windows Desktop" builds/windows/dragon_hand.exe`).
 

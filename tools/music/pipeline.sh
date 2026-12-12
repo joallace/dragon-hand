@@ -12,7 +12,7 @@
 #      tools/music/match_story.json), GODOT, RUSTEL.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-GODOT="${GODOT:-/home/joallace/opt/Godot_v4.7.2-stable_linux.x86_64}"
+GODOT="${GODOT:-godot}"
 RUSTEL="${RUSTEL:-$(command -v rustel || echo "$HOME/.rustel/bin/rustel")}"
 SONG="$1"
 [[ -f "$SONG" ]] || SONG="$ROOT/data/music/$1.strudel"

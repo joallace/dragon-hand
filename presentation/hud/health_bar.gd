@@ -176,7 +176,7 @@ func _draw() -> void:
 	if fill > 0.0:
 		var c := _fill_color(layer)
 		if glow > 0.0:
-			c = c.lerp(Color(t.health_low_glow_color, c.a), glow * t.health_low_glow_fill).lightened(glow * t.health_low_glow_fill * 0.5)
+			c = c.lerp(Color(t.health_low_glow_fill_color, c.a), glow * t.health_low_glow_fill)
 		_poly(slanted(0, w * fill, h, s), c)
 		# glossy highlight
 		_poly(slanted(0, maxf(w * fill - s * 0.6, 0.0), h * 0.35, s * 0.35), Color(1, 1, 1, 0.18))
@@ -187,7 +187,7 @@ func _draw() -> void:
 	var border := slanted(0, w, h, s)
 	if border.size() >= 3:
 		border.append(border[0])
-		draw_polyline(border, t.bar_border_color, 2.0)
+		draw_polyline(border, t.bar_border_color.lerp(t.health_low_glow_fill_color, glow * t.health_low_glow_fill), 2.0)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -203,7 +203,8 @@ func _draw_glow(w: float, h: float, s: float, glow: float) -> void:
 		var pts := slanted(-3.0 - g, w + 3.0 + g, h + 3.0 + g, s)
 		for p in pts.size():
 			pts[p].y -= g * 0.5 if pts[p].y == 0.0 else -g * 0.5
-		_poly(pts, Color(t.health_low_glow_color, a * (1.0 - k * 0.75) / rings * 2.0))
+		# Stacked rings: ~0.1 a at the outer edge, ~0.75 a next to the bar.
+		_poly(pts, Color(t.health_low_glow_color, a * 0.45 * (1.0 - k * 0.8)))
 
 
 func _fill_color(layer: int) -> Color:

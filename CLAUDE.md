@@ -55,6 +55,10 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
 - **Check `git diff project.godot` after an import that adds or removes a
   GDExtension:** Godot rewrites the file (reorders keys, drops
   `rendering_method.web`); restore everything but your own change.
+  Don't run the editor's Project > Upgrade Project Files (or
+  `--run-upgrade-tool`): on the next editor start (an export counts) it
+  resaves every scene and `.tres`, dropping tuning values equal to the
+  script defaults and rewriting generated files.
 - **Report with evidence:** commands run and their result (not just "tests
   pass"), worktree path, branch, commit hash, and follow-ups noticed but
   left out of scope.

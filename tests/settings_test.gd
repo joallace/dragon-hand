@@ -25,6 +25,7 @@ func _ready() -> void:
 	Settings.video = VideoSettings.load_from(VIDEO_CFG)
 	Settings.audio = AudioSettings.load_from(AUDIO_CFG)
 	Net.settings = OnlineSettings.load_from(ONLINE_CFG)
+	_test_engine_settings()
 	_test_video_model()
 	_test_audio_model()
 	_test_apply()
@@ -104,6 +105,20 @@ func prompt_in(n: Node) -> ConfirmPrompt:
 
 
 # --- models ------------------------------------------------------------------------
+
+## project.godot keys the engine's editor tends to drop or that a Godot
+## upgrade changed the meaning of (4.8 upgrade notes).
+func _test_engine_settings() -> void:
+	var ps := func(key: String) -> Variant: return ProjectSettings.get_setting(key)
+	check(ps.call("rendering/renderer/rendering_method.web") == "gl_compatibility",
+			"web exports keep the Compatibility renderer (the editor drops this key on upgrade)")
+	check(ps.call("display/window/size/enable_toggle_fullscreen_shortcut") == false,
+			"engine fullscreen shortcut off: window mode belongs to Settings.video")
+	check(ps.call("input_devices/joypads/ignore_joypad_on_unfocused_application") == false,
+			"pads still read in an unfocused window (two local instances, background tab)")
+	check(ps.call("gui/common/auto_focus_strategy") == 0,
+			"menus keep the pre-4.8 automatic focus neighbours")
+
 
 func _test_video_model() -> void:
 	var t := Tuning.video

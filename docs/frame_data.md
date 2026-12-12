@@ -1,6 +1,6 @@
 # Frame data (generated)
 
-Written by `tools/frame_data_sheet.tscn` on 2026-12-09 from `data/moves`
+Written by `tools/frame_data_sheet.tscn` on 2026-12-12 from `data/moves`
 and each character's tuning. Rerun it after changing moves or tuning, then
 put this header back:
 
@@ -59,6 +59,7 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | brawler_charge_kick @full |  | mid | 21 +60 held | 4 | 46 | 70 | 35.0 | 3.5 | stagger 80 | +30 | 20 / crash 75 | -30 / crash +25 | - | KCC | 56.0 | 6.0 | 0.0 | 8/0 | 25-45 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_jump_kick | jump_attack | mid | 7 | 8 | 10 | 24 | 12.5 | 1.25 | stun 24 | +6 | 12 | -6 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | brawler_dive_kick | jump_heavy | mid | 9 | 12 | 12 | 32 | 16.3 | 1.63 | KD | - | 16 | -8 | - | KKU | 45.0 | 4.0 | 3.0 | 8/0 |  |
+| brawler_air_smash | air_smash | mid | 11 | 5 | 24 | 39 | 20.0 | 2.0 | KD | - | 16 | -13 | - | KKK | 45.0 | 1.5 | -12.0 | 8/0 |  |
 | brawler_duck_kick | duck_heavy | low | 7 | 4 | 18 | 28 | 13.8 | 1.38 | KD | - | 12 | -10 | -8 | KUO | 45.0 | 1.5 | 2.5 | 8/0 | super |
 | brawler_getup_kick | getup_attack | low | 7 | 10 | 20 | 36 | 11.3 | 1.13 | KD | - | 12 | -18 | -8 | KUO | 45.0 | 4.0 | 3.0 | 8/0 |  |
 | brawler_dash_punch | dash_attack | mid | 7 | 5 | 18 | 29 | 15.0 | 1.5 | KD | - | 14 | -9 | - | KKK | 45.0 | 6.0 | 3.0 | 8/0 |  |
@@ -124,6 +125,7 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | titan_charge_kick @full |  | mid | 27 +60 held | 4 | 53 | 83 | 45.5 | 4.55 | stagger 80 | +23 | 20 / crash 75 | -37 / crash +18 | - | KCC | 64.4 | 6.0 | 0.0 | 8/0 | 31-54 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_jump_kick | jump_attack | mid | 9 | 8 | 12 | 28 | 16.3 | 1.63 | stun 24 | +4 | 12 | -8 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | titan_dive_kick | jump_heavy | mid | 11 | 12 | 14 | 36 | 21.1 | 2.11 | KD | - | 16 | -10 | - | KKU | 51.7 | 4.0 | 3.0 | 8/0 |  |
+| titan_air_smash | air_smash | mid | 14 | 5 | 28 | 46 | 26.0 | 2.6 | KD | - | 16 | -17 | - | KKK | 51.7 | 1.5 | -12.0 | 8/0 |  |
 | titan_duck_kick | duck_heavy | low | 9 | 4 | 21 | 33 | 17.9 | 1.79 | KD | - | 12 | -13 | -8 | KUO | 51.7 | 1.5 | 2.5 | 8/0 | super |
 | titan_getup_kick | getup_attack | low | 9 | 10 | 23 | 41 | 14.6 | 1.46 | KD | - | 12 | -21 | -8 | KUO | 51.7 | 4.0 | 3.0 | 8/0 |  |
 | titan_dash_punch | dash_attack | mid | 9 | 5 | 21 | 34 | 19.5 | 1.95 | KD | - | 14 | -12 | - | KKK | 51.7 | 6.0 | 3.0 | 8/0 |  |
@@ -189,6 +191,7 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | bulk_charge_kick @full |  | mid | 25 +60 held | 4 | 50 | 78 | 35.0 | 3.5 | stagger 80 | +26 | 20 / crash 75 | -34 / crash +21 | - | KCC | 61.6 | 6.0 | 0.0 | 8/0 | 29-51 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_jump_kick | jump_attack | mid | 8 | 8 | 11 | 26 | 12.5 | 1.25 | stun 24 | +5 | 12 | -7 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | bulk_dive_kick | jump_heavy | mid | 10 | 12 | 13 | 34 | 16.3 | 1.63 | KD | - | 16 | -9 | - | KKU | 49.5 | 4.0 | 3.0 | 8/0 |  |
+| bulk_air_smash | air_smash | mid | 13 | 5 | 26 | 43 | 20.0 | 2.0 | KD | - | 16 | -15 | - | KKK | 49.5 | 1.5 | -12.0 | 8/0 |  |
 | bulk_duck_kick | duck_heavy | low | 8 | 4 | 20 | 31 | 13.8 | 1.38 | KD | - | 12 | -12 | -8 | KUO | 49.5 | 1.5 | 2.5 | 8/0 | super |
 | bulk_getup_kick | getup_attack | low | 8 | 10 | 22 | 39 | 11.3 | 1.13 | KD | - | 12 | -20 | -8 | KUO | 49.5 | 4.0 | 3.0 | 8/0 |  |
 | bulk_dash_punch | dash_attack | mid | 8 | 5 | 20 | 32 | 15.0 | 1.5 | KD | - | 14 | -11 | - | KKK | 49.5 | 8.0 | 3.5 | 8/0 |  |
@@ -254,6 +257,7 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | sprite_charge_kick @full |  | mid | 17 +60 held | 4 | 41 | 61 | 29.4 | 2.94 | stagger 80 | +35 | 20 / crash 75 | -25 / crash +30 | - | KCC | 47.6 | 6.0 | 0.0 | 8/0 | 21-39 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_jump_kick | jump_attack | mid | 6 | 8 | 9 | 22 | 10.5 | 1.05 | stun 24 | +7 | 12 | -5 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | sprite_dive_kick | jump_heavy | mid | 7 | 12 | 11 | 29 | 13.7 | 1.37 | KD | - | 16 | -7 | - | KKU | 38.3 | 4.0 | 3.0 | 8/0 |  |
+| sprite_air_smash | air_smash | mid | 9 | 5 | 22 | 35 | 16.8 | 1.68 | KD | - | 16 | -11 | - | KKK | 38.3 | 1.5 | -12.0 | 8/0 |  |
 | sprite_duck_kick | duck_heavy | low | 6 | 4 | 16 | 25 | 11.6 | 1.16 | KD | - | 12 | -8 | -8 | KUO | 38.3 | 1.5 | 2.5 | 8/0 | super |
 | sprite_getup_kick | getup_attack | low | 6 | 10 | 18 | 33 | 9.4 | 0.95 | KD | - | 12 | -16 | -8 | KUO | 38.3 | 4.0 | 3.0 | 8/0 |  |
 | sprite_dash_punch | dash_attack | mid | 6 | 5 | 16 | 26 | 12.6 | 1.26 | KD | - | 14 | -7 | - | KKK | 38.3 | 6.0 | 3.0 | 8/0 |  |

@@ -151,7 +151,15 @@ extends CombatEntity
 ##     Z-counter on smashes and finishers: vanish instead of blocking; string
 ##     hits are only guarded; a press soon after the previous one never
 ##     vanishes).
-##   Every teleport reappears around its anchor (the fighter last hit for an
+##   - Stick back + HEAVY while the aim target is airborne (within
+##     air_smash_range; from the ground, a jump, or after a hit in an
+##     attack) = air smash: pay air_smash_cost_bars, vanish and reappear on
+##     top of them, riding above their head through CharacterDef.air_smash's
+##     startup, which slams them into a ground bounce. A target reeling from
+##     a hit hangs in the air for it and it counts toward
+##     teleport_max_per_combo; a jumper keeps falling. Otherwise back + HEAVY
+##     is the sweep / ki blast / jump heavy as usual.
+##   Every other teleport reappears around its anchor (the fighter last hit for an
 ##   offensive teleport, the vanish battle partner for an escape) where the
 ##   left stick points (see FighterTuning.teleport_dir_threshold); neutral =
 ##   behind them.
@@ -263,7 +271,8 @@ enum State {
 	THROW, THROWN, TAUNT, COUNTER, RECOIL,
 	DOWNED, OUT, ENTERING, REVIVE, CHARGE_END,
 }
-enum TeleportKind { OFFENSE, ESCAPE }
+## AIR_SMASH: reappears on top of an airborne anchor into CharacterDef.air_smash.
+enum TeleportKind { OFFENSE, ESCAPE, AIR_SMASH }
 ## DODGE state flavors: a normal dodge, an air recovery flip, a get-up roll.
 enum DodgeKind { DODGE, AIR_TECH, ROLL }
 
@@ -370,6 +379,10 @@ var _last_victim_slot: int = -1
 var _grab_partner_slot: int = -1
 var _tp_anchor_slot: int = -1
 var _tp_kind: int = TeleportKind.OFFENSE
+## Victim of an air smash: hitstun frames left hanging in the air (no
+## gravity, no drift) for the attacker to reappear on top; any new state
+## clears it.
+var _air_hold_frames: int = 0
 var _vanish_battle: VanishBattle
 ## Targeting: manual lock from a TARGET tap, frames until the next auto
 ## check, and a TARGET tap (with its cycle direction) waiting for a tick that
@@ -572,6 +585,8 @@ func reset_for_round(xform: Transform3D) -> void:
 	_throw_back = false
 	_bounce_pending = false
 	_tp_dir = Vector2i.ZERO
+	_tp_kind = TeleportKind.OFFENSE
+	_air_hold_frames = 0
 	_air_attack_used = false
 	_dodge_dir = InputFrame.Dodge.NONE
 	_dodge_kind = DodgeKind.DODGE
@@ -1154,6 +1169,7 @@ func _enter(s: State) -> void:
 	var prev := state
 	state = s
 	_state_frame = 0
+	_air_hold_frames = 0
 	if s != State.ATTACK:
 		_damage_mult = 1.0
 		_charging = false
@@ -1243,6 +1259,8 @@ func _try_actions(allow_guard: bool) -> bool:
 		if _try_ki_blast():
 			return true
 	if _consume(InputFrame.Btn.HEAVY):
+		if _heavy_height == MoveData.Height.LOW and _try_air_smash():
+			return true
 		if not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
 			return true
 		return _start_move_id(_heavy_for_stick())
@@ -1307,6 +1325,8 @@ func _try_air_action() -> bool:
 	if _consume(InputFrame.Btn.BLAST):
 		return _try_ki_blast()
 	if _consume(InputFrame.Btn.HEAVY):
+		if _heavy_height == MoveData.Height.LOW and _try_air_smash():
+			return true
 		if not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
 			return true
 		return _start_move_id(def.jump_heavy if def.jump_heavy != &"" else def.jump_attack)
@@ -1326,7 +1346,11 @@ func _tick_attack() -> void:
 	if f <= track:
 		_face_aim(_attack_turn_step())
 	var lunging := f >= m.lunge_start and f < m.lunge_start + m.lunge_frames
-	if lunging and is_airborne():
+	var riding := _tp_kind == TeleportKind.AIR_SMASH and m.id == def.air_smash and not _move_hit \
+		and f < m.startup + m.active
+	if riding and _ride_anchor():
+		pass
+	elif lunging and is_airborne():
 		_vel = _dive_velocity(m)
 		_driven = true
 		_floating = true
@@ -1346,6 +1370,12 @@ func _tick_attack() -> void:
 		return
 	if _try_teleport():
 		return
+	# After a hit: only when it can go (else the press stays for the cancel).
+	if _move_hit and _since_hit_landed <= tuning.teleport_hit_window and _heavy_height == MoveData.Height.LOW \
+			and _buffered(InputFrame.Btn.HEAVY) and _air_smash_affordable():
+		_consume(InputFrame.Btn.HEAVY)
+		if _try_air_smash():
+			return
 	if f >= m.cancel_start and f <= m.cancel_end and (_move_hit or not m.cancel_requires_hit):
 		if _try_cancel_into(m):
 			return
@@ -1936,6 +1966,11 @@ func _tick_charge_end() -> void:
 func _tick_hitstun() -> void:
 	if _try_vanish_escape():
 		return
+	if _air_hold_frames > 0:
+		_air_hold_frames -= 1
+		_vel = Vector3.ZERO
+		_driven = true
+		_floating = true
 	if _state_frame >= _state_len and not is_airborne():
 		_end_attacker_combo()
 		_enter(State.IDLE)
@@ -2051,6 +2086,61 @@ func _hold_for_teleport(frames: int) -> void:
 	_state_len = maxi(_state_len, _state_frame + frames)
 	_vel = Vector3.ZERO
 	_clear_combo_segment()  # the follow-up may reuse the string
+
+
+## Air smash (stick back + HEAVY, the caller consumed it): vanish and
+## reappear on top of the airborne aim target into CharacterDef.air_smash.
+## A target reeling from a hit hangs in the air for it (and the teleport
+## counts toward teleport_max_per_combo); a free one (a jump) keeps moving.
+## False (nothing happens) without a target, in a capped combo or short of
+## ki (&"not_enough_ki").
+func _try_air_smash() -> bool:
+	var victim := _air_smash_target()
+	if victim == null:
+		return false
+	var reeling := victim._is_teleport_target()
+	if reeling and _teleports_in_combo >= tuning.teleport_max_per_combo:
+		return false
+	if not _spend_ki(tuning.air_smash_cost_bars * tuning.ki_bar_size):
+		return false
+	_teleports_in_combo += 1
+	if reeling:
+		var smash := def.move(def.air_smash)
+		victim._hold_in_air(tuning.teleport_frames + smash.startup + smash.active)
+	event.emit(&"teleport", {"slot": slot, "target_slot": victim.slot, "position": global_position})
+	_tp_anchor_slot = victim.slot
+	_enter_teleport(TeleportKind.AIR_SMASH)
+	return true
+
+
+## _try_air_smash would go through (target, combo cap, ki), checked quietly.
+func _air_smash_affordable() -> bool:
+	var victim := _air_smash_target()
+	if victim == null:
+		return false
+	if victim._is_teleport_target() and _teleports_in_combo >= tuning.teleport_max_per_combo:
+		return false
+	return ki + 0.0001 >= tuning.air_smash_cost_bars * tuning.ki_bar_size
+
+
+## The aim target, if an air smash can reach it: airborne, targetable, not
+## held in a throw, and within air_smash_range on the ground plane.
+func _air_smash_target() -> Fighter:
+	if def.air_smash == &"" or def.move(def.air_smash) == null:
+		return null
+	var at := aim_target()
+	if at == null or not at.is_targetable() or not at.is_airborne() or at._is_down() \
+			or at.state == State.THROWN:
+		return null
+	var d := at.global_position - global_position
+	d.y = 0.0
+	return at if d.length() <= tuning.air_smash_range else null
+
+
+## Victim side of an air smash: the teleport hold, hanging in the air.
+func _hold_in_air(frames: int) -> void:
+	_hold_for_teleport(frames)
+	_air_hold_frames = frames
 
 
 ## Defensive vanish (from hitstun): starts a vanish battle.
@@ -2180,8 +2270,40 @@ func _tick_teleport() -> void:
 	_set_ground_velocity(Vector3.ZERO)
 	_vel.y = 0.0
 	if _state_frame >= tuning.teleport_frames:
+		if _tp_kind == TeleportKind.AIR_SMASH and _reappear_above():
+			return
 		_reappear()
 		_enter(State.IDLE)
+
+
+## Air smash reappear: on top of the anchor, straight into the smash.
+## False when the anchor is gone or down (plain reappear instead).
+func _reappear_above() -> bool:
+	if not _ride_anchor():
+		return false
+	event.emit(&"reappear", {"slot": slot, "position": global_position})
+	_start_move_id(def.air_smash)
+	return true
+
+
+## Keep on top of the air smash anchor (feet air_smash_clearance over its
+## head, air_smash_back toward our side, facing it): on reappearing and
+## through the smash's startup and active frames, so it comes down on a
+## target still moving (a jump). False when the anchor is gone or down.
+func _ride_anchor() -> bool:
+	var anchor := _fighter(_tp_anchor_slot)
+	if anchor == null or not anchor.is_targetable() or anchor._is_down():
+		return false
+	var away := global_position - anchor.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length_squared() > 0.0001 else -anchor._fwd()
+	global_position = anchor.global_position + away * tuning.air_smash_back \
+		+ Vector3.UP * (anchor.tuning.body_height + tuning.air_smash_clearance)
+	_face_toward(anchor, PI)
+	_vel = Vector3.ZERO
+	_driven = true
+	_floating = true
+	return true
 
 
 ## Reappear around the anchor (the fighter we chased, or our vanish battle
@@ -2999,7 +3121,7 @@ func save_state() -> Dictionary:
 		"dodge_dir": _dodge_dir, "counter_frames": _counter_frames,
 		"invuln_frames": _invuln_frames, "land_frame": _land_frame,
 		"since_hit_landed": _since_hit_landed, "teleports": _teleports_in_combo,
-		"tp_kind": _tp_kind,
+		"tp_kind": _tp_kind, "air_hold": _air_hold_frames,
 		"vanish": _vanish_battle.to_dict() if _vanish_battle else {},
 		"buffer": _buffer.duplicate(), "dodge_buf_dir": _dodge_buf_dir,
 		"dodge_buf_frames": _dodge_buf_frames, "input": _input.to_array(),
@@ -3058,6 +3180,7 @@ func load_state(s: Dictionary) -> void:
 	_since_hit_landed = s["since_hit_landed"]
 	_teleports_in_combo = s["teleports"]
 	_tp_kind = s["tp_kind"]
+	_air_hold_frames = s["air_hold"]
 	load_contacts(s)
 	var vb: Dictionary = s["vanish"]
 	_vanish_battle = null

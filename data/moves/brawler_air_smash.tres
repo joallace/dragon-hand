@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_jq0j1"]
+
+[resource]
+script = ExtResource("1_jq0j1")
+id = &"brawler_air_smash"
+button = 2
+pose = &"hammer"
+startup = 10
+active = 5
+recovery = 24
+damage = 20.0
+hitstun = 30
+guard_stun = 16
+knockback = Vector3(0, -12, 1.5)
+knockdown = true
+loop_group = &"slam"
+guard_ki_cost = 45.0
+guard_results = Array[int]([1, 1, 1])
+ground_bounce = true
+is_heavy = true
+shake = 0.45
+z_counterable = true
+hitbox_offset = Vector3(0.1, 0.3, 0.6)
+hitbox_radius = 0.7
+air_hang_frames = 15
+land_cancel = true

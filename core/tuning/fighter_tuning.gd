@@ -295,6 +295,18 @@ extends Resource
 @export var teleport_followup_window: int = 20
 ## Frames after one of your hits lands in which TELEPORT (or GUARD) teleports.
 @export var teleport_hit_window: int = 30
+## Air smash (stick back + HEAVY while the aim target is airborne, within
+## air_smash_range on the ground plane): teleport on top of them and hammer
+## them into the floor (CharacterDef.air_smash, a ground bounce). Inside a
+## combo it counts toward teleport_max_per_combo.
+@export var air_smash_cost_bars: float = 1.0
+@export var air_smash_range: float = 12.0
+## Reappear point: feet this far above the top of the target's body (its
+## body_height, so the bodies don't push apart)...
+@export var air_smash_clearance: float = 0.15
+## ...and this far back toward the side the teleporter came from (facing
+## them, so the hammer comes down on top of them).
+@export var air_smash_back: float = 0.6
 ## GUARD pressed at most this many frames before the first hit of a melee
 ## string lands vanishes (starts a vanish battle) instead of blocking, if ki
 ## allows. The window tightens as health drops (BT3: 4/3/2 frames at 30 Hz).

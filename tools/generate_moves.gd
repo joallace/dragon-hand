@@ -287,6 +287,18 @@ func _brawler() -> Resource:
 		"guard_stun": 16, "guard_ki_cost": KI_GUARD_COST, "hitbox_offset": Vector3(0.1, 0.45, 0.75),
 		"hitbox_radius": 0.55, "lunge_speed": 9.0, "lunge_start": 6, "lunge_frames": 14, "land_cancel": true,
 	}))
+	# Back + HEAVY at an airborne target (Fighter._try_air_smash): teleport on
+	# top of them (FighterTuning.air_smash_*), hang through a double axe
+	# handle and slam them into a ground bounce; the attacker drops after it.
+	# The hitbox sits low in front: the victim's head and shoulders below.
+	moves.append(_mk({}, {
+		"id": &"brawler_air_smash", "button": HEAVY, "pose": &"hammer", "guard_results": G_KI,
+		"startup": 10, "active": 5, "recovery": 24, "damage": 80.0, "hitstun": 30,
+		"knockback": Vector3(0, -12.0, 1.5), "knockdown": true, "ground_bounce": true, "loop_group": &"slam",
+		"is_heavy": true, "shake": 0.45, "z_counterable": true, "guard_stun": 16, "guard_ki_cost": KI_GUARD_COST,
+		"hitbox_offset": Vector3(0.1, 0.3, 0.6), "hitbox_radius": 0.7,
+		"air_hang_frames": 15, "land_cancel": true,
+	}))
 	# --- Duck kick: HEAVY during a duck, God Hand style low kick that stays
 	# under highs. Trips like the low kick; supers can follow a hit.
 	moves.append(_mk({}, {
@@ -442,6 +454,7 @@ func _brawler() -> Resource:
 	d.finisher = &"brawler_finisher"
 	d.jump_attack = &"brawler_jump_kick"
 	d.jump_heavy = &"brawler_dive_kick"
+	d.air_smash = &"brawler_air_smash"
 	d.duck_heavy = &"brawler_duck_kick"
 	d.getup_attack = &"brawler_getup_kick"
 	d.dash_attack = &"brawler_dash_punch"

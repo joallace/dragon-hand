@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_1liyc"]
+
+[resource]
+script = ExtResource("1_1liyc")
+id = &"sprite_air_smash"
+button = 2
+pose = &"hammer"
+startup = 8
+active = 5
+recovery = 22
+damage = 16.8
+hitstun = 30
+guard_stun = 16
+knockback = Vector3(0, -12, 1.5)
+knockdown = true
+loop_group = &"slam"
+guard_ki_cost = 38.25
+guard_results = Array[int]([1, 1, 1])
+ground_bounce = true
+is_heavy = true
+shake = 0.45
+z_counterable = true
+hitbox_offset = Vector3(0.1, 0.27600002, 0.54)
+hitbox_radius = 0.63
+air_hang_frames = 15
+land_cancel = true

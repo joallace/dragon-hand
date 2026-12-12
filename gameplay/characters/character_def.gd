@@ -57,6 +57,10 @@ extends Resource
 ## HEAVY pressed during a duck (forward dodge): God Hand low kick out of the
 ## crouch; falls back to the stick's HEAVY when empty.
 @export var duck_heavy: StringName = &""
+## Stick back + HEAVY while the target is airborne (ground or jump, or a
+## follow-up after a hit): teleport on top of them and slam them down
+## (FighterTuning.air_smash_*); empty = no air smash.
+@export var air_smash: StringName = &""
 ## LIGHT while lying after a knockdown: God Hand get-up strike (rises
 ## attacking); empty = LIGHT is a plain quick rise.
 @export var getup_attack: StringName = &""

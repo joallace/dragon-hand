@@ -1,52 +1,53 @@
 [gd_resource type="Resource" script_class="CharacterDef" format=3]
 
-[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_h20kw"]
-[ext_resource type="Resource" path="res://data/moves/bulk_jab1.tres" id="2_g4f5j"]
-[ext_resource type="Resource" path="res://data/moves/bulk_jab2.tres" id="3_wg7jv"]
-[ext_resource type="Resource" path="res://data/moves/bulk_hook.tres" id="4_xanw3"]
-[ext_resource type="Resource" path="res://data/moves/bulk_kick.tres" id="5_16nl1"]
-[ext_resource type="Resource" path="res://data/moves/bulk_ender.tres" id="6_x8ag0"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_1.tres" id="7_xelqp"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_1_charged.tres" id="8_dypgs"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_2.tres" id="9_p03sv"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_2_charged.tres" id="10_o8nlb"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_3.tres" id="11_n20m5"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_3_charged.tres" id="12_so28x"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_4.tres" id="13_th0kp"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_4_charged.tres" id="14_u3jeo"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher.tres" id="15_ukdeb"]
-[ext_resource type="Resource" path="res://data/moves/bulk_finisher_charged.tres" id="16_i53hc"]
-[ext_resource type="Resource" path="res://data/moves/bulk_upper_hook.tres" id="17_jb7nf"]
-[ext_resource type="Resource" path="res://data/moves/bulk_upper_hook_charged.tres" id="18_4vfsn"]
-[ext_resource type="Resource" path="res://data/moves/bulk_sweep.tres" id="19_1whxb"]
-[ext_resource type="Resource" path="res://data/moves/bulk_sweep_charged.tres" id="20_3mwy3"]
-[ext_resource type="Resource" path="res://data/moves/bulk_kick_mid.tres" id="21_tlx3j"]
-[ext_resource type="Resource" path="res://data/moves/bulk_charge_punch.tres" id="22_17obv"]
-[ext_resource type="Resource" path="res://data/moves/bulk_smash_up.tres" id="23_8x7s7"]
-[ext_resource type="Resource" path="res://data/moves/bulk_smash_down.tres" id="24_sr41q"]
-[ext_resource type="Resource" path="res://data/moves/bulk_smash_left.tres" id="25_ghqsp"]
-[ext_resource type="Resource" path="res://data/moves/bulk_smash_right.tres" id="26_5p5en"]
-[ext_resource type="Resource" path="res://data/moves/bulk_charge_kick.tres" id="27_up6um"]
-[ext_resource type="Resource" path="res://data/moves/bulk_jump_kick.tres" id="28_bv1lq"]
-[ext_resource type="Resource" path="res://data/moves/bulk_dive_kick.tres" id="29_jps4d"]
-[ext_resource type="Resource" path="res://data/moves/bulk_duck_kick.tres" id="30_ip0mn"]
-[ext_resource type="Resource" path="res://data/moves/bulk_getup_kick.tres" id="31_qx1d7"]
-[ext_resource type="Resource" path="res://data/moves/bulk_dash_punch.tres" id="32_ppaw0"]
-[ext_resource type="Resource" path="res://data/moves/bulk_throw.tres" id="33_mup4y"]
-[ext_resource type="Resource" path="res://data/moves/bulk_counter.tres" id="34_cqeyj"]
-[ext_resource type="Resource" path="res://data/moves/bulk_ki_blast.tres" id="35_06m5f"]
-[ext_resource type="Resource" path="res://data/moves/bulk_ki_blast_charged.tres" id="36_sh1j3"]
-[ext_resource type="Resource" path="res://data/moves/bulk_rush.tres" id="37_yvy06"]
-[ext_resource type="Resource" path="res://data/moves/bulk_rush_2.tres" id="38_7p2vq"]
-[ext_resource type="Resource" path="res://data/moves/bulk_rush_3.tres" id="39_wtgiv"]
-[ext_resource type="Resource" path="res://data/moves/bulk_rush_4.tres" id="40_hhsal"]
-[ext_resource type="Resource" path="res://data/moves/bulk_rush_finish.tres" id="41_y275h"]
-[ext_resource type="Resource" path="res://data/moves/bulk_beam.tres" id="42_4nfbo"]
-[ext_resource type="Resource" path="res://data/moves/bulk_ultimate.tres" id="43_em36w"]
-[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="44_vsvvj"]
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_g4f5j"]
+[ext_resource type="Resource" path="res://data/moves/bulk_jab1.tres" id="2_wg7jv"]
+[ext_resource type="Resource" path="res://data/moves/bulk_jab2.tres" id="3_xanw3"]
+[ext_resource type="Resource" path="res://data/moves/bulk_hook.tres" id="4_16nl1"]
+[ext_resource type="Resource" path="res://data/moves/bulk_kick.tres" id="5_x8ag0"]
+[ext_resource type="Resource" path="res://data/moves/bulk_ender.tres" id="6_xelqp"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_1.tres" id="7_dypgs"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_1_charged.tres" id="8_p03sv"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_2.tres" id="9_o8nlb"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_2_charged.tres" id="10_n20m5"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_3.tres" id="11_so28x"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_3_charged.tres" id="12_th0kp"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_4.tres" id="13_u3jeo"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_4_charged.tres" id="14_ukdeb"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher.tres" id="15_i53hc"]
+[ext_resource type="Resource" path="res://data/moves/bulk_finisher_charged.tres" id="16_jb7nf"]
+[ext_resource type="Resource" path="res://data/moves/bulk_upper_hook.tres" id="17_4vfsn"]
+[ext_resource type="Resource" path="res://data/moves/bulk_upper_hook_charged.tres" id="18_1whxb"]
+[ext_resource type="Resource" path="res://data/moves/bulk_sweep.tres" id="19_3mwy3"]
+[ext_resource type="Resource" path="res://data/moves/bulk_sweep_charged.tres" id="20_tlx3j"]
+[ext_resource type="Resource" path="res://data/moves/bulk_kick_mid.tres" id="21_17obv"]
+[ext_resource type="Resource" path="res://data/moves/bulk_charge_punch.tres" id="22_8x7s7"]
+[ext_resource type="Resource" path="res://data/moves/bulk_smash_up.tres" id="23_sr41q"]
+[ext_resource type="Resource" path="res://data/moves/bulk_smash_down.tres" id="24_ghqsp"]
+[ext_resource type="Resource" path="res://data/moves/bulk_smash_left.tres" id="25_5p5en"]
+[ext_resource type="Resource" path="res://data/moves/bulk_smash_right.tres" id="26_up6um"]
+[ext_resource type="Resource" path="res://data/moves/bulk_charge_kick.tres" id="27_bv1lq"]
+[ext_resource type="Resource" path="res://data/moves/bulk_jump_kick.tres" id="28_jps4d"]
+[ext_resource type="Resource" path="res://data/moves/bulk_dive_kick.tres" id="29_ip0mn"]
+[ext_resource type="Resource" path="res://data/moves/bulk_air_smash.tres" id="30_qx1d7"]
+[ext_resource type="Resource" path="res://data/moves/bulk_duck_kick.tres" id="31_ppaw0"]
+[ext_resource type="Resource" path="res://data/moves/bulk_getup_kick.tres" id="32_mup4y"]
+[ext_resource type="Resource" path="res://data/moves/bulk_dash_punch.tres" id="33_cqeyj"]
+[ext_resource type="Resource" path="res://data/moves/bulk_throw.tres" id="34_06m5f"]
+[ext_resource type="Resource" path="res://data/moves/bulk_counter.tres" id="35_sh1j3"]
+[ext_resource type="Resource" path="res://data/moves/bulk_ki_blast.tres" id="36_yvy06"]
+[ext_resource type="Resource" path="res://data/moves/bulk_ki_blast_charged.tres" id="37_7p2vq"]
+[ext_resource type="Resource" path="res://data/moves/bulk_rush.tres" id="38_wtgiv"]
+[ext_resource type="Resource" path="res://data/moves/bulk_rush_2.tres" id="39_hhsal"]
+[ext_resource type="Resource" path="res://data/moves/bulk_rush_3.tres" id="40_y275h"]
+[ext_resource type="Resource" path="res://data/moves/bulk_rush_4.tres" id="41_4nfbo"]
+[ext_resource type="Resource" path="res://data/moves/bulk_rush_finish.tres" id="42_em36w"]
+[ext_resource type="Resource" path="res://data/moves/bulk_beam.tres" id="43_vsvvj"]
+[ext_resource type="Resource" path="res://data/moves/bulk_ultimate.tres" id="44_urvmj"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_0kol1"]
 
 [resource]
-script = ExtResource("44_vsvvj")
+script = ExtResource("45_0kol1")
 id = &"bulk"
 display_name = "Bulk"
 color = Color(0.3, 0.6, 0.35, 1)
@@ -85,7 +86,7 @@ gait = {
 tagline = "Armoured bruiser"
 difficulty = 2
 traits = PackedStringArray("Heavies take a hit and keep going", "Slowest mover, widest target")
-moves = Array[ExtResource("1_h20kw")]([ExtResource("2_g4f5j"), ExtResource("3_wg7jv"), ExtResource("4_xanw3"), ExtResource("5_16nl1"), ExtResource("6_x8ag0"), ExtResource("7_xelqp"), ExtResource("8_dypgs"), ExtResource("9_p03sv"), ExtResource("10_o8nlb"), ExtResource("11_n20m5"), ExtResource("12_so28x"), ExtResource("13_th0kp"), ExtResource("14_u3jeo"), ExtResource("15_ukdeb"), ExtResource("16_i53hc"), ExtResource("17_jb7nf"), ExtResource("18_4vfsn"), ExtResource("19_1whxb"), ExtResource("20_3mwy3"), ExtResource("21_tlx3j"), ExtResource("22_17obv"), ExtResource("23_8x7s7"), ExtResource("24_sr41q"), ExtResource("25_ghqsp"), ExtResource("26_5p5en"), ExtResource("27_up6um"), ExtResource("28_bv1lq"), ExtResource("29_jps4d"), ExtResource("30_ip0mn"), ExtResource("31_qx1d7"), ExtResource("32_ppaw0"), ExtResource("33_mup4y"), ExtResource("34_cqeyj"), ExtResource("35_06m5f"), ExtResource("36_sh1j3"), ExtResource("37_yvy06"), ExtResource("38_7p2vq"), ExtResource("39_wtgiv"), ExtResource("40_hhsal"), ExtResource("41_y275h"), ExtResource("42_4nfbo"), ExtResource("43_em36w")])
+moves = Array[ExtResource("1_g4f5j")]([ExtResource("2_wg7jv"), ExtResource("3_xanw3"), ExtResource("4_16nl1"), ExtResource("5_x8ag0"), ExtResource("6_xelqp"), ExtResource("7_dypgs"), ExtResource("8_p03sv"), ExtResource("9_o8nlb"), ExtResource("10_n20m5"), ExtResource("11_so28x"), ExtResource("12_th0kp"), ExtResource("13_u3jeo"), ExtResource("14_ukdeb"), ExtResource("15_i53hc"), ExtResource("16_jb7nf"), ExtResource("17_4vfsn"), ExtResource("18_1whxb"), ExtResource("19_3mwy3"), ExtResource("20_tlx3j"), ExtResource("21_17obv"), ExtResource("22_8x7s7"), ExtResource("23_sr41q"), ExtResource("24_ghqsp"), ExtResource("25_5p5en"), ExtResource("26_up6um"), ExtResource("27_bv1lq"), ExtResource("28_jps4d"), ExtResource("29_ip0mn"), ExtResource("30_qx1d7"), ExtResource("31_ppaw0"), ExtResource("32_mup4y"), ExtResource("33_cqeyj"), ExtResource("34_06m5f"), ExtResource("35_sh1j3"), ExtResource("36_yvy06"), ExtResource("37_7p2vq"), ExtResource("38_wtgiv"), ExtResource("39_hhsal"), ExtResource("40_y275h"), ExtResource("41_4nfbo"), ExtResource("42_em36w"), ExtResource("43_vsvvj"), ExtResource("44_urvmj")])
 light_string = Array[StringName]([&"bulk_jab1", &"bulk_jab2", &"bulk_hook", &"bulk_kick", &"bulk_ender"])
 heavy = &"bulk_kick_mid"
 heavy_high = &"bulk_upper_hook"
@@ -94,6 +95,7 @@ finisher = &"bulk_finisher"
 jump_attack = &"bulk_jump_kick"
 jump_heavy = &"bulk_dive_kick"
 duck_heavy = &"bulk_duck_kick"
+air_smash = &"bulk_air_smash"
 getup_attack = &"bulk_getup_kick"
 dash_attack = &"bulk_dash_punch"
 ki_blast = &"bulk_ki_blast"

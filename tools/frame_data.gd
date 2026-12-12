@@ -214,7 +214,7 @@ static func _roles(def: CharacterDef) -> Dictionary:
 	for i in def.light_string.size():
 		_add_role(roles, def.light_string[i], "light %d" % (i + 1))
 	for prop: String in ["heavy", "heavy_high", "heavy_low", "finisher", "jump_attack", "jump_heavy",
-			"duck_heavy", "getup_attack", "dash_attack", "ki_blast", "throw", "counter", "super1",
+			"air_smash", "duck_heavy", "getup_attack", "dash_attack", "ki_blast", "throw", "counter", "super1",
 			"super2", "ultimate"]:
 		_add_role(roles, def.get(prop), prop)
 	return roles

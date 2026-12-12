@@ -66,7 +66,7 @@ func _test_identity() -> void:
 
 ## Every role and cross reference of a character stays inside its own moveset.
 func _test_references() -> void:
-	const ROLES := ["heavy", "heavy_high", "heavy_low", "finisher", "jump_attack", "jump_heavy", "duck_heavy",
+	const ROLES := ["heavy", "heavy_high", "heavy_low", "finisher", "jump_attack", "jump_heavy", "air_smash", "duck_heavy",
 		"getup_attack", "dash_attack", "ki_blast", "throw", "counter", "super1", "super2", "ultimate"]
 	for d in _defs():
 		var bad: Array[String] = []

@@ -6,6 +6,16 @@
   an `InputHistory`),
   `Bindings` autoload (rebindable controls, `user://controls.cfg`). Sources
   round-trip through `save_state`/`load_state` with the director.
+  Web pads: browsers number an unknown pad's buttons their own way (Chrome /
+  Firefox on Windows and macOS by HID usage: the 8BitDo that read X as Y and
+  RT as Start), so `WebPadsJs` wraps `navigator.getGamepads` and hands the
+  engine every pad in the W3C standard layout (the player's setup, else the
+  browser's standard + the Firefox Linux fix, else a known layout, else the
+  standard-order guess, flagged "needs setup"); `WebGamepads` gives every
+  guid the engine's standard mapping and queries the wrapper (`pads`,
+  `raw`, `mute`, `set_layouts`). `PadCalibration` turns "press each
+  control" raw snapshots into a layout; saved per pad model and browser in
+  `Bindings.pad_layouts` (`[pads]` of controls.cfg). Never read by the sim.
 - `match/`: `MatchConfig` + `PlayerSlotConfig` (built by menus;
   `to_dict`/`from_dict` plain data for wire/replays, `from_dict` validates;
   `owner_peer`/`display_name`, `localize_for_peer`),

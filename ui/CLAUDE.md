@@ -33,6 +33,12 @@ font's base face or build a theme of your own from them). Pixel knobs:
 Check by eye: `tools/menu_shot.tscn`, `lobby_shot`, `results_shot`,
 `arena_preview match=1` take `pixel=<n>`; `tests/ui_pixel_test`.
 
+`PadSetup` autoload (web): opens the controller setup (`PadSetupScreen`)
+when a pad nothing recognized presses a button, outside matches / loading;
+a cancel isn't asked again that session. On web the engine names every pad
+"Standard Gamepad Mapping", so `Prompts` detects the glyph style from the
+browser's name and vendor (`WebGamepads.joy_name` / `vendor_id`).
+
 Button legends (never button names in UI text, see root Rules): a
 `PromptLabel` template (`{accept}`, `{back}`, `{@LIGHT}`... tokens in
 `ui/input_prompts.gd`, the `Prompts` autoload: shared legends follow the

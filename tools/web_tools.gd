@@ -15,6 +15,8 @@ extends Node
 ##   ?tool=vfx&only=beam,fx       tools/vfx_preview in WebGL: screenshots as
 ##                                base64 VFX_SHOT lines (web_tools.sh saves
 ##                                them as JPEGs; run with HEADLESS=0)
+##   ?tool=pads&seconds=60        tools/pad_probe: how the game reads the
+##                                browser's gamepads (PAD_PROBE lines)
 ## Both read the rest of the query as their `key=value` args (ToolArgs).
 ## Each tool ends with its own `... DONE` line (REPLAY_HASH DONE, NET_BENCH
 ## DONE) before calling quit().
@@ -26,6 +28,7 @@ const TOOLS := {
 	"music": "res://tools/music_check.tscn",
 	"vfx": "res://tools/vfx_preview.tscn",
 	"shader_probe": "res://tools/shader_probe.tscn",
+	"pads": "res://tools/pad_probe.tscn",
 }
 
 

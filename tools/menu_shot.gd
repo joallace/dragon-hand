@@ -1,9 +1,12 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,stage_picker pixel=3 stage=<n>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
-## stage picker choice n (default 1). For eyeballing the skin.
+## stage picker choice n (default 1). The pad_setup_* shots are the web
+## controller setup (PadSetupScreen) over the main menu, fed a made-up pad:
+## picking one of two, a step mid-capture, the test view with a button, a
+## stick and a Start hold read. For eyeballing the skin.
 
 const SETTLE_FRAMES := 40
 const SCREENS := {
@@ -13,7 +16,41 @@ const SCREENS := {
 	"join_online": Game.SCENE_JOIN_ONLINE,
 	# Built in code (the lobby shows it once everyone is ready).
 	"stage_picker": "",
+	# Overlays opened over the main menu (see _open_pad_setup).
+	"pad_setup_pick": Game.SCENE_MAIN_MENU,
+	"pad_setup_capture": Game.SCENE_MAIN_MENU,
+	"pad_setup_test": Game.SCENE_MAIN_MENU,
 }
+## A made-up pad id for the setup shots (no real pad uses it).
+const SHOT_DEVICE := 7
+
+
+## The browser side of the setup shots: pads at rest, nothing saved.
+class ShotPads:
+	extends PadSetupScreen.Backend
+
+	var list := {}
+
+	func pads() -> Dictionary:
+		return list
+
+	func raw(_device: int) -> Dictionary:
+		var b := []
+		b.resize(15)
+		b.fill(0.0)
+		return {"buttons": b, "axes": [0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.2857]}
+
+	func mute(_device: int, _on: bool) -> void:
+		pass
+
+	func preview(_layouts: Dictionary) -> void:
+		pass
+
+	func saved_layouts() -> Dictionary:
+		return {}
+
+	func save(_key: String, _layout: String) -> void:
+		pass
 
 
 func _ready() -> void:
@@ -46,12 +83,64 @@ func _ready() -> void:
 		else:
 			screen = (load(SCREENS[key]) as PackedScene).instantiate()
 		add_child(screen)
+		var setup: PadSetupScreen = null
+		if key.begins_with("pad_setup"):
+			await get_tree().process_frame
+			setup = _open_pad_setup(key)
 		for i in SETTLE_FRAMES:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var path := "%s/menu_%s.png" % [out, key]
 		var err := get_viewport().get_texture().get_image().save_png(path)
 		print("MENU_SHOT ", ProjectSettings.globalize_path(path), " ", error_string(err))
+		if setup != null:
+			_pad_input(JOY_BUTTON_X, false)
+			_pad_input(JOY_BUTTON_START, false)
+			_pad_stick(0.0)
+			setup.cancel()
+			await get_tree().process_frame
 		remove_child(screen)
 		screen.free()
 	get_tree().quit()
+
+
+## The controller setup in the state shot `key` shows.
+func _open_pad_setup(key: String) -> PadSetupScreen:
+	var pads := ShotPads.new()
+	pads.list[SHOT_DEVICE] = {"index": SHOT_DEVICE, "id": "8BitDo Ultimate 2 Wireless (Vendor: 2dc8 Product: 6012)",
+		"key": "shot", "source": WebGamepads.Source.GUESS}
+	if key == "pad_setup_pick":
+		pads.list[SHOT_DEVICE + 1] = {"index": SHOT_DEVICE + 1, "id": "Xbox Wireless Controller (STANDARD GAMEPAD)",
+			"key": "shot2", "source": WebGamepads.Source.BROWSER}
+		return PadSetupScreen.open(-1, false, pads)
+	var s := PadSetupScreen.open(SHOT_DEVICE, true, pads)
+	s.set_physics_process(false)
+	if key == "pad_setup_capture":
+		s.calibration.captured = {"a": "b0", "b": "b1"}
+		s.calibration.step = 2
+		s.refresh()
+		return s
+	s.start_test()
+	_pad_input(JOY_BUTTON_X, true)
+	_pad_input(JOY_BUTTON_START, true)
+	_pad_stick(-1.0)
+	s.tick(UiTheme.tuning().pad_setup_hold_seconds * 0.5)
+	return s
+
+
+func _pad_input(button: JoyButton, pressed: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = SHOT_DEVICE
+	e.button_index = button
+	e.pressed = pressed
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _pad_stick(x: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = SHOT_DEVICE
+	e.axis = JOY_AXIS_LEFT_X
+	e.axis_value = x
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()

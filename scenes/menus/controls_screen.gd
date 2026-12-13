@@ -7,7 +7,9 @@ extends Control
 ## (Auto = per controller); see the Prompts autoload. "2nd keyboard player"
 ## lets a second keyboard player (layout B) join the lobby (off by default:
 ## ENTER then readies the one keyboard player). Edits the Bindings autoload directly
-## (LocalDeviceInput reads it live); "Save & Back" persists to disk.
+## (LocalDeviceInput reads it live); "Save & Back" persists to disk. On web,
+## "Controller setup" (PadSetupScreen) teaches the game a pad the browser
+## reads wrong, next to how each connected pad is read now.
 ##
 ## Rebinding ("Press a button..."):
 ##  - Input is swallowed while listening. The prompt arms only after
@@ -83,6 +85,8 @@ var _device_sel: OptionSelector
 var _prompt_sel: OptionSelector
 var _style_sel: OptionSelector
 var _kb2_sel: OptionSelector
+var _pad_setup_btn: Button
+var _pads_label: Label
 var _rows_box: VBoxContainer
 var _scroll: ScrollContainer
 var _reset_btn: Button
@@ -178,6 +182,25 @@ func _ready() -> void:
 	_kb2_sel.disabled = in_match
 	kb_row.add_child(_kb2_sel)
 	col.add_child(kb_row)
+
+	# Web: set up a pad the browser reads wrong (WebGamepads).
+	var pad_row := HBoxContainer.new()
+	pad_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pad_row.add_theme_constant_override("separation", 40)
+	_pad_setup_btn = MenuHelpers.button("Controller setup", _open_pad_setup)
+	_pads_label = MenuHelpers.label("", &"HintLabel")
+	_pads_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pads_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad_row.add_child(_pad_setup_btn)
+	pad_row.add_child(_pads_label)
+	# link_vertical skips hidden controls: hide the button itself too.
+	_pad_setup_btn.visible = WebGamepads.active()
+	pad_row.visible = _pad_setup_btn.visible
+	col.add_child(pad_row)
+	if pad_row.visible:
+		Input.joy_connection_changed.connect(_on_pads_changed)
+		Bindings.pad_layouts_changed.connect(_refresh_pads)
+		_refresh_pads()
 
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelBox"
@@ -284,7 +307,7 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 
 
 func _relink_focus() -> void:
-	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel]
+	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel, _pad_setup_btn]
 	for action in _row_buttons:
 		chain.append(_row_buttons[action])
 	chain.append(_reset_btn)
@@ -418,6 +441,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down")):
 		get_viewport().set_input_as_handled()
 		_player_sel.grab_focus()
+
+
+## Web: the controller setup over this screen; focus comes back here.
+func _open_pad_setup() -> void:
+	cancel_listen()
+	PadSetup.open(-1)
+
+
+func _on_pads_changed(_device: int, _connected: bool) -> void:
+	_refresh_pads.call_deferred()
+
+
+## Every connected pad and how it is read ("needs setup" when nothing knew it).
+func _refresh_pads() -> void:
+	if not is_instance_valid(_pads_label):
+		return
+	var parts: PackedStringArray = []
+	var pads := WebGamepads.pads()
+	for d: int in pads:
+		parts.append(PadSetupScreen.pad_line(pads[d]))
+	_pads_label.text = "No controller connected." if parts.is_empty() else "\n".join(parts)
 
 
 func _on_reset() -> void:

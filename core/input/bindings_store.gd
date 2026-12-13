@@ -22,6 +22,8 @@ extends Node
 signal changed(slot: int)
 ## The button-prompt preferences changed (prompt_device / pad_style).
 signal prompts_changed
+## A controller setup was saved or removed (pad_layouts).
+signal pad_layouts_changed
 
 const SAVE_PATH := "user://controls.cfg"
 ## Bump when the defaults change incompatibly; older saves are discarded.
@@ -114,6 +116,12 @@ var pad_style: PadStyle = PadStyle.AUTO
 ## readies them instead of joining another player. Saved with the bindings,
 ## untouched by reset_defaults; set through set_second_keyboard().
 var second_keyboard := false
+## Web: the player's own layout of each pad model the browser reads wrong
+## (PadSetupScreen), WebPadsJs pad key ("id|mapping|buttons|axes") ->
+## WebPadsJs layout text. Kept per browser (user:// is the site's storage),
+## saved with the bindings only when there are any, untouched by
+## reset_defaults; set through set_pad_layout().
+var pad_layouts: Dictionary = {}
 
 
 func _ready() -> void:
@@ -192,12 +200,26 @@ func set_second_keyboard(on: bool) -> void:
 	second_keyboard = on
 
 
+## Save `layout` as the pad model `key`'s own ("" removes it: back to what
+## the browser and the built-in layouts make of it). Live at once.
+func set_pad_layout(key: String, layout: String) -> void:
+	if key.is_empty() or pad_layouts.get(key, "") == layout:
+		return
+	if layout.is_empty():
+		pad_layouts.erase(key)
+	else:
+		pad_layouts[key] = layout
+	WebGamepads.set_layouts(pad_layouts)
+	pad_layouts_changed.emit()
+
+
 func reset_defaults(slot: int) -> void:
 	_maps[slot] = [DEFAULT_PAD.duplicate(true), DEFAULT_KEYBOARD[slot].duplicate(true)]
 	changed.emit(slot)
 
 
-func save_to_disk() -> void:
+## `path`: SAVE_PATH but in tests, which must leave the player's file alone.
+func save_to_disk(path: String = SAVE_PATH) -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", SAVE_VERSION)
 	for slot in SLOT_COUNT:
@@ -208,18 +230,32 @@ func save_to_disk() -> void:
 	cfg.set_value("prompts", "device", PromptDevice.find_key(prompt_device))
 	cfg.set_value("prompts", "pad_style", PadStyle.find_key(pad_style))
 	cfg.set_value("keyboard", "second_player", second_keyboard)
-	cfg.save(SAVE_PATH)
+	if not pad_layouts.is_empty():
+		cfg.set_value("pads", "layouts", pad_layouts)
+	cfg.save(path)
 
 
-func load_from_disk() -> void:
+func load_from_disk(path: String = SAVE_PATH) -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	if cfg.load(path) != OK:
 		return
 	# Prompt preferences don't depend on the bindings' version. Saved by
 	# name, so reordering the enums can't misread them.
 	set_prompt_prefs(PromptDevice.get(str(cfg.get_value("prompts", "device", "")), PromptDevice.AUTO),
 			PadStyle.get(str(cfg.get_value("prompts", "pad_style", "")), PadStyle.AUTO))
 	set_second_keyboard(cfg.get_value("keyboard", "second_player", false) == true)
+	# Controller setups describe the pads, not the bindings: no version gate.
+	var layouts: Variant = cfg.get_value("pads", "layouts", {})
+	var loaded := {}
+	if layouts is Dictionary:
+		for k: Variant in layouts:
+			var v: Variant = layouts[k]
+			if k is String and v is String and not (k as String).is_empty() and not (v as String).is_empty():
+				loaded[k] = v
+	if loaded != pad_layouts:
+		pad_layouts = loaded
+		WebGamepads.set_layouts(pad_layouts)
+		pad_layouts_changed.emit()
 	var version: int = cfg.get_value("meta", "version", 1)
 	if version < MIN_SAVE_VERSION:
 		return  # saved against old defaults; start fresh

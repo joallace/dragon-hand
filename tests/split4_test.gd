@@ -167,6 +167,43 @@ func _check_hud(m: MatchScene, left: Array[int], right: Array[int], label: Strin
 				printerr("  overlap: slot %d %s %s / slot %d %s %s" % [rects[i][0], rects[i][1], r,
 						rects[j][0], rects[j][1], rects[j][2]])
 	_check(overlaps == 0, "%s: panels don't overlap" % label)
+	# One row of columns, no taller than the 1v1 HUD (name, health, ki).
+	var t := Tuning.hud
+	var duel_bottom := t.top_margin + t.name_font_size + 8.0 + t.health_bar_height + 8.0 + t.ki_bar_height
+	var bar_y := -1.0
+	for slot: int in hud.panels:
+		var p: Dictionary = hud.panels[slot]
+		var hb := p["health"] as Control
+		var kg := p["ki"] as Control
+		if bar_y < 0.0:
+			bar_y = hb.position.y
+		_check(is_equal_approx(hb.position.y, bar_y), "%s: slot %d bar in the one HUD row" % [label, slot])
+		_check(kg.position.y + kg.size.y <= duel_bottom + 0.5,
+				"%s: slot %d panel no taller than 1v1 (%.0f > %.0f)" % [label, slot, kg.position.y + kg.size.y, duel_bottom])
+		# A long name (online names, "CPU (name)" takeovers) is trimmed
+		# before the round pips, never under them or into the next column.
+		var nl := p["name"] as Label
+		var pips := p["pips"] as Control
+		var pip_n := pips.get_child_count()
+		var pips_w := pip_n * t.pip_size + maxi(pip_n - 1, 0) * 6.0
+		var pips_x0 := pips.position.x + (0.0 if bool(p["right"]) else pips.size.x - pips_w)
+		var pips_r := Rect2(pips_x0, pips.position.y, pips_w, pips.size.y)
+		_check(not Rect2(nl.position, nl.size).intersects(pips_r), "%s: slot %d name clear of its pips" % [label, slot])
+		_check(nl.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "%s: slot %d long name trimmed" % [label, slot])
+		_check(nl.position.x >= hb.position.x - 0.5 and nl.position.x + nl.size.x <= hb.position.x + hb.size.x + 0.5,
+				"%s: slot %d name inside its column" % [label, slot])
+		# The longest transient texts fit the panel's column, on screen.
+		for key in ["combo", "callout"]:
+			var l := p[key] as Label
+			var longest := ""
+			for s: String in ([t.text_combo % 99] if key == "combo" else [t.text_guard_crash, t.text_throw_break, t.text_counter]):
+				if s.length() > longest.length():
+					longest = s
+			var ls := l.label_settings
+			var text_w := ls.font.get_string_size(longest, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x
+			_check(text_w <= hb.size.x + 0.5, "%s: slot %d %s fits its column (%.0f > %.0f)" % [label, slot, key, text_w, hb.size.x])
+			_check(Rect2(Vector2.ZERO, hud.root.size).encloses(Rect2(l.position, l.size)),
+					"%s: slot %d %s on screen" % [label, slot, key])
 	# Timer stays clear of every panel.
 	var timer := Rect2(hud.timer_label.position, hud.timer_label.size)
 	for e: Array in rects:

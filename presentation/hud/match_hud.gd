@@ -3,8 +3,9 @@ extends CanvasLayer
 ## Global match HUD drawn once over all views: P1 on the left, P2 on the
 ## right, timer in the center. Versus with 3-4 fighters (panel_places):
 ## two teams -> the lowest slot's team on the left, the other on the right,
-## teammates stacked in compact rows; FFA / 3+ teams -> sides alternate in
-## slot order, the 3rd / 4th fighter on a second compact row. Pips show the
+## teammates side by side in compact columns; FFA / 3+ teams -> sides
+## alternate in slot order, the 3rd / 4th fighter in a second compact column
+## (nearer the timer). One HUD row either way, no taller than 1v1. Pips show the
 ## panel's team wins; a team of 2+ wins as "P1 & P3 WIN". Per player: name, round-win pips, health bar
 ## with damage trail, segmented ki gauge (+ full bar count), combo popup and
 ## a callout line (GUARD CRASH / THROW BREAK / COUNTER).
@@ -216,8 +217,9 @@ static func panel_places(fighters: Array[Fighter]) -> Dictionary:
 	return out
 
 
-## `row` > 0 stacks the panel under the others on its side; `compact` (some
-## side has 2+ rows) uses the smaller stack_* sizes for every panel.
+## `row`: the panel's column on its side (0 at the screen edge, higher ones
+## toward the timer); `compact` (some side has 2+ panels) uses the smaller
+## stack_* sizes for every panel.
 func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = false) -> void:
 	var t := Tuning.hud
 	var pcolor := f.tint()
@@ -237,6 +239,9 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 	p["tag"] = tag
 	name_label.text = _name_text(tag, char_name, right_side)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right_side else HORIZONTAL_ALIGNMENT_LEFT
+	# Long online / takeover names end in "…" before the round pips.
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	root.add_child(name_label)
 	p["name"] = name_label
 
@@ -291,8 +296,6 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 	var callout := _label(t.stack_callout_font_size if compact else t.callout_font_size, t.text_color)
 	callout.name = "Callout%d" % (f.slot + 1)
 	callout.horizontal_alignment = combo.horizontal_alignment
-	if compact:  # shares the combo's line, at the panel's inner end
-		callout.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if right_side else HORIZONTAL_ALIGNMENT_RIGHT
 	callout.modulate.a = 0.0
 	root.add_child(callout)
 	p["callout"] = callout
@@ -301,8 +304,6 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 	var pause_tag := _label(t.pause_tag_font_size, t.pause_tag_color)
 	pause_tag.name = "PauseTag%d" % (f.slot + 1)
 	pause_tag.horizontal_alignment = name_label.horizontal_alignment
-	if compact:  # after the ki count, at the panel's inner end
-		pause_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if right_side else HORIZONTAL_ALIGNMENT_RIGHT
 	pause_tag.visible = false
 	root.add_child(pause_tag)
 	p["pause_tag"] = pause_tag
@@ -359,30 +360,38 @@ func _layout() -> void:
 			wave_label.size = enemies_label.size
 			wave_label.position = enemies_label.position + Vector2(0.0, enemies_label.size.y)
 
-	var side_rows: Array[int] = [0, 0]  # panel rows on the left / right
+	# A side's panels share its width in columns (one HUD row); every side
+	# uses the widest side's column count so all bars match.
+	var columns := 1
 	for p: Dictionary in panels.values():
-		var side := 1 if p["right"] else 0
-		side_rows[side] = maxi(side_rows[side], int(p["row"]) + 1)
+		columns = maxi(columns, int(p["row"]) + 1)
+	var side_w := bar_w
+	bar_w = maxf((side_w - (columns - 1) * t.stack_column_gap) / columns, 50.0)
+	ki_w = bar_w * t.ki_width_ratio
 	for slot: int in panels:
 		var p: Dictionary = panels[slot]
 		var right: bool = p["right"]
-		var row: int = p["row"]
+		var row: int = p["row"]  # column: 0 at the screen edge
 		var compact: bool = p["compact"]
 		var bar_h := t.stack_health_bar_height if compact else t.health_bar_height
 		var ki_h := t.stack_ki_bar_height if compact else t.ki_bar_height
-		var row_y := t.top_margin + row * t.stack_row_height
+		var row_y := t.top_margin
 		var name_h := (t.stack_name_font_size if compact else t.name_font_size) + 8.0
 		var bar_y := row_y + name_h
 		var ki_y := bar_y + bar_h + 8.0
-		var x0 := w * 0.5 + t.center_gap * 0.5 if right else t.side_margin
+		var col_off := row * (bar_w + t.stack_column_gap)
+		var x0 := w - t.side_margin - bar_w - col_off if right else t.side_margin + col_off
 		var hb: HudHealthBar = p["health"]
 		hb.position = Vector2(x0, bar_y)
 		hb.size = Vector2(bar_w, bar_h)
-		var nl: Label = p["name"]
-		nl.position = Vector2(x0, row_y - 4.0)
-		nl.size = Vector2(bar_w, name_h)
 		var pips: HBoxContainer = p["pips"]
-		pips.size = Vector2(bar_w * 0.4, t.pip_size)
+		var pips_w := pips.get_combined_minimum_size().x
+		# The name takes the bar's width up to the pips (inner end).
+		var name_w := maxf(bar_w - pips_w - t.bar_skew - 12.0, 0.0)
+		var nl: Label = p["name"]
+		nl.position = Vector2(x0 + bar_w - name_w if right else x0, row_y - 4.0)
+		nl.size = Vector2(name_w, name_h)
+		pips.size = Vector2(maxf(bar_w * 0.4, pips_w), t.pip_size)
 		pips.position = Vector2(x0 if right else x0 + bar_w - pips.size.x, row_y + name_h * 0.5 - t.pip_size * 0.5)
 		if right:
 			pips.position.x += t.bar_skew + 4.0
@@ -398,28 +407,16 @@ func _layout() -> void:
 		var combo: Label = p["combo"]
 		var callout: Label = p["callout"]
 		var pause_tag: Label = p["pause_tag"]
-		if compact:
-			# One line per panel under its side's last row: combo at the
-			# outer end, callout at the inner end.
-			var line_h := t.stack_combo_font_size + 12.0
-			var line_y := t.top_margin + side_rows[1 if right else 0] * t.stack_row_height + row * line_h
-			combo.size = Vector2(bar_w, line_h)
-			combo.position = Vector2(x0, line_y)
-			callout.size = combo.size
-			callout.position = combo.position
-			callout.pivot_offset = Vector2(0.0 if right else callout.size.x, callout.size.y * 0.5)
-			# Pause tag: between the ki count and the bar's inner end.
-			var tag_w := bar_w - ki_w - 46.0
-			pause_tag.size = Vector2(tag_w, t.pause_tag_font_size + 8.0)
-			pause_tag.position = Vector2(x0 if right else x0 + bar_w - tag_w, ki_y - t.pause_tag_font_size * 0.5)
-		else:
-			combo.size = Vector2(bar_w, t.combo_font_size + 20.0)
-			combo.position = Vector2(x0, ki_y + ki_h + 24.0)
-			callout.size = Vector2(bar_w, t.callout_font_size + 16.0)
-			callout.position = Vector2(x0, combo.position.y + combo.size.y)
-			callout.pivot_offset = Vector2(callout.size.x if right else 0.0, callout.size.y * 0.5)
-			pause_tag.size = Vector2(bar_w, t.pause_tag_font_size + 8.0)
-			pause_tag.position = Vector2(x0, ki_y + ki_h + 2.0)
+		# Under the panel, in its column: pause tag, combo, callout.
+		var combo_fs := t.stack_combo_font_size if compact else t.combo_font_size
+		var callout_fs := t.stack_callout_font_size if compact else t.callout_font_size
+		combo.size = Vector2(bar_w, combo_fs + 20.0)
+		combo.position = Vector2(x0, ki_y + ki_h + 24.0)
+		callout.size = Vector2(bar_w, callout_fs + 16.0)
+		callout.position = Vector2(x0, combo.position.y + combo.size.y)
+		callout.pivot_offset = Vector2(callout.size.x if right else 0.0, callout.size.y * 0.5)
+		pause_tag.size = Vector2(bar_w, t.pause_tag_font_size + 8.0)
+		pause_tag.position = Vector2(x0, ki_y + ki_h + 2.0)
 		combo.pivot_offset = Vector2(combo.size.x if right else 0.0, combo.size.y * 0.5)
 
 

@@ -4,6 +4,9 @@ extends Node3D
 ## (no --headless). Add `--rendering-method gl_compatibility` to see what the
 ## web build's renderer draws.
 ##   godot res://tools/arena_preview.tscn --resolution 1280x720 -- arena=beach_bar radius=18 out=/some/dir
+## With `match=1`: `players=<2-4>` CPU fighters, `teams=0,1,0,1` (default:
+## free for all), e.g. to see the 3-4 fighter HUD; `split=1` gives every
+## fighter its own split-screen view (local slots driven by CPUs).
 ## `pixel=<n>` previews Settings > Graphics > Pixel look at n (not saved).
 ## Light checks (not saved): `shadows=0|1|2` (Settings > Graphics > Shadows),
 ## `tonemap=<Environment.ToneMapper>`, `sun=<x> ambient=<x>` (times the
@@ -12,6 +15,10 @@ extends Node3D
 const SETTLE_FRAMES := 12
 const MATCH_SHOTS := 3
 const MATCH_SHOT_SECONDS := 6.0
+
+var _players := 2
+var _teams: Array = []
+var _split := false
 
 
 func _ready() -> void:
@@ -31,6 +38,9 @@ func _ready() -> void:
 			"radius": r = kv[1].to_float()
 			"out": out = kv[1]
 			"match": in_match = kv[1] == "1"
+			"split": _split = kv[1] == "1"
+			"players": _players = clampi(int(kv[1]), 2, Tuning.net.max_fighters)
+			"teams": _teams = Array(kv[1].split(",")).map(func(s: String) -> int: return int(s))
 			"pixel": ToolArgs.set_pixel_look(int(kv[1]))  # pixel look incl. UI; not saved
 			"pixel": Settings.video.set_pixel_size(int(kv[1]))  # not saved
 			"shadows": Settings.video.set_shadow_quality(int(kv[1]))  # 0 off, 1 low, 2 high; not saved
@@ -73,14 +83,31 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _cpu_sources(n: Node) -> void:
+	if n is MatchDirector:
+		(n as MatchDirector).source_factory = func(_p: PlayerSlotConfig) -> InputSource:
+			return CpuInput.new()
+
+
 func _shoot_match(id: StringName, out: String) -> void:
 	var cfg := MatchScene.build_default_config()
 	cfg.arena_id = id
+	while cfg.players.size() < _players:
+		var extra := PlayerSlotConfig.new()
+		extra.slot = cfg.players.size()
+		cfg.players.append(extra)
 	for p in cfg.players:
-		p.input_kind = PlayerSlotConfig.InputKind.CPU
+		# split=1: local slots (a view each, split screen) driven by CPUs.
+		p.input_kind = PlayerSlotConfig.InputKind.LOCAL if _split else PlayerSlotConfig.InputKind.CPU
+		if p.slot < _teams.size():
+			p.team = _teams[p.slot]
 	Game.current_config = cfg
+	if _split:
+		get_tree().node_added.connect(_cpu_sources)
 	var scene := MatchScene.new()
 	add_child(scene)
+	if _split:
+		get_tree().node_added.disconnect(_cpu_sources)
 	for i in MATCH_SHOTS:
 		await get_tree().create_timer(MATCH_SHOT_SECONDS).timeout
 		await RenderingServer.frame_post_draw

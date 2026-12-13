@@ -24,6 +24,14 @@ const LOW_GAP := 1.6
 ## stepped three times more to catch up with the track: flicker).
 const MAX_STANDING_STEPS := 1
 const STANDING_SPEED := 0.1
+## Under hips this low (leg lengths over the floor) a low hit's boot on the
+## floor stays within MAX_LOW_BACK_LEGS (leg lengths) behind its hip joint
+## (play-test 2026-12-13: held where the stance had it, the leg lay flat out
+## of the crouched body's back, then swung through it).
+const LOW_HIPS_LEGS := 0.6
+const MAX_LOW_BACK_LEGS := 0.25
+## Frames watched after an attack ends (its settle into the stance).
+const AFTER_FRAMES := 30
 ## The attack must carry the body at least this far (m), or the test is moot.
 const MIN_TRAVEL := 0.3
 ## A boot counts as on the floor while its ankle is within this (m) of its
@@ -249,6 +257,11 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	var off_was: Array[float] = [-1.0, -1.0]
 	# Per foot: the track swept it along the floor (WalkGait._s_sweep).
 	var swept: Array[bool] = [false, false]
+	# Per foot: the track had it last frame (its move since is the track's).
+	var followed: Array[bool] = [false, false]
+	# The furthest a boot on the floor got behind its hip joint in the attack
+	# (horizontal, leg lengths).
+	var held_back := -INF
 	while frames < 240:
 		_tick(d)
 		frames += 1
@@ -290,10 +303,13 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 		for i in 2:
 			var dh := Vector2(now[i].x - prev[i].x, now[i].z - prev[i].z).length()
 			# On the floor in both frames and held there (a kicking leg's
-			# sweep, along the floor too, is the track's; a step's swing the
-			# gait's).
-			var low := maxf(now[i].y, prev[i].y) <= stand[i].y + FLOOR_BAND \
-					and not (gait.mode() == WalkGait.Mode.STRIKE and gait._s_sweep[i])
+			# sweep, along the floor too, is the track's, and so are feet
+			# under deeply crouched hips; a step's swing the gait's).
+			var on_floor := maxf(now[i].y, prev[i].y) <= stand[i].y + FLOOR_BAND
+			var follows := gait.mode() == WalkGait.Mode.STRIKE \
+					and (gait._s_sweep[i] or (gait._s_free[i] and gait.strike_crouched()))
+			var low := on_floor and not follows and not followed[i]
+			followed[i] = follows
 			if gait.mode() == WalkGait.Mode.STRIKE and gait._s_sweep[i]:
 				swept[i] = true
 			# (Known, low hits: the Bulk's sweep's first pose puts its back
@@ -303,6 +319,12 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 				pop = maxf(pop, dh)
 				if dh > MAX_FLOOR_FRAME and OS.get_environment("STRIKE_TRACE") != "":
 					print("jump: frame %d foot %d %.3f m (%s)" % [frames, i, dh, st])
+			if on_floor and striking and gait.track_hip < LOW_HIPS_LEGS * gait.leg:
+				var hip := (v._joints[[&"hip_l", &"hip_r"][i]] as Node3D).global_position
+				var back := v.global_basis.z.normalized()
+				var to_ankle := now[i] - hip
+				held_back = maxf(held_back,
+						Vector2(to_ankle.x, to_ankle.z).dot(Vector2(back.x, back.z)) / gait.leg)
 			if low and st == &"attack" and not (low_hit and first):
 				glide[i] += dh
 				if dh > 1e-3 and OS.get_environment("STRIKE_TRACE") == "%s %s" % [id, what]:
@@ -326,6 +348,14 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	v.footstep.disconnect(on_step)
 	var travel := Vector2(v.global_position.x - start.x, v.global_position.z - start.z).length()
 	var tag := "%s %s" % [id, what]
+	# Out of the attack (into IDLE: settling) one foot stays down: the strike's
+	# feet hand over where they are, never both lifted at once (a hop).
+	var both_up := 0
+	for k in AFTER_FRAMES:
+		_tick(d)
+		if not v.gait().planted(0) and not v.gait().planted(1):
+			both_up += 1
+	_check(both_up == 0, "%s: settling after the attack, never both feet up (%d frames)" % [tag, both_up])
 	_check(attacked, "%s: the attack started" % tag)
 	if not low_hit:
 		_check(travel >= MIN_TRAVEL, "%s: the attack lunged %.2f m (>= %.2f)" % [tag, travel, MIN_TRAVEL])
@@ -340,6 +370,11 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 			_check(standing_steps[i] <= MAX_STANDING_STEPS,
 				"%s: standing, the %s foot steps at most %d time (%d steps)" % [tag,
 				"left" if i == 0 else "right", MAX_STANDING_STEPS, standing_steps[i]])
+		# Crouched, the legs fold under the body (none left out of its back).
+		_check(held_back > -INF, "%s: the hips crouch under %.2f leg lengths" % [tag, LOW_HIPS_LEGS])
+		_check(held_back <= MAX_LOW_BACK_LEGS,
+			"%s: crouched, a boot on the floor at most %.2f leg lengths behind its hip (%.3f)"
+			% [tag, MAX_LOW_BACK_LEGS, held_back])
 	else:
 		_check(steps[0] >= 1, "%s: the feet step (%d footfalls)" % [tag, steps[0]])
 		# (So the glide checks above see every boot on the floor.)

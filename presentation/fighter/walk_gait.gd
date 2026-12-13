@@ -84,7 +84,9 @@ extends RefCounted
 ## track lifts off the floor (strike_free_height) follows the track, its
 ## offset easing out; so does one the track sweeps along the floor (a low
 ## kick: due to step mostly because its spot moved, strike_sweep_rest_share)
-## until its spot holds still. The strike starts with the walk's body overlay as it
+## until its spot holds still; and both under hips crouched below
+## strike_free_hip_legs (a sweep: the track folds the legs under the
+## body). The strike starts with the walk's body overlay as it
 ## was shown (none from standing), fading. Leaving the attack into a walk,
 ## IDLE or a skid, the feet carry on from where they are (walking, settling,
 ## skidding); cut short by anything else (hitstun, a dodge), a step in the
@@ -127,6 +129,10 @@ var walk_speed := 6.0
 var body_scale := Vector3.ONE
 ## Leg length (m): hip height times the body's height scale.
 var leg := 0.95
+## The pose's hips' height over the floor now (m, ground space; the drawer
+## sets it before advance): a deep crouch lets the strike's feet follow the
+## track (Tuning.anim strike_free_hip_legs).
+var track_hip := 0.95
 ## Boot geometry in the ankle's own space (rig units): sole depth under the
 ## ankle, toe tip z (ahead = negative), heel z, half the sole's width.
 var sole := 0.072
@@ -805,7 +811,10 @@ func _end_strike() -> void:
 		_spot_yaw[i] = yaw
 		_aim_yaw[i] = yaw
 		_spot_pitch[i] = land_pitch if _swinging[i] else 0.0
-		var up := _swinging[i] or _s_free[i]
+		# Free only for crouched hips (strike_crouched), it is on the floor:
+		# set down where it is, not lifted (both at once was a hop).
+		var lifted := _rest[i].y - sole * body_scale.y > Tuning.anim.strike_free_height
+		var up := _swinging[i] or (_s_free[i] and (lifted or _s_sweep[i]))
 		_spot_h[i] = maxf(strike_height(i), 0.0) if _swinging[i] else 0.0
 		_swinging[i] = up
 		_progress[i] = 0.0
@@ -850,6 +859,12 @@ func _strike_step(delta: float) -> void:
 			_s_off[i] = _s_off[i].limit_length(maxf(reach, _s_len[i]))
 
 
+## The pose's hips crouch so low (Tuning.anim strike_free_hip_legs) that
+## the strike's feet follow the track, as lifted ones do.
+func strike_crouched() -> bool:
+	return track_hip < Tuning.anim.strike_free_hip_legs * leg
+
+
 ## Swings land and lifted feet follow the track; with `step`, a foot off its
 ## spot lifts off.
 func _strike_lift_off(delta: float, step: bool) -> void:
@@ -880,9 +895,12 @@ func _strike_lift_off(delta: float, step: bool) -> void:
 					and (_s_off[i] - drift).length() <= a.strike_sweep_rest_share * drift.length():
 				_s_sweep[i] = true
 				_s_still[i] = 0.0
-		if _swinging[i] or lifted or _s_sweep[i]:
+		# Under deeply crouched hips the track folds the legs under the body:
+		# held back on the floor the leg lay flat out of the back.
+		var crouched := strike_crouched()
+		if _swinging[i] or lifted or _s_sweep[i] or crouched:
 			_s_anchor[i] = spot
-		_s_free[i] = lifted or _s_sweep[i]
+		_s_free[i] = lifted or _s_sweep[i] or crouched
 		if _swinging[i]:
 			_progress[i] = minf(_progress[i] + _swing_rate[i] * delta, 1.0)
 			if _progress[i] >= 1.0:

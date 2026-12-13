@@ -1085,6 +1085,11 @@ func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, set
 		skid := false, dashing := false, strike := false, lunge_ahead := 0.0) -> void:
 	var pelvis := _pelvis()
 	var ground_from_body := _ground_frame().affine_inverse() * _body.global_transform
+	# The pose's hips' height (a deep crouch lets the strike's feet follow).
+	var hips := 0.0
+	for i in 2:
+		hips += (ground_from_body * pelvis * (_joints[LEG_JOINTS[i][0]] as Node3D).transform.origin).y * 0.5
+	_gait.track_hip = hips
 	# A dash runs (or skids), never pivots: a turn just before it doesn't
 	# hold its push-off in pivot steps.
 	_gait.advance(moved, turned, delta, walking, settle, 0.0 if dashing else _turn_amount,

@@ -255,6 +255,14 @@ extends Resource
 ## strike_free_rate (1/s).
 @export var strike_free_height: float = 0.06
 @export var strike_free_rate: float = 20.0
+## The pose's hips lower than this many leg lengths over the floor (a deep
+## crouch: a sweep, a duck kick) take the feet over the same way: the legs
+## go where the track folds them, under the body, sliding in with a low
+## lunge (held to the floor, a boot left behind put the leg flat out of the
+## back and its catch-up step swung through the crouched body: play-test
+## 2026-12-13). (Measured: sweeps 0.37, duck kicks 0.27, other attacks
+## 0.9.)
+@export_range(0.0, 1.5) var strike_free_hip_legs: float = 0.6
 ## A foot on the floor due to step whose offset is mostly the track's own
 ## doing (its spot carried along the floor since the foot was set down: a
 ## sweep, a low kick skimming the floor), the rest of it (the lunge's

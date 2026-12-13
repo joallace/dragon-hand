@@ -255,6 +255,26 @@ extends Resource
 ## strike_free_rate (1/s).
 @export var strike_free_height: float = 0.06
 @export var strike_free_rate: float = 20.0
+## The pose's hips lower than this many leg lengths over the floor (a deep
+## crouch: a sweep, a duck kick) take the feet over the same way: the legs
+## go where the track folds them, under the body, sliding in with a low
+## lunge (held to the floor, a boot left behind put the leg flat out of the
+## back and its catch-up step swung through the crouched body: play-test
+## 2026-12-13). (Measured: sweeps 0.37, duck kicks 0.27, other attacks
+## 0.9.)
+@export_range(0.0, 1.5) var strike_free_hip_legs: float = 0.6
+## A foot on the floor due to step whose offset is mostly the track's own
+## doing (its spot carried along the floor since the foot was set down: a
+## sweep, a low kick skimming the floor), the rest of it (the lunge's
+## travel, the track's yaw) at most this share of the track's part, is
+## taken over the same way instead (stepping after the track made it step
+## over and over: flicker, play-test 2026-12-12), until the track's foot
+## has moved under strike_sweep_still_legs_per_s (leg lengths per second)
+## for strike_sweep_hold_time (s). (Measured: attacks' own drifts leave a
+## rest of 0.76+, sweeps 0.5 or less.)
+@export_range(0.0, 2.0) var strike_sweep_rest_share: float = 0.6
+@export var strike_sweep_still_legs_per_s: float = 0.5
+@export var strike_sweep_hold_time: float = 0.1
 
 @export_group("Feet")
 ## After every overlay, each leg's boot is held out of the floor by bending

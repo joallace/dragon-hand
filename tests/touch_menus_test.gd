@@ -12,6 +12,9 @@ extends Node
 ## Frames to wait before quitting: sounds and tweens still running at exit
 ## show up as leaks.
 const SETTLE_FRAMES := 60
+## Loopback frames to get into the room / for a request's round trip.
+const ONLINE_CONNECT_FRAMES := 300
+const ONLINE_PUMP_FRAMES := 20
 
 var _fails := 0
 
@@ -25,6 +28,7 @@ func _ready() -> void:
 	await _test_touch_ui()
 	await _test_tap_rows()
 	await _test_lobby()
+	await _test_online_rows()
 	await _test_controls_toggle()
 	await _test_match()
 	Prompts.note_event(_key())
@@ -73,6 +77,19 @@ func _tap(pos: Vector2) -> InputEventMouseButton:
 	e.device = InputEvent.DEVICE_ID_EMULATION
 	e.position = pos
 	return e
+
+
+## ...and its lift.
+func _lift(pos: Vector2) -> InputEventMouseButton:
+	var e := _tap(pos)
+	e.pressed = false
+	return e
+
+
+## A whole tap (down and up at `pos`) through `handler`, a control's gui input.
+func _tap_through(handler: Callable, pos: Vector2) -> void:
+	handler.call(_tap(pos))
+	handler.call(_lift(pos))
 
 
 func _test_prompt_labels() -> void:
@@ -147,9 +164,17 @@ func _test_tap_rows() -> void:
 	sel.size = Vector2(300, 40)
 	add_child(sel)
 	sel._gui_input(_tap(Vector2(20, 20)))
-	check(sel.index == 0, "a tap on a selector's left third steps back")
-	sel._gui_input(_tap(Vector2(250, 20)))
+	check(sel.index == 1, "a finger landing on a selector doesn't step it yet (it may be a scroll)")
+	sel._gui_input(_lift(Vector2(22, 21)))
+	check(sel.index == 0, "a tap on a selector's left third steps back as it lifts")
+	_tap_through(sel._gui_input, Vector2(250, 20))
 	check(sel.index == 1, "a tap elsewhere steps forward")
+	sel._gui_input(_tap(Vector2(250, 20)))
+	sel._gui_input(_lift(Vector2(250, 20 + 60)))
+	check(sel.index == 1, "a finger that slides off (a scroll) doesn't step")
+	sel._gui_input(_tap(Vector2(150, 20)))
+	sel._gui_input(_lift(Vector2(150 + Tuning.touch.tap_travel * 20.0, 20)))
+	check(sel.index == 1, "nor one that travels along the row")
 	var real := _tap(Vector2(20, 20))
 	real.device = 0
 	sel._gui_input(real)
@@ -158,9 +183,9 @@ func _test_tap_rows() -> void:
 	var st := NumberStepper.new().setup("Delay", 0, 10, 5)
 	st.size = Vector2(300, 40)
 	add_child(st)
-	st._gui_input(_tap(Vector2(20, 20)))
+	_tap_through(st._gui_input, Vector2(20, 20))
 	check(st.value == 4 and not st.is_typing(), "a tap on a stepper steps it, no typing (no keyboard)")
-	st._gui_input(_tap(Vector2(280, 20)))
+	_tap_through(st._gui_input, Vector2(280, 20))
 	check(st.value == 5, "...forward on the right")
 	st.queue_free()
 	await frames(1)
@@ -203,13 +228,15 @@ func _test_lobby() -> void:
 	var before: int = lobby.slots[0].char_index
 	ch.size = Vector2(300, 30)
 	lobby._on_row_input(_tap(Vector2(280, 10)), 0, "character", ch)
+	check(lobby.slots[0].char_index == before, "a finger landing on the fighter row doesn't step it yet")
+	lobby._on_row_input(_lift(Vector2(280, 10)), 0, "character", ch)
 	check(lobby.slots[0].char_index == posmod(before + 1, MenuHelpers.character_ids().size()), "a tap on the right of the fighter row: next fighter")
-	lobby._on_row_input(_tap(Vector2(10, 10)), 0, "character", ch)
+	_tap_through(lobby._on_row_input.bind(0, "character", ch), Vector2(10, 10))
 	check(lobby.slots[0].char_index == before, "on its left third: the previous one")
 	var colors := lobby.model.resolved_colors()[0]
 	var sw: Label = lobby._ui[0]["swatch"]
 	sw.size = Vector2(300, 30)
-	lobby._on_row_input(_tap(Vector2(280, 10)), 0, "swatch", sw)
+	_tap_through(lobby._on_row_input.bind(0, "swatch", sw), Vector2(280, 10))
 	check(lobby.model.resolved_colors()[0] != colors and lobby.slots[0].cursor == Row.COLOR,
 			"a tap on the colour row moves the cursor there and changes it")
 	# Ready, alone: Add CPU seats an opponent (no seat cursor for touch).
@@ -228,7 +255,7 @@ func _test_lobby() -> void:
 	check(level.mouse_filter == Control.MOUSE_FILTER_STOP, "the CPU's level row takes taps")
 	var lvl: int = lobby.slots[cpu].cpu_level
 	level.size = Vector2(300, 30)
-	lobby._on_row_input(_tap(Vector2(280, 10)), cpu, "level", level)
+	_tap_through(lobby._on_row_input.bind(cpu, "level", level), Vector2(280, 10))
 	check(lobby.slots[cpu].cpu_level != lvl, "a tap steps the CPU's level")
 	# Ready again: everyone ready, the stage picker; Back leaves it.
 	(lobby._ui[0]["touch_ok"] as Button).pressed.emit()
@@ -267,6 +294,68 @@ func _test_lobby() -> void:
 	lobby.touch_back()
 	check(lobby._started, "with nobody joined, Back goes to the main menu")
 	lobby.queue_free()
+	await frames(1)
+
+
+## Online guest: two quick row taps before the host answers. The cursor
+## moves go to the host, so the second tap must count from where the first
+## left it (it used to count from the stale row and step the wrong one).
+func _test_online_rows() -> void:
+	var net := LoopbackNetwork.new(5)
+	Net.auto_pump = false
+	var hs := Session.create_host(net.create_host(), "Host", {"content_hash": ContentHash.compute()})
+	var host_room := OnlineRoom.new(hs)
+	var gt := net.create_client()
+	Net.start_guest(gt)
+	net.connect_client(gt, hs.transport as LoopbackTransport)
+	var pump := func(frames: int) -> void:
+		for f in frames:
+			net.advance_frame()
+			hs.update()
+			host_room.tick()
+			Net.update()
+	for f in ONLINE_CONNECT_FRAMES:
+		pump.call(1)
+		if Net.room != null and Net.room.welcomed:
+			break
+	check(Net.room != null and Net.room.welcomed, "online: the guest is in the room")
+	if Net.room == null or not Net.room.welcomed:
+		Net.leave()
+		Net.auto_pump = true
+		return
+	var lobby := (load(Game.SCENE_LOBBY) as PackedScene).instantiate() as Lobby
+	lobby.auto_start = false
+	lobby.auto_exit = false
+	add_child(lobby)
+	await frames(1)
+	var free := -1
+	for i in lobby.slots.size():
+		if lobby.slots[i].state == LobbyModel.SlotState.EMPTY and lobby.slots[i].type == LobbyModel.SlotType.HUMAN:
+			free = i
+			break
+	lobby._on_card_gui_input(_tap(Vector2(10, 10)), free)
+	pump.call(ONLINE_PUMP_FRAMES)
+	var me := lobby.touch_slot()
+	check(me >= 0, "online: a tap joins the guest's touch screen")
+	if me >= 0:
+		var hm := host_room.model
+		var rows := lobby.model.rows_for(me)
+		check(rows.has(LobbyModel.Row.COLOR) and rows.has(LobbyModel.Row.TEAM), "online: colour and team rows")
+		var ch0 := hm.slots[me].char_index
+		var col0 := hm.resolved_colors()[me]
+		var team0 := hm.slots[me].team
+		lobby.touch_step_row(me, LobbyModel.Row.COLOR, 1)
+		lobby.touch_step_row(me, LobbyModel.Row.TEAM, 1)  # before the host's answer
+		pump.call(ONLINE_PUMP_FRAMES)
+		check(hm.resolved_colors()[me] != col0 and hm.slots[me].team != team0 and hm.slots[me].char_index == ch0,
+				"online: two quick taps step colour then team, not the fighter")
+		check(lobby.slots[me].cursor == LobbyModel.Row.TEAM, "online: the guest's cursor agrees with the host's")
+	remove_child(lobby)
+	lobby.free()
+	Net.leave()
+	hs.close()
+	host_room.detach()
+	Net.auto_pump = true
 	await frames(1)
 
 

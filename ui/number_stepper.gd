@@ -8,7 +8,7 @@ extends Button
 ## Esc cancels, Backspace deletes, an empty field keeps the old value. Values are clamped to
 ## [min_value, max_value]. `labels` maps values to display text (e.g. a
 ## port's default). A tap steps instead (no keyboard): back on the row's
-## left third, forward elsewhere.
+## left third, forward elsewhere, as the finger lifts (a slide doesn't).
 
 signal value_changed(value: int)
 
@@ -100,12 +100,13 @@ func cancel_typing() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if disabled:
 		return
-	var tap := MenuHelpers.tap_step(event, self)
-	if tap != 0:  # a finger (no keyboard to type with): step instead
-		if is_typing():
-			cancel_typing()
-		grab_focus()
-		nudge(tap * step)
+	if MenuHelpers.is_touch_click(event):  # a finger (no keyboard to type with): step on the lift
+		var tap := MenuHelpers.tap_step(event, self)
+		if tap != 0:
+			if is_typing():
+				cancel_typing()
+			grab_focus()
+			nudge(tap * step)
 		accept_event()
 		return
 	var k := event as InputEventKey

@@ -27,7 +27,8 @@ const BORDER_WIDTH := 0.67  # x line width
 var fighter: Fighter
 ## Where the badge's centre goes, in canvas units; INF = the view's
 ## bottom-right corner. The touch controls move their player's beside
-## the Target chip (the corner is under their Light button).
+## the Target chip (the corner is under their Light button) when that
+## is inside the view (draw_center).
 var screen_center := Vector2.INF
 
 var _free := false
@@ -52,6 +53,19 @@ func setup(p_fighter: Fighter) -> void:
 static func outer_radius() -> float:
 	var t := Tuning.hud
 	return t.mode_badge_radius + t.mode_hold_ring_gap + t.mode_hold_ring_width
+
+
+## The badge's centre in its own coordinates: `screen_center` when that
+## lies inside this view (split screen: the Target chip may sit over the
+## other player's view, which would clip it away), else the bottom-right
+## corner.
+func draw_center() -> Vector2:
+	var outer := outer_radius()
+	var corner := size - Vector2.ONE * (Tuning.hud.mode_badge_margin + outer)
+	if not screen_center.is_finite():
+		return corner
+	var c := screen_center - get_global_rect().position
+	return c if Rect2(Vector2.ZERO, size).grow(-outer).has_point(c) else corner
 
 
 ## Hold ring fill shown, 0..1 (0 = hidden).
@@ -93,9 +107,7 @@ func _draw() -> void:
 		return
 	var t := Tuning.hud
 	var r := t.mode_badge_radius
-	var c := size - Vector2.ONE * (t.mode_badge_margin + outer_radius())
-	if screen_center.is_finite():
-		c = screen_center - get_global_rect().position
+	var c := draw_center()
 	# Pixel look: hard edges like the rest of the pixel UI.
 	_aa = not UiTheme.pixel_look()
 	if _ratio > 0.0:

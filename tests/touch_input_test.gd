@@ -221,6 +221,27 @@ func _test_enemy_tap() -> void:
 	g.down(3, Vector2(900, 40), T0 + 3.0)
 	g.up(3, Vector2(901, 41), T0 + 3.1)
 	check(locked.size() == 2 and locked[1] == 1, "an enemy tap outside the open space still locks")
+	# An enemy on the stick's side (it used to be untappable there).
+	g.foes[0]["pos"] = Vector2(300, 400)
+	var quick := Tuning.touch.stick_tap_seconds * 0.5
+	g.down(4, Vector2(302, 401), T0 + 4.0)
+	check(g.stick_active(), "a thumb on an enemy on the left half is still the stick")
+	g.up(4, Vector2(303, 402), T0 + 4.0 + quick)
+	check(locked.size() == 3 and locked[2] == 1 and _frame(pad).target_request == 1,
+			"...and a quick tap there that stays put locks them")
+	g.down(5, Vector2(302, 401), T0 + 5.0)
+	g.up(5, Vector2(302, 401), T0 + 5.0 + Tuning.touch.stick_tap_seconds * 2.0)
+	check(locked.size() == 3, "a held stick on an enemy doesn't lock when it lifts")
+	g.down(6, Vector2(302, 401), T0 + 6.0)
+	g.drag(6, Vector2(302, 401 - Tuning.touch.tap_travel * g.unit * 3.0), T0 + 6.05)
+	g.drag(6, Vector2(302, 401), T0 + 6.08)
+	g.up(6, Vector2(302, 401), T0 + 6.1)
+	check(locked.size() == 3, "a stick push that comes back doesn't lock")
+	g.down(7, Vector2(155, 480), T0 + 7.0)
+	g.down(8, Vector2(301, 400), T0 + 7.1)
+	g.up(8, Vector2(301, 400), T0 + 7.2)
+	check(locked.size() == 4 and g.stick_active(), "with the stick held, another finger on the enemy locks them")
+	g.up(7, Vector2(155, 480), T0 + 7.3)
 
 
 func _test_touch_input_frames() -> void:
@@ -347,6 +368,17 @@ func _test_overlay_layouts() -> void:
 	Bindings.set_touch_portrait(Bindings.TouchPortrait.DECK)
 	tc.layout_for(Vector2(1152, 2496))
 	_check_badge(tc, badge, Vector2(1152, 2496), "portrait")
+	# Split screen: the badge draws in its own view (clipped), so a Target
+	# chip over the other player's view leaves it in its corner.
+	tc.layout_for(land)
+	add_child(badge)
+	badge.position = Vector2.ZERO
+	badge.size = Vector2(land.x * 0.5, land.y)  # the touch player's view, left
+	var corner := badge.size - Vector2.ONE * (Tuning.hud.mode_badge_margin + CameraModeBadge.outer_radius())
+	check(badge.draw_center() == corner, "split screen, left view: the badge stays in its own corner")
+	badge.position = Vector2(land.x * 0.5, 0.0)  # the right view
+	check(badge.draw_center() == badge.screen_center - badge.position, "split screen, right view: beside Target")
+	remove_child(badge)
 	badge.free()
 	tc.mode_badge = null
 	tc.layout_for(land)

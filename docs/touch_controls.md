@@ -29,7 +29,12 @@ screen is one more `InputSource` writing the same `InputFrame`s a pad does.
   (forward Super 1, back Ultimate). Its ring is the ki gauge and lights up
   when a super is affordable.
 - **Target:** tap the enemy to lock it (also in the HUD band), or the
-  Target chip: tap cycles, hold toggles free roam. Taunt and Pause are
+  Target chip: tap cycles, hold toggles free roam. On the stick's half a
+  thumb on the enemy is still the stick, but a quick tap there that stays
+  put (`stick_tap_seconds`) locks too; with the stick held, another finger
+  on the enemy taps it. The camera mode badge (lock-on / free roam) moves
+  beside the Target chip (its usual corner is under Light), unless that
+  spot is in another player's view (split screen). Taunt and Pause are
   chips too (Pause under the timer).
 - **Haptics (web):** a short buzz on each press, a longer one on a perfect
   dodge (`navigator.vibrate` through `Input.vibrate_handheld`; iOS Safari
@@ -60,9 +65,11 @@ Every screen is a set of Godot buttons, so a tap clicks them. On top:
   "Continue anyway" dismisses it for the session (`touch_rotate_hint()`
   false: matches, which play upright).
 - **"<  value  >" rows** (`OptionSelector`, `NumberStepper`, lobby card
-  rows): a tap on the left third steps back, elsewhere forward
-  (`MenuHelpers.tap_step`; only the engine's clicks from a touch, a real
-  mouse keeps clicking as before).
+  rows): a tap on the left third steps back, elsewhere forward, as the
+  finger lifts, and only if it didn't travel (a slide is a scroll or a
+  change of mind; `MenuHelpers.tap_step`; only the engine's clicks from a
+  touch, a real mouse keeps clicking as before). Online, the lobby
+  predicts its own cursor so quick taps don't count from a stale row.
 - **Lobby:** tap a free card to join on the touch screen (one touch player
   per screen); tap a row of your card (fighter, colour, team) or a CPU's
   (fighter, level, team) to step it; Ready / Leave under your card, Add
@@ -103,3 +110,9 @@ rows, lobby by touch, the toggle, a match with a touch player).
 - One touch player per screen (two players sharing a tablet would need
   split zones).
 - Taunt keeps its name in co-op (it also revives a downed ally nearby).
+- Online lobby, rare: a host state sent before a row tap but arriving
+  after it resets the predicted cursor, and a second tap in that window
+  steps from the old row (a "set row" room op would close it: protocol
+  change, not made).
+- In split screen the controls still cover the whole screen (the other
+  players' views too).

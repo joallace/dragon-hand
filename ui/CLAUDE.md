@@ -53,6 +53,7 @@ device (`Prompts.touch_active()`); a legend naming buttons then steps
 aside, or shows its `PromptLabel.touch_template`. `TouchUi` autoload: a
 Back button sending `ui_cancel` (a scene hides it with
 `touch_back_visible()`) and an upright "turn your phone" card
-(`touch_rotate_hint()`). "<  value  >" rows step by tap
-(`MenuHelpers.tap_step`: left third back). New screens: make every action
-a button or a tappable row, and Back = `ui_cancel`.
+(`touch_rotate_hint()`). "<  value  >" rows step by tap as the finger
+lifts without travelling (`MenuHelpers.tap_step`: left third back; they
+swallow every touch click, `is_touch_click`). New screens: make every
+action a button or a tappable row, and Back = `ui_cancel`.

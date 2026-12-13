@@ -3,6 +3,9 @@ extends RefCounted
 ## Small builders shared by every menu screen: themed roots, titles, vertical
 ## button lists with wrap-around focus, option selectors, press feedback.
 
+## Where a row remembers a finger's landing spot until it lifts (tap_step).
+const TAP_META := &"_touch_tap_from"
+
 
 ## Make `root` a full-rect themed screen.
 static func setup_screen(root: Control) -> void:
@@ -142,17 +145,37 @@ static func find_first_focusable(node: Node) -> Control:
 	return null
 
 
-## Quick scale punch for press feedback.
-## A tap's step on a "<  value  >" row `c`: -1 on its left third, 1
-## elsewhere, for a click the engine made from a touch; 0 for anything else
-## (a real mouse keeps clicking as before, keys and pads use left / right).
+## The click the engine makes from a touch, press or lift (a real mouse's
+## device is 0). "<  value  >" rows swallow these and step on tap_step.
+static func is_touch_click(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT \
+			and event.device == InputEvent.DEVICE_ID_EMULATION
+
+
+## A tap's step on a "<  value  >" row `c`, given each of its touch clicks:
+## on the lift, -1 when the finger came down on its left third, 1
+## elsewhere, if it lifted on the row without travelling (a slide is a
+## scroll or a change of mind: 0); 0 for the press and anything else (a
+## real mouse keeps clicking as before, keys and pads use left / right).
 static func tap_step(event: InputEvent, c: Control) -> int:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
-			and event.device == InputEvent.DEVICE_ID_EMULATION):
+	if not is_touch_click(event):
 		return 0
-	return -1 if (event as InputEventMouseButton).position.x < c.size.x / 3.0 else 1
+	var mb := event as InputEventMouseButton
+	if mb.pressed:
+		c.set_meta(TAP_META, mb.position)
+		return 0
+	if not c.has_meta(TAP_META):
+		return 0
+	var from: Vector2 = c.get_meta(TAP_META)
+	c.remove_meta(TAP_META)
+	var vp := c.get_viewport_rect().size if c.is_inside_tree() else c.size
+	var reach := Tuning.touch.tap_travel * minf(vp.x, vp.y) / 100.0
+	if mb.position.distance_to(from) >= reach or not Rect2(Vector2.ZERO, c.size).has_point(mb.position):
+		return 0
+	return -1 if from.x < c.size.x / 3.0 else 1
 
 
+## Quick scale punch for press feedback.
 static func punch(c: Control) -> void:
 	if not c.is_inside_tree():
 		return

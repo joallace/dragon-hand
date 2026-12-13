@@ -101,8 +101,12 @@ func down(index: int, pos: Vector2, t: float) -> void:
 	var foe := foe_at(pos)
 	if stick_zone.has_point(pos):
 		if _stick_finger < 0:
-			_fingers[index] = {"k": Kind.STICK}
+			# Still a stick on an enemy (the left thumb lands where it
+			# lands), but a quick tap that stays put also locks them.
+			_fingers[index] = {"k": Kind.STICK, "start": pos, "t0": t, "foe": foe, "far": false}
 			_start_stick(index, pos)
+		elif foe >= 0:  # the stick is held: another finger on an enemy taps it
+			_fingers[index] = {"k": Kind.TAP, "start": pos, "foe": foe}
 		return
 	for z in swipe_zones:
 		if z.has_point(pos):
@@ -128,6 +132,8 @@ func drag(index: int, pos: Vector2, t: float) -> void:
 					button_pressed.emit(b["id"])
 		Kind.STICK:
 			_update_stick(pos)
+			if (pos - (f["start"] as Vector2)).length() >= tuning.tap_travel * unit:
+				f["far"] = true
 		Kind.SWIPE:
 			var d: Vector2 = pos - f["o"]
 			var dt: float = t - f["t0"]
@@ -146,7 +152,7 @@ func drag(index: int, pos: Vector2, t: float) -> void:
 
 
 ## `canceled`: the touch was taken away (the OS, a pause): no tap.
-func up(index: int, pos: Vector2, _t: float, canceled := false) -> void:
+func up(index: int, pos: Vector2, t: float, canceled := false) -> void:
 	if not _fingers.has(index):
 		return
 	var f: Dictionary = _fingers[index]
@@ -156,6 +162,12 @@ func up(index: int, pos: Vector2, _t: float, canceled := false) -> void:
 			_update_held()
 		Kind.STICK:
 			_end_stick()
+			var foe: int = f["foe"]
+			if not canceled and foe >= 0 and not f["far"] \
+					and (pos - (f["start"] as Vector2)).length() < tuning.tap_travel * unit \
+					and t - float(f["t0"]) <= tuning.stick_tap_seconds:
+				pad.request_target(foe)
+				target_locked.emit(foe)
 		Kind.SWIPE, Kind.TAP:
 			var foe: int = f["foe"]
 			if not canceled and not f.get("fired", false) and foe >= 0 \

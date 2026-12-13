@@ -1535,14 +1535,15 @@ func touch_row_for(i: int, key: String) -> Array:
 
 
 func _on_row_input(event: InputEvent, i: int, key: String, label: Label) -> void:
-	var dir := MenuHelpers.tap_step(event, label)
-	if dir == 0 or _started or _options_open or picking_stage():
+	if not MenuHelpers.is_touch_click(event) or _started or _options_open or picking_stage():
 		return
 	var target := touch_row_for(i, key)
 	if target.is_empty():
 		return
-	label.accept_event()
-	touch_step_row(i, target[1], dir)
+	label.accept_event()  # the press too: the card under it would seat / join
+	var dir := MenuHelpers.tap_step(event, label)
+	if dir != 0:
+		touch_step_row(i, target[1], dir)
 
 
 ## Step row `row` of card `i` by `dir` for the touch player: their own (the
@@ -1556,6 +1557,10 @@ func touch_step_row(i: int, row: int, dir: int) -> void:
 			return
 		for k in absi(to - at):
 			_apply_cmd(i, Cmd.DOWN if to > at else Cmd.UP)
+		# Online the moves go to the host: predict where they leave the
+		# cursor, or a second quick tap would count from the old row (the
+		# host's next state overwrites this with the same row).
+		slots[i].cursor = row
 		_command(i, Cmd.LEFT if dir < 0 else Cmd.RIGHT)
 		return
 	if change_seat(i, row, dir):

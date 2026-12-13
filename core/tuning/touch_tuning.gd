@@ -25,8 +25,12 @@ extends Resource
 @export_range(1.0, 30.0) var swipe_distance: float = 6.0
 ## ...within this many seconds. Keep moving to chain the next one.
 @export_range(0.05, 1.0) var swipe_window: float = 0.25
-## A tap moves less than this (u) between down and up (enemy lock).
+## A tap moves less than this (u) between down and up (enemy lock; menu
+## rows step on a tap, a longer slide is a scroll).
 @export_range(0.5, 20.0) var tap_travel: float = 3.0
+## On the stick's side a touch on an enemy is the stick; lifted within
+## this many seconds without travelling it is a lock tap too.
+@export_range(0.05, 1.0) var stick_tap_seconds: float = 0.25
 ## Hit radius (u) around an enemy's chest on screen for the lock tap.
 @export_range(1.0, 40.0) var enemy_tap_radius: float = 12.0
 ## Height (m) above an enemy's feet that the lock tap aims at.

@@ -30,6 +30,7 @@ Game="*res://core/game.gd"
 Sfx="*res://presentation/audio/sfx.gd"
 Music="*res://presentation/audio/music.gd"
 Net="*res://core/net/net.gd"
+PadSetup="*res://ui/pad_setup.gd"
 
 [display]
 

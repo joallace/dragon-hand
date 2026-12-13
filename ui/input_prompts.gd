@@ -91,7 +91,14 @@ func pad_style(device: int = -1) -> PromptGlyphs.Style:
 		return PromptGlyphs.Style.XBOX  # a synthetic device (tests, replays)
 	if not _detected.has(d):
 		var info := Input.get_joy_info(d)
-		_detected[d] = PromptGlyphs.detect_style(Input.get_joy_name(d), str(info.get("vendor_id", "0")).to_int())
+		var joy_name := Input.get_joy_name(d)
+		var vendor := str(info.get("vendor_id", "0")).to_int()
+		if WebGamepads.active():
+			# The engine names a browser pad after its mapping ("Standard
+			# Gamepad Mapping") and reports no vendor: ask the browser.
+			joy_name = WebGamepads.joy_name(d)
+			vendor = WebGamepads.vendor_id(d)
+		_detected[d] = PromptGlyphs.detect_style(joy_name, vendor)
 	return _detected[d]
 
 

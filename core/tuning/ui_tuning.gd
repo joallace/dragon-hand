@@ -129,6 +129,18 @@ extends Resource
 ## Minimum seconds after entering listening before input is accepted
 ## (plus the confirm press must have been released).
 @export var rebind_arm_delay: float = 0.15
+## Controller setup (PadSetupScreen, web): the panel's width, the size of
+## the glyphs of the control asked for, and how long Start / Back are held
+## to save / start over in its test view (a tap only tests the button).
+@export var pad_setup_width: int = 1000
+@export var pad_setup_glyph_size: int = 64
+@export var pad_setup_hold_seconds: float = 1.0
+## Its test view: rows per column, and a stick counts as pushed past this.
+@export var pad_setup_test_rows: int = 10
+@export var pad_setup_stick_threshold: float = 0.5
+## Its CanvasLayer: over menus, overlays and the loading curtain
+## (Tuning.loading.layer).
+@export var pad_setup_layer: int = 110
 
 @export_group("Layout")
 ## Vertical gap between the main menu's title, subtitle, buttons and hint.

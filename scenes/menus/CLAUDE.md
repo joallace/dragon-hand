@@ -15,7 +15,12 @@ join-online screen (recent hosts), settings hub (`SettingsScreen`: LB/RB
 tabs Graphics / Audio / Controls / Online, pages in
 `scenes/menus/settings/`; display changes are debounced then confirmed with
 a revert countdown; also a pause-menu overlay with the Online page locked),
-controls rebinding (`ControlsScreen`, embedded as the Controls tab),
+controls rebinding (`ControlsScreen`, embedded as the Controls tab; on web
+also "Controller setup" and how each pad is read), controller setup
+(`PadSetupScreen`, web: a modal overlay under the root that swallows every
+key / pad event, mutes the pad, asks each control with its glyph in all
+three styles, then a live test view: hold Start saves, hold Back starts
+over; the browser side behind a `Backend` the tests fake),
 results (the match's fighters in a `LobbyLineup` with its own framing play
 their victory or defeat once and hold it, `StateTracks.result_key`; one
 sting (`results_victory` / `results_defeat`) as they start, and each

@@ -22,3 +22,14 @@ into `.gz`/`.br` sidecars, serving them once ready, and forwards `/signal` to
 a local signaling server, the web build's default room-code server). Any other
 host must serve the wasm compressed too (first load: `docs/web_performance.md`).
 Online in the browser: `docs/web_online.md`; servers: `server/README.md`.
+
+Gamepads in the browser: a browser maps a pad to the standard layout only
+when it knows the pad; any other comes through in the browser's own order,
+which differs per OS and browser (the same 8BitDo pad reads fine in Firefox
+on Linux and has X and Y, RT and Start swapped in Chrome or Firefox on
+Windows). The game fixes the ones it knows (`core/CLAUDE.md`, web pads); for
+the rest it opens "Controller setup" at the pad's first button press (also
+in Settings > Controls): press each control once, try it, hold Start to
+save. Setups are kept per pad model in that browser's site storage, so a
+friend's machine needs its own once. Check the whole path with
+`tools/web_tools.sh tool=pads` and `tools/virtual_pad.py` (`tools/CLAUDE.md`).

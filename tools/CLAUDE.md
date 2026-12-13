@@ -112,7 +112,9 @@ out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
 of the victory / defeat animations (needs a window): `-- out=<dir>
 [only=versus,ffa,teams,draw,coop,wipe,online_coop at=0.5,1.4,3.5]`;
 `tools/menu_shot.tscn` the main menu / settings / controls / join online
-screens (needs a window): `-- out=<dir> [only=main_menu,settings]`;
+screens and the web controller setup's views on a made-up pad
+(`pad_setup_pick|capture|test`; needs a window): `-- out=<dir>
+[only=main_menu,settings]`;
 `tests/ui_layout_test` checks the fit headless. These three and
 `arena_preview` take `pixel=<n>` (the pixel look, UI included, for that run
 only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).
@@ -152,7 +154,17 @@ time (loads, bad/hanging songs, halt, the autoload reaching the audio
 output); desktop headless, or in a browser via `tools/web_tools.sh
 tool=music` (`CHROME=chromium|firefox`).
 
-`tools/web_tools.sh tool=replay|bench|net_peer|music|vfx|shader_probe ...`
+`tools/pad_probe.tscn`: how the game reads each gamepad (engine guid, name,
+pressed buttons, axes; on web the layout source and key from `WebGamepads`,
+the controller setup's step), one `PAD_PROBE state` line per change:
+`tools/web_tools.sh tool=pads seconds=60 [setup=1]` (`CHROME=chromium` or
+`firefox`). `tools/virtual_pad.py <browser log> setup|plain` (python-evdev,
+needs write access to /dev/uinput) plays a uinput clone of the 8BitDo
+Ultimate 2 over Bluetooth into it: Chromium on Linux numbers it like
+Windows does (the reported bug), so it walks the whole setup. Never run it
+while headless tests run: they see real pads.
+
+`tools/web_tools.sh tool=replay|bench|net_peer|music|vfx|shader_probe|pads ...`
 (`DEBUG=1` debug export, `ENGINE_ARGS=` engine flags) runs a tool in the WASM
 build in headless Chrome and prints its console lines; `tools/crossplay_e2e.sh`
 plays desktop <-> browser WebRTC matches through the real signaling server and

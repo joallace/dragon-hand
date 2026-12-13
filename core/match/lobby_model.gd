@@ -1086,6 +1086,7 @@ func restore(with_players := false, pads: PackedInt32Array = PackedInt32Array())
 ## `with_players`, un-readied, in their old slots and join order.
 func _restore_seats(seats: Array, with_players: bool, pads: PackedInt32Array) -> void:
 	var keyboards := 0
+	var touches := 0
 	for i in mini(seats.size(), slots.size()):
 		var seat: Variant = seats[i]
 		var s := slots[i]
@@ -1104,6 +1105,10 @@ func _restore_seats(seats: Array, with_players: bool, pads: PackedInt32Array) ->
 			keyboards += 1
 			if keyboards > Bindings.keyboard_layouts():
 				continue
+		elif kind == Bindings.Kind.TOUCH:
+			touches += 1
+			if touches > 1:
+				continue  # one touch screen
 		elif kind != Bindings.Kind.PAD or not device in pads:
 			continue
 		if joined_humans() >= human_capacity():

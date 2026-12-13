@@ -6,7 +6,10 @@ extends Control
 ## which device (Auto = the last one used) and the gamepad glyph style
 ## (Auto = per controller); see the Prompts autoload. "2nd keyboard player"
 ## lets a second keyboard player (layout B) join the lobby (off by default:
-## ENTER then readies the one keyboard player). Edits the Bindings autoload directly
+## ENTER then readies the one keyboard player). "Upright touch screen" (on a
+## touch screen) picks how a match plays in portrait: Deck (the fight in a
+## band over the controls) or Overlay (Bindings.touch_portrait; TouchControls).
+## Edits the Bindings autoload directly
 ## (LocalDeviceInput reads it live); "Save & Back" persists to disk. On web,
 ## "Controller setup" (PadSetupScreen) teaches the game a pad the browser
 ## reads wrong, next to how each connected pad is read now.
@@ -85,6 +88,7 @@ var _device_sel: OptionSelector
 var _prompt_sel: OptionSelector
 var _style_sel: OptionSelector
 var _kb2_sel: OptionSelector
+var _touch_sel: OptionSelector
 var _pad_setup_btn: Button
 var _pads_label: Label
 var _rows_box: VBoxContainer
@@ -181,6 +185,15 @@ func _ready() -> void:
 	_kb2_sel.value_changed.connect(func(i: int) -> void: Bindings.set_second_keyboard(i == 1))
 	_kb2_sel.disabled = in_match
 	kb_row.add_child(_kb2_sel)
+	# Touch screens: how a match plays upright (Bindings.touch_portrait),
+	# live, the match's controls re-lay out at once.
+	kb_row.add_theme_constant_override("separation", 40)
+	_touch_sel = MenuHelpers.selector("Upright touch screen", PackedStringArray(["Deck", "Overlay"]),
+			Bindings.touch_portrait)
+	_touch_sel.value_changed.connect(func(i: int) -> void:
+		Bindings.set_touch_portrait(i as Bindings.TouchPortrait))
+	_touch_sel.visible = show_touch_row()
+	kb_row.add_child(_touch_sel)
 	col.add_child(kb_row)
 
 	# Web: set up a pad the browser reads wrong (WebGamepads).
@@ -306,8 +319,13 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 	return row
 
 
+## The upright touch screen row: on a touch screen (or once one was used).
+static func show_touch_row() -> bool:
+	return DisplayServer.is_touchscreen_available() or Prompts.touch_active()
+
+
 func _relink_focus() -> void:
-	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel, _pad_setup_btn]
+	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel, _touch_sel, _pad_setup_btn]
 	for action in _row_buttons:
 		chain.append(_row_buttons[action])
 	chain.append(_reset_btn)

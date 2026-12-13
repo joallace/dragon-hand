@@ -25,6 +25,10 @@ const ARROW_STEM_WIDTH := 1.3  # x line width
 const BORDER_WIDTH := 0.67  # x line width
 
 var fighter: Fighter
+## Where the badge's centre goes, in canvas units; INF = the view's
+## bottom-right corner. The touch controls move their player's beside
+## the Target chip (the corner is under their Light button).
+var screen_center := Vector2.INF
 
 var _free := false
 var _locked := false
@@ -42,6 +46,12 @@ func _init() -> void:
 
 func setup(p_fighter: Fighter) -> void:
 	fighter = p_fighter
+
+
+## The badge's reach from its centre, hold ring included.
+static func outer_radius() -> float:
+	var t := Tuning.hud
+	return t.mode_badge_radius + t.mode_hold_ring_gap + t.mode_hold_ring_width
 
 
 ## Hold ring fill shown, 0..1 (0 = hidden).
@@ -83,8 +93,9 @@ func _draw() -> void:
 		return
 	var t := Tuning.hud
 	var r := t.mode_badge_radius
-	var outer := r + t.mode_hold_ring_gap + t.mode_hold_ring_width
-	var c := size - Vector2.ONE * (t.mode_badge_margin + outer)
+	var c := size - Vector2.ONE * (t.mode_badge_margin + outer_radius())
+	if screen_center.is_finite():
+		c = screen_center - get_global_rect().position
 	# Pixel look: hard edges like the rest of the pixel UI.
 	_aa = not UiTheme.pixel_look()
 	if _ratio > 0.0:

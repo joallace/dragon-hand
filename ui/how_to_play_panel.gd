@@ -6,28 +6,36 @@ extends Control
 
 signal closed
 
-## [action, pad template, keyboard template ("" = the same)].
+## [action, pad template, keyboard template ("" = the same), touch screen
+## (the on-screen controls' names, TouchControls)].
 const ROWS := [
-	["Move", "{lstick} / {dpad}", "{@MOVE_FORWARD}{@MOVE_LEFT}{@MOVE_BACK}{@MOVE_RIGHT}"],
-	["Dodge (God Hand style)", "{rstick} flick", "{@DODGE_FORWARD}{@DODGE_LEFT}{@DODGE_BACK}{@DODGE_RIGHT}"],
-	["Light / Heavy attack", "{@LIGHT} / {@HEAVY}", ""],
-	["Ki Blast", "{@HEAVY} at range", ""],
-	["Jump", "{@JUMP}", ""],
-	["Jump attacks (blast / special too)", "{@JUMP}, then {@LIGHT} / {@HEAVY} / {@CHARGE} + {@HEAVY}", ""],
-	["Duck kick", "{rstick_up} + {@HEAVY}", "{@DODGE_FORWARD} + {@HEAVY}"],
-	["Guard (Fwd: high, Back: low)", "{@GUARD}", ""],
-	["Teleport (timed guard)", "{@GUARD} on hit / just before one", ""],
-	["Charge Ki", "{@CHARGE} (hold)", ""],
-	["Special (Fwd: Super 1, Back: Ultimate)", "{@CHARGE} + {@HEAVY}", ""],
-	["Throw (break: guard)", "{@THROW}", ""],
-	["Taunt (gains ki)", "{@TAUNT}", ""],
-	["Target / cycle lock", "{@TARGET} (tap)", ""],
-	["Free roam on/off (Stick: turn / walk, God Hand camera)", "{@TARGET} (hold)", ""],
-	["Turn around (in free roam)", "{@TARGET} (tap)", ""],
-	["Revive a downed ally (co-op)", "Tap {@TAUNT} near them", ""],
-	["Dash", "{lstick_up} twice", "{@MOVE_FORWARD} {@MOVE_FORWARD}"],
-	["Pause", "{@PAUSE}", ""],
+	["Move", "{lstick} / {dpad}", "{@MOVE_FORWARD}{@MOVE_LEFT}{@MOVE_BACK}{@MOVE_RIGHT}",
+		"The stick under your left thumb (it appears where you touch)"],
+	["Dodge (God Hand style)", "{rstick} flick", "{@DODGE_FORWARD}{@DODGE_LEFT}{@DODGE_BACK}{@DODGE_RIGHT}",
+		"Swipe in the open space: up ducks, sideways sways, down backflips"],
+	["Light / Heavy attack", "{@LIGHT} / {@HEAVY}", "", "Light / Heavy (hold to charge)"],
+	["Ki Blast", "{@HEAVY} at range", "", "Heavy at range"],
+	["Jump", "{@JUMP}", "", "Jump"],
+	["Jump attacks (blast / special too)", "{@JUMP}, then {@LIGHT} / {@HEAVY} / {@CHARGE} + {@HEAVY}", "",
+		"Jump, then Light / Heavy / Special"],
+	["Duck kick", "{rstick_up} + {@HEAVY}", "{@DODGE_FORWARD} + {@HEAVY}", "Swipe up, then Heavy"],
+	["Guard (Fwd: high, Back: low)", "{@GUARD}", "", "Guard (hold)"],
+	["Teleport (timed guard)", "{@GUARD} on hit / just before one", "", "Guard on hit / just before one"],
+	["Charge Ki", "{@CHARGE} (hold)", "", "Ki (hold)"],
+	["Special (Fwd: Super 1, Back: Ultimate)", "{@CHARGE} + {@HEAVY}", "",
+		"Special (its ring is your ki), or slide from Ki onto Heavy"],
+	["Throw (break: guard)", "{@THROW}", "", "Throw"],
+	["Taunt (gains ki)", "{@TAUNT}", "", "Taunt"],
+	["Target / cycle lock", "{@TARGET} (tap)", "", "Tap the enemy, or tap Target"],
+	["Free roam on/off (Stick: turn / walk, God Hand camera)", "{@TARGET} (hold)", "", "Hold Target"],
+	["Turn around (in free roam)", "{@TARGET} (tap)", "", "Tap Target"],
+	["Revive a downed ally (co-op)", "Tap {@TAUNT} near them", "", "Tap Taunt near them"],
+	["Dash", "{lstick_up} twice", "{@MOVE_FORWARD} {@MOVE_FORWARD}",
+		"Push the stick past its rim, forward (or forward twice)"],
+	["Pause", "{@PAUSE}", "", "The pause chip under the timer"],
 ]
+## Slide from one button to the next: Guard and Ki stay held.
+const TOUCH_NOTE := "Touch: a button acts the moment your thumb lands. Slide onto a neighbour to press it too: Guard and Ki stay held while you slide (Ki, then Heavy = special; Guard, then Light with the stick forward = counter)."
 
 ## "Online" section, per backend (PlatformCaps): room codes, direct IP (%d =
 ## Tuning.net.default_port), then lines for both.
@@ -100,14 +108,23 @@ func _ready() -> void:
 	action_head.add_theme_color_override("font_color", u.color_gold)
 	_grid.add_child(action_head)
 	var device_head := MenuHelpers.prompt("Gamepad", &"PromptText", HORIZONTAL_ALIGNMENT_LEFT, "Keyboard (P1)")
+	device_head.touch_template = "Touch screen"
 	device_head.set_color(u.color_gold)
 	_grid.add_child(device_head)
 	for r in ROWS:
 		_grid.add_child(MenuHelpers.label(r[0]))
-		_grid.add_child(MenuHelpers.prompt(r[1], &"HintPrompt", HORIZONTAL_ALIGNMENT_LEFT, r[2]))
+		var how := MenuHelpers.prompt(r[1], &"HintPrompt", HORIZONTAL_ALIGNMENT_LEFT, r[2])
+		how.touch_template = r[3]
+		_grid.add_child(how)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_child(_grid)
+	# Touch: the slide rules, for whoever plays on the touch screen.
+	var note := MenuHelpers.label(TOUCH_NOTE, &"HintLabel")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.visible = Prompts.touch_active()
+	_content.add_child(note)
 	if Net.online_available():
 		var online := MenuHelpers.label("Online")
 		online.add_theme_color_override("font_color", u.color_gold)
@@ -117,7 +134,8 @@ func _ready() -> void:
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			_content.add_child(l)
 	_scroll.add_child(_content)
-	var tip := MenuHelpers.label("Land hits to build ki. Read the attack, flick the right stick to slip it, punish!",
+	var tip := MenuHelpers.label("Land hits to build ki. Read the attack, %s to slip it, punish!"
+			% ("swipe" if Prompts.touch_active() else "flick the right stick"),
 			&"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_col.add_child(tip)
 	var back := MenuHelpers.button("Back", close)

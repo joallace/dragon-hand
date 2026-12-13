@@ -10,13 +10,17 @@ bar = room status + rules summary + Options / room buttons; character
 preview: `LobbyLineup` strip of FighterVisuals in preview mode over the
 cards, a `CharacterStrip` of roster portraits on each card (baked by
 `tools/character_portraits.tscn`), card stat pips from `CharacterSheet` (derived, roster-relative) +
-CharacterDef tagline/difficulty/traits written by `generate_moves.gd`),
+CharacterDef tagline/difficulty/traits written by `generate_moves.gd`;
+by touch: tap a free card joins `Kind.TOUCH`, card rows step by tap
+(`touch_row_for`), Ready / Leave / Add CPU under the touch player's card,
+`ui_cancel` = `touch_back()`; `tests/touch_menus_test`),
 join-online screen (recent hosts), settings hub (`SettingsScreen`: LB/RB
 tabs Graphics / Audio / Controls / Online, pages in
 `scenes/menus/settings/`; display changes are debounced then confirmed with
 a revert countdown; also a pause-menu overlay with the Online page locked),
 controls rebinding (`ControlsScreen`, embedded as the Controls tab; on web
-also "Controller setup" and how each pad is read), controller setup
+also "Controller setup" and how each pad is read; on a touch screen the
+"Upright touch screen" Deck / Overlay row), controller setup
 (`PadSetupScreen`, web: a modal overlay under the root that swallows every
 key / pad event, mutes the pad, asks each control with its glyph in all
 three styles, then a live test view: hold Start saves, hold Back starts

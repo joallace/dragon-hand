@@ -77,6 +77,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## TouchUi: nothing to go back to from the menu itself, and How to Play
+## has a Back button of its own.
+func touch_back_visible() -> bool:
+	return false
+
+
 func _on_play() -> void:
 	Game.goto(Game.SCENE_LOBBY)
 

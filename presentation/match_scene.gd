@@ -18,6 +18,8 @@ extends Node
 ##   │                            (+ a CameraModeBadge per view, and a
 ##   │                            CoopViewHud per view in co-op)
 ##   ├─ MatchHud (CanvasLayer 10) global top bar + announcer
+##   ├─ TouchControls (CanvasLayer 20) the touch player's on-screen
+##   │                            controls (only with one; portrait deck)
 ##   ├─ PauseMenu (CanvasLayer 50)
 ##   ├─ RollbackDriver            online only: steps the director (§7)
 ##   └─ NetOverlay (CanvasLayer 60) online only: debug net stats (F3)
@@ -49,6 +51,8 @@ var run_stats: RunStats  # co-op only
 var driver: RollbackDriver  # online only
 var net_overlay: NetOverlay  # online only
 var recorder: ReplayRecorder
+## This machine's touch player's on-screen controls (null without one).
+var touch: TouchControls
 
 var _ending := false
 
@@ -159,7 +163,7 @@ func _start_online() -> void:
 	var local := {}
 	for p in config.players:
 		if p.input_kind != PlayerSlotConfig.InputKind.CPU and p.owner_peer == me:
-			local[p.slot] = LocalDeviceInput.new(config.binding_profile(p.slot, me), p.device_kind, p.device_id)
+			local[p.slot] = PlayerSlotConfig.local_source(config.binding_profile(p.slot, me), p.device_kind, p.device_id)
 	Net.driver = driver
 	Net.room.driver = driver
 	driver.aborted.connect(_on_net_aborted)
@@ -231,6 +235,12 @@ func _on_fighters_spawned(fighters: Array[Fighter]) -> void:
 		badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		badge.setup(director.fighter_for_slot(slot))
 		mode_badges[slot] = badge
+	var ts := touch_slot()
+	if ts >= 0 and touch == null:
+		touch = TouchControls.new()
+		touch.mode_badge = mode_badges.get(ts)
+		add_child(touch)
+		touch.setup(director, ts, views, hub, pause_menu)
 	if config.mode == MatchConfig.Mode.COOP:
 		for slot: int in views.panels:
 			var ch := CoopViewHud.new()
@@ -238,6 +248,26 @@ func _on_fighters_spawned(fighters: Array[Fighter]) -> void:
 			ch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			ch.setup(director, hub, director.fighter_for_slot(slot), views.cameras[slot])
 			coop_huds[slot] = ch
+
+
+## Config slot of this machine's touch screen player (-1: none).
+func touch_slot() -> int:
+	var online := is_online_match()
+	for p in config.players:
+		if p.input_kind == PlayerSlotConfig.InputKind.LOCAL and p.device_kind == Bindings.Kind.TOUCH \
+				and (not online or p.owner_peer == Net.local_peer()):
+			return p.slot
+	return -1
+
+
+## TouchUi: the Back button only over the pause menu (the Pause chip opens it).
+func touch_back_visible() -> bool:
+	return pause_menu != null and pause_menu.is_open
+
+
+## TouchUi: matches play upright too (the portrait deck), no rotate card.
+func touch_rotate_hint() -> bool:
+	return false
 
 
 func _on_director_event(kind: StringName, _data: Dictionary) -> void:

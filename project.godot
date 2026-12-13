@@ -31,6 +31,7 @@ Sfx="*res://presentation/audio/sfx.gd"
 Music="*res://presentation/audio/music.gd"
 Net="*res://core/net/net.gd"
 PadSetup="*res://ui/pad_setup.gd"
+TouchUi="*res://ui/touch_ui.gd"
 
 [display]
 

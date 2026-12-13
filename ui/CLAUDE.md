@@ -46,3 +46,13 @@ last device used, a lobby card its player's) drawn with Promptfont glyphs
 (`ui/prompt_glyphs.gd`, `assets/fonts/promptfont/`, OFL; Xbox /
 PlayStation / Nintendo styles, keycaps). Overrides: Settings > Controls
 (`Bindings.prompt_device` / `pad_style`, saved in controls.cfg).
+
+Touch (`docs/touch_controls.md`): a finger (or the engine's click from
+one, `device == DEVICE_ID_EMULATION`) makes the touch screen the last
+device (`Prompts.touch_active()`); a legend naming buttons then steps
+aside, or shows its `PromptLabel.touch_template`. `TouchUi` autoload: a
+Back button sending `ui_cancel` (a scene hides it with
+`touch_back_visible()`) and an upright "turn your phone" card
+(`touch_rotate_hint()`). "<  value  >" rows step by tap
+(`MenuHelpers.tap_step`: left third back). New screens: make every action
+a button or a tappable row, and Back = `ui_cancel`.

@@ -143,6 +143,16 @@ static func find_first_focusable(node: Node) -> Control:
 
 
 ## Quick scale punch for press feedback.
+## A tap's step on a "<  value  >" row `c`: -1 on its left third, 1
+## elsewhere, for a click the engine made from a touch; 0 for anything else
+## (a real mouse keeps clicking as before, keys and pads use left / right).
+static func tap_step(event: InputEvent, c: Control) -> int:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+			and event.device == InputEvent.DEVICE_ID_EMULATION):
+		return 0
+	return -1 if (event as InputEventMouseButton).position.x < c.size.x / 3.0 else 1
+
+
 static func punch(c: Control) -> void:
 	if not c.is_inside_tree():
 		return
@@ -208,5 +218,7 @@ static func round_time_label(seconds: int) -> String:
 static func device_label(device_kind: int, device_id: int, slot: int) -> String:
 	if device_kind == Bindings.Kind.KEYBOARD:
 		return "Keyboard (%s)" % ["WASD layout" if slot == 0 else "Arrows layout"]
+	if device_kind == Bindings.Kind.TOUCH:
+		return "Touch screen"
 	var n := Input.get_joy_name(device_id)
 	return n if n != "" else "Gamepad %d" % (device_id + 1)

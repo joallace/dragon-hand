@@ -5,7 +5,9 @@ extends Node
 ## Shared legends (menu footers, tab bars, How to Play) follow the last
 ## device anyone used: a key press switches them to the keyboard, a pad
 ## button or a stick pushed past Tuning.ui.prompt_pad_axis_threshold to that
-## pad (mouse input never switches). Settings > Controls can pin them
+## pad, a finger on the screen to touch (`touch_active`: legends with glyphs
+## hide or show their `touch_template`, PromptLabel; mouse input never
+## switches). Settings > Controls can pin them
 ## (Bindings.prompt_device) and force a pad style (Bindings.pad_style);
 ## otherwise each pad's style comes from its vendor / name (PromptGlyphs).
 ## A per-player legend (a lobby card) passes its own kind and device.
@@ -54,15 +56,27 @@ func note_event(e: InputEvent) -> void:
 	elif e is InputEventJoypadMotion and absf(e.axis_value) >= UiTheme.tuning().prompt_pad_axis_threshold:
 		kind = Bindings.Kind.PAD
 		device = e.device
+	elif (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.pressed
+			and e.device == InputEvent.DEVICE_ID_EMULATION):
+		# The engine's mouse click made from a tap arrives before the tap.
+		kind = Bindings.Kind.TOUCH
 	if kind < 0 or (kind == last_kind and device == last_pad):
 		return
 	# Redraw only when the shared legends' style changes (not while pinned,
-	# nor between two pads of one style).
+	# nor between two pads of one style), or the touch screen comes or goes.
 	var before := style_for()
+	var was_touch := touch_active()
 	last_kind = kind
 	last_pad = device
-	if style_for() != before:
+	if style_for() != before or touch_active() != was_touch:
 		changed.emit()
+
+
+## The touch screen was the last device used (and the legends aren't pinned
+## to a pad or the keyboard): shared legends with button glyphs step aside
+## (PromptLabel) and the TouchUi Back button shows.
+func touch_active() -> bool:
+	return kind() == Bindings.Kind.TOUCH
 
 
 ## The device kind the shared legends show.
@@ -106,6 +120,11 @@ func pad_style(device: int = -1) -> PromptGlyphs.Style:
 func style_for(kind_: int = -1, device: int = -1) -> PromptGlyphs.Style:
 	var k := kind_ if kind_ >= 0 else kind()
 	return PromptGlyphs.Style.KEYBOARD if k == Bindings.Kind.KEYBOARD else pad_style(device)
+
+
+## `template` names a button somewhere (a glyph token).
+func has_tokens(template: String) -> bool:
+	return _token_re.search(template) != null
 
 
 ## BBCode for `template` with glyphs `font_size` px tall text around them.

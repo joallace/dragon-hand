@@ -6,6 +6,11 @@
   an `InputHistory`),
   `Bindings` autoload (rebindable controls, `user://controls.cfg`). Sources
   round-trip through `save_state`/`load_state` with the director.
+  Touch screen (web phones/tablets, `docs/touch_controls.md`):
+  `Bindings.Kind.TOUCH` (no binding map; `touch_portrait` Deck/Overlay
+  pref) plays through `TouchInput`, which samples the shared `TouchPad`
+  that the match's `TouchControls` overlay writes (device state like
+  `Input`, never sim state; taps between ticks latch).
   Web pads: browsers number an unknown pad's buttons their own way (Chrome /
   Firefox on Windows and macOS by HID usage: the 8BitDo that read X as Y and
   RT as Start), so `WebPadsJs` wraps `navigator.getGamepads` and hands the

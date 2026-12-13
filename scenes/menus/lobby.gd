@@ -48,6 +48,14 @@ extends Control
 ## Mouse / touch: the tabs, the Options button, the options rows ("<" / ">"
 ##   and the action buttons) and the room bar's buttons; a tap on an empty
 ##   card seats a CPU there (again: removes it).
+## Touch screen (Bindings.Kind.TOUCH, one player per screen): with nobody
+##   on it, a tap on a free card joins it instead; the touch player taps a
+##   row of their card (fighter, colour, team) or of a seat they manage
+##   (CPU / ally fighter, level, team) to step it (left third back,
+##   `touch_row_for`), and has Ready / Leave (ready and alone: Add CPU /
+##   Cancel) under their card; TouchUi's Back sends ui_cancel =
+##   `touch_back()`: the picker / options first, then un-ready, leave, the
+##   menu.
 ##
 ## Room bar: "Local", or hosting by code "Opening room…", then "Room code:
 ##   XXXXXX", and any signaling problem; LAN / UPnP details only for direct
@@ -531,11 +539,17 @@ func _validate_focus() -> void:
 
 
 ## A tap on a card: seat a CPU in an empty slot / take it out (the co-op
-## ally in its place).
+## ally in its place). A tap on an empty seat while the touch screen has no
+## player joins it instead (the touch player's own card has its rows and
+## buttons: _on_row_input, _build_card).
 func _on_card_gui_input(event: InputEvent, idx: int) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	if _started or _options_open or idx >= slots.size():
+		return
+	if is_tap(event) and touch_slot() < 0 and slots[idx].type == SlotType.HUMAN \
+			and slots[idx].state == SlotState.EMPTY and not idx in ally_slots():
+		join(Bindings.Kind.TOUCH, -1)
 		return
 	var rows := model.seat_rows(idx) if can_manage() else ([] as Array[int])
 	for r: int in [Row.SEAT_TYPE, Row.ALLY]:
@@ -764,9 +778,40 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventKey:
 		if event.pressed and not event.echo:
 			_on_key(event)
+	elif event is InputEventAction and event.action == &"ui_cancel":
+		# TouchUi's Back button (keys and pads arrive as their own events).
+		if event.pressed:
+			touch_back()
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## The touch screen's Back (TouchUi): what a pad's B does for the touch
+## player: close the options / leave the stage picker, else un-ready, then
+## leave; with nobody of this machine joined, back to the main menu.
+func touch_back() -> void:
+	if _screen_command(Cmd.BACK):
+		return
+	var idx := touch_slot()
+	if idx >= 0:
+		_command(idx, Cmd.BACK)
+	elif local_slots().is_empty():
+		_back_to_menu()
+
+
+## Slot of this machine's touch screen player (-1: none joined).
+func touch_slot() -> int:
+	for i in local_slots():
+		if _device_kind(i) == Bindings.Kind.TOUCH:
+			return i
+	return -1
+
+
+## A click the engine made from a tap (not a real mouse).
+static func is_tap(event: InputEvent) -> bool:
+	return event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT and event.device == InputEvent.DEVICE_ID_EMULATION
 
 
 ## Commands that don't belong to a slot: the mode tabs, and everything
@@ -982,16 +1027,16 @@ func _can_join_more() -> bool:
 ## Claim the next free HUMAN slot for a device. Returns the slot (online: -1,
 ## the host answers with the next state) or -1.
 func join(kind: int, device: int) -> int:
-	if kind == Bindings.Kind.PAD and (slot_for_device(kind, device) >= 0
+	if kind != Bindings.Kind.KEYBOARD and (slot_for_device(kind, device) >= 0
 			or (is_online() and Net.room.is_pending(kind, device))):
-		return -1
+		return -1  # a pad / the touch screen plays one slot
 	if not _can_join_more() or picking_stage() \
 			or (kind == Bindings.Kind.KEYBOARD and not _keyboard_can_join()):
 		return -1
 	Sfx.play(&"ui_confirm")
 	if is_online():
 		Net.room.join_local(kind, device)
-		var mine := slot_for_device(kind, device) if kind == Bindings.Kind.PAD else _last(local_slots())
+		var mine := slot_for_device(kind, device) if kind != Bindings.Kind.KEYBOARD else _last(local_slots())
 		_punch_panel(mine)
 		_refresh()
 		return mine
@@ -1029,7 +1074,8 @@ func _command(idx: int, cmd: int) -> void:
 	else:
 		var ev := _apply_cmd(idx, cmd)
 		_play_for(ev, idx)
-		if ev == LobbyModel.EV_SEAT:
+		# A touch player sets the new CPU up by tapping its card's rows.
+		if ev == LobbyModel.EV_SEAT and _device_kind(idx) != Bindings.Kind.TOUCH:
 			_focus_new_cpu(idx)
 	_refresh()
 
@@ -1447,11 +1493,95 @@ func _build_card(i: int, compact: bool) -> Dictionary:
 		col.add_child(l)
 	col.add_child(state)
 	col.add_child(hint)
+	# Touch: a tap on a row's left third steps it back, elsewhere forward
+	# (_on_row_input); the touch player's card gets its own buttons.
+	for key: String in ["character", "level", "swatch", "team"]:
+		var row_label: Label = {"character": character, "level": level, "swatch": swatch, "team": team}[key]
+		row_label.gui_input.connect(_on_row_input.bind(i, key, row_label))
+	var touch_bar := HBoxContainer.new()
+	touch_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	touch_bar.add_theme_constant_override("separation", u.join_column_separation)
+	var touch_ok := _touch_button("Ready", _touch_card_button.bind(i, true))
+	var touch_back := _touch_button("Leave", _touch_card_button.bind(i, false))
+	touch_bar.add_child(touch_ok)
+	touch_bar.add_child(touch_back)
+	touch_bar.visible = false
+	col.add_child(touch_bar)
 	return {"panel": panel, "header": header, "device": device, "seat": seat, "picker": picker,
 		"character": character,
 		"tagline": tagline, "stats": stats, "traits": traits,
 		"level": level, "swatch": swatch, "team": team, "state": state, "hint": hint, "style": sb,
-		"color": Color.WHITE, "compact": compact}
+		"color": Color.WHITE, "compact": compact,
+		"touch_bar": touch_bar, "touch_ok": touch_ok, "touch_back": touch_back}
+
+
+## The row of card `i` that line `key` steps for the touch player:
+## [true (their own row) / false (a seat row), Row], or [] (not theirs).
+func touch_row_for(i: int, key: String) -> Array:
+	var me := touch_slot()
+	if me < 0 or i >= slots.size():
+		return []
+	if i == me:
+		if slots[i].state != SlotState.JOINED or _focus.has(i):
+			return []
+		var own: int = {"character": Row.CHARACTER, "swatch": Row.COLOR, "team": Row.TEAM}.get(key, -1)
+		return [true, own] if own in model.rows_for(i) else []
+	if not can_manage():
+		return []
+	var ally := i in ally_slots()
+	var seat: int = {"character": Row.ALLY_CHARACTER if ally else Row.CPU_CHARACTER,
+		"level": Row.ALLY_LEVEL if ally else Row.CPU_LEVEL, "team": Row.SEAT_TEAM}.get(key, -1)
+	return [false, seat] if seat in model.seat_rows(i) else []
+
+
+func _on_row_input(event: InputEvent, i: int, key: String, label: Label) -> void:
+	var dir := MenuHelpers.tap_step(event, label)
+	if dir == 0 or _started or _options_open or picking_stage():
+		return
+	var target := touch_row_for(i, key)
+	if target.is_empty():
+		return
+	label.accept_event()
+	touch_step_row(i, target[1], dir)
+
+
+## Step row `row` of card `i` by `dir` for the touch player: their own (the
+## cursor moves there first, as a pad's up / down would) or a seat's.
+func touch_step_row(i: int, row: int, dir: int) -> void:
+	if i == touch_slot():
+		var rows := model.rows_for(i)
+		var at := rows.find(slots[i].cursor)
+		var to := rows.find(row)
+		if at < 0 or to < 0:
+			return
+		for k in absi(to - at):
+			_apply_cmd(i, Cmd.DOWN if to > at else Cmd.UP)
+		_command(i, Cmd.LEFT if dir < 0 else Cmd.RIGHT)
+		return
+	if change_seat(i, row, dir):
+		Sfx.play(&"ui_move")
+	_refresh()
+
+
+## A thumb-sized bar button; the command it runs plays the sound.
+static func _touch_button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.theme_type_variation = &"BarButton"
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Tuning.touch.back_min_size
+	b.pressed.connect(func() -> void:
+		MenuHelpers.punch(b)
+		on_press.call())
+	return b
+
+
+## The touch player's card buttons: Ready (or Add CPU, alone and ready) and
+## Leave (Cancel once ready): a pad's A and B.
+func _touch_card_button(i: int, ok: bool) -> void:
+	if _started or i != touch_slot():
+		return
+	_command(i, Cmd.CONFIRM if ok else Cmd.BACK)
 
 
 ## The options screen: a dimmed overlay with a row per rule ("<" name: value
@@ -1704,6 +1834,8 @@ func _refresh_card(i: int) -> void:
 
 	var state: PromptLabel = ui["state"]
 	var hint: PromptLabel = ui["hint"]
+	# The touch screen joins by tapping an empty seat.
+	state.touch_template = "TAP TO JOIN" if s.state == SlotState.EMPTY and not is_ally and _touch_can_join() else ""
 	# Two-part hints share a line (and wrap only if a narrow card needs it).
 	var br := "   "
 	var gap := "\n" if ui["compact"] else " "
@@ -1738,6 +1870,34 @@ func _refresh_card(i: int) -> void:
 	# The card's player's own glyphs, whatever device the screen shows.
 	hint.set_prompt(tip, "", _device_kind(i) if mine else -1, _device_id(i) if mine else -1, binding_slot(i))
 	hint.visible = tip != ""
+	_refresh_touch_card(i)
+
+
+## Touch: the rows the touch player can step show their arrows and take
+## taps; their own card shows Ready / Leave (ready: Add CPU when alone, Cancel).
+func _refresh_touch_card(i: int) -> void:
+	var ui := _ui[i]
+	for key: String in ["character", "level", "swatch", "team"]:
+		var l: Label = ui[key]
+		var editable := l.visible and not touch_row_for(i, key).is_empty()
+		l.mouse_filter = Control.MOUSE_FILTER_STOP if editable else Control.MOUSE_FILTER_IGNORE
+		if editable and not l.text.begins_with("<"):
+			l.text = "<  %s  >" % l.text
+	var me := i == touch_slot() and not _focus.has(i)
+	(ui["touch_bar"] as Control).visible = me
+	if not me:
+		return
+	var is_ready := slots[i].state == SlotState.READY
+	var ok: Button = ui["touch_ok"]
+	ok.text = "Add CPU" if is_ready else "Ready"
+	ok.visible = not is_ready or model.lone_opponent_place(i) >= 0
+	(ui["touch_back"] as Button).text = "Cancel" if is_ready else "Leave"
+
+
+## The touch screen may join a seat now (no touch player yet, room left).
+func _touch_can_join() -> bool:
+	return touch_slot() < 0 and _can_join_more() and not picking_stage() \
+			and not (is_online() and Net.room.is_pending(Bindings.Kind.TOUCH, -1))
 
 
 ## The cursor on one of slot `i`'s lines: its player's own (`own_row`, a
@@ -1944,6 +2104,9 @@ func _refresh_hint() -> void:
 	_hint_label.key_template = "{accept} %s     {back} back%s     {options} options" \
 			% ["join" if _keyboard_can_join() else "ready",
 				"     {tab_prev}/{tab_next} game" if owner_keys else ""]
+	_hint_label.touch_template = "Tap a free card to join" if _touch_can_join() else \
+			("Tap  <  >  to choose%s" % (("     Tap an empty card for a CPU" + (" ally" if is_coop() else ""))
+				if owner_keys else ""))
 
 
 func _online_label(peer: int) -> String:
@@ -2018,6 +2181,8 @@ func _refresh_status() -> void:
 		_status_label.refresh()
 	if is_online():
 		_refresh_room()
+	# Touch: the lines that name a button say what to tap instead.
+	_status_label.touch_template = ""
 	if _started:
 		_status_label.template = "FIGHT!"
 	elif is_online() and Net.room.countdown != OnlineRoom.NO_COUNTDOWN:
@@ -2025,10 +2190,13 @@ func _refresh_status() -> void:
 	elif not is_online() and all_ready() and not _options_open:
 		_status_label.template = "GET READY... %d" % ceili(maxf(_countdown, 0.0))
 	elif local_slots().is_empty():
+		_status_label.touch_template = "Tap a free card to join" if _touch_can_join() else ""
 		_status_label.template = "{back} leave the room" if is_online() else "{back} back to menu"
 	elif is_online() and is_coop():
 		_status_label.template = _coop_online_status()
 	elif model.team_mode() and not model.teams_ok():
+		if not is_online() or Net.is_host():
+			_status_label.touch_template = "Needs two fighters on two teams: tap an empty card for a CPU"
 		_status_label.template = ("Waiting for an opponent to join (or seat a CPU with {seat})..." if Net.is_host()
 				else "Waiting for an opponent to join...") if is_online() \
 			else "Needs two fighters on two teams (%s seats a CPU)" % ("{accept}" if local_slots().any(
@@ -2040,7 +2208,7 @@ func _refresh_status() -> void:
 	else:
 		_status_label.template = ""
 	# No empty line: the cards keep the room.
-	_status_label.visible = _status_label.template != ""
+	_status_label.visible = _status_label.text != ""
 
 
 ## Online co-op starts once every joined player is ready, however many joined.

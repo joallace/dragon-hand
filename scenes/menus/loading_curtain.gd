@@ -674,6 +674,7 @@ func _show_tip(i: int) -> void:
 	var head := "%s:  " % row[0]
 	var key: String = row[2]
 	_tip.set_prompt(head + String(row[1]), head + key if not key.is_empty() else "")
+	_tip.touch_template = head + String(row[3]) if row.size() > 3 else ""
 
 
 ## Index of the tip on screen (tests).

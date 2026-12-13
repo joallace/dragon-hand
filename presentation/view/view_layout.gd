@@ -37,6 +37,13 @@ var _tints: Dictionary = {}  # slot -> ColorRect
 var _tint_tweens: Dictionary = {}  # slot -> Tween
 ## panel Control -> its SubViewportContainer.
 var _containers: Dictionary = {}
+## The views' box inside this layout (set_view_margins: the touch deck in
+## portrait), and the strips it leaves, painted `_backdrop`'s colour.
+var _margin_top := 0.0
+var _margin_bottom := 0.0
+var _backdrop: ColorRect
+var _views_box: Control
+var _dividers_box: Control
 
 
 func _init() -> void:
@@ -82,10 +89,42 @@ func build(config: MatchConfig, fighters: Array[Fighter], world: World3D, hub: M
 			filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			views.add_child(filler)
 
+	_views_box = views
+	_apply_margins()
 	if hub != null:
 		hub.fighter_event.connect(_on_fighter_event.bind(hub))
 	get_viewport().size_changed.connect(_refit_all)
 	Settings.video_applied.connect(_on_video_applied)
+
+
+## Keep `top` / `bottom` canvas units of the screen free of the 3D views,
+## painted `color` (the portrait touch deck: TouchControls). 0, 0 = full screen.
+func set_view_margins(top: float, bottom: float, color: Color = Color.BLACK) -> void:
+	_margin_top = maxf(top, 0.0)
+	_margin_bottom = maxf(bottom, 0.0)
+	if _backdrop == null:
+		_backdrop = ColorRect.new()
+		_backdrop.name = "Backdrop"
+		_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_backdrop)
+		move_child(_backdrop, 0)
+		_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_backdrop.color = color
+	_apply_margins()
+
+
+## The 3D views' rect in this layout's coordinates.
+func view_rect() -> Rect2:
+	return Rect2(Vector2(0.0, _margin_top), Vector2(size.x, maxf(size.y - _margin_top - _margin_bottom, 0.0)))
+
+
+func _apply_margins() -> void:
+	if _backdrop != null:
+		_backdrop.visible = _margin_top > 0.0 or _margin_bottom > 0.0
+	for box: Control in [_views_box, _dividers_box]:
+		if box != null:
+			box.offset_top = _margin_top
+			box.offset_bottom = -_margin_bottom
 
 
 ## A row for one or two views, else a 2x2 grid over a divider-coloured
@@ -103,6 +142,7 @@ func _views_container(count: int) -> Container:
 		backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(backdrop)
 		backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_dividers_box = backdrop
 		var grid := GridContainer.new()
 		grid.columns = GRID_COLUMNS
 		var gap := roundi(Tuning.hud.divider_width)

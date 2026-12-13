@@ -133,8 +133,8 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
 - `pose_fit`, `pose_sheet` (window), `anim_viewer` (window) — animation.
 - `vfx_preview`, `arena_preview`, `stage_thumbnails` (window) — effects /
   stage screenshots, stage picker thumbnails.
-- `character_portraits`, `lobby_shot`, `results_shot` (window) — lobby
-  portraits, lobby / results screenshots.
+- `character_portraits`, `lobby_shot`, `results_shot`, `touch_shot`
+  (window) — lobby portraits, lobby / results / touch controls screenshots.
 - `compat_light_fit` (window), `shader_probe` — web (Compatibility) light
   correction per stage, renderer feature check for the effect shaders.
 - `music_render`, `music_check` — Strudel songs offline (also through a
@@ -182,5 +182,6 @@ are implemented and tested headless, but not yet play-tested
 Linux↔Windows over a real WAN; drop-in / reconnect is milestone 4
 (SPEC_ONLINE.md §15). Headless tests
 see real gamepads plugged into the machine (net_results_test swallows
-real input events for that reason). The CPU only knows the moveset roles in `CharacterDef`
+real input events for that reason). Touch controls (web, `docs/touch_controls.md`) are tested headless only,
+not yet on a real phone. The CPU only knows the moveset roles in `CharacterDef`
 (string, heavies, supers), not character-specific tricks.

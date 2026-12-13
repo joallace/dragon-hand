@@ -39,7 +39,15 @@ func create_input_source(profile: int = -1) -> InputSource:
 			return CpuInput.new(cpu_level)
 		InputKind.NETWORK:
 			return NetworkInput.new()
-	return LocalDeviceInput.new(profile if profile >= 0 else slot, device_kind, device_id)
+	return local_source(profile if profile >= 0 else slot, device_kind, device_id)
+
+
+## The source reading a device of this machine: the touch screen
+## (TouchInput) or a pad / the keyboard on Bindings profile `profile`.
+static func local_source(profile: int, kind: int, device: int) -> InputSource:
+	if kind == Bindings.Kind.TOUCH:
+		return TouchInput.new(profile)
+	return LocalDeviceInput.new(profile, kind, device)
 
 
 ## Plain-data copy (int/String only) for the wire and replay files.

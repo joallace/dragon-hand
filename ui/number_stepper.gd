@@ -7,7 +7,8 @@ extends Button
 ## Enter (A) to open an empty field; Enter (or leaving the row) commits,
 ## Esc cancels, Backspace deletes, an empty field keeps the old value. Values are clamped to
 ## [min_value, max_value]. `labels` maps values to display text (e.g. a
-## port's default).
+## port's default). A tap steps instead (no keyboard): back on the row's
+## left third, forward elsewhere.
 
 signal value_changed(value: int)
 
@@ -98,6 +99,14 @@ func cancel_typing() -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if disabled:
+		return
+	var tap := MenuHelpers.tap_step(event, self)
+	if tap != 0:  # a finger (no keyboard to type with): step instead
+		if is_typing():
+			cancel_typing()
+		grab_focus()
+		nudge(tap * step)
+		accept_event()
 		return
 	var k := event as InputEventKey
 	if k != null and k.pressed:

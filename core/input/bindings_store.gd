@@ -18,12 +18,18 @@ extends Node
 ## TARGET (LB) tapped cycles / locks the target among several enemies (in free
 ## roam: turns around); held toggles free roam (God Hand controls and camera,
 ## see Fighter).
+##
+## The touch screen (Kind.TOUCH) has no map: its on-screen controls send
+## the actions directly (TouchInput). Its one preference, `touch_portrait`
+## (Deck / Overlay upright), is saved under [touch].
 
 signal changed(slot: int)
 ## The button-prompt preferences changed (prompt_device / pad_style).
 signal prompts_changed
 ## A controller setup was saved or removed (pad_layouts).
 signal pad_layouts_changed
+## The touch screen preferences changed (touch_portrait).
+signal touch_changed
 
 const SAVE_PATH := "user://controls.cfg"
 ## Bump when the defaults change incompatibly; older saves are discarded.
@@ -35,7 +41,13 @@ const MIN_SAVE_VERSION := 2
 const DROPPED_SINCE := {3: ["DASH"]}
 const SLOT_COUNT := 2
 
-enum Kind { PAD, KEYBOARD }
+## TOUCH: the on-screen controls (TouchInput); fixed, nothing to rebind, so
+## it has no binding map (get_binding returns {} for it). One per machine.
+enum Kind { PAD, KEYBOARD, TOUCH }
+## How the touch screen plays in portrait: DECK = the fight in a band on
+## top, the controls on a panel below (no thumb over a fighter); OVERLAY =
+## the fight full height, the controls over its lower part.
+enum TouchPortrait { DECK, OVERLAY }
 ## Which device the shared button legends show (Prompts autoload): AUTO
 ## follows the last device used.
 enum PromptDevice { AUTO, KEYBOARD, PAD }
@@ -116,6 +128,9 @@ var pad_style: PadStyle = PadStyle.AUTO
 ## readies them instead of joining another player. Saved with the bindings,
 ## untouched by reset_defaults; set through set_second_keyboard().
 var second_keyboard := false
+## Portrait layout of the touch controls (TouchPortrait). Saved with the
+## bindings, untouched by reset_defaults; set through set_touch_portrait().
+var touch_portrait: TouchPortrait = TouchPortrait.DECK
 ## Web: the player's own layout of each pad model the browser reads wrong
 ## (PadSetupScreen), WebPadsJs pad key ("id|mapping|buttons|axes") ->
 ## WebPadsJs layout text. Kept per browser (user:// is the site's storage),
@@ -175,10 +190,14 @@ static func profile_for(kinds: Array, i: int, keyboard_layouts: int = SLOT_COUNT
 
 
 func get_binding(slot: int, kind: Kind, action: String) -> Dictionary:
+	if not _has_map(kind):
+		return {}
 	return _maps[slot][kind].get(action, {})
 
 
 func set_binding(slot: int, kind: Kind, action: String, binding: Dictionary) -> void:
+	if not _has_map(kind):
+		return
 	_maps[slot][kind][action] = binding
 	changed.emit(slot)
 
@@ -198,6 +217,18 @@ func keyboard_layouts() -> int:
 
 func set_second_keyboard(on: bool) -> void:
 	second_keyboard = on
+
+
+func set_touch_portrait(p: TouchPortrait) -> void:
+	if p == touch_portrait:
+		return
+	touch_portrait = p
+	touch_changed.emit()
+
+
+## Pads and keyboards have rebindable maps; the touch screen doesn't.
+static func _has_map(kind: int) -> bool:
+	return kind == Kind.PAD or kind == Kind.KEYBOARD
 
 
 ## Save `layout` as the pad model `key`'s own ("" removes it: back to what
@@ -230,6 +261,7 @@ func save_to_disk(path: String = SAVE_PATH) -> void:
 	cfg.set_value("prompts", "device", PromptDevice.find_key(prompt_device))
 	cfg.set_value("prompts", "pad_style", PadStyle.find_key(pad_style))
 	cfg.set_value("keyboard", "second_player", second_keyboard)
+	cfg.set_value("touch", "portrait", TouchPortrait.find_key(touch_portrait))
 	if not pad_layouts.is_empty():
 		cfg.set_value("pads", "layouts", pad_layouts)
 	cfg.save(path)
@@ -244,6 +276,7 @@ func load_from_disk(path: String = SAVE_PATH) -> void:
 	set_prompt_prefs(PromptDevice.get(str(cfg.get_value("prompts", "device", "")), PromptDevice.AUTO),
 			PadStyle.get(str(cfg.get_value("prompts", "pad_style", "")), PadStyle.AUTO))
 	set_second_keyboard(cfg.get_value("keyboard", "second_player", false) == true)
+	set_touch_portrait(TouchPortrait.get(str(cfg.get_value("touch", "portrait", "")), TouchPortrait.DECK))
 	# Controller setups describe the pads, not the bindings: no version gate.
 	var layouts: Variant = cfg.get_value("pads", "layouts", {})
 	var loaded := {}

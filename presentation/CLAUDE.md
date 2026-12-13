@@ -18,6 +18,12 @@ pausable `RoadTraffic.Clock` node (not TIME, which runs through the pause
 menu; other stage shaders' TIME effects still do), INSTANCE_CUSTOM =
 start x, lane z, speed, `position_at` mirrors it for tests), split-screen `ViewLayout` (2 side
 by side, 3-4 in a 2x2 grid), `FighterCamera`, HUD, VFX, pause menu.
+Touch: `hud/TouchControls` (CanvasLayer over the HUD, built for the first
+local touch player) draws and lays out the "Arc" controls from
+`Tuning.touch` (landscape; portrait Deck = `ViewLayout.set_view_margins`
+band over a controls panel, or Overlay) and feeds `TouchGestures` (the
+rules, node-free) which writes `TouchPad`; `docs/touch_controls.md`,
+`tests/touch_input_test`.
 
 Observes signals only, through `MatchEventHub` (SPEC_ONLINE.md §9): the
 immediate stream (`fighter_event`, `fighter_state`, `director_event`; keyed

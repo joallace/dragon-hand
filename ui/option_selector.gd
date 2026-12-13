@@ -1,7 +1,8 @@
 class_name OptionSelector
 extends Button
 ## Focusable "Label   <  value  >" row. ui_left / ui_right (d-pad, stick,
-## arrows) cycle values while focused; ui_accept cycles forward.
+## arrows) cycle values while focused; ui_accept cycles forward; a tap
+## cycles back on the row's left third, forward elsewhere.
 
 signal value_changed(index: int)
 
@@ -50,7 +51,12 @@ func cycle(dir: int) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_left", true):
+	var tap := MenuHelpers.tap_step(event, self)
+	if tap != 0:  # a finger: left third back, elsewhere forward
+		grab_focus()
+		cycle(tap)
+		accept_event()
+	elif event.is_action_pressed("ui_left", true):
 		cycle(-1)
 		accept_event()
 	elif event.is_action_pressed("ui_right", true):

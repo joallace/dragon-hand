@@ -22,6 +22,14 @@ var key_template := "":
 		if v != key_template:
 			key_template = v
 			refresh()
+## What the touch screen shows (Bindings.Kind.TOUCH: Prompts.touch_active(),
+## or a touch player's own legend). "" = `template` if it names no button,
+## else nothing: a finger taps what it sees, there is no button to name.
+var touch_template := "":
+	set(v):
+		if v != touch_template:
+			touch_template = v
+			refresh()
 ## Whose glyphs: a Bindings.Kind, or -1 to follow Prompts.kind().
 var kind := -1
 ## Pad device id for the pad style (-1: the last pad used).
@@ -82,6 +90,8 @@ func refresh() -> void:
 		return
 	var k := shown_kind()
 	var t := key_template if k == Bindings.Kind.KEYBOARD and key_template != "" else template
+	if k == Bindings.Kind.TOUCH:
+		t = touch_template if touch_template != "" else ("" if Prompts.has_tokens(template) else template)
 	var bb := Prompts.format(t, get_theme_font_size(&"normal_font_size"), k, device, slot)
 	if bb != text:
 		text = bb

@@ -34,10 +34,11 @@ extends Resource
 @export var timer_disc_radius: float = 34.0
 @export var timer_disc_ring_width: float = 3.0
 @export var divider_width: float = 4.0
-## Versus with 3-4 fighters: teammates (or the 3rd / 4th FFA fighter) stack
-## in rows on their side. Stacked rows are compact: row pitch, name font,
-## bar heights; the combo / callout line goes under the side's last row.
-@export var stack_row_height: float = 64.0
+## Versus with 3-4 fighters: teammates (or the 3rd / 4th FFA fighter) share
+## their side in columns (one HUD row; the side's first panel at the screen
+## edge). Compact panels: column gap, name font, bar heights, combo /
+## callout fonts (sized so the longest callout fits a column).
+@export var stack_column_gap: float = 16.0
 @export var stack_name_font_size: int = 18
 @export var stack_health_bar_height: float = 16.0
 @export var stack_ki_bar_height: float = 8.0

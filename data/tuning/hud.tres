@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("1_uxs1q")
-stack_row_height = 64.0
 stack_name_font_size = 18
 stack_health_bar_height = 16.0
 stack_ki_bar_height = 8.0

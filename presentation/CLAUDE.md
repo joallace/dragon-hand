@@ -114,3 +114,7 @@ flips at once, as moments) and read in songs with `game()` / `cue()` /
 `on()` / `since()` / `from()` (`host.mjs`).
 `audio/match_music.gd` (`MatchMusic`, in the match scene) publishes the
 match's; a new hook is a signal, an event or a cue line, not engine code.
+The pause is the exception: `Music` itself ducks and low-passes every track
+on the `paused` signal (`Tuning.music.pause_*`; desktop: player volume + a
+low-pass it adds to the Music bus; web: `set_output_gain` +
+`set_output_lowpass`, a BiquadFilter in `music_web.js`), never the songs.

@@ -49,8 +49,13 @@ $: s("rim*8").mask(game("health_min").lt(.5))
 
 // The whole song at once. velocity, not postgain: the three multiply, and
 // a control set on the whole song replaces the one its layers set.
-all((song) => song.velocity(game("paused").range(1, .35)))
+all((song) => song.velocity(game("ki_max").range(.8, 1)))
 ```
+
+Behind the pause menu every track is already turned down and muffled
+(low-pass) by the engine, after the synth (`Tuning.music.pause_*`, the
+`paused` signal): a song does nothing for it, and one that also ducks on
+`paused` would duck twice (`tests/music_test` checks the tracks).
 
 Things to know:
 

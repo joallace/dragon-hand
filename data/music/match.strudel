@@ -19,7 +19,6 @@
 //             ring out, then a kick heartbeat until FIGHT!
 //   final KO  the beat stops and the song resolves to D minor; silence
 //             until the results
-//   paused    everything turned down behind the pause menu
 setcpm(140 / 4)
 
 // A layer's parts [loop, climax]: the 16-bar loop, and 8 bars of the
@@ -128,6 +127,3 @@ $: on("final_ko", note("[d3,a3,d4,f4,a4,d5]"), 1 / 8)
 $: on("final_ko", note("d1"), 1 / 8).s("sawtooth").lpf(320).shape(.5)
   .attack(.005).decay(.6).sustain(.5).release(2).postgain(1.6)
 $: on("final_ko", stack(s("sbd").note("d1").decay(1.5), s("cr").gain(.8)), 1 / 8).postgain(1.1)
-
-// Behind the pause menu (velocity: the one gain factor no layer sets).
-all((song) => song.velocity(game("paused").range(1, .35)))

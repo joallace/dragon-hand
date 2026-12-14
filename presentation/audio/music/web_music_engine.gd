@@ -35,6 +35,7 @@ var _time := 0.0
 var _voices := 0
 var _running := false
 var _gain := 1.0
+var _lowpass_hz := 0.0
 ## Output level since the last take_output_stats().
 var _peak := 0.0
 var _sum := 0.0
@@ -162,6 +163,12 @@ func set_output_gain(linear: float) -> void:
 	if _host != null and not is_equal_approx(linear, _gain):
 		_gain = linear
 		_host.gain(_id, linear)
+
+
+func set_output_lowpass(hz: float) -> void:
+	if _host != null and not is_equal_approx(hz, _lowpass_hz):
+		_lowpass_hz = hz
+		_host.lowpass(_id, hz)
 
 
 func output_running() -> bool:

@@ -21,6 +21,11 @@ extends Node
 ## MatchMusic publishes the match's; whoever sets signals clears them when it
 ## goes (clear_signals), which puts songs back on their fallbacks.
 ##
+## Behind the pause menu (signal Tuning.music.pause_signal) every track is
+## turned down and low-passed here, after the synth, so no song does it:
+## desktop through the player volume and a low-pass on the music bus, the
+## browser engine through set_output_gain / set_output_lowpass.
+##
 ## A song replaces the current one on the beat grid (after about
 ## Tuning.music.lookahead seconds) unless `from_start` is set. A song that
 ## fails to evaluate leaves the current one playing. Engines: MusicEngine
@@ -60,6 +65,10 @@ var _playback: AudioStreamGeneratorPlayback
 var _state := MusicState.new(Tuning.music.cues)
 var _state_wait := 0.0
 var _state_sent: Dictionary = {}
+## How far the pause duck is in (0..1), eased toward the pause signal.
+var _duck := 0.0
+## The low-pass this autoload put on the music bus (desktop).
+var _lowpass: AudioEffectLowPassFilter
 
 
 func _ready() -> void:
@@ -82,6 +91,7 @@ func _ready() -> void:
 		_player.bus = Tuning.music.bus
 		_player.volume_db = Tuning.music.volume_db
 		add_child(_player)
+		_add_lowpass()
 	_engine.song_loaded.connect(_on_song_loaded)
 	_engine.start()
 	get_tree().scene_changed.connect(_on_scene_changed)
@@ -141,6 +151,8 @@ func play(code: String, from_start: bool = false) -> void:
 	_fallback_path = ""
 	_retry_track = false
 	_from_start = from_start
+	# A song that failed from silence turned processing off (_on_song_loaded).
+	set_process(true)
 	if from_start:
 		_engine.restart()
 	_engine.load_song(code)
@@ -206,10 +218,24 @@ func clear_signals() -> void:
 	_state.clear()
 
 
+## How far the pause duck is in: 0 = normal, 1 = fully turned down and
+## muffled.
+func pause_duck() -> float:
+	return _duck
+
+
+## The pause low-pass cutoff at duck `amount` (0..1): from pause_open_hz to
+## pause_lowpass_hz on a log scale, so the sweep sounds even.
+static func duck_cutoff_hz(amount: float) -> float:
+	var t := Tuning.music
+	return t.pause_open_hz * pow(t.pause_lowpass_hz / t.pause_open_hz, clampf(amount, 0.0, 1.0))
+
+
 func _process(delta: float) -> void:
 	_push_state(delta)
+	_update_duck(delta)
 	if _direct:
-		_engine.set_output_gain(_bus_gain())
+		_engine.set_output_gain(_bus_gain() * db_to_linear(Tuning.music.pause_duck_db * _duck))
 		return
 	if _engine == null or _playback == null:
 		return
@@ -234,6 +260,57 @@ func _push_state(delta: float) -> void:
 	_state_sent = snapshot
 	_state_wait = Tuning.music.state_interval
 	_engine.set_state(snapshot, moments)
+
+
+## Eases the duck toward the pause signal and applies it (only on a change).
+func _update_duck(delta: float) -> void:
+	var t := Tuning.music
+	var target := clampf(_state.signal_value(t.pause_signal), 0.0, 1.0)
+	var step := delta / t.pause_fade_seconds if t.pause_fade_seconds > 0.0 else 1.0
+	var duck := move_toward(_duck, target, step)
+	if duck == _duck:
+		return
+	_duck = duck
+	if _engine == null:
+		return
+	var on := _duck > 0.0
+	if _direct:
+		# 0: open (the engine takes the filter out of the way).
+		_engine.set_output_lowpass(duck_cutoff_hz(_duck) if on else 0.0)
+		return
+	_player.volume_db = t.volume_db + t.pause_duck_db * _duck
+	if _lowpass != null:
+		_lowpass.cutoff_hz = duck_cutoff_hz(_duck)
+		var index := _lowpass_index()
+		if index >= 0:
+			AudioServer.set_bus_effect_enabled(_bus_index(), index, on)
+
+
+## Puts the pause low-pass on the music bus, switched off until a pause.
+func _add_lowpass() -> void:
+	var bus := _bus_index()
+	if bus < 0:
+		return
+	_lowpass = AudioEffectLowPassFilter.new()
+	_lowpass.cutoff_hz = duck_cutoff_hz(0.0)
+	AudioServer.add_bus_effect(bus, _lowpass)
+	AudioServer.set_bus_effect_enabled(bus, _lowpass_index(), false)
+
+
+func _bus_index() -> int:
+	return AudioServer.get_bus_index(Tuning.music.bus)
+
+
+## Where our low-pass sits among the bus effects (-1 if it was removed, e.g.
+## by a bus layout change).
+func _lowpass_index() -> int:
+	var bus := _bus_index()
+	if bus < 0:
+		return -1
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) == _lowpass:
+			return i
+	return -1
 
 
 ## What the music bus would do to the player's volume (linear): the track

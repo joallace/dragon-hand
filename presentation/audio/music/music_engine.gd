@@ -87,6 +87,13 @@ func set_output_gain(_linear: float) -> void:
 	pass
 
 
+## Low-pass cutoff (Hz) on the output of an engine that plays by itself;
+## 0 takes the filter out of the way. (Where Godot mixes the music, the
+## Music autoload puts the filter on the bus instead.)
+func set_output_lowpass(_hz: float) -> void:
+	pass
+
+
 ## Whether the audio output of an engine that plays by itself is running
 ## (a browser holds it back until the first click or key press).
 func output_running() -> bool:

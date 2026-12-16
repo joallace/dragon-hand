@@ -111,14 +111,16 @@ out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
 `tools/results_shot.tscn` the results screen per outcome at a few moments
 of the victory / defeat animations (needs a window): `-- out=<dir>
 [only=versus,ffa,teams,draw,coop,wipe,online_coop at=0.5,1.4,3.5]`;
-`tools/touch_shot.tscn` the touch screen controls (needs a window): a
-match with a touch player (stick pushed, a finger slid Guard -> Light),
-upright deck / overlay, the lobby joined by tap, How to Play, the menu
-(upright: the rotate card): `-- out=<dir>
-[only=match,deck,overlay,lobby,how_to,menu]`; the window size comes
-from `user://video.cfg`, so shoot upright with an `XDG_DATA_HOME` of your
-own holding a narrow `window_size` (e.g. 640x1060; true phone heights
-don't fit the monitor).
+`tools/touch_shot.tscn` the touch screen controls and menus by touch, in a
+pretend browser (needs a window): a match with a touch player (stick
+pushed, a finger slid Guard -> Light), upright deck / overlay, Heavy
+reading Blast, the lobby joined by tap (and ready), How to Play, the menu,
+the settings: `-- out=<dir>
+[only=match,deck,overlay,blast,lobby,lobby_ready,how_to,menu,settings]`;
+`canvas=648x1400` renders each screen offscreen on a phone's upright
+canvas (true phone heights don't fit the monitor; the window's own size
+otherwise, from `user://video.cfg`: isolate it with an `XDG_DATA_HOME` of
+your own).
 `tools/menu_shot.tscn` the main menu / settings / controls / join online
 screens and the web controller setup's views on a made-up pad
 (`pad_setup_pick|capture|test`; needs a window): `-- out=<dir>

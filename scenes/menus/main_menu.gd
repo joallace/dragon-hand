@@ -2,7 +2,8 @@ extends Control
 ## Main menu (project main scene). Built in code; see ui/menu_helpers.gd.
 ## "Join online" needs an online transport and "Quit" a closable window
 ## (Quit is absent on web, PlatformCaps). A web invite link's room code
-## (Net.boot_join_code) opens the join screen joining it.
+## (Net.boot_join_code) opens the join screen joining it. On web, a
+## fullscreen toggle sits in the top-right corner (FullscreenButton).
 
 const TITLE := "DRAGON HAND"
 const TAGLINE := "FORGE THE HAND  ·  WAKE THE DRAGON"
@@ -17,6 +18,8 @@ var _list: VBoxContainer
 var _how_to: HowToPlayPanel
 ## Net.pending_message shown once ("Host left the session", ...).
 var _message: Label
+## Web: the page fullscreen toggle in the top-right corner (null elsewhere).
+var fullscreen_button: FullscreenButton
 
 
 func _ready() -> void:
@@ -55,6 +58,16 @@ func _ready() -> void:
 	col.add_child(_message)
 	col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
 	add_child(MenuHelpers.centered(col))
+	# Web: the page fullscreen, in the top-right corner (TouchUi's Back
+	# takes the left one on other screens).
+	if PlatformCaps.fullscreen_toggle():
+		fullscreen_button = FullscreenButton.new()
+		fullscreen_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		fullscreen_button.offset_right = -u.fullscreen_button_margin.x
+		fullscreen_button.offset_left = fullscreen_button.offset_right - u.fullscreen_button_size.x
+		fullscreen_button.offset_top = u.fullscreen_button_margin.y
+		fullscreen_button.offset_bottom = u.fullscreen_button_margin.y + u.fullscreen_button_size.y
+		add_child(fullscreen_button)
 	MenuHelpers.focus_first(_list)
 	if not _lineup_warmed and DisplayServer.get_name() != "headless":
 		_lineup_warmed = true

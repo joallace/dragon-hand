@@ -11,6 +11,11 @@ extends RefCounted
 ## The stored window size is what the player chose; `fit_window_size()`
 ## clamps it to the current screen at apply time without writing the
 ## clamped value back (unplugging a big monitor must not lose the choice).
+##
+## `web_fullscreen` (web only, where the browser has the Fullscreen API):
+## the page went fullscreen on the player's say and should again; browsers
+## only allow it from a tap / click / key, so Settings asks on the first one
+## of a session (Settings.set_fullscreen and its notes).
 
 enum WindowMode { WINDOWED, BORDERLESS, FULLSCREEN }
 enum Upscaler { BILINEAR, FSR1, FSR2 }
@@ -31,6 +36,7 @@ var motion_smoothing: bool
 var shadow_quality: int
 var ui_scale: float
 var pixel_size: int
+var web_fullscreen: bool
 
 
 func _init() -> void:
@@ -56,6 +62,7 @@ func reset_defaults() -> void:
 	set_shadow_quality(t.default_shadow_quality)
 	set_ui_scale(t.default_ui_scale)
 	set_pixel_size(t.default_pixel_size)
+	web_fullscreen = t.default_web_fullscreen
 
 
 ## Re-read `path` (missing file or keys = defaults).
@@ -77,6 +84,8 @@ func reload() -> void:
 	set_shadow_quality(_int(cf.get_value(_SECTION, "shadow_quality", shadow_quality), shadow_quality))
 	set_ui_scale(_float(cf.get_value(_SECTION, "ui_scale", ui_scale), ui_scale))
 	set_pixel_size(_int(cf.get_value(_SECTION, "pixel_size", pixel_size), pixel_size))
+	var fs: Variant = cf.get_value(_SECTION, "web_fullscreen", web_fullscreen)
+	web_fullscreen = fs if fs is bool else web_fullscreen
 
 
 func save() -> Error:
@@ -91,6 +100,7 @@ func save() -> Error:
 	cf.set_value(_SECTION, "shadow_quality", shadow_quality)
 	cf.set_value(_SECTION, "ui_scale", ui_scale)
 	cf.set_value(_SECTION, "pixel_size", pixel_size)
+	cf.set_value(_SECTION, "web_fullscreen", web_fullscreen)
 	return cf.save(path)
 
 
@@ -100,7 +110,7 @@ func to_dict() -> Dictionary:
 		"window_mode": window_mode, "window_size": window_size, "render_scale": render_scale,
 		"upscaler": upscaler, "vsync": vsync, "max_fps": max_fps,
 		"motion_smoothing": motion_smoothing, "shadow_quality": shadow_quality, "ui_scale": ui_scale,
-		"pixel_size": pixel_size,
+		"pixel_size": pixel_size, "web_fullscreen": web_fullscreen,
 	}
 
 
@@ -119,6 +129,8 @@ func from_dict(d: Dictionary) -> void:
 	set_shadow_quality(_int(d.get("shadow_quality"), shadow_quality))
 	set_ui_scale(_float(d.get("ui_scale"), ui_scale))
 	set_pixel_size(_int(d.get("pixel_size"), pixel_size))
+	var fs: Variant = d.get("web_fullscreen", web_fullscreen)
+	web_fullscreen = fs if fs is bool else web_fullscreen
 
 
 # --- validating setters --------------------------------------------------------

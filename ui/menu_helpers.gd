@@ -13,6 +13,29 @@ static func setup_screen(root: Control) -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
+## `c`'s screen is upright (taller than wide by Tuning.video.portrait_aspect):
+## a phone held upright gets a 648-wide canvas (Settings.canvas_base_for),
+## so screens stack what sits side by side.
+static func is_portrait(c: CanvasItem) -> bool:
+	if not c.is_inside_tree():
+		return false
+	var s := c.get_viewport_rect().size
+	return s.x > 0.0 and s.y > s.x * Tuning.video.portrait_aspect
+
+
+## Call `apply(portrait: bool)` now and again whenever `c`'s screen turns
+## upright or sideways (a phone rotated, a window resized). `c` must be in
+## the tree; the hook goes with it.
+static func follow_orientation(c: Control, apply: Callable) -> void:
+	var was := [is_portrait(c)]
+	apply.call(was[0])
+	c.resized.connect(func() -> void:
+		var now := is_portrait(c)
+		if now != was[0]:
+			was[0] = now
+			apply.call(now))
+
+
 static func title(text: String, variation: StringName = &"TitleLabel") -> Label:
 	var l := Label.new()
 	l.text = text
@@ -173,6 +196,85 @@ static func tap_step(event: InputEvent, c: Control) -> int:
 	if mb.position.distance_to(from) >= reach or not Rect2(Vector2.ZERO, c.size).has_point(mb.position):
 		return 0
 	return -1 if from.x < c.size.x / 3.0 else 1
+
+
+## Give the value row `row` (a Button: OptionSelector, NumberStepper) its
+## "<" / ">" StepArrows at its two ends, inside its plate; `on_step(dir)`
+## runs on a press. Returns [back, forward]. The row's text is centred
+## between them, and its width is the row's to choose (its container's /
+## custom_minimum_size): text that doesn't fit between the arrows steps its
+## font down (fit_row_text).
+static func add_step_arrows(row: Button, on_step: Callable) -> Array[StepArrow]:
+	var out: Array[StepArrow] = []
+	for d: int in [-1, 1]:
+		var a := StepArrow.new(d)
+		a.stepped.connect(on_step)
+		row.add_child(a)
+		out.append(a)
+	row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var place := func() -> void:
+		var u := UiTheme.tuning()
+		var inset := u.step_arrow_inset + u.button_point
+		for a in out:
+			var s := Vector2(a.custom_minimum_size.x, minf(a.custom_minimum_size.y, row.size.y - 2.0 * u.step_arrow_inset))
+			a.size = s
+			var x := inset if a.dir < 0 else row.size.x - inset - s.x
+			a.position = Vector2(x, (row.size.y - s.y) * 0.5).round()
+			a.disabled = row.disabled
+		fit_row_text(row)
+	row.resized.connect(place)
+	row.ready.connect(place)
+	return out
+
+
+## Fit a value row's text between its StepArrows: the theme's size when it
+## fits, else a step smaller per pixel over, down to
+## UiTuning.step_row_min_font (then the ellipsis).
+static func fit_row_text(row: Button) -> void:
+	if not row.is_inside_tree() or row.size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	if not row.has_meta(&"_base_font_size"):
+		row.set_meta(&"_base_font_size", row.get_theme_font_size(&"font_size"))
+	var base: int = row.get_meta(&"_base_font_size")
+	var room := row.size.x - 2.0 * (2.0 * u.step_arrow_inset + u.button_point + u.step_arrow_size.x)
+	var font := row.get_theme_font(&"font")
+	var fs := base
+	while fs > u.step_row_min_font and font.get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	if fs == base:
+		if row.has_theme_font_size_override(&"font_size"):
+			row.remove_theme_font_size_override(&"font_size")
+	elif not row.has_theme_font_size_override(&"font_size") or row.get_theme_font_size(&"font_size") != fs:
+		row.add_theme_font_size_override(&"font_size", fs)
+
+
+## A screen's top title (under a settings_margin_portrait top margin
+## upright) at the theme's size, or upright, where TouchUi's Back shares the
+## top-left corner of a narrow screen, at UiTuning.title_font_portrait and
+## as tall as that corner, so what follows starts below the button.
+static func fit_title(l: Label, portrait: bool) -> void:
+	var t := Tuning.touch
+	if portrait:
+		l.add_theme_font_size_override(&"font_size", UiTheme.tuning().title_font_portrait)
+		l.custom_minimum_size.y = t.back_margin.y + t.back_min_size.y - UiTheme.tuning().settings_margin_portrait.y
+	else:
+		l.custom_minimum_size.y = 0.0
+		if l.has_theme_font_size_override(&"font_size"):
+			l.remove_theme_font_size_override(&"font_size")
+
+
+## A flat tab button (screen tabs, page tabs) with its plate's padding
+## (`slim` = false) or a slim one (upright: the tabs share a narrow screen).
+static func set_slim_tab(b: Button, slim: bool) -> void:
+	for st: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"focus", &"disabled"]:
+		if slim:
+			var box := StyleBoxEmpty.new()
+			box.content_margin_left = UiTheme.tuning().tab_slim_padding
+			box.content_margin_right = UiTheme.tuning().tab_slim_padding
+			b.add_theme_stylebox_override(st, box)
+		elif b.has_theme_stylebox_override(st):
+			b.remove_theme_stylebox_override(st)
 
 
 ## Quick scale punch for press feedback.

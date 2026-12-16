@@ -90,6 +90,10 @@ extends Resource
 	{"id": "PAUSE", "a": "tc", "x": 0.0, "y": 6.0, "s": 9.0, "label": "II", "chip": true, "box": "view"},
 ]
 
+## Heavy's label while a press would fire a ki blast instead of striking
+## (Fighter.heavy_fires_blast: out of close range, ki to pay).
+@export var heavy_blast_label: String = "Blast"
+
 @export_group("Look")
 @export var fill_color: Color = Color(0.043, 0.078, 0.071, 0.52)
 @export var chip_fill_color: Color = Color(0.043, 0.078, 0.071, 0.72)
@@ -133,9 +137,6 @@ extends Resource
 @export var back_margin: Vector2 = Vector2(14.0, 12.0)
 @export var back_min_size: Vector2 = Vector2(128.0, 60.0)
 @export_range(8, 64) var back_font_size: int = 26
-## The "turn your phone sideways" card over portrait menus.
-@export_range(0.0, 1.0) var rotate_dim_alpha: float = 0.88
-@export_range(0.0, 120.0) var rotate_gap: float = 28.0
 
 @export_group("Haptics")
 ## Vibration (ms; 0 = off) on a button press and on a perfect dodge

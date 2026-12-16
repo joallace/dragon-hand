@@ -26,6 +26,7 @@ func _ready() -> void:
 	Settings.audio = AudioSettings.load_from(AUDIO_CFG)
 	Net.settings = OnlineSettings.load_from(ONLINE_CFG)
 	_test_engine_settings()
+	_test_canvas_base()
 	_test_video_model()
 	_test_audio_model()
 	_test_apply()
@@ -34,6 +35,7 @@ func _ready() -> void:
 	await _test_confirm_prompt()
 	await _test_hub_tabs()
 	await _test_graphics_page()
+	await _test_web_fullscreen()
 	await _test_audio_page()
 	await _test_overlay_in_match()
 	Settings.video = _real_video
@@ -118,6 +120,18 @@ func _test_engine_settings() -> void:
 			"pads still read in an unfocused window (two local instances, background tab)")
 	check(ps.call("gui/common/auto_focus_strategy") == 0,
 			"menus keep the pre-4.8 automatic focus neighbours")
+
+
+## Upright window: the canvas base turns (the sideways canvas on its side),
+## so menus and HUD keep their size and lay out for the narrow screen.
+func _test_canvas_base() -> void:
+	var base := Settings.project_base()
+	var upright := Vector2i(base.y, base.x)
+	check(Settings.canvas_base_for(Vector2i(1170, 2532), base) == upright,
+			"a phone held upright: the canvas base turns (%s)" % upright)
+	check(Settings.canvas_base_for(Vector2i(2532, 1170), base) == base, "...sideways: the project's base")
+	check(Settings.canvas_base_for(Vector2i(1000, 1000), base) == base, "...a square window stays sideways")
+	check(Settings.canvas_base_for(Vector2i.ZERO, base) == base, "...no window size yet: sideways")
 
 
 func _test_video_model() -> void:
@@ -318,7 +332,7 @@ func _test_number_stepper() -> void:
 	check(s.value == 640, "disabled stepper ignores input")
 	s.disabled = false
 	s.pressed.emit()
-	check(s.is_typing() and s.text.contains("<  _  >"), "click / Enter opens an empty field")
+	check(s.is_typing() and s.text.ends_with("   _"), "click / Enter opens an empty field")
 	s.commit_typing()
 	check(not s.is_typing() and s.value == 640, "committing an empty field keeps the value")
 	s.grab_focus()
@@ -387,6 +401,105 @@ func _test_hub_tabs() -> void:
 	check(s.current == SettingsScreen.Tab.ONLINE, "clicking a tab selects it")
 	s.queue_free()
 	await frames(2)
+
+
+## Web fullscreen (PlatformCaps.fullscreen_toggle): the main menu's corner
+## button and the Graphics row ask for it (saved), show the page's state,
+## and a fullscreen left through the browser turns the choice off; saved
+## on, the first tap of a session asks again, once. Headless, the page's
+## fullscreen is Settings' in-memory stand-in.
+func _test_web_fullscreen() -> void:
+	var real_web := PlatformCaps.web
+	var real_fs := PlatformCaps.web_fullscreen
+	PlatformCaps.web = false
+	var menu := (load(Game.SCENE_MAIN_MENU) as PackedScene).instantiate()
+	add_child(menu)
+	await frames(1)
+	check(menu.get(&"fullscreen_button") == null, "desktop: no fullscreen button on the main menu")
+	menu.queue_free()
+	var s := spawn_hub()
+	await frames(2)
+	check(not s.graphics.fullscreen_sel.visible, "desktop: no Fullscreen row (Window mode instead)")
+	s.queue_free()
+	await frames(1)
+
+	PlatformCaps.web = true
+	PlatformCaps.web_fullscreen = true
+	Settings.video.reset_defaults()
+	Settings._fullscreen_asked = false
+	menu = (load(Game.SCENE_MAIN_MENU) as PackedScene).instantiate()
+	add_child(menu)
+	await frames(2)
+	var b := menu.get(&"fullscreen_button") as FullscreenButton
+	var view := get_viewport().get_visible_rect()
+	check(b != null and b.is_visible_in_tree() and view.encloses(b.get_global_rect())
+			and b.get_global_rect().end.x > view.end.x - b.size.x * 2.0 and b.get_global_rect().position.y < b.size.y,
+			"web: the fullscreen button sits in the main menu's top-right corner")
+	b.pressed.emit()
+	check(Settings.is_fullscreen() and VideoSettings.load_from(VIDEO_CFG).web_fullscreen,
+			"its press goes fullscreen, and the choice is saved")
+	b.pressed.emit()
+	check(not Settings.is_fullscreen() and not VideoSettings.load_from(VIDEO_CFG).web_fullscreen,
+			"pressed again: it leaves, saved off")
+	menu.queue_free()
+	s = spawn_hub()
+	await frames(2)
+	var row := s.graphics.fullscreen_sel
+	check(row.visible and row.index == 0, "web: a Fullscreen row on Graphics, showing off")
+	row.cycle(1)
+	check(Settings.is_fullscreen() and Settings.video.web_fullscreen, "the row goes fullscreen")
+	# The browser's own exit (Esc, the back swipe): the choice turns off.
+	Settings._headless_fullscreen = false
+	Settings._sync_fullscreen()
+	check(row.index == 0 and not VideoSettings.load_from(VIDEO_CFG).web_fullscreen,
+			"left through the browser: the choice turns off, the row follows")
+	s.queue_free()
+	# Saved on: the first tap of a session, as it lifts, asks again; once.
+	Settings.video.web_fullscreen = true
+	Settings._fullscreen_asked = false
+	var down := InputEventScreenTouch.new()
+	down.pressed = true
+	Settings._input(down)
+	check(not Settings.is_fullscreen(), "saved on: a finger landing doesn't ask (browsers grant it as it lifts)")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	Settings._input(wheel)
+	check(not Settings.is_fullscreen() and not Settings._fullscreen_asked, "...nor a mouse wheel step")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	Settings._input(esc)
+	check(not Settings.is_fullscreen() and not Settings._fullscreen_asked, "...nor Esc (no gesture to a browser)")
+	var up := InputEventScreenTouch.new()
+	Settings._input(up)
+	check(Settings.is_fullscreen(), "saved on: the session's first tap goes fullscreen")
+	Settings._headless_fullscreen = false
+	Settings._sync_fullscreen()
+	Settings.video.web_fullscreen = true
+	Settings._input(up)
+	check(not Settings.is_fullscreen(), "...once a session")
+	# The browser's answers (headless grants at once: play them by hand).
+	Settings._headless_fullscreen = false
+	Settings._sync_fullscreen()
+	Settings.video.web_fullscreen = true
+	Settings._asked_on = true
+	Settings._asked_by_player = false
+	Settings._sync_fullscreen(true)
+	check(Settings.video.web_fullscreen, "the session's first tap refused: the choice stays for the next session")
+	Settings._asked_by_player = true
+	Settings._sync_fullscreen(true)
+	check(not Settings.video.web_fullscreen, "the player's own request refused: the choice turns off, as the row shows")
+	Settings._headless_fullscreen = true
+	Settings._sync_fullscreen()
+	check(Settings.video.web_fullscreen and VideoSettings.load_from(VIDEO_CFG).web_fullscreen,
+			"...granted after the answer was read: back on, saved")
+	Settings._headless_fullscreen = false
+	Settings._sync_fullscreen()
+	Settings.video.web_fullscreen = false
+	Settings._fullscreen_asked = false
+	PlatformCaps.web = real_web
+	PlatformCaps.web_fullscreen = real_fs
+	await frames(1)
 
 
 func _test_graphics_page() -> void:

@@ -99,7 +99,13 @@
   (`user://audio.cfg`: volume per bus; buses in `default_bus_layout.tres`).
   `apply_video()` -> window/renderer + `video_applied`; `ViewLayout` pulls
   `configure_viewport()`. Window bits are skipped headless (`apply_display`).
+  An upright window turns the canvas base (`canvas_base_for`: 648x1152, so
+  the menus keep their size and lay out upright). Web fullscreen
+  (`set_fullscreen` / `is_fullscreen` / `fullscreen_changed`, saved as
+  `web_fullscreen`; browsers grant it only to a tap / click / key, and it
+  is asked again on a session's first one; headless a flag in memory).
 - `platform/PlatformCaps`: what the platform can do (window control, quit,
-  UPnP, FSR, `net_backend()`); web = browser owns the window, no online
+  UPnP, FSR, `net_backend()`, `fullscreen_toggle()` = web with the
+  Fullscreen API, `WebPage.fullscreen_supported`); web = browser owns the window, no online
   yet (`Net.online_available()` gates every online menu entry). Read by
   Settings, menus and Net, never the sim.

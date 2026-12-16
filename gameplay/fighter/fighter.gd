@@ -3100,6 +3100,15 @@ func _in_close_range() -> bool:
 	return _flat_dist(target) <= tuning.close_combat_range
 
 
+## HEAVY would fire a ki blast right now rather than strike: out of close
+## range (_in_close_range), with a ki blast in the moveset and the ki to pay
+## for it (the rule _try_actions / _try_air_action follow). Read-only: the
+## touch controls label their Heavy button by it.
+func heavy_fires_blast() -> bool:
+	return def != null and def.move(def.ki_blast) != null and ki + 0.0001 >= tuning.ki_blast_cost \
+			and not _in_close_range()
+
+
 func _flat_dist(f: Fighter) -> float:
 	var d := f.global_position - global_position
 	d.y = 0.0

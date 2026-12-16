@@ -41,7 +41,9 @@ func _ready() -> void:
 	name_edit.placeholder_text = "Profile name"
 	name_edit.max_length = Tuning.net.name_max_len
 	name_edit.select_all_on_focus = true
-	name_edit.custom_minimum_size = Vector2(u.online_field_width, u.button_min_size.y)
+	# The field takes the row's width after its label (the page sizes the
+	# rows: narrower upright).
+	name_edit.custom_minimum_size = Vector2(0.0, u.button_min_size.y)
 	name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_edit.text_changed.connect(set_name_text)
 	var name_row := HBoxContainer.new()
@@ -79,7 +81,7 @@ func _ready() -> void:
 	signaling_edit.text = s.signaling_url
 	signaling_edit.placeholder_text = Net.default_signaling_url()
 	signaling_edit.select_all_on_focus = true
-	signaling_edit.custom_minimum_size = Vector2(u.online_field_width, u.button_min_size.y)
+	signaling_edit.custom_minimum_size = Vector2(0.0, u.button_min_size.y)
 	signaling_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	signaling_edit.text_changed.connect(set_signaling_text)
 	_signaling_row = HBoxContainer.new()

@@ -141,30 +141,46 @@ func _ready() -> void:
 	var back := MenuHelpers.button("Back", close)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_col.add_child(back)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(MenuHelpers.centered(_panel))
 	resized.connect(_fit)
 	_content.minimum_size_changed.connect(_fit)
-	_fit()
+	# Upright (a narrow phone screen): one column, each action over how to
+	# do it, wrapped to the screen's width.
+	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
+		_portrait = portrait
+		_grid.columns = 1 if portrait else 2
+		for c in _grid.get_children():
+			(c as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+			c.set(&"autowrap_mode", TextServer.AUTOWRAP_WORD_SMART if portrait else TextServer.AUTOWRAP_OFF)
+		# One column: the device's heading alone heads it.
+		(_grid.get_child(0) as Control).visible = not portrait
+		_fit())
 	back.grab_focus.call_deferred()
+
+
+var _portrait := false
 
 
 ## Size the scroll area to the whole grid, or to what is left of the screen
 ## (minus margins and the panel's fixed parts) when the grid is taller.
+## Upright the grid wraps, so it takes the screen's width.
 func _fit() -> void:
 	if _scroll == null:
 		return
 	var u := UiTheme.tuning()
+	var margin := u.how_to_margin_portrait if _portrait else u.how_to_margin
 	var view_h := size.y if size.y > 0.0 else get_viewport_rect().size.y
 	var view_w := size.x if size.x > 0.0 else get_viewport_rect().size.x
-	_scroll.custom_minimum_size.y = 0.0
-	var fixed := _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
-	var grid_h := _content.get_combined_minimum_size().y
-	_scroll.custom_minimum_size.y = clampf(grid_h, 0.0, maxf(view_h - 2.0 * u.how_to_margin.y - fixed, 0.0))
 	# Keep the grid's width plus room for the scrollbar, bounded by the screen.
 	var bar_w := _scroll.get_v_scroll_bar().get_combined_minimum_size().x
 	var panel_extra := _panel.get_combined_minimum_size().x - _col.get_combined_minimum_size().x
-	_scroll.custom_minimum_size.x = minf(_grid.get_combined_minimum_size().x + bar_w,
-			maxf(view_w - 2.0 * u.how_to_margin.x - panel_extra, 0.0))
+	var room := maxf(view_w - 2.0 * margin.x - panel_extra, 0.0)
+	_scroll.custom_minimum_size.x = room if _portrait else minf(_grid.get_combined_minimum_size().x + bar_w, room)
+	_scroll.custom_minimum_size.y = 0.0
+	var fixed := _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	var grid_h := _content.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = clampf(grid_h, 0.0, maxf(view_h - 2.0 * margin.y - fixed, 0.0))
 
 
 ## Scroll the controls list by `steps` ui steps (negative = up).

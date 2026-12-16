@@ -1,9 +1,10 @@
 class_name OptionSelector
 extends Button
-## Focusable "Label   <  value  >" row. ui_left / ui_right (d-pad, stick,
-## arrows) cycle values while focused; ui_accept cycles forward; a tap
-## cycles back on the row's left third, forward elsewhere, as the finger
-## lifts (a slide doesn't: MenuHelpers.tap_step).
+## Focusable "Label   value" row with a "<" / ">" StepArrow at each end.
+## ui_left / ui_right (d-pad, stick, arrows) cycle values while focused;
+## ui_accept cycles forward; a click / tap on an arrow steps its way; a tap
+## elsewhere on the row cycles back on its left third, forward elsewhere, as
+## the finger lifts (a slide doesn't: MenuHelpers.tap_step).
 
 signal value_changed(index: int)
 
@@ -15,6 +16,14 @@ var index: int = 0:
 		_refresh()
 ## Wrap past the ends instead of clamping.
 var wrap_around: bool = true
+## The "<" / ">" buttons (back, forward).
+var arrows: Array[StepArrow] = []
+
+
+func _init() -> void:
+	arrows = MenuHelpers.add_step_arrows(self, func(dir: int) -> void:
+		grab_focus()
+		cycle(dir))
 
 
 func _ready() -> void:
@@ -66,6 +75,13 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## The arrows follow the row's enabled state (a redraw follows every change).
+func _draw() -> void:
+	for a in arrows:
+		a.disabled = disabled
+
+
 func _refresh() -> void:
 	var v := current()
-	text = ("%s   <  %s  >" % [label_text, v]) if label_text != "" else ("<  %s  >" % v)
+	text = ("%s   %s" % [label_text, v]) if label_text != "" else v
+	MenuHelpers.fit_row_text(self)

@@ -198,6 +198,14 @@ static func build() -> Theme:
 		rb.glow_size = 0.0
 		th.set_stylebox(st, "RowButton", rb)
 
+	# "ArrowButton": the small square-ended plates of a value row's step
+	# arrows (StepArrow; the chevron is drawn over it).
+	th.set_type_variation("ArrowButton", "Button")
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var ab := (th.get_stylebox(st, "RowButton") as LacquerBox).duplicate() as LacquerBox
+		ab.set_content_margin_all(0.0)
+		th.set_stylebox(st, "ArrowButton", ab)
+
 	# "BarButton": small pointed plates for a screen's top bar (lobby).
 	th.set_type_variation("BarButton", "Button")
 	th.set_font_size("font_size", "BarButton", u.join_bar_font)

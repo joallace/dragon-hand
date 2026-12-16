@@ -80,11 +80,8 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", u.settings_separation)
 	add_child(col)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	col.offset_left = u.settings_margin.x
-	col.offset_right = -u.settings_margin.x
-	col.offset_top = u.settings_margin.y
-	col.offset_bottom = -u.settings_margin.y
-	col.add_child(MenuHelpers.title("SETTINGS"))
+	var title_label := MenuHelpers.title("SETTINGS")
+	col.add_child(title_label)
 
 	graphics = GraphicsPage.new()
 	audio = AudioPage.new()
@@ -128,7 +125,22 @@ func _ready() -> void:
 	status = MenuHelpers.label("", &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(status)
-	col.add_child(MenuHelpers.prompt(HINT))
+	var hint := MenuHelpers.prompt(HINT)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(hint)
+	# Upright (a narrow phone screen): slim margins and smaller tabs.
+	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
+		var m := u.settings_margin_portrait if portrait else u.settings_margin
+		col.offset_left = m.x
+		col.offset_right = -m.x
+		col.offset_top = m.y
+		col.offset_bottom = -m.y
+		MenuHelpers.fit_title(title_label, portrait)
+		bar.add_theme_constant_override("separation",
+				u.settings_tab_separation_portrait if portrait else u.settings_tab_separation)
+		for b in tab_buttons:
+			b.add_theme_font_size_override("font_size", u.settings_tab_font_portrait if portrait else u.settings_tab_font)
+			MenuHelpers.set_slim_tab(b, portrait))
 
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	select_tab(initial_tab)

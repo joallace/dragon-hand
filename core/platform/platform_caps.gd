@@ -12,9 +12,10 @@ extends RefCounted
 ## (WebRTC through a signaling server: the browser's own, or the vendored
 ## webrtc-native extension on desktop; WebRtcTransport.available()).
 ##
-## `web` and `webrtc` are static vars so tests can pretend to be a
-## browser and turn room codes on or off: `PlatformCaps.web = true`,
-## `PlatformCaps.webrtc = false`, build the screen, then restore both.
+## `web`, `webrtc` and `web_fullscreen` are static vars so tests can pretend
+## to be a browser and turn room codes or fullscreen on or off:
+## `PlatformCaps.web = true`, `PlatformCaps.webrtc = false`, build the
+## screen, then restore them.
 
 ## Online transports (Net builds them).
 enum NetBackend { NONE, ENET, WEBRTC }
@@ -22,11 +23,21 @@ enum NetBackend { NONE, ENET, WEBRTC }
 static var web: bool = OS.has_feature("web")
 ## WebRtcTransport can run here (the browser, or the native extension loaded).
 static var webrtc: bool = WebRtcTransport.available()
+## Web: the browser can put the page fullscreen (WebPage.fullscreen_supported),
+## so the menus offer it. Tests set it.
+static var web_fullscreen: bool = WebPage.fullscreen_supported()
 
 
 ## Window mode, size and vsync are ours to set (not the browser's).
 static func window_control() -> bool:
 	return not web
+
+
+## A fullscreen toggle (the main menu's corner button, a Graphics row): the
+## web page, hiding the browser's bars, where the browser allows it. The
+## desktop has its Window mode row instead.
+static func fullscreen_toggle() -> bool:
+	return web and web_fullscreen
 
 
 ## A Quit button can close the game (a browser tab can't be closed by it).

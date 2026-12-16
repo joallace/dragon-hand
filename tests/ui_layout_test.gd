@@ -1,13 +1,15 @@
 extends Node
 ## Headless layout test: every menu screen / overlay must fit the base
-## viewport (1152x648, project.godot's default with canvas_items/expand), and
-## a wider one, with the smooth and the pixel UI. Each screen is instantiated in a SubViewport of that size;
+## viewport (1152x648, project.godot's default with canvas_items/expand), a
+## wider one, and the upright ones (Settings swaps the base to 648x1152 on a
+## portrait window: a phone's 648-wide canvas, an upright tablet's 864x1152),
+## with the smooth and the pixel UI. Each screen is instantiated in a SubViewport of that size;
 ## after the containers sort, every visible Control's global rect must lie
 ## inside the viewport. Children of ScrollContainers are skipped (clipping
 ## there is intended); the ScrollContainer itself is checked.
-##   godot --headless res://tests/ui_layout_test.tscn
+##   godot --headless res://tests/ui_layout_test.tscn [-- size=648x1152]
 
-const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1600, 648)]
+const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1600, 648), Vector2i(648, 1152), Vector2i(864, 1152)]
 ## Pixel look off, then on (its UI swaps fonts).
 const PIXEL_SIZES: Array[int] = [1, 3]
 ## A realistic long SDL pad name, to check device labels clip.
@@ -28,10 +30,16 @@ func _ready() -> void:
 	# Both skins, whatever the shared user://video.cfg says: the pixel look's
 	# UI has its own (wider) faces. Never saved.
 	var real_pixel := Settings.video.pixel_size
+	# `-- size=648x1152`: one size only (quicker while fixing a layout).
+	var sizes := SIZES
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("size="):
+			var wh := a.trim_prefix("size=").split("x")
+			sizes = [Vector2i(int(wh[0]), int(wh[1]))]
 	for pixel: int in PIXEL_SIZES:
 		Settings.video.set_pixel_size(pixel)
 		Settings.video_applied.emit()
-		for s in SIZES:
+		for s in sizes:
 			_vp = SubViewport.new()
 			_vp.size = s
 			_vp.gui_disable_input = true
@@ -48,6 +56,7 @@ func _ready() -> void:
 
 func _run_all(tag: String) -> void:
 	await _check_scene(Game.SCENE_MAIN_MENU, "main menu " + tag)
+	await _check_settings(tag)
 	await _check_scene(Game.SCENE_JOIN_ONLINE, "join online (room code + address) " + tag)
 	await _check_how_to_play(tag)
 	await _check_scene(Game.SCENE_CONTROLS, "controls screen (pad) " + tag)
@@ -55,10 +64,13 @@ func _run_all(tag: String) -> void:
 	await _check_controls_overlay(tag)
 	for m in [MatchConfig.Mode.LOCAL_VERSUS, MatchConfig.Mode.COOP]:
 		await _check_join(m, tag)
+	await _check_touch_lobby(tag)
 	await _check_results(tag)
 	await _check_online_coop_lobby(tag)
 	await _check_online_coop_results(tag)
 	await _check_pause_menu(tag)
+	await _check_pad_setup(tag)
+	await _check_loading_curtain(tag)
 
 
 func check(cond: bool, what: String) -> void:
@@ -154,6 +166,41 @@ func _check_how_to_play(tag: String) -> void:
 			await frames(2)
 			check(scroll.scroll_vertical > before, "how-to-play scrolls down from the pad/keyboard " + tag)
 	h.queue_free()
+	await frames(1)
+
+
+## The settings hub, every tab: the screen fits, and each page's rows fit
+## its width (pages scroll only vertically: a wider row would be cut).
+func _check_settings(tag: String) -> void:
+	var s := (load(SettingsScreen.SCENE_PATH) as PackedScene).instantiate() as SettingsScreen
+	_vp.add_child(s)
+	for i in s.pages.size():
+		s.select_tab(i)
+		var page := s.page()
+		await _assert_fits(s, "settings (%s) %s" % [page.get("title"), tag])
+		var span := page.get_global_rect()
+		var wide: PackedStringArray = []
+		for n in page.find_children("*", "Control", true, false):
+			var c := n as Control
+			if not c.is_visible_in_tree():
+				continue
+			var r := c.get_global_rect()
+			if r.position.x < span.position.x - TOLERANCE or r.end.x > span.end.x + TOLERANCE:
+				wide.append("%s(%s) %s" % [c.get_class(), c.name, r])
+		check(wide.is_empty(), "settings (%s) rows fit the page's width %s" % [page.get("title"), tag])
+		for w in wide.slice(0, 4):
+			print("    too wide: ", w)
+	# Upright, the title clears the top-left corner TouchUi's Back takes.
+	if _vp.size.y > _vp.size.x:
+		var title := s.find_children("*", "Label", true, false)[0] as Label
+		var w := title.get_theme_font(&"font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				title.get_theme_font_size(&"font_size")).x
+		var back := Rect2(Tuning.touch.back_margin, Tuning.touch.back_min_size)
+		check(title.text == "SETTINGS" and title.get_global_rect().get_center().x - w * 0.5 > back.end.x,
+				"settings upright: the title clears the Back button's corner %s" % tag)
+		check(s.tab_buttons.all(func(b: Button) -> bool: return not b.get_global_rect().intersects(back)),
+				"settings upright: the tabs start below the Back button %s" % tag)
+	s.queue_free()
 	await frames(1)
 
 
@@ -276,6 +323,107 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 	LobbyModel._coop_memory = {}
 	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
 	j.queue_free()
+	await frames(1)
+
+
+## The lobby by touch: a touch player joined (Ready / Leave under their
+## card, its rows' arrows lit), then ready and alone (Add CPU / Cancel);
+## upright the two buttons stack to the card's width.
+func _check_touch_lobby(tag: String) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	Prompts.note_event(touch)
+	LobbyModel._memory = {}
+	Lobby.pending_mode = MatchConfig.Mode.LOCAL_VERSUS
+	var j := (load(Game.SCENE_LOBBY) as PackedScene).instantiate() as Lobby
+	j.auto_start = false
+	_vp.add_child(j)
+	var me := j.join(Bindings.Kind.TOUCH, -1)
+	var pad := j.join(Bindings.Kind.PAD, 0)
+	j.slots[me].char_index = _longest_character()
+	j._refresh()
+	await _assert_fits(j, "lobby by touch (joined) " + tag)
+	var ok: Button = j._ui[me]["touch_ok"]
+	var back: Button = j._ui[me]["touch_back"]
+	check(ok.is_visible_in_tree() and back.is_visible_in_tree(), "lobby by touch: Ready / Leave show " + tag)
+	if _vp.size.y > _vp.size.x:
+		check(back.global_position.y >= ok.get_global_rect().end.y and absf(ok.size.x - back.size.x) < TOLERANCE,
+				"lobby by touch upright: Ready over Leave, as wide as each other " + tag)
+		var card: Control = j._ui[me]["panel"]
+		check(absf(card.size.y - card.get_combined_minimum_size().y) < TOLERANCE
+				and j._lineup.size.y > UiTheme.tuning().lineup_min_height_portrait,
+				"lobby by touch upright: the card keeps to its content, the fighters take the height left " + tag)
+	j.leave(pad)
+	j.model.command(me, Lobby.Cmd.CONFIRM)
+	j._refresh()
+	await _assert_fits(j, "lobby by touch (ready, alone: Add CPU) " + tag)
+	j.queue_free()
+	LobbyModel._memory = {}
+	var key := InputEventKey.new()
+	key.keycode = KEY_SHIFT
+	key.pressed = true
+	Prompts.note_event(key)
+	await frames(1)
+
+
+## The web controller setup (a made-up pad, no browser): picking, asking
+## for a control, the test view; every button row on screen.
+func _check_pad_setup(tag: String) -> void:
+	var pads := LayoutPads.new()
+	pads.list[0] = {"index": 0, "id": "8BitDo Ultimate 2 Wireless (Vendor: 2dc8 Product: 6012)", "key": "layout",
+		"source": WebGamepads.Source.GUESS}
+	pads.list[1] = {"index": 1, "id": "Xbox Wireless Controller (STANDARD GAMEPAD)", "key": "layout2",
+		"source": WebGamepads.Source.BROWSER}
+	var s := PadSetupScreen.open(-1, false, pads, _vp)
+	s.set_physics_process(false)
+	await _assert_fits(s, "controller setup (pick) " + tag)
+	s.start_capture(0)
+	await _assert_fits(s, "controller setup (capture) " + tag)
+	s.start_test()
+	await _assert_fits(s, "controller setup (test) " + tag)
+	s.cancel()
+	await frames(1)
+
+
+## A made-up browser for the controller setup: the pads, nothing pressed.
+class LayoutPads:
+	extends PadSetupScreen.Backend
+
+	var list := {}
+
+	func pads() -> Dictionary:
+		return list.duplicate(true)
+
+	func raw(_device: int) -> Dictionary:
+		var b := []
+		b.resize(15)
+		b.fill(0.0)
+		return {"buttons": b, "axes": [0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
+
+	func mute(_device: int, _on: bool) -> void:
+		pass
+
+	func preview(_layouts: Dictionary) -> void:
+		pass
+
+	func saved_layouts() -> Dictionary:
+		return {}
+
+	func save(_key: String, _layout: String) -> void:
+		pass
+
+
+## The loading curtain's screen (built, not loading: its root moved here).
+func _check_loading_curtain(tag: String) -> void:
+	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.COOP)
+	var c := LoadingCurtain.new(cfg, Game.SCENE_MATCH)
+	c._build_ui()
+	var root: Control = c._root
+	c.remove_child(root)
+	_vp.add_child(root)
+	await _assert_fits(root, "loading curtain (co-op) " + tag)
+	root.queue_free()
+	c.free()
 	await frames(1)
 
 

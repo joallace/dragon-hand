@@ -146,7 +146,8 @@ func _test_join_screen() -> void:
 	check(j.slots[0].color_index == 1 and (j._ui[0]["swatch"] as Label).text.contains(Tuning.colors.color_name(1))
 			and j._ui[0]["color"] == Tuning.colors.color(1), "right picks the next colour, the card shows it")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
-	check(j.slots[0].cursor == Lobby.Row.TEAM and (j._ui[0]["team"] as Label).text.begins_with("<"), "then the Team row")
+	check(j.slots[0].cursor == Lobby.Row.TEAM and j.row_has_cursor(0, "team")
+			and Lobby.row_arrows(j._ui[0], "team")[0].modulate.a == 1.0, "then the Team row (its arrows lit)")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	check(j.slots[0].cursor == Lobby.Row.CHARACTER, "and back to the fighter: no rules in a player's card")
 
@@ -365,7 +366,7 @@ func _test_join_screen_cpu() -> void:
 			and (j._ui[cpu]["level"] as Label).text.contains("(all)"),
 			"a new CPU follows the CPU level rule, at the default")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
-	check(j._focus[0]["row"] == Lobby.Row.CPU_CHARACTER and (j._ui[cpu]["character"] as Label).text.begins_with("<"),
+	check(j._focus[0]["row"] == Lobby.Row.CPU_CHARACTER and j.row_has_cursor(cpu, "character"),
 			"down: the CPU's fighter")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	check(j._focus[0]["row"] == Lobby.Row.CPU_LEVEL, "next row is CPU level")

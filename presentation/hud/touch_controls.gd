@@ -53,6 +53,9 @@ var _flash := {}
 var _lock_slot := -1
 var _ki_fill := 0.0
 var _ki_ready := false
+## Heavy would fire a ki blast now (Fighter.heavy_fires_blast): its button
+## reads Tuning.touch.heavy_blast_label.
+var _blast := false
 var _inactive := false
 
 
@@ -299,10 +302,12 @@ func _process(delta: float) -> void:
 	_canvas.queue_redraw()
 
 
-## Enemies on screen (for the lock tap) and the player's ki (Special's ring).
+## Enemies on screen (for the lock tap), the player's ki (Special's ring)
+## and whether Heavy would blast (its label).
 func _read_state() -> void:
 	var foes: Array[Dictionary] = []
 	var me := director.fighter_for_slot(slot) if director != null else null
+	_blast = me != null and me.heavy_fires_blast()
 	if me != null:
 		_ki_fill = clampf(me.ki / maxf(me.ki_max(), 0.001), 0.0, 1.0)
 		_ki_ready = me.ki_bars_full() >= minf(me.tuning.super1_cost_bars, me.tuning.super2_cost_bars)
@@ -399,7 +404,15 @@ func _draw_button(c: Dictionary, on: bool, t: TouchTuning) -> void:
 	if c["latch"]:
 		_canvas.draw_arc(p, r - w * 2.2, 0.0, TAU, 48, rim, w * 0.7, true)
 	var fs := roundi(r * 2.0 * (t.chip_font_scale if c["chip"] else t.font_scale))
-	_text(c["label"], p, fs, t.pressed_text_color if on else t.text_color)
+	_text(label_of(c), p, fs, t.pressed_text_color if on else t.text_color)
+
+
+## What button `c` reads now: Heavy says "Blast" while a press would fire a
+## ki blast (out of close range, ki to pay).
+func label_of(c: Dictionary) -> String:
+	if c["id"] == "HEAVY" and _blast:
+		return Tuning.touch.heavy_blast_label
+	return c["label"]
 
 
 func _text(s: String, center: Vector2, font_size: int, color: Color) -> void:

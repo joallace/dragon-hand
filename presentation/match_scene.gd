@@ -265,11 +265,6 @@ func touch_back_visible() -> bool:
 	return pause_menu != null and pause_menu.is_open
 
 
-## TouchUi: matches play upright too (the portrait deck), no rotate card.
-func touch_rotate_hint() -> bool:
-	return false
-
-
 func _on_director_event(kind: StringName, _data: Dictionary) -> void:
 	if kind == &"round_started":
 		views.snap_cameras()

@@ -47,6 +47,17 @@ static func copy_text(text: String) -> void:
 				% JSON.stringify(text), true)
 
 
+## The browser can put the page fullscreen (the Fullscreen API: Android
+## Chrome / Firefox, desktop browsers, iPad Safari; not iPhone Safari).
+static func fullscreen_supported() -> bool:
+	if not is_browser():
+		return false
+	# A number: the bridge hands a JS boolean back as an int.
+	var v: Variant = JavaScriptBridge.eval(
+			"(document.fullscreenEnabled || document.webkitFullscreenEnabled) ? 1 : 0", true)
+	return (v is int or v is float or v is bool) and int(v) == 1
+
+
 ## Offer `bytes` as a file download named `file_name`. Returns false off the web.
 static func download(bytes: PackedByteArray, file_name: String, mime: String = "application/octet-stream") -> bool:
 	if not is_browser():

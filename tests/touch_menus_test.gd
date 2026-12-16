@@ -2,9 +2,9 @@ extends Node
 ## Headless test of the menus by touch only: the touch screen as the last
 ## device used (Prompts; legends that name a button step aside, PromptLabel
 ## touch_template), TouchUi's Back button (sends ui_cancel: How to Play,
-## the lobby, the pause menu) and its "turn your phone" card, taps on
-## "<  value  >" rows, the lobby (tap a free card to join, rows stepped by
-## tap, Ready / Add CPU / Leave on the touch player's card, Back through
+## the lobby, the pause menu; upright too), taps on value rows and their
+## "<" / ">" arrow buttons, the lobby (tap a free card to join, rows stepped
+## by tap or arrow, Ready / Add CPU / Leave on the touch player's card, Back through
 ## the stage picker, un-ready, leave, the menu), the Controls page toggle,
 ## and a match with a touch player (TouchControls built, Pause chip ->
 ## pause menu -> Back resumes). Leaves the prompt device on the keyboard.
@@ -120,7 +120,6 @@ func _test_touch_ui() -> void:
 	Prompts.note_event(_touch())
 	await frames(2)
 	check(TouchUi.back_button.visible, "touch: the Back button shows on a screen without a say")
-	check(not TouchUi.rotate_card.visible, "landscape: no rotate card")
 	# How to Play closes on Back, like a pad's B; it shows the touch controls.
 	var how := HowToPlayPanel.new()
 	var closed := [false]
@@ -139,19 +138,13 @@ func _test_touch_ui() -> void:
 	var menu := (load(Game.SCENE_MAIN_MENU) as PackedScene).instantiate()
 	check(not TouchUi._ask(menu, &"touch_back_visible", true), "the main menu wants no Back button")
 	menu.free()
-	# Upright: a card asks to turn the phone, "Continue anyway" for the session.
+	# Upright: the menus lay out for it (no "turn your phone" card), Back stays.
 	var root: Control = TouchUi._root
 	var was := root.size
 	root.size = Vector2(was.y, was.x * 2.0)
 	TouchUi._process(0.0)
-	check(TouchUi.rotate_card.visible and not TouchUi.back_button.visible, "portrait menus: the rotate card (Back waits)")
-	var go: Button = null
-	for b in TouchUi.rotate_card.find_children("*", "Button", true, false):
-		go = b
-	go.pressed.emit()
-	TouchUi._process(0.0)
-	check(not TouchUi.rotate_card.visible, "Continue anyway: no card again")
-	TouchUi.rotate_dismissed = false
+	check(TouchUi.back_button.visible and TouchUi.find_children("*", "ColorRect", true, false).is_empty(),
+			"upright menus: Back shows, nothing covers them")
 	root.size = was
 	TouchUi._process(0.0)
 	Prompts.note_event(_key())
@@ -179,6 +172,22 @@ func _test_tap_rows() -> void:
 	real.device = 0
 	sel._gui_input(real)
 	check(sel.index == 1, "a real mouse click isn't a tap (the button's own press cycles)")
+	# The "<" / ">" are buttons at the row's ends, inside it.
+	await frames(1)
+	check(sel.arrows.size() == 2 and not sel.text.contains("<") and not sel.text.contains(">"),
+			"a selector has arrow buttons, no chevrons in its text")
+	var row := Rect2(Vector2.ZERO, sel.size)
+	check(sel.arrows.all(func(a: StepArrow) -> bool: return row.encloses(Rect2(a.position, a.size)))
+			and sel.arrows[0].position.x < sel.size.x * 0.25 and sel.arrows[1].position.x > sel.size.x * 0.75,
+			"...at its left and right ends")
+	sel.arrows[0].pressed.emit()
+	check(sel.index == 0, "the < button steps back")
+	sel.arrows[1].pressed.emit()
+	sel.arrows[1].pressed.emit()
+	check(sel.index == 2, "the > button steps forward")
+	sel.disabled = true
+	await frames(1)
+	check(sel.arrows.all(func(a: StepArrow) -> bool: return a.disabled), "a disabled row's arrows are disabled")
 	sel.queue_free()
 	var st := NumberStepper.new().setup("Delay", 0, 10, 5)
 	st.size = Vector2(300, 40)
@@ -187,6 +196,11 @@ func _test_tap_rows() -> void:
 	check(st.value == 4 and not st.is_typing(), "a tap on a stepper steps it, no typing (no keyboard)")
 	_tap_through(st._gui_input, Vector2(280, 20))
 	check(st.value == 5, "...forward on the right")
+	st.arrows[0].pressed.emit()
+	check(st.value == 4, "a stepper's < button steps it back")
+	st.begin_typing()
+	st.arrows[1].pressed.emit()
+	check(st.value == 5 and not st.is_typing(), "...> forward, leaving the typing")
 	st.queue_free()
 	await frames(1)
 
@@ -210,6 +224,8 @@ func _test_lobby() -> void:
 	check(lobby.touch_slot() < 0, "nobody on the touch screen yet")
 	var state: PromptLabel = lobby._ui[1]["state"]
 	check(state.text == "TAP TO JOIN", "an empty card says TAP TO JOIN")
+	check(lobby._status_label.text.containsn("tap a free card") and lobby._hint_label.text == "",
+			"the status line says to tap a free card, the hint doesn't repeat it")
 	lobby._on_card_gui_input(_tap(Vector2(10, 10)), 1)
 	var me := lobby.touch_slot()
 	check(me == 0 and lobby.slots[0].device_kind == Bindings.Kind.TOUCH and lobby.slots[0].state == S.JOINED,
@@ -224,7 +240,19 @@ func _test_lobby() -> void:
 	check(bar.visible and (lobby._ui[0]["touch_ok"] as Button).text == "Ready", "the touch player's card has Ready")
 	check(not (lobby._ui[1]["touch_bar"] as Control).visible, "...and only theirs")
 	var ch: Label = lobby._ui[0]["character"]
-	check(ch.mouse_filter == Control.MOUSE_FILTER_STOP and ch.text.begins_with("<"), "their fighter row shows its arrows and takes taps")
+	var arrows := Lobby.row_arrows(lobby._ui[0], "character")
+	check(ch.mouse_filter == Control.MOUSE_FILTER_STOP and arrows.all(func(a: StepArrow) -> bool:
+			return a.modulate.a == 1.0 and a.mouse_filter == Control.MOUSE_FILTER_STOP),
+			"their fighter row shows its arrow buttons and takes taps")
+	var other := Lobby.row_arrows(lobby._ui[1], "character")
+	check(other.all(func(a: StepArrow) -> bool: return a.mouse_filter == Control.MOUSE_FILTER_IGNORE),
+			"...another player's rows don't take taps")
+	var picked: int = lobby.slots[0].char_index
+	arrows[1].pressed.emit()
+	check(lobby.slots[0].char_index == posmod(picked + 1, MenuHelpers.character_ids().size()),
+			"the > button picks the next fighter")
+	arrows[0].pressed.emit()
+	check(lobby.slots[0].char_index == picked, "...and < the one before")
 	var before: int = lobby.slots[0].char_index
 	ch.size = Vector2(300, 30)
 	lobby._on_row_input(_tap(Vector2(280, 10)), 0, "character", ch)
@@ -398,7 +426,6 @@ func _test_match() -> void:
 	# (Here the test is the current scene, so ask the match itself.)
 	check(not m.touch_back_visible() and not TouchUi._ask(m, &"touch_back_visible", true),
 			"in the fight: no Back button (the Pause chip)")
-	check(not m.touch_rotate_hint(), "matches play upright: no rotate card")
 	var pad := TouchPad.shared()
 	for i in 600:
 		if m.director.phase == MatchDirector.Phase.FIGHT:

@@ -135,9 +135,16 @@ extends Resource
 @export var pad_setup_width: int = 1000
 @export var pad_setup_glyph_size: int = 64
 @export var pad_setup_hold_seconds: float = 1.0
-## Its test view: rows per column, and a stick counts as pushed past this.
+## Its test view: rows per column (upright; sideways, where the height is
+## short), and a stick counts as pushed past this.
 @export var pad_setup_test_rows: int = 10
+@export var pad_setup_test_rows_landscape: int = 7
 @export var pad_setup_stick_threshold: float = 0.5
+## Its panel's padding and the gap between its lines; its buttons' least
+## width side by side (upright they stack at the panel's width).
+@export var pad_setup_padding: int = 20
+@export var pad_setup_separation: int = 8
+@export var pad_setup_button_width: float = 200.0
 ## Its CanvasLayer: over menus, overlays and the loading curtain
 ## (Tuning.loading.layer).
 @export var pad_setup_layer: int = 110
@@ -150,8 +157,10 @@ extends Resource
 @export var main_menu_title_gap: float = 4.0
 ## Tagline rules: length and thickness of the gold lines either side.
 @export var ruled_line_size: Vector2 = Vector2(56, 2)
-## How-to-play overlay: space kept free around the panel (x: sides, y: top/bottom).
+## How-to-play overlay: space kept free around the panel (x: sides, y: top/bottom),
+## sideways and upright.
 @export var how_to_margin: Vector2 = Vector2(48, 20)
+@export var how_to_margin_portrait: Vector2 = Vector2(12, 20)
 ## How-to-play grid gaps (x: between columns, y: between rows).
 @export var how_to_grid_separation: Vector2i = Vector2i(40, 6)
 ## Pixels scrolled per ui_up / ui_down press (held keys repeat).
@@ -338,6 +347,15 @@ extends Resource
 ## when the screen has no room left for it, down to the min).
 @export var results_label_col_width: int = 230
 @export var results_player_col_width: int = 190
+## Upright: the row labels' column, and the least a player's column gets
+## when they share the screen's width.
+@export var results_label_col_width_portrait: int = 150
+@export var results_player_col_min_width: int = 70
+## Room kept at the screen's sides by the headline (and, upright, the stats
+## table: panel frame and padding included); the headline's font steps
+## down to this size when a long name would not fit.
+@export var results_side_margin: float = 40.0
+@export var results_headline_min_font: int = 24
 @export var results_table_h_gap: int = 18
 @export var results_table_v_gap: int = 0
 @export var results_table_max_height: int = 260
@@ -440,6 +458,9 @@ extends Resource
 @export var settings_tab_font: int = 30
 ## Width of the option rows on the Graphics / Audio / Online pages.
 @export var settings_row_width: int = 640
+## Controls screen: gap between the controls of a pair (Player / Device...)
+## side by side (upright they stack, list_separation apart).
+@export var controls_pair_separation: int = 40
 ## Number steppers: held repeats before the fast step kicks in.
 @export var stepper_fast_after_repeats: int = 6
 ## Host port stepper: fast (held) step.
@@ -447,3 +468,57 @@ extends Resource
 ## Confirm prompts (reset, keep display settings): panel padding and width.
 @export var confirm_padding: int = 28
 @export var confirm_width: int = 620
+
+@export_group("Step arrows")
+## The "<" / ">" buttons of a value row (StepArrow: a small plate with a
+## chevron): size on settings / options rows, inset from the row's ends,
+## and the chevron's share of the plate (width, height).
+@export var step_arrow_size: Vector2 = Vector2(40, 40)
+@export var step_arrow_inset: float = 6.0
+@export var step_arrow_chevron: Vector2 = Vector2(0.32, 0.5)
+## A value row's text that doesn't fit between its arrows steps its font
+## down to this size (then trims with an ellipsis).
+@export var step_row_min_font: int = 16
+## On a lobby card's rows (fighter, colour, team, level): upright a thumb's
+## target that keeps the card short; sideways as tall as the row (y 0: four
+## cards across must keep to the screen; the row itself takes taps too).
+@export var join_step_arrow_size: Vector2 = Vector2(40, 34)
+@export var join_step_arrow_size_landscape: Vector2 = Vector2(28, 0)
+## Gap between the touch player's Ready / Leave buttons under their card
+## (side by side, or stacked on a narrow card).
+@export var join_touch_button_gap: int = 8
+
+@export_group("Fullscreen button")
+## The main menu's corner toggle (web, FullscreenButton): size, gap from the
+## screen's corner, and its glyph: margin inside the plate and arm length /
+## thickness of the corner marks (fractions of the glyph's side).
+@export var fullscreen_button_size: Vector2 = Vector2(56, 56)
+@export var fullscreen_button_margin: Vector2 = Vector2(14, 12)
+@export var fullscreen_glyph_margin: float = 0.22
+@export var fullscreen_glyph_arm: float = 0.34
+@export var fullscreen_glyph_thickness: float = 0.1
+
+@export_group("Upright")
+## Upright screens (MenuHelpers.is_portrait: a phone held upright, 648
+## canvas units across). Settings: outer margin and tab font; the rows take
+## the page's width up to settings_row_width, less this gutter (the scroll
+## bar's room).
+@export var settings_margin_portrait: Vector2 = Vector2(16, 16)
+## Settings / Controls title size upright (clear of TouchUi's Back).
+@export var title_font_portrait: int = 34
+@export var settings_tab_font_portrait: int = 20
+@export var settings_tab_separation_portrait: int = 14
+@export var settings_row_gutter: int = 16
+## Lobby: the stacked top bar's line gap (room status, rules, buttons), and
+## the status line's font (it wraps on the narrow screen).
+@export var join_bar_stack_separation: int = 4
+@export var join_status_font_portrait: int = 24
+## Lobby upright: the fighters' strip takes the height the cards leave, at
+## least this (a 16:9 phone with four cards leaves little), and draws the
+## fighters no taller than this many column widths (LobbyLineup
+## max_height_per_column: open sky above them on a tall phone).
+@export var lineup_min_height_portrait: float = 64.0
+@export var lineup_portrait_height_per_column: float = 2.6
+## Upright tab buttons (settings tabs, the lobby's options pages) drop
+## their plate's padding for this much a side (MenuHelpers.set_slim_tab).
+@export var tab_slim_padding: float = 6.0

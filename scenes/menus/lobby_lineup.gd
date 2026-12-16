@@ -19,6 +19,16 @@ extends SubViewportContainer
 var view_height: float
 var look_y: float
 var turn_deg: float
+## Tallest the fighters are drawn, as a multiple of a column's width (0:
+## no cap, the strip's height frames them). A taller strip (the upright
+## lobby) widens the view instead, the fighters keeping their feet at the
+## bottom and open sky above.
+var max_height_per_column := 0.0:
+	set(v):
+		max_height_per_column = v
+		_layout()
+## The camera's height when the view isn't widened.
+var _camera_y := 0.0
 var _viewport: SubViewport
 var _camera: Camera3D
 ## Per slot: {"anchor": Node3D, "visual": FighterVisual or null, "id",
@@ -80,6 +90,7 @@ func _build_world() -> void:
 	var pitch := deg_to_rad(u.lineup_camera_pitch_deg)
 	_camera.position = Vector3(0, look_y + u.lineup_camera_distance * sin(pitch),
 			u.lineup_camera_distance * cos(pitch))
+	_camera_y = _camera.position.y
 	_camera.rotation_degrees.x = -u.lineup_camera_pitch_deg
 	_camera.current = true
 	_viewport.add_child(_camera)
@@ -220,10 +231,16 @@ static func showcase_move(d: CharacterDef) -> MoveData:
 ## toward the middle.
 func _layout() -> void:
 	var n := _slots.size()
-	if n == 0:
+	if n == 0 or _camera == null:
 		return
+	# Capped: a taller strip shows more world above the same fighters (the
+	# floor stays at the bottom).
+	var cap := size.x / n * max_height_per_column
+	var widen := maxf(size.y / cap, 1.0) if max_height_per_column > 0.0 and cap > 0.0 else 1.0
+	_camera.size = view_height * widen
+	_camera.position.y = _camera_y + view_height * (widen - 1.0) * 0.5
 	var aspect := size.x / size.y if size.y > 0.0 else 1.0
-	var width := view_height * aspect
+	var width := _camera.size * aspect
 	for i in n:
 		var k := (i + 0.5) / n - 0.5
 		var anchor: Node3D = _slots[i]["anchor"]

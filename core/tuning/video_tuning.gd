@@ -23,6 +23,10 @@ extends Resource
 ## Pixel look: 3D drawn at 1/n of the view's pixels, scaled up unfiltered
 ## (one of pixel_size_options; 1 = off).
 @export var default_pixel_size: int = 1
+## Web: go fullscreen (hiding the browser's bars) on the first tap of a
+## session. Off until the player asks (the main menu's corner button,
+## Settings > Graphics).
+@export var default_web_fullscreen: bool = false
 
 @export_group("Options")
 ## Window size presets offered in windowed mode (sizes larger than the
@@ -43,6 +47,18 @@ extends Resource
 @export var ui_scale_steps: PackedFloat32Array = [0.75, 0.85, 1.0, 1.15, 1.25, 1.5]
 ## Pixel look sizes (screen pixels per 3D pixel); 1 = off.
 @export var pixel_size_options: PackedInt32Array = [1, 2, 3, 4]
+
+@export_group("Upright")
+## A window (or screen) whose height / width is above this is upright: the
+## canvas base turns from 1152x648 to 648x1152 (Settings.canvas_base_for),
+## so menus and HUD keep the size they have sideways, and the menus lay
+## out for a narrow screen (MenuHelpers.is_portrait).
+@export_range(0.5, 2.0) var portrait_aspect: float = 1.0
+
+@export_group("Web fullscreen")
+## A fullscreen request's answer (the browser's: granted, or refused
+## without a sound) is read this many seconds after it.
+@export_range(0.1, 3.0) var fullscreen_answer_seconds: float = 0.6
 
 @export_group("Shadows")
 ## Directional shadow atlas size per quality (index = Shadows; off unused).

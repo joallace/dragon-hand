@@ -28,15 +28,32 @@ func _init() -> void:
 	rows = VBoxContainer.new()
 	rows.add_theme_constant_override("separation", UiTheme.tuning().list_separation)
 	center.add_child(rows)
+	resized.connect(_fit_rows)
 
 
-## Add a row (fixed width) with optional help text; returns it.
+## Add a row (row_width wide) with optional help text; returns it.
 func add_row(c: Control, help := "") -> Control:
-	c.custom_minimum_size.x = UiTheme.tuning().settings_row_width
+	c.custom_minimum_size.x = row_width()
 	if help != "":
 		c.set_meta(&"help", help)
 	rows.add_child(c)
 	return c
+
+
+## The rows' width: UiTuning.settings_row_width, or the page's width less
+## the scroll bar's gutter when that is narrower (upright phones).
+func row_width() -> float:
+	var u := UiTheme.tuning()
+	if size.x <= 0.0:
+		return u.settings_row_width
+	return minf(u.settings_row_width, size.x - u.settings_row_gutter * 2.0)
+
+
+func _fit_rows() -> void:
+	var w := row_width()
+	for c in rows.get_children():
+		if c is Control:
+			(c as Control).custom_minimum_size.x = w
 
 
 ## Link vertical focus across the focusable rows (call after building and

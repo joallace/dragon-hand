@@ -1,10 +1,22 @@
 # ui/
 
-Widgets: `OptionSelector`, `NumberStepper`, `ConfirmPrompt`, `ResultsPlate`
+Widgets: `OptionSelector`, `NumberStepper` (value rows: "Label   value"
+between two `StepArrow` buttons, `MenuHelpers.add_step_arrows`; text too
+long for the room steps its font down, `fit_row_text`), `StepArrow` (a "<"
+/ ">" plate with a ScrollArrow chevron; also the lobby's options and card
+rows), `FullscreenButton` (web page fullscreen, corner marks),
+`ConfirmPrompt`, `ResultsPlate`
 (versus results: a fighter's tag, character and win pips), `ScrollArrow` +
 `PagePips` ("more this way" chevron and position pips of a scrolling strip,
 the stage picker's; pixel-grid aware). Screens live in
 `scenes/menus/` (`scenes/menus/CLAUDE.md`).
+
+Upright screens: a window taller than wide gets a 648-wide canvas
+(`Settings.canvas_base_for` turns the base), so every screen must fit
+648x1152 too: `MenuHelpers.is_portrait(c)` / `follow_orientation(root,
+apply)` (live on rotation) and lay out for it (stack what sits side by
+side; `set_slim_tab` for flat tab buttons). `tests/ui_layout_test` checks
+648x1152 and 864x1152; `tools/touch_shot.tscn -- canvas=648x1400` shows it.
 
 Skin "Jade Lacquer" (lacquer black, jade focus, gold frames, ember danger):
 `UiTheme` from `Tuning.ui` with `LacquerBox` styleboxes (pointed buttons,
@@ -52,8 +64,8 @@ one, `device == DEVICE_ID_EMULATION`) makes the touch screen the last
 device (`Prompts.touch_active()`); a legend naming buttons then steps
 aside, or shows its `PromptLabel.touch_template`. `TouchUi` autoload: a
 Back button sending `ui_cancel` (a scene hides it with
-`touch_back_visible()`) and an upright "turn your phone" card
-(`touch_rotate_hint()`). "<  value  >" rows step by tap as the finger
-lifts without travelling (`MenuHelpers.tap_step`: left third back; they
-swallow every touch click, `is_touch_click`). New screens: make every
-action a button or a tappable row, and Back = `ui_cancel`.
+`touch_back_visible()`). Value rows step by their arrow buttons, or by a
+tap on the row as the finger lifts without travelling
+(`MenuHelpers.tap_step`: left third back; they swallow every touch click,
+`is_touch_click`). New screens: make every action a button or a tappable
+row, Back = `ui_cancel`, and lay out upright too.

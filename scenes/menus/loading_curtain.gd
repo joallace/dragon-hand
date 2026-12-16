@@ -507,6 +507,10 @@ func _build_ui() -> void:
 	panel.custom_minimum_size.x = t.list_width
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(panel)
+	# Upright (a 648-wide canvas) or scaled up: no wider than the screen
+	# less a margin.
+	_root.resized.connect(func() -> void:
+		panel.custom_minimum_size.x = minf(t.list_width, _root.size.x - 2.0 * u.settings_margin_portrait.x))
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", t.row_separation)
 	panel.add_child(list)

@@ -52,6 +52,8 @@ var _list: Container
 var _table: GridContainer  # co-op only
 var _table_scroll: ScrollContainer  # co-op only
 var _col: VBoxContainer
+## Laid out upright (MenuHelpers.is_portrait; _apply_orientation).
+var _portrait := false
 var _t := 0.0
 ## The fighters (null when there are none: no contest), the track each
 ## plays (by lineup slot) and whether they started. Co-op: the lineup sits
@@ -134,8 +136,9 @@ func _ready() -> void:
 			MenuHelpers.button("Main Menu", _on_main_menu),
 		]
 		if is_coop(res):
-			# Side by side under the stats: the fighters take the height.
-			var row := HBoxContainer.new()
+			# Side by side under the stats: the fighters take the height
+			# (stacked upright: _apply_orientation).
+			var row := BoxContainer.new()
 			row.alignment = BoxContainer.ALIGNMENT_CENTER
 			row.add_theme_constant_override("separation", u.list_separation)
 			for b: Button in buttons:
@@ -147,7 +150,7 @@ func _ready() -> void:
 		col.add_child(_list)
 	add_child(MenuHelpers.centered(col))
 	resized.connect(_relayout)
-	_relayout()
+	MenuHelpers.follow_orientation(self, _apply_orientation)
 	MenuHelpers.focus_first(_list)
 	# The host already took the room back before this screen loaded.
 	if _online and Net.room != null and Net.room.phase == OnlineRoom.Phase.LOBBY:
@@ -318,11 +321,65 @@ func _fit_table() -> void:
 	_lineup.custom_minimum_size.x = need.x - label_w
 
 
-## The screen changed size: the lineup first (its height is a share of the
-## screen's), then the table takes the room left.
+## The screen changed size: the headline's font, the lineup first (its
+## height is a share of the screen's), then the table takes the room left.
 func _relayout() -> void:
+	_fit_headline()
+	_size_table_columns()
 	_size_lineup()
 	_fit_table()
+
+
+## Upright (a phone held upright, 648 across): the buttons stack, and the
+## stats table's columns share the screen's width.
+func _apply_orientation(portrait: bool) -> void:
+	_portrait = portrait
+	if _list is GridContainer:
+		(_list as GridContainer).columns = 1 if portrait else UiTheme.tuning().results_online_coop_button_columns
+	elif _list is BoxContainer and is_coop(Game.last_result):
+		(_list as BoxContainer).vertical = portrait
+	_relayout()
+
+
+## The headline at the title's size, smaller when it (pulsing) would not
+## fit the screen's width (long online names), down to
+## results_headline_min_font.
+func _fit_headline() -> void:
+	if _headline == null or size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var room := (size.x - 2.0 * u.results_side_margin) / (1.0 + u.results_pulse_amount)
+	var font := _headline.get_theme_font(&"font")
+	var fs := u.font_title
+	while fs > u.results_headline_min_font \
+			and font.get_string_size(_headline.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+		fs -= 1
+	if _headline.get_theme_font_size(&"font_size") != fs:
+		_headline.add_theme_font_size_override(&"font_size", fs)
+
+
+## The co-op stats columns: row labels then one per player. Upright they
+## share the screen's width (each player's column what the labels leave,
+## up to its sideways width).
+func _size_table_columns() -> void:
+	if _table == null or _table.columns < 2:
+		return
+	var u := UiTheme.tuning()
+	var n := _table.columns - 1
+	var label_w := float(u.results_label_col_width_portrait if _portrait else u.results_label_col_width)
+	if _portrait:
+		# At least its longest label (the pixel faces run wider).
+		for i in range(0, _table.get_child_count(), _table.columns):
+			var l := _table.get_child(i) as Label
+			var w := l.get_theme_font(&"font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+					l.get_theme_font_size(&"font_size")).x
+			label_w = maxf(label_w, ceilf(w))
+	var player_w := float(u.results_player_col_width)
+	if _portrait and size.x > 0.0:
+		var room := size.x - 2.0 * u.results_side_margin - label_w - n * u.results_table_h_gap
+		player_w = clampf(room / n, u.results_player_col_min_width, u.results_player_col_width)
+	for i in _table.get_child_count():
+		(_table.get_child(i) as Control).custom_minimum_size.x = label_w if i % _table.columns == 0 else player_w
 
 
 ## The lineup's height (a share of the screen's, at least a minimum) and, in

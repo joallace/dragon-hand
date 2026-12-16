@@ -102,6 +102,16 @@ var _row_values: Dictionary = {}  # action -> PromptLabel
 var _listen_action := ""
 var _listen_time := 0.0
 var _armed := false
+## The rows of paired controls (side by side; stacked upright).
+var _pairs: Array[BoxContainer] = []
+
+
+## A centred row for a pair of controls (_pairs).
+func _pair_row() -> BoxContainer:
+	var row := BoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_pairs.append(row)
+	return row
 
 
 ## Instantiate as an overlay on its own CanvasLayer under `parent`.
@@ -135,19 +145,15 @@ func _ready() -> void:
 
 	var col := VBoxContainer.new()
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if not embedded:
-		col.offset_left = 80
-		col.offset_right = -80
-		col.offset_top = 16
-		col.offset_bottom = -16
 	add_child(col)
 
+	var title_label: Label = null
 	if not embedded:
-		col.add_child(MenuHelpers.title(title))
+		title_label = MenuHelpers.title(title)
+		col.add_child(title_label)
 
-	var sel_row := HBoxContainer.new()
-	sel_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	sel_row.add_theme_constant_override("separation", 40)
+	# Pairs of controls side by side; stacked upright (_pairs).
+	var sel_row := _pair_row()
 	_player_sel = MenuHelpers.selector("Player", PackedStringArray(["P1", "P2"]), slot)
 	_device_sel = MenuHelpers.selector("Device", PackedStringArray(["Gamepad", "Keyboard"]),
 			0 if kind == Bindings.Kind.PAD else 1)
@@ -162,9 +168,7 @@ func _ready() -> void:
 	col.add_child(sel_row)
 
 	# Button prompts (Bindings.PromptDevice / PadStyle, same order).
-	var prompt_row := HBoxContainer.new()
-	prompt_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	prompt_row.add_theme_constant_override("separation", 40)
+	var prompt_row := _pair_row()
 	_prompt_sel = MenuHelpers.selector("Prompts", PackedStringArray(["Auto", "Keyboard", "Gamepad"]),
 			Bindings.prompt_device)
 	_style_sel = MenuHelpers.selector("Pad style", PackedStringArray(["Auto", "Xbox", "PlayStation", "Nintendo"]),
@@ -178,8 +182,7 @@ func _ready() -> void:
 	col.add_child(prompt_row)
 
 	# A second keyboard player in the lobby (Bindings.second_keyboard).
-	var kb_row := HBoxContainer.new()
-	kb_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var kb_row := _pair_row()
 	_kb2_sel = MenuHelpers.selector("2nd keyboard player", PackedStringArray(["Off", "On"]),
 			1 if Bindings.second_keyboard else 0)
 	_kb2_sel.value_changed.connect(func(i: int) -> void: Bindings.set_second_keyboard(i == 1))
@@ -187,7 +190,6 @@ func _ready() -> void:
 	kb_row.add_child(_kb2_sel)
 	# Touch screens: how a match plays upright (Bindings.touch_portrait),
 	# live, the match's controls re-lay out at once.
-	kb_row.add_theme_constant_override("separation", 40)
 	_touch_sel = MenuHelpers.selector("Upright touch screen", PackedStringArray(["Deck", "Overlay"]),
 			Bindings.touch_portrait)
 	_touch_sel.value_changed.connect(func(i: int) -> void:
@@ -197,9 +199,7 @@ func _ready() -> void:
 	col.add_child(kb_row)
 
 	# Web: set up a pad the browser reads wrong (WebGamepads).
-	var pad_row := HBoxContainer.new()
-	pad_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	pad_row.add_theme_constant_override("separation", 40)
+	var pad_row := _pair_row()
 	_pad_setup_btn = MenuHelpers.button("Controller setup", _open_pad_setup)
 	_pads_label = MenuHelpers.label("", &"HintLabel")
 	_pads_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -233,15 +233,27 @@ func _ready() -> void:
 	_status.add_theme_font_size_override(&"normal_font_size", UiTheme.tuning().font_body)
 	col.add_child(_status)
 
-	var bottom := HBoxContainer.new()
-	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
-	bottom.add_theme_constant_override("separation", 40)
+	var bottom := _pair_row()
 	_reset_btn = MenuHelpers.button("Reset to defaults", _on_reset)
 	_back_btn = MenuHelpers.button("Save & Back", save_and_back)
 	bottom.add_child(_reset_btn)
 	bottom.add_child(_back_btn)
 	_back_btn.visible = not embedded
 	col.add_child(bottom)
+
+	# Upright (a narrow phone screen): the pairs stack, slim margins.
+	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
+		var u := UiTheme.tuning()
+		var m := Vector2.ZERO if embedded else (u.settings_margin_portrait if portrait else u.settings_margin)
+		col.offset_left = m.x
+		col.offset_right = -m.x
+		col.offset_top = m.y
+		col.offset_bottom = -m.y
+		if title_label != null:
+			MenuHelpers.fit_title(title_label, portrait)
+		for row in _pairs:
+			row.vertical = portrait
+			row.add_theme_constant_override("separation", u.list_separation if portrait else u.controls_pair_separation))
 
 	_rebuild_rows()
 	if not embedded:
@@ -304,6 +316,8 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_label := MenuHelpers.label(name_text)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The binding keeps its room on a narrow (upright) screen; the name trims.
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var value_label := MenuHelpers.prompt(value_text, &"PromptText", HORIZONTAL_ALIGNMENT_RIGHT)

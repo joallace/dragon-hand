@@ -18,6 +18,8 @@ extends SettingsPage
 ## Rows the platform can't honour are hidden (PlatformCaps): window mode,
 ## size and VSync on web (the browser owns the window), the upscaler
 ## wherever FSR is unavailable (Compatibility renderer, so always on web).
+## Web instead has Fullscreen (where the browser offers it): the page's own
+## state, set at once through Settings.set_fullscreen, no confirm.
 
 const MODE_LABELS := ["Windowed", "Borderless fullscreen", "Fullscreen (exclusive)"]
 const UPSCALER_LABELS := ["Bilinear", "FSR 1.0", "FSR 2.2"]
@@ -29,7 +31,10 @@ const UNLIMITED_LABEL := "Unlimited"
 const SIZE_HELP := "Window size in windowed mode. Fullscreen uses the desktop resolution: use Render scale instead."
 const CUSTOM_HELP := "Custom window size: type a number (or click / Enter first), or hold left/right."
 const SIZE_DISABLED_HELP := "Window size only applies in windowed mode: set Window mode to Windowed first."
+const FULLSCREEN_HELP := "Fill the screen, hiding the browser's bars. Tap or click to switch (the browser wants one); its back gesture or Esc leaves too."
 
+## Web only (PlatformCaps.fullscreen_toggle): the page fullscreen.
+var fullscreen_sel: OptionSelector
 var mode_sel: OptionSelector
 var size_sel: OptionSelector
 var width_step: NumberStepper
@@ -66,6 +71,13 @@ func _ready() -> void:
 	_debounce.timeout.connect(_on_debounce)
 	add_child(_debounce)
 
+	# Web: the page fullscreen (the window rows are the browser's). It shows
+	# the page's state: a refused request or the browser's own exit (Esc,
+	# the back swipe) turns it back off.
+	fullscreen_sel = _selector("Fullscreen", OFF_ON, 1 if Settings.is_fullscreen() else 0, FULLSCREEN_HELP)
+	fullscreen_sel.value_changed.connect(func(i: int) -> void: Settings.set_fullscreen(i == 1))
+	fullscreen_sel.visible = PlatformCaps.fullscreen_toggle()
+	Settings.fullscreen_changed.connect(_on_fullscreen_changed)
 	mode_sel = _selector("Window mode", MODE_LABELS, v.window_mode,
 			"Borderless fills the screen at desktop resolution; exclusive fullscreen may lower latency.")
 	mode_sel.value_changed.connect(func(i: int) -> void:
@@ -171,6 +183,7 @@ func _largest_preset() -> Vector2i:
 func _sync_rows() -> void:
 	var v := Settings.video
 	var t := Tuning.video
+	fullscreen_sel.index = 1 if Settings.is_fullscreen() else 0
 	mode_sel.index = pending_mode
 	var preset := _presets.find(pending_size)
 	size_sel.index = preset if preset >= 0 else _presets.size()
@@ -194,6 +207,12 @@ func _sync_rows() -> void:
 	render_sel.disabled = pixel
 	upscaler_sel.disabled = pixel or v.render_scale >= 1.0
 	relink()
+
+
+## The page went fullscreen or left it (or the browser refused): the row
+## shows it.
+func _on_fullscreen_changed(on: bool) -> void:
+	fullscreen_sel.index = 1 if on else 0
 
 
 func _on_size_preset(i: int) -> void:
@@ -296,6 +315,9 @@ func _reset() -> void:
 	v.set_window_size(size)
 	Settings.apply_video()
 	_save()
+	# Web: the default is a page that isn't fullscreen.
+	if PlatformCaps.fullscreen_toggle() and Settings.is_fullscreen() != v.web_fullscreen:
+		Settings.set_fullscreen(v.web_fullscreen)
 	_sync_rows()
 	if pending_mode != mode or pending_size != size:
 		apply_pending()

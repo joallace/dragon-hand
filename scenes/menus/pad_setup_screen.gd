@@ -141,7 +141,11 @@ var _test_box: HBoxContainer
 var _test_labels: Dictionary = {}
 ## target -> what its test label shows now (_reads).
 var _readings: Dictionary = {}
-var _buttons_row: HBoxContainer
+## The action buttons: side by side, stacked upright (_fit_panel).
+var _buttons_row: BoxContainer
+var _panel: PanelContainer
+## Control names per column in the test view (_lay_out_test).
+var _test_rows := 0
 var _prev_btn: Button
 var _skip_btn: Button
 var _clear_btn: Button
@@ -214,6 +218,10 @@ func show_pick() -> void:
 	for d: int in _pads:
 		var b := MenuHelpers.button(pad_line(_pads[d]), start_capture.bind(d))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		# A browser's pad name can be long: it wraps in the panel's width
+		# (an upright screen's too) instead of widening it.
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 0.0
 		_pick_box.add_child(b)
 	refresh()
 
@@ -465,13 +473,13 @@ func _build() -> void:
 
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = &"PanelBox"
-	panel.custom_minimum_size.x = u.pad_setup_width
+	_panel = panel
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, u.confirm_padding)
+		margin.add_theme_constant_override("margin_" + side, u.pad_setup_padding)
 	panel.add_child(margin)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", u.confirm_padding)
+	col.add_theme_constant_override("separation", u.pad_setup_separation)
 	margin.add_child(col)
 
 	col.add_child(MenuHelpers.title("CONTROLLER SETUP", &"HeaderLabel"))
@@ -486,22 +494,14 @@ func _build() -> void:
 	_test_box = HBoxContainer.new()
 	_test_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_test_box.add_theme_constant_override("separation", u.confirm_padding)
-	var column: VBoxContainer
-	var i := 0
 	for t: String in TARGETS:
-		if i % maxi(u.pad_setup_test_rows, 1) == 0:
-			column = VBoxContainer.new()
-			_test_box.add_child(column)
-		var l := MenuHelpers.label(str(TARGETS[t][0]), &"HintLabel")
-		column.add_child(l)
-		_test_labels[t] = l
-		i += 1
+		_test_labels[t] = MenuHelpers.label(str(TARGETS[t][0]), &"HintLabel")
 	for c: Control in [_pad_name, _intro, _step, _glyphs, _ask, _feedback, _pick_box, _test_box, _hint]:
 		col.add_child(c)
 
-	_buttons_row = HBoxContainer.new()
+	_buttons_row = BoxContainer.new()
 	_buttons_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_buttons_row.add_theme_constant_override("separation", u.confirm_padding)
+	_buttons_row.add_theme_constant_override("separation", u.pad_setup_padding)
 	_prev_btn = MenuHelpers.button("Previous", previous_step)
 	_skip_btn = MenuHelpers.button("Skip", skip_step)
 	_clear_btn = MenuHelpers.button("Remove my setup", remove_setup)
@@ -512,6 +512,46 @@ func _build() -> void:
 		_buttons_row.add_child(b)
 	col.add_child(_buttons_row)
 	add_child(MenuHelpers.centered(panel))
+	resized.connect(_fit_panel)
+	_fit_panel()
+
+
+## The panel at pad_setup_width, or the screen's width less a margin when
+## that is narrower (upright: a 648-wide canvas). Sideways the buttons sit
+## side by side, text-wide, and the test view's controls run in short
+## columns (the height is short); upright the buttons stack at the panel's
+## width and the columns run longer.
+func _fit_panel() -> void:
+	var u := UiTheme.tuning()
+	var screen := get_viewport_rect().size.x if is_inside_tree() else float(u.pad_setup_width)
+	_panel.custom_minimum_size.x = minf(u.pad_setup_width, screen - 2.0 * u.settings_margin_portrait.x)
+	var portrait := MenuHelpers.is_portrait(self)
+	_buttons_row.vertical = portrait
+	for b in _buttons_row.get_children():
+		(b as Control).custom_minimum_size.x = 0.0 if portrait else u.pad_setup_button_width
+	_lay_out_test(u.pad_setup_test_rows if portrait else u.pad_setup_test_rows_landscape)
+
+
+## The test view's control names, `rows` to a column (in TARGETS order,
+## down each column).
+func _lay_out_test(rows: int) -> void:
+	rows = maxi(rows, 1)
+	if rows == _test_rows:
+		return
+	_test_rows = rows
+	for c in _test_box.get_children():
+		for l in c.get_children():
+			c.remove_child(l)
+		_test_box.remove_child(c)
+		c.free()
+	var column: VBoxContainer
+	var i := 0
+	for t: String in TARGETS:
+		if i % rows == 0:
+			column = VBoxContainer.new()
+			_test_box.add_child(column)
+		column.add_child(_test_labels[t])
+		i += 1
 
 
 func _wrapped_label(variation: StringName = &"") -> Label:

@@ -171,7 +171,12 @@ var _ui: Array[Dictionary] = []
 var _tab_bar: HBoxContainer
 var _tab_buttons: Array[Button] = []
 var _tab_modes: Array[MatchConfig.Mode] = []
-var _panel_row: HBoxContainer
+## The cards: one row sideways, two columns upright (_layout_cards).
+var _panel_row: GridContainer
+## The top bar (room status, rules, buttons): one line, or stacked upright.
+var _room_bar: BoxContainer
+## Laid out upright (MenuHelpers.is_portrait; _apply_orientation).
+var _portrait := false
 ## The fighters standing over the cards (character preview).
 var _lineup: LobbyLineup
 var _root: VBoxContainer
@@ -186,6 +191,7 @@ var _room_button: Button
 var _copy_button: Button
 var _direct_button: Button
 var _options: Control
+var _options_panel: PanelContainer
 var _options_header: Label
 ## The options pages' tabs (LB / RB glyphs around a button per page).
 var _page_bar: HBoxContainer
@@ -1313,12 +1319,12 @@ func _build_ui() -> void:
 	_lineup = LobbyLineup.new()
 	root.add_child(_lineup)
 	resized.connect(_size_lineup)
-	_size_lineup()
 	# One card per slot, sharing the width (no minimum widths: long values
-	# are cut with an ellipsis, never pushed off-screen).
-	_panel_row = HBoxContainer.new()
-	_panel_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_panel_row.add_theme_constant_override("separation", u.join_column_separation)
+	# are cut with an ellipsis, never pushed off-screen); upright two to a
+	# row (_apply_orientation).
+	_panel_row = GridContainer.new()
+	_panel_row.add_theme_constant_override("h_separation", u.join_column_separation)
+	_panel_row.add_theme_constant_override("v_separation", u.join_column_separation)
 	root.add_child(_panel_row)
 	_rebuild_panels()
 
@@ -1333,16 +1339,85 @@ func _build_ui() -> void:
 	_stage_picker.visible = false
 	_stage_picker.choice_clicked.connect(_on_stage_clicked)
 	add_child(_stage_picker)
+	MenuHelpers.follow_orientation(self, _apply_orientation)
 
 
-## Top bar, one line: the room status, the rules at a glance, the way to the
-## options screen, and the room buttons (mouse / touch; pads and keys open
-## rooms from the options screen).
+## Sideways: the top bar on one line, the cards side by side filling the
+## height under a strip of fighters. Upright (a phone held upright, 648
+## across): the top bar stacks (room, rules, buttons), the cards go two to a
+## row and keep to their content, and the fighters take the height left.
+func _apply_orientation(portrait: bool) -> void:
+	_portrait = portrait
+	var u := UiTheme.tuning()
+	_room_bar.vertical = portrait
+	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+	_rules_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_RIGHT
+	_room_bar.add_theme_constant_override("separation", u.join_bar_stack_separation if portrait else u.join_column_separation)
+	_room_bar.get_child(2).set(&"size_flags_horizontal",
+			Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_FILL)
+	_lineup.size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	_lineup.max_height_per_column = u.lineup_portrait_height_per_column if portrait else 0.0
+	_panel_row.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
+	# The status line wraps on the narrow screen: a size down.
+	if portrait:
+		_status_label.add_theme_font_size_override(&"normal_font_size", u.join_status_font_portrait)
+	else:
+		_status_label.remove_theme_font_size_override(&"normal_font_size")
+	_layout_cards()
+	_size_lineup()
+	# The options panel: a fixed width centred sideways, the screen's width
+	# (less the margins) upright, its page tabs slim.
+	_options_panel.anchor_left = 0.0 if portrait else 0.5
+	_options_panel.anchor_right = 1.0 if portrait else 0.5
+	_options_panel.offset_left = u.join_margin.x if portrait else -u.join_options_width * 0.5
+	_options_panel.offset_right = -u.join_margin.x if portrait else u.join_options_width * 0.5
+	for b in _page_buttons:
+		MenuHelpers.set_slim_tab(b, portrait)
+	# Turned with fighters standing (not the first layout): their columns
+	# follow the cards' (lineup_columns).
+	if _lineup.slot_count() > 0:
+		_refresh()
+
+
+## The cards' grid for the orientation (also after the slot count changes):
+## one row sideways, two to a row upright; each card's column and its touch
+## buttons to match.
+func _layout_cards() -> void:
+	if _panel_row == null:
+		return
+	var u := UiTheme.tuning()
+	_panel_row.columns = maxi(mini(slots.size(), 2) if _portrait else slots.size(), 1)
+	for ui in _ui:
+		var panel: Control = ui["panel"]
+		panel.size_flags_vertical = Control.SIZE_FILL if _portrait else Control.SIZE_EXPAND_FILL
+		(ui["col"] as BoxContainer).alignment = BoxContainer.ALIGNMENT_BEGIN if _portrait \
+				else BoxContainer.ALIGNMENT_CENTER
+		# The rows' arrows: thumb-sized upright (room to spare), the row's own
+		# height sideways (four cards must keep to 648).
+		for key: String in ui["rows"]:
+			for a in row_arrows(ui, key):
+				a.custom_minimum_size = u.join_step_arrow_size if _portrait else u.join_step_arrow_size_landscape
+				a.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _portrait else Control.SIZE_FILL
+		# Ready / Leave: upright stacked, each as wide as the card; sideways
+		# side by side, sharing the card's width (four cards across leave
+		# no room for two buttons at their least, nor height to stack them).
+		var bar: BoxContainer = ui["touch_bar"]
+		bar.vertical = _portrait
+		for b: Button in [ui["touch_ok"], ui["touch_back"]]:
+			b.size_flags_horizontal = Control.SIZE_FILL if _portrait else Control.SIZE_EXPAND_FILL
+			b.custom_minimum_size.x = 0.0 if ui["compact"] or _portrait else Tuning.touch.back_min_size.x
+
+
+## Top bar: the room status, the rules at a glance, the way to the options
+## screen, and the room buttons (mouse / touch; pads and keys open rooms
+## from the options screen). One line sideways; upright, stacked
+## (_apply_orientation).
 func _build_room_bar() -> Control:
 	var u := UiTheme.tuning()
-	var bar := HBoxContainer.new()
+	var bar := BoxContainer.new()
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", u.join_column_separation)
+	_room_bar = bar
 	_room_label = _fit_label("", &"HintLabel", u.join_row_font)
 	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_room_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1351,21 +1426,25 @@ func _build_room_bar() -> Control:
 	_rules_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_rules_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_rules_label)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", u.join_column_separation)
+	bar.add_child(buttons)
 	var options_prompt := MenuHelpers.prompt("{options}", &"PromptText")
 	options_prompt.add_theme_font_size_override(&"normal_font_size", u.join_row_font)
-	bar.add_child(options_prompt)
-	bar.add_child(_bar_button("Options", toggle_options))
+	buttons.add_child(options_prompt)
+	buttons.add_child(_bar_button("Options", toggle_options))
 	# Text-wide buttons, so the address keeps the room.
 	_copy_button = _bar_button("Copy", copy_address)
-	bar.add_child(_copy_button)
+	buttons.add_child(_copy_button)
 	_room_button = _bar_button("Open online", room_action)
 	_room_button.visible = Net.online_available()
-	bar.add_child(_room_button)
+	buttons.add_child(_room_button)
 	# Desktop with room codes: the room button opens a room-code room, this
 	# one a direct-IP room (local only).
 	_direct_button = _bar_button("Direct IP", func() -> void: open_online(true))
 	_direct_button.visible = false
-	bar.add_child(_direct_button)
+	buttons.add_child(_direct_button)
 	return bar
 
 
@@ -1427,6 +1506,7 @@ func _rebuild_panels() -> void:
 		var ui := _build_card(i, slots.size() > 2)
 		_ui.append(ui)
 		_panel_row.add_child(ui["panel"])
+	_layout_cards()
 
 
 ## Single-line label that shrinks with an ellipsis instead of widening its panel.
@@ -1487,32 +1567,72 @@ func _build_card(i: int, compact: bool) -> Dictionary:
 	# Short lines stacked tight: the card keeps to the screen.
 	for l: Label in [device, seat, character, level, swatch, team] + traits:
 		l.add_theme_font_override("font", UiTheme.tight_font())
-	for l: Control in [header, device, seat, picker, character, tagline, level, swatch, team, stats]:
+	# The value lines sit between their "<" / ">" StepArrows (_step_row).
+	var lines := {"seat": seat, "character": character, "level": level, "swatch": swatch, "team": team}
+	var rows := {}
+	for key: String in lines:
+		rows[key] = _step_row(lines[key], i, key)
+	for l: Control in [header, device, rows["seat"], picker, rows["character"], tagline, rows["level"],
+			rows["swatch"], rows["team"], stats]:
 		col.add_child(l)
 	for l in traits:
 		col.add_child(l)
 	col.add_child(state)
 	col.add_child(hint)
-	# Touch: a tap on a row's left third steps it back, elsewhere forward
-	# (_on_row_input); the touch player's card gets its own buttons.
+	# Touch: a tap on a row's arrows steps it, on the row itself back on its
+	# left third, elsewhere forward (_on_row_input); the touch player's card
+	# gets its own buttons, side by side or (upright, narrow) stacked.
 	for key: String in ["character", "level", "swatch", "team"]:
-		var row_label: Label = {"character": character, "level": level, "swatch": swatch, "team": team}[key]
+		var row_label: Label = lines[key]
 		row_label.gui_input.connect(_on_row_input.bind(i, key, row_label))
-	var touch_bar := HBoxContainer.new()
+	var touch_bar := BoxContainer.new()
 	touch_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	touch_bar.add_theme_constant_override("separation", u.join_column_separation)
+	touch_bar.add_theme_constant_override("separation", u.join_touch_button_gap)
 	var touch_ok := _touch_button("Ready", _touch_card_button.bind(i, true))
 	var touch_back := _touch_button("Leave", _touch_card_button.bind(i, false))
 	touch_bar.add_child(touch_ok)
 	touch_bar.add_child(touch_back)
 	touch_bar.visible = false
 	col.add_child(touch_bar)
-	return {"panel": panel, "header": header, "device": device, "seat": seat, "picker": picker,
+	return {"panel": panel, "col": col, "header": header, "device": device, "seat": seat, "picker": picker,
 		"character": character,
 		"tagline": tagline, "stats": stats, "traits": traits,
 		"level": level, "swatch": swatch, "team": team, "state": state, "hint": hint, "style": sb,
-		"color": Color.WHITE, "compact": compact,
+		"color": Color.WHITE, "compact": compact, "rows": rows, "cursors": {},
 		"touch_bar": touch_bar, "touch_ok": touch_ok, "touch_back": touch_back}
+
+
+## Card line `label` (key `key` of card `i`) between its "<" / ">"
+## StepArrows. The arrows always keep their room (the card doesn't jump as
+## a cursor moves); _refresh_rows shows them on a cursor's row (to look at)
+## and on the rows the touch player steps (to tap).
+func _step_row(label: Label, i: int, key: String) -> HBoxContainer:
+	var u := UiTheme.tuning()
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 0)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for d: int in [-1, 1]:
+		var a := StepArrow.new(d, u.join_step_arrow_size)  # sized per orientation: _layout_cards
+		a.stepped.connect(_on_row_arrow.bind(i, key))
+		row.add_child(a)
+	row.add_child(label)
+	row.move_child(label, 1)
+	return row
+
+
+## A row's [back, forward] StepArrows.
+static func row_arrows(ui: Dictionary, key: String) -> Array[StepArrow]:
+	var row: HBoxContainer = ui["rows"][key]
+	return [row.get_child(0) as StepArrow, row.get_child(2) as StepArrow]
+
+
+func _on_row_arrow(dir: int, i: int, key: String) -> void:
+	if _started or _options_open or picking_stage():
+		return
+	var target := touch_row_for(i, key)
+	if not target.is_empty():
+		touch_step_row(i, target[1], dir)
 
 
 ## The row of card `i` that line `key` steps for the touch player:
@@ -1606,14 +1726,11 @@ func _build_options() -> void:
 	var box := (UiTheme.get_theme().get_stylebox("panel", "PanelBox") as LacquerBox).duplicate() as LacquerBox
 	box.bg_color.a = 1.0
 	panel.add_theme_stylebox_override("panel", box)
-	panel.anchor_left = 0.5
-	panel.anchor_right = 0.5
 	panel.anchor_bottom = 1.0
-	panel.offset_left = -u.join_options_width * 0.5
-	panel.offset_right = u.join_options_width * 0.5
 	panel.offset_top = u.join_margin.y
 	panel.offset_bottom = -u.join_margin.y
 	_options.add_child(panel)
+	_options_panel = panel
 	var outer := VBoxContainer.new()
 	panel.add_child(outer)
 	_options_header = _fit_label("", &"HeaderLabel")
@@ -1635,11 +1752,11 @@ func _build_options() -> void:
 	_options_col = col
 	for r in RULE_ROWS:
 		var row := HBoxContainer.new()
-		row.add_child(_arrow_button("<", r, -1))
+		row.add_child(_arrow_button(r, -1))
 		var l := _fit_label("", &"", u.join_options_row_font)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
-		row.add_child(_arrow_button(">", r, 1))
+		row.add_child(_arrow_button(r, 1))
 		col.add_child(row)
 		_row_labels[r] = l
 		_option_controls[r] = row
@@ -1673,21 +1790,22 @@ func _rebuild_page_tabs(names: PackedStringArray) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", u.join_options_row_font)
 		b.pressed.connect(select_options_page.bind(i))
+		MenuHelpers.set_slim_tab(b, _portrait)
 		_page_bar.add_child(b)
 		_page_buttons.append(b)
 	_page_bar.add_child(MenuHelpers.prompt("{tab_next}", &"PromptText"))
 
 
-func _arrow_button(text: String, row: int, dir: int) -> Button:
+## A rule row's "<" / ">" (StepArrow), centred in its column.
+func _arrow_button(row: int, dir: int) -> Control:
 	var u := UiTheme.tuning()
-	var b := Button.new()
-	b.text = text
-	b.flat = true
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size.x = u.join_options_arrow_width
-	b.add_theme_font_size_override("font_size", u.join_options_row_font)
-	b.pressed.connect(_option_step.bind(row, dir))
-	return b
+	var b := StepArrow.new(dir)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.stepped.connect(func(d: int) -> void: _option_step(row, d))
+	var cell := CenterContainer.new()
+	cell.custom_minimum_size.x = u.join_options_arrow_width
+	cell.add_child(b)
+	return cell
 
 
 func _refresh() -> void:
@@ -1712,9 +1830,12 @@ func _refresh() -> void:
 	_refresh_stage()
 
 
+## Sideways the strip takes a share of the height; upright it takes what
+## the cards leave (at least lineup_min_height_portrait).
 func _size_lineup() -> void:
 	var u := UiTheme.tuning()
-	_lineup.custom_minimum_size.y = maxf(u.lineup_min_height, size.y * u.lineup_height_ratio)
+	_lineup.custom_minimum_size.y = u.lineup_min_height_portrait if _portrait \
+			else maxf(u.lineup_min_height, size.y * u.lineup_height_ratio)
 
 
 ## The lineup: every seated slot's fighter in the card's colour; a ready
@@ -1722,16 +1843,45 @@ func _size_lineup() -> void:
 func _refresh_lineup() -> void:
 	var ids := MenuHelpers.character_ids()
 	var ally := ally_slots()
-	_lineup.set_slot_count(slots.size())
+	_lineup.set_slot_count(lineup_columns())
+	for c in lineup_columns():
+		if lineup_slot_at(c) < 0:
+			_lineup.hide_slot(c)
 	for i in slots.size():
 		var s := slots[i]
 		var is_ally := i in ally
+		var c := lineup_column_of(i)
 		if s.state == SlotState.EMPTY and not is_ally:
-			_lineup.hide_slot(i)
+			_lineup.hide_slot(c)
 			continue
 		var char_index := model.coop_ally_char if is_ally else s.char_index
 		var ready := s.type == SlotType.HUMAN and s.state == SlotState.READY and not is_ally
-		_lineup.show_slot(i, ids[clampi(char_index, 0, ids.size() - 1)], _ui[i]["color"], ready)
+		_lineup.show_slot(c, ids[clampi(char_index, 0, ids.size() - 1)], _ui[i]["color"], ready)
+
+
+## The lineup's columns: one per card sideways; upright, where the cards go
+## two to a row, two per row of cards in each half (left half: the left
+## cards top to bottom), so every fighter stands over its card's half.
+func lineup_columns() -> int:
+	if not _portrait or slots.size() <= 2:
+		return slots.size()
+	return 2 * ceili(slots.size() / 2.0)
+
+
+## Slot `i`'s lineup column (lineup_columns).
+func lineup_column_of(i: int) -> int:
+	if not _portrait or slots.size() <= 2:
+		return i
+	return (i % 2) * ceili(slots.size() / 2.0) + i / 2
+
+
+## The slot standing in lineup column `c`, or -1 (an upright odd seat count
+## leaves one empty).
+func lineup_slot_at(c: int) -> int:
+	for i in slots.size():
+		if lineup_column_of(i) == c:
+			return i
+	return -1
 
 
 ## A card's character info: tagline under the name, then stat bars,
@@ -1805,10 +1955,10 @@ func _refresh_card(i: int) -> void:
 	var seat_cursor := _row_cursor(i, -1, seat_row)
 	seat.visible = seat_row >= 0 and (empty or not seat_cursor.is_empty())
 	if seat_row == Row.ALLY:
-		_set_row(seat, ("CPU ally" if model.coop_ally else "No ally") if not seat_cursor.is_empty() else "+ CPU ally",
+		_set_row(ui, "seat", ("CPU ally" if model.coop_ally else "No ally") if not seat_cursor.is_empty() else "+ CPU ally",
 				seat_cursor, u.color_text_dim)
 	else:
-		_set_row(seat, ("CPU" if is_cpu else "Open") if not seat_cursor.is_empty() else "+ CPU",
+		_set_row(ui, "seat", ("CPU" if is_cpu else "Open") if not seat_cursor.is_empty() else "+ CPU",
 				seat_cursor, u.color_text_dim)
 
 	var character: Label = ui["character"]
@@ -1816,7 +1966,7 @@ func _refresh_card(i: int) -> void:
 	var char_index := clampi(model.coop_ally_char if is_ally else s.char_index, 0, ids.size() - 1)
 	var char_id := ids[char_index]
 	var char_cursor := _row_cursor(i, Row.CHARACTER, Row.ALLY_CHARACTER if is_ally else Row.CPU_CHARACTER)
-	_set_row(character, MenuHelpers.character_name(char_id), char_cursor, u.color_text)
+	_set_row(ui, "character", MenuHelpers.character_name(char_id), char_cursor, u.color_text)
 	var picker: CharacterStrip = ui["picker"]
 	picker.visible = not empty
 	picker.show_pick(ids, char_index, color, not char_cursor.is_empty(), ui["compact"])
@@ -1827,15 +1977,15 @@ func _refresh_card(i: int) -> void:
 	var level_cursor := _row_cursor(i, -1, Row.ALLY_LEVEL if is_ally else Row.CPU_LEVEL)
 	var own_level := model.coop_ally_level if is_ally else s.cpu_level
 	var cpu_level := model.level_of(own_level)
-	_set_row(level, level_text(own_level), level_cursor, u.color_text_dim)
+	_set_row(ui, "level", level_text(own_level), level_cursor, u.color_text_dim)
 
 	var swatch: Label = ui["swatch"]
 	swatch.visible = joined_human
-	_set_row(swatch, Tuning.colors.color_name(model.resolved_colors()[i]), _row_cursor(i, Row.COLOR, -1), color)
+	_set_row(ui, "swatch", Tuning.colors.color_name(model.resolved_colors()[i]), _row_cursor(i, Row.COLOR, -1), color)
 
 	var team: Label = ui["team"]
 	team.visible = model.team_mode() and not empty
-	_set_row(team, LobbyModel.team_name(s.team), _row_cursor(i, Row.TEAM, Row.SEAT_TEAM), u.color_text_dim)
+	_set_row(ui, "team", LobbyModel.team_name(s.team), _row_cursor(i, Row.TEAM, Row.SEAT_TEAM), u.color_text_dim)
 
 	var state: PromptLabel = ui["state"]
 	var hint: PromptLabel = ui["hint"]
@@ -1878,16 +2028,23 @@ func _refresh_card(i: int) -> void:
 	_refresh_touch_card(i)
 
 
-## Touch: the rows the touch player can step show their arrows and take
-## taps; their own card shows Ready / Leave (ready: Add CPU when alone, Cancel).
+## The value rows' arrows: shown on a cursor's row (in its colour, to look
+## at) and on the rows the touch player can step (to tap; the row takes taps
+## too). Touch: their own card shows Ready / Leave (ready: Add CPU when
+## alone, Cancel).
 func _refresh_touch_card(i: int) -> void:
 	var ui := _ui[i]
-	for key: String in ["character", "level", "swatch", "team"]:
+	var cursors: Dictionary = ui["cursors"]
+	for key: String in ui["rows"]:
 		var l: Label = ui[key]
+		(ui["rows"][key] as Control).visible = l.visible
 		var editable := l.visible and not touch_row_for(i, key).is_empty()
 		l.mouse_filter = Control.MOUSE_FILTER_STOP if editable else Control.MOUSE_FILTER_IGNORE
-		if editable and not l.text.begins_with("<"):
-			l.text = "<  %s  >" % l.text
+		var cursor: Array = cursors.get(key, [])
+		for a in row_arrows(ui, key):
+			a.modulate.a = 1.0 if editable or not cursor.is_empty() else 0.0
+			a.mouse_filter = Control.MOUSE_FILTER_STOP if editable else Control.MOUSE_FILTER_IGNORE
+			a.tint = cursor[0] if not cursor.is_empty() else Color.TRANSPARENT
 	var me := i == touch_slot() and not _focus.has(i)
 	(ui["touch_bar"] as Control).visible = me
 	if not me:
@@ -1920,10 +2077,18 @@ func _row_cursor(i: int, own_row: int, seat_row: int) -> Array:
 	return []
 
 
-## A card line: "<  value  >" in the cursor's colour, or the plain value.
-static func _set_row(label: Label, text: String, cursor: Array, plain: Color) -> void:
-	label.text = text if cursor.is_empty() else "<  %s  >" % text
+## Card `ui`'s line `key`: the value, in the cursor's colour (its arrows
+## lit: _refresh_touch_card) or plain.
+static func _set_row(ui: Dictionary, key: String, text: String, cursor: Array, plain: Color) -> void:
+	var label: Label = ui[key]
+	label.text = text
 	label.add_theme_color_override("font_color", plain if cursor.is_empty() else cursor[0])
+	ui["cursors"][key] = cursor
+
+
+## Card `i`'s line `key` has a cursor on it (its arrows lit).
+func row_has_cursor(i: int, key: String) -> bool:
+	return not (_ui[i]["cursors"] as Dictionary).get(key, []).is_empty()
 
 
 ## What X does for the players of this mode.
@@ -2083,8 +2248,9 @@ func _refresh_options() -> void:
 			l.text = "%s:  %s" % [t[0], t[1]]
 			l.add_theme_color_override("font_color", u.color_focus if on else (u.color_text if mine else u.color_text_dim))
 			for arrow: int in [0, 2]:
-				(c.get_child(arrow) as Button).modulate.a = 1.0 if mine else 0.0
-				(c.get_child(arrow) as Button).disabled = not mine
+				var b := c.get_child(arrow).get_child(0) as StepArrow
+				b.modulate.a = 1.0 if mine else 0.0
+				b.disabled = not mine
 		else:
 			(c as Button).text = _action_text(item)
 			for col in ["font_color", "font_hover_color"]:
@@ -2109,9 +2275,11 @@ func _refresh_hint() -> void:
 	_hint_label.key_template = "{accept} %s     {back} back%s     {options} options" \
 			% ["join" if _keyboard_can_join() else "ready",
 				"     {tab_prev}/{tab_next} game" if owner_keys else ""]
-	_hint_label.touch_template = "Tap a free card to join" if _touch_can_join() else \
-			("Tap  <  >  to choose%s" % (("     Tap an empty card for a CPU" + (" ally" if is_coop() else ""))
-				if owner_keys else ""))
+	# Touch: what to tap (the rows' arrows show themselves), unless the
+	# status line already says it.
+	var tip := "Tap a free card to join" if _touch_can_join() else \
+			("Tap an empty card for a CPU" + (" ally" if is_coop() else "") if owner_keys else "")
+	_hint_label.touch_template = "" if tip.is_empty() or _status_label.touch_template.containsn(tip) else tip
 
 
 func _online_label(peer: int) -> String:
@@ -2201,7 +2369,7 @@ func _refresh_status() -> void:
 		_status_label.template = _coop_online_status()
 	elif model.team_mode() and not model.teams_ok():
 		if not is_online() or Net.is_host():
-			_status_label.touch_template = "Needs two fighters on two teams: tap an empty card for a CPU"
+			_status_label.touch_template = "Needs two teams: tap an empty card for a CPU"
 		_status_label.template = ("Waiting for an opponent to join (or seat a CPU with {seat})..." if Net.is_host()
 				else "Waiting for an opponent to join...") if is_online() \
 			else "Needs two fighters on two teams (%s seats a CPU)" % ("{accept}" if local_slots().any(

@@ -1,6 +1,7 @@
 class_name NumberStepper
 extends Button
-## Focusable "Label   <  1600  >" row for numbers, usable from a gamepad.
+## Focusable "Label   1600" row for numbers with a "<" / ">" StepArrow at
+## each end (a click / tap steps by `step`), usable from a gamepad.
 ## ui_left / ui_right step by `step`; holding (key/stick repeat) switches to
 ## `step_fast` after Tuning.ui.stepper_fast_after_repeats repeats. Keyboard
 ## entry: start typing digits on the focused row, or click it / press
@@ -27,6 +28,24 @@ var value: int = 0:
 var _typing := ""
 var _editing := false
 var _repeats := 0
+## The "<" / ">" buttons (back, forward).
+var arrows: Array[StepArrow] = []
+
+
+func _init() -> void:
+	arrows = MenuHelpers.add_step_arrows(self, func(dir: int) -> void:
+		if disabled:
+			return
+		if is_typing():
+			cancel_typing()
+		grab_focus()
+		nudge(dir * step))
+
+
+## The arrows follow the row's enabled state (a redraw follows every change).
+func _draw() -> void:
+	for a in arrows:
+		a.disabled = disabled
 
 
 func _ready() -> void:
@@ -148,4 +167,5 @@ func _refresh() -> void:
 		v = _typing + "_"
 	else:
 		v = str(labels.get(value, value))
-	text = ("%s   <  %s  >" % [label_text, v]) if label_text != "" else ("<  %s  >" % v)
+	text = ("%s   %s" % [label_text, v]) if label_text != "" else v
+	MenuHelpers.fit_row_text(self)

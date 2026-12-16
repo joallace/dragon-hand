@@ -9,6 +9,8 @@ extends Node
 ## portrait preference.
 
 const T0 := 10.0
+## Ticks for a pressed Heavy to come out as a ki blast (its startup).
+const BLAST_WAIT_TICKS := 60
 
 var _fails := 0
 
@@ -24,6 +26,7 @@ func _ready() -> void:
 	_test_portrait_pref_saved()
 	await _test_overlay_layouts()
 	await _test_overlay_events()
+	await _test_blast_label()
 	print("TOUCH INPUT %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
 
@@ -478,4 +481,61 @@ func _test_overlay_events() -> void:
 	check(pad.held == 0 and tc.gestures.finger_count() == 0, "overlay: a pause lets go of every finger")
 	tc.queue_free()
 	(parts[1] as Node).queue_free()
+	await get_tree().process_frame
+
+
+## Heavy reads "Blast" while a press would fire a ki blast (out of close
+## range, with the ki to pay), and "Heavy" up close or short of ki; the
+## label follows the same rule the fighter acts on (a real press blasts).
+func _test_blast_label() -> void:
+	var cfg := MatchConfig.from_defaults()
+	cfg.round_time_seconds = 0
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.input_kind = PlayerSlotConfig.InputKind.CPU
+		cfg.players.append(p)
+	var d := MatchDirector.new()
+	d.auto_step = false
+	add_child(d)
+	d.setup(cfg)
+	while d.phase != MatchDirector.Phase.FIGHT:
+		d.step()
+	var parts := _overlay()
+	var tc: TouchControls = parts[0]
+	tc.director = d
+	await get_tree().process_frame
+	var me := d.fighters[0]
+	var t := me.tuning
+	var place := func(dist: float, ki: float) -> void:
+		for i in 2:
+			var pos := Vector3(0, 0, dist * 0.5 if i == 0 else -dist * 0.5)
+			d.fighters[i].reset_for_round(Transform3D(Basis.looking_at(-pos.normalized()), pos))
+		me.ki = ki
+		tc._read_state()
+	var heavy := tc.control("HEAVY")
+	place.call(t.close_combat_range * 3.0, t.ki_blast_cost)
+	check(me.target != null and tc.label_of(heavy) == Tuning.touch.heavy_blast_label,
+			"Heavy reads Blast out of close range with the ki for a blast")
+	place.call(t.close_combat_range * 0.5, me.ki_max())
+	check(tc.label_of(heavy) == "Heavy", "...Heavy up close, whatever the ki")
+	place.call(t.close_combat_range * 3.0, t.ki_blast_cost * 0.5)
+	check(tc.label_of(heavy) == "Heavy", "...and Heavy without the ki to pay")
+	# The rule is the fighter's own: a Heavy pressed while it reads Blast
+	# spends the blast's ki on one.
+	place.call(t.close_combat_range * 3.0, t.ki_blast_cost)
+	var fired := [false]
+	me.event.connect(func(kind: StringName, _data: Dictionary) -> void:
+		fired[0] = fired[0] or kind == &"ki_blast")
+	for i in 2:
+		var src := ScriptedInput.new()
+		src.start_tick = d.tick + 1
+		d.sources[i] = src
+	(d.sources[0] as ScriptedInput).press(0, InputFrame.Btn.HEAVY)
+	for k in BLAST_WAIT_TICKS:
+		d.step()
+	check(fired[0], "...and a Heavy pressed then fires a ki blast")
+	tc.queue_free()
+	(parts[1] as Node).queue_free()
+	d.queue_free()
 	await get_tree().process_frame

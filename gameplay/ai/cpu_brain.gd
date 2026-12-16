@@ -18,14 +18,24 @@ extends RefCounted
 ##      guards first (wary_chance) instead of pressing into the next strike,
 ##      and a habit it has learned is read ahead of time (see Adaptation)
 ##   3. follow-ups for the move it is performing (string links, finishers,
-##      super cancels, teleport chases)
-##   4. punishes, then the neutral game every think_interval frames (spacing,
+##      super cancels, teleport chases, and the air smash on a target its hit
+##      left in the air: off a launcher or knockdown hit, or ending a juggle
+##      string)
+##   4. air smash openings (a target seen in the air within reach: a jump,
+##      a launch, a juggle; once per time it is up there; from idle, walk
+##      or guard), punishes, then the neutral game every think_interval frames (spacing,
 ##      attacks, throws, ki charging, blasts, supers, taunts); a target lying
 ##      floored (no hurtbox) is never swung at: it charges ki if far enough,
 ##      else waits guarding just outside the get-up strike; a target seen
 ##      charging ki may be gone after (once per charge, its own charge let go)
 ## Decisions become timed button holds in `_plan` that `_emit()` turns into
 ## this tick's frame.
+##
+## Air smash (Fighter: stick back + HEAVY at an airborne target teleports
+## onto it, a bar, one per combo): back + HEAVY is also the sweep, the low
+## kick and the low finisher, so a press planned as one of those that would
+## air smash the target now in the air goes out mid instead
+## (_unmeant_smash_stick); only _air_smash() presses it as one.
 ##
 ## Clock: `_clock` counts its own fighter's simulated ticks only. While that
 ## fighter is in hitstop (or the world is frozen) it doesn't simulate, so the
@@ -76,6 +86,9 @@ const NO_STICK := 1 << 16
 const ATTACK_BUTTONS := B.LIGHT | B.HEAVY | B.THROW | B.BLAST | B.SPECIAL
 const CAN_ACT: Array[int] = [S.IDLE, S.WALK, S.GUARD, S.DASH, S.CHARGE, S.CHARGE_END]
 const CAN_DODGE: Array[int] = [S.IDLE, S.WALK, S.GUARD, S.DASH, S.CHARGE_END]
+## Where a neutral back + HEAVY can air smash (charging, HEAVY is a special;
+## dashing, the dash attack).
+const CAN_SMASH: Array[int] = [S.IDLE, S.WALK, S.GUARD]
 ## Entering these drops every plan: whatever was queued no longer applies.
 const INTERRUPTED: Array[int] = [
 	S.HITSTUN, S.KNOCKDOWN, S.GUARD_BREAK, S.KO, S.WAKEUP, S.VANISH_WAIT, S.THROWN, S.RECOIL,
@@ -99,7 +112,7 @@ const SAVED: Array[StringName] = [
 	&"_recovered_at", &"_wary_until", &"_habit_move", &"_habit_heat", &"_habit_serial",
 	&"_opp_attack_end", &"_habit_delay", &"_read_hit_at", &"_read_until",
 	&"_contest_key", &"_contest_on", &"_floor_charge", &"_opp_lying", &"_opp_lying_at",
-	&"_opp_seen_lying",
+	&"_opp_seen_lying", &"_smash_decided", &"_smash_at",
 ]
 ## Kept by reset() between rounds: what was learned about the opponent.
 const KEPT_ON_RESET: Array[StringName] = [&"_habit_move", &"_habit_heat", &"_habit_delay"]
@@ -211,6 +224,11 @@ var _floor_charge: bool = false
 var _opp_lying: bool = false
 var _opp_lying_at: int = 0
 var _opp_seen_lying: bool = false
+## Air smash: the target's current time in the air was already decided on
+## (cleared once it is back on the ground, or on a new target), and the
+## clock of the last back + HEAVY meant as one.
+var _smash_decided: bool = false
+var _smash_at: int = -1
 
 
 func _init(p_level: int = -1, seed_value: int = 0) -> void:
@@ -286,6 +304,7 @@ func _resolve() -> bool:
 			_opp_state = -1
 			_opp_serial = -1
 		_opp_slot = want
+		_smash_decided = false
 	_bind_opp()
 	return opp != null
 
@@ -305,6 +324,8 @@ func _bind_opp() -> void:
 func _perceive() -> void:
 	var st := opp.state
 	var serial := opp.current_move_serial()
+	if _smash_decided and not opp.is_airborne():
+		_smash_decided = false  # back on the ground: the next time up is a new decision
 	if st != _opp_state or (st == S.ATTACK and serial != _opp_serial):
 		if _opp_state == S.ATTACK and st != S.ATTACK:
 			_opp_attack_end = _clock
@@ -404,6 +425,9 @@ func _decide() -> void:
 			if mate == null and not _read_habit() and _recovered_at == _clock:
 				_on_recover()
 			_keep_wary(false)
+			# Before the defense: vanishing onto a jumper beats guarding its jump attack.
+			if mate == null and _air_smash_opening():
+				return
 			if _defend():
 				# Only the guard-first window is up: a seen opening still gets punished.
 				if _wary_only() and _punish():
@@ -728,6 +752,8 @@ func _follow_up() -> void:
 		if _opp_floored():
 			_string_left = 0
 			return  # nothing more can hit a floored target
+	if landed and _juggle_smash(m):
+		return
 	if landed and _chase and m.knockdown:
 		_chase = false
 		if me.ki >= t.teleport_cost_bars * t.ki_bar_size:
@@ -800,6 +826,47 @@ func _cancels_with(m: MoveData, btn: int) -> bool:
 	return false
 
 
+## My melee hit `m` just landed on a target now in the air: end the combo
+## with the air smash if it can go (after a projectile's hit the fighter
+## doesn't take it from the attack: the neutral opening may, once back in
+## control). A launcher meant for a teleport chase takes it
+## air_smash_chase_share of the time instead; another knockdown hit, or the
+## last planned hit of a juggle string, air_smash_chance (other string hits
+## keep juggling). Each of those is its own decision; any of them settles
+## this time in the air for the neutral opening.
+func _juggle_smash(m: MoveData) -> bool:
+	if m.spawn_kind != &"" or not opp.is_airborne() or not me.can_air_smash():
+		return false
+	var go := false
+	if _chase and m.knockdown:
+		go = rng.randf() < cfg.air_smash_chase_share
+	elif m.knockdown or _string_left == 0:
+		go = _roll(cfg.air_smash_chance)
+	else:
+		return false
+	_smash_decided = true
+	if go:
+		_air_smash()
+	return go
+
+
+## Stick back + HEAVY now, meant as the air smash (_emit lets it through):
+## whatever was planned is dropped. From a held guard, GUARD stays down this
+## tick so HEAVY goes out at once (letting go would only stand up first).
+func _air_smash() -> void:
+	var guarding := me.state == S.GUARD
+	_clear_plan()
+	_string_left = 0
+	_chase = false
+	_followup = false
+	_wary_until = 0
+	_read_until = 0
+	if guarding:
+		_hold(B.GUARD, _clock, 1)
+	_smash_at = _clock
+	_tap(B.HEAVY, _clock, -1.0)
+
+
 ## After a teleport chase: attack on reappearing.
 func _press_followup() -> bool:
 	if not _followup:
@@ -811,7 +878,26 @@ func _press_followup() -> bool:
 	return true
 
 
-# --- 4. Punishes and neutral --------------------------------------------------
+# --- 4. Air smash openings, punishes and neutral ------------------------------
+
+## Target seen in the air (a jump, a launch, a juggle) within the air smash's
+## reach and the air smash available: teleport onto it and slam it down,
+## decided once per time it is up there (air_smash_chance; a combo's own
+## decision counts), from CAN_SMASH states out of the charge release lag (it
+## eats HEAVY there). A teleport chase about to string them goes first.
+func _air_smash_opening() -> bool:
+	if _smash_decided or _followup or not _seen() or me.state not in CAN_SMASH or me.charge_lag_left() > 0:
+		return false
+	if not opp.is_airborne() or not me.can_air_smash():
+		return false
+	if not _may_attack(K.MELEE):
+		return false  # asked for a token; retry while they're up
+	_smash_decided = true
+	if not _roll(cfg.air_smash_chance):
+		return false
+	_air_smash()
+	return true
+
 
 ## Open opponent (staggered, guard broken, recovering, reeling) within reach.
 func _punish() -> bool:
@@ -1721,6 +1807,7 @@ func _emit() -> InputFrame:
 			keep.append(p)
 	_plan = keep
 	_gate_attack_presses(f)
+	mv = _unmeant_smash_stick(f, mv)
 	f.set_move(mv)
 	if _dodge_at >= 0 and _dodge_at <= _clock:
 		f.dodge = _dodge_dir as InputFrame.Dodge
@@ -1746,6 +1833,21 @@ func _gate_attack_presses(f: InputFrame) -> void:
 	for b: int in [B.LIGHT, B.HEAVY, B.THROW, B.BLAST, B.SPECIAL]:
 		if fresh & b:
 			_release(b)
+
+
+## A fresh back + HEAVY planned as something else (sweep, low kick, low
+## finisher, a low counter) that would air smash the target now in the air,
+## spending a bar it was never meant to: press it mid instead. Specials
+## (CHARGE held) and the planned air smash (_smash_at) are left alone.
+## Checked on the press only: a low HEAVY still buffered (a link pressed a
+## few frames early) when the target leaves the ground could still smash;
+## a link only follows a hit or a block, which keeps the target grounded.
+func _unmeant_smash_stick(f: InputFrame, mv: Vector2) -> Vector2:
+	if not (f.held & ~_last_held & B.HEAVY) or f.held & B.CHARGE or _clock == _smash_at:
+		return mv
+	if mv.y >= -me.tuning.strike_dir_threshold or not me.can_air_smash():
+		return mv
+	return Vector2(mv.x, 0.0)
 
 
 ## Hitstop: keep long holds (no fresh edges), let go of taps, no dodges.

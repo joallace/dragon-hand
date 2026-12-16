@@ -281,7 +281,7 @@ What has to be built:
 | I may drive the games | yes | done for BT3 (headless); not yet for God Hand |
 | God Hand enemies guard after how many hits | random, 1 to 4 | recorded in god_hand_sauce.md |
 | (2026-11-23) Y mid-string | BT3 finisher by string position; fwd + Y = upper hook, back + Y = sweep | done |
-| (2026-12-12) Down (back) + Y at an airborne enemy | teleport onto their back, downward smash into a ground bounce (air smash, 1 bar, one per combo, air_hammer animation) | done; not play-tested |
+| (2026-12-12) Down (back) + Y at an airborne enemy | teleport onto their back, downward smash into a ground bounce (air smash, 1 bar, one per combo, air_hammer animation) | done; the CPU uses it on purpose since 2026-12-16 (anti-air, off its launchers, juggle ender; `CpuTuning.air_smash_*`); not play-tested |
 | Neutral Y in close range | melee heavy (body blow, stagger) + fwd / back variants; ki blast out of range | done |
 | Holding Y | BT3 charged finisher / charged heavy / charged ki blast | done |
 | When the victim falls | BT3 reactions: launchers, sweeps, smashes ≥30%, full-string finisher, throws | done |

@@ -12,6 +12,9 @@ extends Node
 ##    LoadingCurtain's frames grouped by its row.
 ## 3. match: the first `frames` frames after the reveal, frames over
 ##    `spike_ms` with that frame's fighter events (first sounds, effects).
+## 4. `rematch=N` times: the match ends to the results screen (its open),
+##    then its Rematch (Game.restart_match) through the curtain again and
+##    the match frames: what a player waits for between two matches.
 ## Prints FRAME_PROBE lines like the probe, "FRAME_PROBE DONE" last.
 
 const TAG := "FRAME_PROBE"
@@ -108,6 +111,8 @@ func _run() -> void:
 	await _lobby()
 	await _curtain()
 	await _match()
+	for i in int(_args.rematch):
+		await _rematch(i + 1)
 	_out("DONE")
 	get_tree().quit(0)
 
@@ -139,7 +144,53 @@ func _stages() -> void:
 				slow.append("%s %.1f" % [part_name, ms])
 		_out("stage %-16s parts %3d  total %7.1f ms  worst part %6.1f ms  slow: %s" % [id, parts, total, worst,
 				", ".join(slow)])
+		_out("stage %-16s %s" % [id, _draw_load(arena)])
 		arena.free()
+
+
+## What a built stage hands the renderer: triangles per frame (MultiMesh
+## instances counted; before shadow and extra light passes), the biggest
+## contributors, and its distinct shaders (each a WebGL compile on first draw).
+static func _draw_load(arena: Node) -> String:
+	var tris := {}  # node name (xN for a MultiMesh) -> triangles
+	var shaders := {}
+	var total := 0
+	for n in arena.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if not gi.visible:
+			continue
+		var key: Variant = LoadingCurtain.draw_key(gi)
+		if key != null:
+			shaders[key] = true
+		var mesh: Mesh = null
+		var count := 1
+		if gi is MeshInstance3D:
+			mesh = (gi as MeshInstance3D).mesh
+		elif gi is MultiMeshInstance3D and (gi as MultiMeshInstance3D).multimesh != null:
+			mesh = (gi as MultiMeshInstance3D).multimesh.mesh
+			count = (gi as MultiMeshInstance3D).multimesh.instance_count
+		if mesh == null:
+			continue
+		var per := 0
+		for s in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(s)
+			var index: Variant = arrays[Mesh.ARRAY_INDEX]
+			if index is PackedInt32Array and not (index as PackedInt32Array).is_empty():
+				per += (index as PackedInt32Array).size() / 3
+			else:
+				per += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		var label := String(gi.name) + (" x%d" % count if count > 1 else "")
+		tris[label] = int(tris.get(label, 0)) + per * count
+		total += per * count
+	var top: Array = []
+	for k: String in tris:
+		top.append([tris[k], k])
+	top.sort()
+	top.reverse()
+	var biggest := PackedStringArray()
+	for i in mini(4, top.size()):
+		biggest.append("%s %dk" % [top[i][1], top[i][0] / 1000])
+	return "triangles %4dk  shaders %d  biggest: %s" % [total / 1000, shaders.size(), ", ".join(biggest)]
 
 
 # --- 1. main menu and lobby --------------------------------------------------------
@@ -209,6 +260,28 @@ func _curtain() -> void:
 		cfg.players.append(p)
 	var from := _mark("curtain")
 	Game.start_match(cfg)
+	await _curtain_rows(from, "curtain")
+
+
+## `rematch=N`: the match ends to the results screen, which opens, then its
+## Rematch (Game.restart_match: the same config) loads the match again
+## through the curtain, measured like the first load; then the match frames.
+func _rematch(n: int) -> void:
+	var from := _mark("results open")
+	Game.finish_match(0, PackedInt32Array([1, 0]))
+	await _frames(LOBBY_FRAMES)
+	_summary("rematch %d: results open" % n, from)
+	_spikes("results open", from)
+	from = _mark("curtain")
+	Game.restart_match()
+	await _curtain_rows(from, "rematch %d" % n)
+	await _match()
+
+
+## Summaries of the curtain started at `from`: per row, the total, its
+## spikes (each tagged with the shader groups put back that frame).
+func _curtain_rows(from: int, what: String) -> void:
+	_seen_staged = 0
 	var t := Time.get_ticks_usec()
 	while Game.is_loading():
 		await get_tree().process_frame
@@ -219,8 +292,8 @@ func _curtain() -> void:
 		if not rows.has(_labels[i]):
 			rows.append(_labels[i])
 	for row in rows:
-		_summary(row, from, row)
-	_summary("curtain total (%.0f ms to the reveal, arena %s)" % [total, _args.arena], from)
+		_summary("%s: %s" % [what, row], from, row)
+	_summary("%s: curtain total (%.0f ms to the reveal, arena %s)" % [what, total, _args.arena], from)
 	var shown := 0
 	for i in range(from, _wall.size()):
 		if _wall[i] > float(_args.spike_ms) and shown < int(_args.max_spikes):

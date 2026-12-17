@@ -8,6 +8,9 @@ after every change with `tools/frame_probe.tscn` (see CLAUDE.md, Tools):
 tools/web_probe.sh mode=fight frames=2400   # CPU vs CPU in Chrome: spikes per combat event
 tools/web_probe.sh mode=events              # each VFX/SFX suspect alone: call cost
 tools/web_probe.sh mode=bench               # per-call cost of nodes/materials/tweens/audio
+HEADLESS=1 tools/web_probe.sh mode=load rematch=2 arena=cristo_redentor  # load, then results -> Rematch twice
+tools/web_probe.sh mode=settings            # each render setting's cost in a running match (for phones)
+godot --headless res://tools/frame_probe.tscn -- mode=stages  # build cost, triangles, shaders per stage
 ```
 
 On a phone or another PC: run `python3 tools/serve_web.py --dir builds/web-probe`
@@ -44,7 +47,8 @@ Measured costs in Chrome (AMD Lucienne iGPU, 2026-10; desktop-class machine):
 ## First load
 
 Nearly all of it is the stock engine: `index.wasm` is 39.5 MB raw, the game's
-`index.pck` only 1.2 MB, so trimming game assets barely moves it.
+`index.pck` only 1.2 MB, so trimming game assets barely moves it. (Godot 4.8,
+2026-12: `index.wasm` 32.0 MB, `index.pck` 7.2 MB.)
 `tools/serve_web.py` serves pre-compressed Brotli/gzip sidecars (41.0 -> 7.9 MB
 in total). Measured in Chrome over localhost at a simulated 5 Mbps, to the menu:
 67.5 s raw, 14.6 s Brotli. Any other host needs the same treatment.
@@ -97,6 +101,127 @@ loops further; the boot script cascade (`coop_tuning.gd` exporting
 scene's own open (~280-510 ms: load + instantiate); the co-op KO fade
 (`GeometryInstance3D.transparency`) may compile a transparent variant on
 the first fade (not seen: no CPU co-op probe run reached a KO fade).
+
+## Rematch, stage load and the first match (measured 2026-12-16)
+
+Headless Chrome on the desktop GPU (AMD Lucienne iGPU, ANGLE GL), Godot 4.8,
+Cristo, CPU vs CPU: `HEADLESS=1 tools/web_probe.sh mode=load rematch=2
+arena=cristo_redentor frames=300`. The machine was shared with other
+agents' headless Chrome and Godot runs, so single numbers can be off by a
+lot; what repeated across three runs is called out below.
+
+| Curtain row | First load | Rematch 1 | Rematch 2 |
+|---|---|---|---|
+| (results screen open, before it) | – | 0.82 s | 0.70 s |
+| STAGE: match scene load + stage build (GDScript) | 0.89 s (worst frame 325 ms) | 0.88 s | 0.87 s |
+| BUILD: scene change, `MatchScene._ready` | 0.29 s | 0.10 s | 0.10 s |
+| SHADERS: staged first draw + settling | 5.34 s (worst 1.5 s) | 0.70 s | 0.71 s |
+| To the reveal | 6.57 s | 1.73 s | 1.71 s |
+
+- **A rematch is a full load (repeated in every run: 1.64-1.75 s to the
+  reveal, the STAGE row 0.84-0.91 s, the shader row 0.62-0.72 s).**
+  `Game.restart_match()` is `start_match()` again: a new curtain, the stage
+  rebuilt part by part, a scene change. Nothing of the match outlives it:
+  every stage's `Shader.new()` and `_flat_mat()` material dies with the
+  match scene, so Godot builds and compiles them again. Chrome's in-session
+  GPU program cache makes those second compiles much cheaper than the first
+  load's (same run: 5.3 s -> 0.7 s), but the stage build costs the same
+  every time: about half of a rematch. On a phone, expect each number
+  several times over.
+- **Shader compiles are most of the first load.** The first load's shader
+  row took 1.6-5.3 s across three identical runs (the spread: the shared
+  machine; Mesa's on-disk cache wasn't written, so it isn't a driver cache
+  warming). Slowest compiles, in the 5.3 s run (the 1.6 s runs had the
+  same order at about a quarter): the Curb's StandardMaterial3D 1.5 s, Sea
+  0.87 s, Terrace 0.76 s, City 0.74 s, Clouds 0.35 s, the toon body 0.2 s,
+  each effect shader 0.06-0.14 s. The build has no
+  `KHR_parallel_shader_compile`: every compile blocks the main thread.
+- **The first match's in-fight hitches: not pinned down.** In one run 32 of
+  the first match's first 300 frames went over 25 ms, almost none tagged
+  with an event and in clusters (a missed vsync, then two sim ticks in the
+  next frame); in two others 2 and 12 of 900, and every rematch 1-4.
+  Late first-use compiles and the other jobs on the machine both fit.
+  `--js-flags=--no-liftoff` (no WASM tier-up) didn't change it, so it
+  isn't V8 warming up. Check on a quiet machine or a phone before acting.
+- **Steady state, this desktop:** ~4-7 ms of each frame is the renderer
+  (draw submission), 60 fps held. `tools/web_probe.sh mode=settings` (15 s
+  into the match) moved it by under 1 ms at 1280x577 for shadows off / LOW, MSAA off, glow off,
+  50% render scale or the big scenery hidden. Those settings matter where
+  fill rate and CPU are short (phones, high device pixel ratios): run
+  `?mode=settings` there before picking web defaults (open items 1-3).
+- **Scenery is far from a PS1 triangle budget** (`mode=stages`, per frame,
+  before the shadow and extra light passes): Cristo 366k (Trees x1600 =
+  217k, ~136 each; Balusters x711 = 59k; City x1976 = 47k), Great Wall
+  186k (Trees 92k, Conifers 43k), Times Square 168k (cars 82k), Taj Mahal
+  149k (Trees 69k), Eiffel 107k, Beach Bar 93k, Giza 63k, default 4k. With
+  shadows the Cristo match draws ~527k primitives a frame (373k without).
+- **Stage build script** (native; the web build measured ~1.7-2x):
+  Cristo 409 ms (`_build_terrain` 189, `_build_city` 147, `_build_trees`
+  61), Great Wall 170 (`_build_terrain` 125), Giza 144 (`_build_terrain`
+  132), Eiffel 93. The layouts use each stage's fixed `scenery_seed`, not
+  the match's, so a built stage depends only on (id, radius, tuning).
+- **Fighter animation** (`FighterVisual._process`, native): ~0.2-0.25 ms
+  per fighter per frame (walk/turn gait ~25%, track sampling ~13%, leg IK
+  ~14%, springs ~9%). Small in 1v1; it grows with a co-op crowd.
+
+### Open: rematch and stage load, ranked
+
+A. **Restart in place (offline): the "reload a checkpoint" rematch.** The
+   sim already restores itself for rollback: `MatchDirector.load_state`
+   keeps fighters whose `sim_id` is in the snapshot and rebuilds the rest.
+   Save `director.save_state()` right after `setup()`; Restart (pause menu)
+   and Rematch / Retry (results) load it, clear the command log, and reset
+   what presentation keeps (VFX pools, camera, HUD banners, music state,
+   replay recorder, co-op `RunStats`), much of which online rollback already
+   handles through `hub.rollback_to`. For Rematch, the results screen must
+   not free the match: show results over the frozen match, or park the
+   match scene off the tree while the results scene shows and put it back.
+   Expected: a rematch becomes a fade and the round intro, no curtain;
+   the results screen's own 0.7-0.8 s open goes away if it is an overlay.
+   Cross-cutting (match flow, results, every presentation piece that
+   holds match state): plan it first; online rematch (new seed, every
+   peer) stays a full load at first.
+B. **Keep the stage between matches (session cache).** Cheaper than A and
+   also helps Change Setup / a later match on the same stage: when the match
+   scene leaves, detach its `Arena` (keyed by id + radius, the key
+   `take_arena` already uses) and keep it on `Game`; the next curtain's
+   STAGE row takes it instead of building. Its Shaders and materials stay
+   alive, so no Godot recompile and no GL program rebuild. Also keep a
+   session table of stage `Shader`s by code, so a stage visited before
+   compiles nothing new. Then shorten the curtain's floor
+   (`min_visible_sec` 0.9 s + `exit_sec` 0.35 s) when nothing needed
+   loading. Expected on this desktop: a rematch ~1.7 s -> ~0.5 s. Watch:
+   state a stage changes while it runs (`RoadTraffic.Clock`, the
+   renderer light globals, the shadow setting through `video_applied`).
+C. **Bake stage geometry offline.** The terrain / city / tree placement is
+   generated in GDScript on every load (the STAGE row, ~0.9 s on web for
+   Cristo). A generator (like `build_fighter.py` for fighters) writing each
+   stage's meshes and MultiMesh transforms to `.res` files turns it into a
+   binary resource load; a test holds the baked stage equal to the
+   procedural one (`tests/load_hitches_test` already compares part-by-part
+   builds). Radius-dependent pieces bake per radius in use, or stay
+   procedural.
+D. **Fewer distinct stage shaders (fewer first-load compiles).** Each one
+   is a 0.35-1.5 s first compile on web (cold driver cache), per stage.
+   Move the Curb (and every `_flat_mat` StandardMaterial3D) onto a shader
+   the stage already compiles, and grow toward one shared stage shader
+   (vertex colour + a few uniforms) for ground / props / city, so a second
+   stage compiles almost nothing. Shadows off on web (open item 1, or blob
+   shadows only: fighters already have one) also drops the shadow-pass
+   variants of every shader.
+E. **A PS1 triangle budget for scenery.** Background trees at ~100-140
+   triangles each, by the thousand, are most of every big stage's geometry
+   (and drawn again in the shadow passes when they cast). Crossed-quad or
+   4-12 triangle trees, fewer balusters, no shadow casting for far scenery,
+   or the far ring baked into a backdrop. No frame-time change on this
+   desktop (not GPU-bound), so measure on a phone (`?mode=settings`, "big
+   scenery multimeshes hidden") before spending art time on it.
+F. **If the first match's clusters show up on a quiet machine:** they would
+   be variant compiles the staged first draw doesn't reach (the shadow
+   passes, effects drawn lit and shadowed, a fighter's transparent KO
+   fade); tag which with `mode=load frames=900` and draw those under the
+   curtain too. Open item 7 (fewer catch-up ticks per frame) softens such
+   clusters either way.
 
 ## Already done
 

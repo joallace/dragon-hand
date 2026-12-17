@@ -47,7 +47,8 @@ const SETTLE := 240
 const BENCH_BATCH := 20
 
 var _args := {"mode": "fight", "frames": 2400, "level": 9, "spike_ms": 25.0, "gap": 40, "reps": 3,
-		"max_spikes": 40, "arena": "cristo_redentor", "chars": 0, "shadows": -1, "part_ms": 8.0, "warm": 1, "coop": 0}
+		"max_spikes": 40, "arena": "cristo_redentor", "chars": 0, "shadows": -1, "part_ms": 8.0, "warm": 1, "coop": 0,
+		"rematch": 0, "settle": 900}
 var _match: MatchScene
 var _frame := 0
 var _t0 := 0
@@ -65,6 +66,12 @@ func _ready() -> void:
 	process_priority = -1000000  # first each frame: the previous frame is complete
 	_parse_args()
 	var mode: String = _args.mode
+	if mode == "settings":
+		set_process(false)
+		if _args.frames == 2400:  # the fight default: too long per setting here
+			_args.frames = 400
+		add_child(preload("res://tools/settings_probe.gd").new(_args))
+		return
 	if mode == "load" or mode == "stages":
 		# Goes through scene changes, which free this scene: runs on the root.
 		set_process(false)

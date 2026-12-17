@@ -25,10 +25,12 @@ var _saved_tick := -1
 var _save_pending := false
 
 
-## Start recording `d` (after d.setup(): needs its config).
-func attach(d: MatchDirector) -> void:
+## Start recording `d` (after d.setup(): needs its config). `content_hash`:
+## a ContentHash already computed this session (an in-place restart reuses
+## the replay before's), else it is computed here.
+func attach(d: MatchDirector, content_hash: String = "") -> void:
 	director = d
-	replay = Replay.create(d.config)
+	replay = Replay.create(d.config, content_hash)
 	_recorded.clear()
 	for p in d.config.players:
 		if p.input_kind != PlayerSlotConfig.InputKind.CPU:

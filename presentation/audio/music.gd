@@ -328,6 +328,13 @@ func _bus_gain() -> float:
 	return db_to_linear(db)
 
 
+## Play what the current scene asks for, as on a scene change: for a scene
+## made current by hand (Game puts a parked match back), which SceneTree's
+## scene_changed doesn't report.
+func follow_scene() -> void:
+	_on_scene_changed()
+
+
 func _on_scene_changed() -> void:
 	var scene := get_tree().current_scene
 	if scene == null or not auto_play or not Tuning.music.auto_play:

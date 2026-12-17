@@ -43,11 +43,12 @@ var hashes: Dictionary = {}  # tick -> int
 
 
 ## An empty replay of `cfg`, stamped with this build's versions.
-static func create(cfg: MatchConfig) -> Replay:
+## `content_hash`: ContentHash.compute() if already known ("" = compute it).
+static func create(cfg: MatchConfig, content_hash: String = "") -> Replay:
 	var r := Replay.new()
 	r.engine_version = current_engine_version()
 	r.game_build = current_game_build()
-	r.content_hash = ContentHash.compute()
+	r.content_hash = content_hash if content_hash != "" else ContentHash.compute()
 	r.config = cfg.to_dict()
 	return r
 

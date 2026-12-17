@@ -68,6 +68,19 @@ func reset_players(cfg: MatchConfig) -> void:
 		players[p.slot] = {KOS: 0, DAMAGE: 0.0, BEST_COMBO: 0, REVIVES: 0, PERFECT_DODGES: 0}
 
 
+## The run restarts in place (Retry / Restart run): every counter back to
+## the start, as a new RunStats would be.
+func reset() -> void:
+	reset_players(config)
+	cleared = false
+	ended = false
+	fight_frames = 0
+	waves_cleared = -1
+	_fight_start_tick = -1
+	_ko_pending.clear()
+	_last_attacker.clear()
+
+
 func is_waves_run() -> bool:
 	return config != null and config.coop != null and config.coop.structure == CoopConfig.Structure.WAVES
 

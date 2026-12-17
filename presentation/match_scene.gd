@@ -55,6 +55,8 @@ var recorder: ReplayRecorder
 var touch: TouchControls
 
 var _ending := false
+## Bumped by restart(): the old match's scheduled results are dropped.
+var _generation := 0
 
 
 func _ready() -> void:
@@ -284,7 +286,54 @@ func _on_match_ended(winner_slot: int) -> void:
 	if _ending:
 		return
 	_ending = true
-	get_tree().create_timer(Tuning.hud.match_end_delay, false).timeout.connect(_finish.bind(winner_slot))
+	get_tree().create_timer(Tuning.hud.match_end_delay, false).timeout.connect(_finish.bind(winner_slot, _generation))
+
+
+## Offline, set up and not under the loading curtain: restart() can run
+## (Game.restart_match asks before restarting in place instead of loading).
+func can_restart() -> bool:
+	return driver == null and director != null and director.can_restart() and not Game.is_loading()
+
+
+## Start the match over in place (offline Restart run / Rematch / Retry;
+## docs/web_performance.md): the sim goes back to its state right after
+## setup (MatchDirector.restart) and presentation drops what it kept of the
+## match before, so the stage, the fighters, their visuals and every
+## compiled shader stay: no curtain, no scene change. The first round's
+## signals then rebuild the round start as a fresh match shows it. The
+## replay so far is kept as it would be on leaving (the old recorder goes)
+## and a new recorder takes the restarted match.
+func restart() -> void:
+	if not can_restart():
+		push_error("MatchScene.restart: not restartable (online, loading, or not set up)")
+		return
+	_generation += 1
+	_ending = false
+	if pause_menu.is_open:
+		pause_menu.resume()
+	var content_hash := ""
+	if recorder != null:
+		if recorder.replay != null:
+			content_hash = recorder.replay.content_hash
+		remove_child(recorder)  # _exit_tree keeps the replay so far
+		recorder.queue_free()
+	hub.reset()
+	hud.reset()
+	for ch: CoopViewHud in coop_huds.values():
+		ch.reset()
+	if run_stats != null:
+		run_stats.reset()
+	director.restart()
+	# After the restart: its load drops blasts / beams, which VfxManager
+	# would otherwise keep fading where they were.
+	vfx.clear()
+	views.reset_effects()
+	views.snap_cameras()
+	recorder = ReplayRecorder.new()
+	add_child(recorder)
+	# Same session, same sim content: the old replay's content hash (its
+	# compute is most of a restart's cost, ~70 ms native).
+	recorder.attach(director, content_hash)
 
 
 ## Human config slots a CPU controls at the end (co-op disconnect / Leave
@@ -300,7 +349,9 @@ static func cpu_takeover_slots(d: MatchDirector) -> PackedInt32Array:
 	return out
 
 
-func _finish(winner_slot: int) -> void:
+func _finish(winner_slot: int, generation: int) -> void:
+	if generation != _generation:
+		return  # restarted since this match ended
 	if driver != null and Net.room != null:
 		Net.room.match_finished()
 	var extra: Dictionary = run_stats.result() if run_stats != null else {}

@@ -349,5 +349,12 @@ func show_banner(text: String) -> void:
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, t.announce_out)
 
 
+## The match restarts in place: no banner of the run before.
+func reset() -> void:
+	if _banner_tween != null and _banner_tween.is_valid():
+		_banner_tween.kill()
+	_banner.modulate.a = 0.0
+
+
 func banner_text() -> String:
 	return _banner.text if _banner.modulate.a > 0.0 else ""

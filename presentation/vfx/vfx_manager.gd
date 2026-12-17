@@ -32,6 +32,8 @@ extends Node3D
 
 const Shape := FxMaterials.Shape
 const Facing := FxMaterials.Facing
+## Meta on an afterimage ghost node (clear() frees them).
+const AFTERIMAGE_META := &"afterimage"
 
 ## How a pooled effect's 2D size maps onto its mesh's scale.
 enum ScaleMode {
@@ -134,6 +136,20 @@ func _on_entity_removed(e: SimEntity) -> void:
 		if c is KiBlastVisual or c is BeamVisual:
 			c.reparent(self, true)
 			c.call(&"dissipate")
+
+
+## The match restarts in place: every effect playing stops (pooled meshes go
+## back to the pool), and what isn't pooled (afterimages, blasts and beams
+## dissipating) goes. The material warm-up holder stays.
+func clear() -> void:
+	for fx in _active:
+		_release(fx)
+	_active.clear()
+	for c in get_children():
+		if c is KiBlastVisual or c is BeamVisual or c.has_meta(AFTERIMAGE_META):
+			remove_child(c)
+			c.queue_free()
+	_last_hit.clear()
 
 
 ## Effects currently playing (tests).
@@ -484,6 +500,7 @@ func afterimage(f: Fighter, at: Vector3) -> void:
 	var v := Tuning.vfx
 	var ghost := Node3D.new()
 	ghost.name = "Afterimage"
+	ghost.set_meta(AFTERIMAGE_META, true)
 	add_child(ghost)
 	var offset := at - f.global_position
 	var mat := FxMaterials.make(FxMaterials.Kind.TRANSLUCENT, v.afterimage_color)

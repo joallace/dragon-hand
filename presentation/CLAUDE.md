@@ -25,6 +25,14 @@ band over a controls panel, or Overlay) and feeds `TouchGestures` (the
 rules, node-free) which writes `TouchPad`; `docs/touch_controls.md`,
 `tests/touch_input_test`.
 
+A match can restart in place (offline Restart / Rematch / Retry,
+`MatchScene.restart`): the scene, stage, fighters and their visuals are
+kept, the round start replays. A new piece that keeps match state beyond
+what a round start resets (counters, pending timers, held banners, spawned
+nodes) needs a reset there (`tests/rematch_flow_test`); the match may also
+sit out of the tree behind the results screen, so `_exit_tree` undoes
+must be redone in `_enter_tree` (`Arena`, `TouchControls`).
+
 Observes signals only, through `MatchEventHub` (SPEC_ONLINE.md §9): the
 immediate stream (`fighter_event`, `fighter_state`, `director_event`; keyed
 by tick/sim_id/kind, muted during a rollback resim) drives VFX, SFX, shakes,

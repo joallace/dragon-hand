@@ -151,8 +151,9 @@ lot; what repeated across three runs is called out below.
 | SHADERS: staged first draw + settling | 5.34 s (worst 1.5 s) | 0.70 s | 0.71 s |
 | To the reveal | 6.57 s | 1.73 s | 1.71 s |
 
-- **A rematch is a full load (repeated in every run: 1.64-1.75 s to the
-  reveal, the STAGE row 0.84-0.91 s, the shader row 0.62-0.72 s).**
+- **A rematch was a full load (repeated in every run: 1.64-1.75 s to the
+  reveal, the STAGE row 0.84-0.91 s, the shader row 0.62-0.72 s); offline
+  it now restarts in place (open item A, done), online it still is.**
   `Game.restart_match()` is `start_match()` again: a new curtain, the stage
   rebuilt part by part, a scene change. Nothing of the match outlives it:
   every stage's `Shader.new()` and `_flat_mat()` material dies with the
@@ -199,21 +200,13 @@ lot; what repeated across three runs is called out below.
 
 ### Open: rematch and stage load, ranked
 
-A. **Restart in place (offline): the "reload a checkpoint" rematch.** The
-   sim already restores itself for rollback: `MatchDirector.load_state`
-   keeps fighters whose `sim_id` is in the snapshot and rebuilds the rest.
-   Save `director.save_state()` right after `setup()`; Restart (pause menu)
-   and Rematch / Retry (results) load it, clear the command log, and reset
-   what presentation keeps (VFX pools, camera, HUD banners, music state,
-   replay recorder, co-op `RunStats`), much of which online rollback already
-   handles through `hub.rollback_to`. For Rematch, the results screen must
-   not free the match: show results over the frozen match, or park the
-   match scene off the tree while the results scene shows and put it back.
-   Expected: a rematch becomes a fade and the round intro, no curtain;
-   the results screen's own 0.7-0.8 s open goes away if it is an overlay.
-   Cross-cutting (match flow, results, every presentation piece that
-   holds match state): plan it first; online rematch (new seed, every
-   peer) stays a full load at first.
+A. **Done (2026-12-17): restart in place (offline).** See "Already done".
+   Web not measured yet (no display on the machine it was built on): run
+   `HEADLESS=1 tools/web_probe.sh mode=load rematch=2
+   arena=cristo_redentor frames=300` and read the "rematch N: in place"
+   lines. Still open: the results screen's own open (0.7-0.8 s on web):
+   the match is parked, not overlaid, so that cost stays; online
+   rematch (new seed, every peer) is still a full load.
 B. **Keep the stage between matches (session cache).** Cheaper than A and
    also helps Change Setup / a later match on the same stage: when the match
    scene leaves, detach its `Arena` (keyed by id + radius, the key
@@ -257,6 +250,27 @@ F. **If the first match's clusters show up on a quiet machine:** they would
    clusters either way.
 
 ## Already done
+
+- **Offline Restart / Rematch / Retry restart in place** (open item A
+  above): no curtain, no stage rebuild, no shader recompile.
+  `MatchDirector.setup()` keeps a deep copy of `save_state()` just before
+  its first round; `restart()` loads it, clears the command log and starts
+  that round again, so presentation sees an ordinary round start (same
+  config and seed: `tests/restart_test` holds the hashes equal to a fresh
+  match's). `MatchScene.restart()` resets what presentation keeps (hub
+  tick bookkeeping, HUD announcer / combos / pending callouts, VFX, camera
+  shake, view tints, co-op `RunStats` and banners, a new `ReplayRecorder`
+  reusing the session's content hash). `Game.finish_match` parks the
+  offline match scene out of the tree behind the results screen;
+  `Game.restart_match` puts it back and restarts it, from black
+  (`Tuning.loading.restart_fade_sec`), and falls back to the curtain for
+  anything else (online, still loading, another config); leaving results
+  any other way frees it. Native headless, Cristo (`mode=load rematch=2`):
+  the press to the restarted match's first tick in one ~30 ms frame,
+  against a curtain whose floor alone was 1.25 s (`min_visible_sec` +
+  `exit_sec`) and 1.7 s to the reveal on web. Recomputing the
+  `ContentHash` for the new replay was 70 of an early 100 ms.
+  `tests/rematch_flow_test` drives it through the real screens.
 
 - **Effect shaders kept alive** (`presentation/vfx/fx_materials.gd`): every
   transient material is built with the flags of a session-lifetime template,

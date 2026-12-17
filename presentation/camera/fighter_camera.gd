@@ -79,6 +79,17 @@ func play_ultimate_cinematic(user: Fighter, clockwise: bool = true) -> void:
 	add_trauma(Tuning.camera.trauma_ultimate)
 
 
+## Drop the shake, FOV punch and ultimate cinematic (match restart).
+func reset_effects() -> void:
+	trauma = 0.0
+	_fov_offset = 0.0
+	_ult_t = -1.0
+	_ult_user = null
+	h_offset = 0.0
+	v_offset = 0.0
+	fov = _base_fov()
+
+
 ## Jump straight to the target framing (round start).
 func snap() -> void:
 	if not _valid():

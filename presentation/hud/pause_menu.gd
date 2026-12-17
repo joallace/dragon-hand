@@ -268,8 +268,10 @@ func _refresh_net_stats_text() -> void:
 		_net_stats_button.text = "Net Stats: %s" % ("On" if Net.settings.net_overlay else "Off")
 
 
+## Offline: the match restarts in place (Game.restart_match), so the menu
+## closes for real (hidden, sim and tree unpaused) first.
 func _restart() -> void:
-	is_open = false
+	resume()
 	Game.restart_match()
 
 

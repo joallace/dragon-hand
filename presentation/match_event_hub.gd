@@ -157,6 +157,19 @@ func rollback_to(tick: int) -> void:
 			_pass.erase(t)
 
 
+## The match restarts in place (MatchDirector.restart, offline): forget every
+## tick seen so far, so the new match's events from tick 0 aren't taken for
+## old ones (too old to show, already seen, below the floor). Call it before
+## director.restart(). Watched fighters stay watched.
+func reset() -> void:
+	confirmed_tick = -1
+	_presented_tick = -1
+	_floor_tick = -1
+	_seen.clear()
+	_pass.clear()
+	_pending.clear()
+
+
 ## Every tick <= `tick` is final: emit its buffered events in tick order.
 func confirm_through(tick: int) -> void:
 	if tick <= confirmed_tick:

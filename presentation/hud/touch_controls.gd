@@ -91,6 +91,14 @@ func setup(p_director: MatchDirector, p_slot: int, p_views: ViewLayout, hub: Mat
 	layout()
 
 
+## Back in the tree (the match parked behind the results screen): follow
+## the touch settings again.
+func _enter_tree() -> void:
+	if _canvas != null and not Bindings.touch_changed.is_connected(layout):
+		Bindings.touch_changed.connect(layout)
+		layout.call_deferred()
+
+
 func _exit_tree() -> void:
 	if Bindings.touch_changed.is_connected(layout):
 		Bindings.touch_changed.disconnect(layout)

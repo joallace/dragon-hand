@@ -90,7 +90,12 @@
   enemies share `enemy_color`, outside the palette. Never in save_state.
 - `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
   from `data/tuning/<key>.tres`.
-- `game.gd`: `Game` autoload, scene flow.
+- `game.gd`: `Game` autoload, scene flow. Offline Restart / Rematch /
+  Retry restart in place (`restart_match` -> `MatchScene.restart` ->
+  `MatchDirector.restart`, back to setup's pre-round snapshot): the
+  results screen shows with the match parked out of the tree
+  (`parked_match`), freed by any other exit; online and mid-curtain it is
+  a full load (`docs/web_performance.md`).
 - `settings/`: `Settings` autoload (presentation only, never read by the
   sim): `VideoSettings` (`user://video.cfg`: window mode/size, render
   scale + upscaler, vsync, FPS cap, motion smoothing, shadows, UI scale,

@@ -59,6 +59,8 @@ var _paused_peers: Array[int] = []
 var _font: Font
 var _shown_seconds := -2
 var _shown_enemies := -1
+## Bumped by reset(): a delayed callout of the match before is dropped.
+var _generation := 0
 
 
 func _init() -> void:
@@ -610,11 +612,11 @@ func _on_round_ended(winner_slot: int, reason: StringName) -> void:
 	announce(text, t.ko_color, t.round_result_delay)
 	if winner_slot >= 0:
 		get_tree().create_timer(t.round_result_delay + t.announce_out, false).timeout.connect(
-				_announce_round_winner.bind(winner_slot))
+				_announce_round_winner.bind(winner_slot, _generation))
 
 
-func _announce_round_winner(winner_slot: int) -> void:
-	if director.phase == MatchDirector.Phase.OUTRO:
+func _announce_round_winner(winner_slot: int, generation: int) -> void:
+	if generation == _generation and director.phase == MatchDirector.Phase.OUTRO:
 		announce(winner_text(winner_slot, false), _slot_color(winner_slot), Tuning.hud.announce_hold)
 
 
@@ -759,6 +761,28 @@ func _refresh_pips() -> void:
 			# Fill from the inner (center) side.
 			var idx := n - 1 - i if not panels[slot]["right"] else i
 			(pips.get_child(idx) as Panel).add_theme_stylebox_override("panel", _pip_style(i < won))
+
+
+## The match restarts in place (call before MatchDirector.restart, whose
+## round start announces again): nothing of the match before stays on
+## screen (a held "P1 WINS" / "WIPED OUT", combo counters, a notice) or
+## comes later (the round winner's delayed callout).
+func reset() -> void:
+	_generation += 1
+	for tw: Tween in [_announce_tween, _notice_tween]:
+		if tw != null and tw.is_valid():
+			tw.kill()
+	announcer.modulate.a = 0.0
+	notice_label.modulate.a = 0.0
+	for slot: int in panels:
+		var p: Dictionary = panels[slot]
+		var old: Variant = p.get("combo_tween")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+		p["combo_hits"] = 0
+		(p["combo"] as Label).modulate.a = 0.0
+	_shown_seconds = -2
+	_shown_enemies = -1
 
 
 ## Big center text. hold < 0 = stay until replaced.

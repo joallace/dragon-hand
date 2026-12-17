@@ -206,6 +206,13 @@ func _exit_tree() -> void:
 	RenderingServer.global_shader_parameter_set(&"toon_sun_scale", 1.0)
 
 
+## Back in the tree after a stay out of it (the match parked behind the
+## results screen, Game.finish_match): the shader global again.
+func _enter_tree() -> void:
+	if is_node_ready():
+		_apply_renderer_light()
+
+
 func _apply_renderer_light() -> void:
 	set_light_factors(light_factors())
 
@@ -270,7 +277,8 @@ func _build_environment() -> void:
 
 func _on_video_applied() -> void:
 	_sun.shadow_enabled = Settings.shadows_enabled()
-	_apply_renderer_light()
+	if is_inside_tree():  # parked: _enter_tree applies it
+		_apply_renderer_light()
 
 
 func _build_ground() -> void:

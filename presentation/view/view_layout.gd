@@ -254,6 +254,18 @@ func flash(slot: int, color: Color, duration: float) -> void:
 		_tint_tweens[s] = tw
 
 
+## The match restarts in place: no view tint, no camera shake / FOV punch /
+## ultimate cinematic left over (the round start snaps the cameras).
+func reset_effects() -> void:
+	for s: int in _tints:
+		if _tint_tweens.has(s) and (_tint_tweens[s] as Tween).is_valid():
+			(_tint_tweens[s] as Tween).kill()
+		(_tints[s] as ColorRect).color.a = 0.0
+	_tint_tweens.clear()
+	for c: FighterCamera in cameras.values():
+		c.reset_effects()
+
+
 func _shake(slot_main: int, amount: float) -> void:
 	for s: int in cameras:
 		var k := 1.0 if s == slot_main else Tuning.camera.shake_other_view_scale

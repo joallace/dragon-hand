@@ -11,6 +11,9 @@ extends Resource
 @export var exit_sec: float = 0.35
 ## How far it slides up while leaving (share of the screen height).
 @export var exit_lift: float = 0.25
+## An offline Restart / Rematch / Retry restarts the match in place, no
+## curtain (Game.restart_match): it comes back from black over this long (s).
+@export var restart_fade_sec: float = 0.4
 ## Frames drawn under the curtain once the match is built: shaders and
 ## pipelines compile on first draw (synchronously on the web renderer).
 @export var warmup_min_frames: int = 8

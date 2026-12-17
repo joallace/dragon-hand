@@ -13,8 +13,10 @@ extends Node
 ## 3. match: the first `frames` frames after the reveal, frames over
 ##    `spike_ms` with that frame's fighter events (first sounds, effects).
 ## 4. `rematch=N` times: the match ends to the results screen (its open),
-##    then its Rematch (Game.restart_match) through the curtain again and
-##    the match frames: what a player waits for between two matches.
+##    then its Rematch (Game.restart_match: offline, the parked match
+##    restarts in place, "in place" line; through the curtain again
+##    otherwise) and the match frames: what a player waits for between two
+##    matches.
 ## Prints FRAME_PROBE lines like the probe, "FRAME_PROBE DONE" last.
 
 const TAG := "FRAME_PROBE"
@@ -274,8 +276,28 @@ func _rematch(n: int) -> void:
 	_spikes("results open", from)
 	from = _mark("curtain")
 	Game.restart_match()
-	await _curtain_rows(from, "rematch %d" % n)
+	if Game.is_loading():
+		await _curtain_rows(from, "rematch %d" % n)
+	else:
+		await _restart_in_place(from, "rematch %d" % n)
 	await _match()
+
+
+## An offline Rematch restarts the parked match in place (no curtain): the
+## frames from the press until the restarted match has ticked.
+func _restart_in_place(from: int, what: String) -> void:
+	_label = "restart"
+	var t := Time.get_ticks_usec()
+	var m: MatchScene = null
+	for i in LOBBY_FRAMES:
+		await get_tree().process_frame
+		m = get_tree().current_scene as MatchScene
+		if m != null and m.director.tick > 0:
+			break
+	var total := (Time.get_ticks_usec() - t) / 1000.0
+	await get_tree().process_frame
+	_summary("%s: in place (%.0f ms to the first tick, arena %s)" % [what, total, _args.arena], from)
+	_spikes("restart", from)
 
 
 ## Summaries of the curtain started at `from`: per row, the total, its

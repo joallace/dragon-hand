@@ -138,6 +138,10 @@ var _last_second_emitted := -2
 ## input log it persists across load_state, so re-stepping re-applies it.
 var _commands: Array[Dictionary] = []
 var _commands_by_tick: Dictionary = {}  # tick -> Array[Dictionary], log order
+## The match as setup() left it just before its first round (a deep copy of
+## save_state()), for restart(). Like the command log, not part of
+## save_state: it never changes after setup.
+var _restart_point: Dictionary = {}
 
 
 func setup(p_config: MatchConfig) -> void:
@@ -167,6 +171,31 @@ func setup(p_config: MatchConfig) -> void:
 		f.director = self
 		fighters.append(f)
 	fighters_spawned.emit(fighters)
+	_restart_point = save_state().duplicate(true)
+	_start_round()
+
+
+## True once setup() kept a restart point (restart() can run).
+func can_restart() -> bool:
+	return not _restart_point.is_empty()
+
+
+## Start the match over in place (offline Restart / Rematch / Retry): back
+## to the state setup() reached before its first round, an empty command
+## log, unpaused, then the first round starts again, firing the same
+## round_started / phase_changed / timer_changed a fresh setup() does. The
+## fighters from the config are kept (same nodes and sim_ids), so
+## presentation built on fighters_spawned stays valid; fighters spawned
+## later (co-op enemies) go through entity_removed. Same config and seed:
+## the restarted match plays out exactly as a newly built one would.
+func restart() -> void:
+	if not can_restart():
+		push_error("MatchDirector.restart: no restart point (setup() not run)")
+		return
+	paused = false
+	load_state(_restart_point.duplicate(true))
+	clear_commands()
+	resimulating = false
 	_start_round()
 
 

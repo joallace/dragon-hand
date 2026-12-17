@@ -17,6 +17,9 @@ extends Node
 ##    restarts in place, "in place" line; through the curtain again
 ##    otherwise) and the match frames: what a player waits for between two
 ##    matches.
+## 5. `next=<id>,...`: then a match on each of those stages in turn, from
+##    the results screen through the curtain (a later stage of a session:
+##    only the shaders not compiled yet compile).
 ## Prints FRAME_PROBE lines like the probe, "FRAME_PROBE DONE" last.
 
 const TAG := "FRAME_PROBE"
@@ -115,6 +118,8 @@ func _run() -> void:
 	await _match()
 	for i in int(_args.rematch):
 		await _rematch(i + 1)
+	for id in String(_args.next).split(",", false):
+		await _next_stage(id)
 	_out("DONE")
 	get_tree().quit(0)
 
@@ -280,6 +285,17 @@ func _rematch(n: int) -> void:
 		await _curtain_rows(from, "rematch %d" % n)
 	else:
 		await _restart_in_place(from, "rematch %d" % n)
+	await _match()
+
+
+## `next=<id>,...`: the match ends to the results screen, then a new match
+## on stage `id` loads through the curtain: a later stage of the session,
+## which compiles only the shaders the earlier stages didn't.
+func _next_stage(id: String) -> void:
+	Game.finish_match(0, PackedInt32Array([1, 0]))
+	await _frames(LOBBY_FRAMES)
+	_args.arena = id
+	await _curtain()
 	await _match()
 
 

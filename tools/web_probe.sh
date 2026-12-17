@@ -43,7 +43,10 @@ SRV=$!
 trap 'kill "$SRV" 2>/dev/null; pkill -f "user-data-dir=$PROFILE" 2>/dev/null; rm -rf "$PROFILE"' EXIT
 sleep 2
 HEADLESS_ARGS=()
-[[ "${HEADLESS:-0}" == "1" ]] && HEADLESS_ARGS=(--headless=new --use-angle=gl --ignore-gpu-blocklist)
+# ANGLE=vulkan: the real GPU without an X display (ANGLE's GL backend
+# needs one even headless).
+[[ "${HEADLESS:-0}" == "1" ]] && HEADLESS_ARGS=(--headless=new "--use-angle=${ANGLE:-gl}" --ignore-gpu-blocklist)
+[[ "${HEADLESS:-0}" == "1" && "${ANGLE:-gl}" == "vulkan" ]] && HEADLESS_ARGS+=(--enable-features=Vulkan)
 "$CHROME" "${HEADLESS_ARGS[@]}" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check \
 	--autoplay-policy=no-user-gesture-required --ignore-certificate-errors \
 	--enable-logging=stderr --v=0 --window-size=1280,720 \

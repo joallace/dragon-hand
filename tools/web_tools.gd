@@ -17,6 +17,9 @@ extends Node
 ##                                them as JPEGs; run with HEADLESS=0)
 ##   ?tool=pads&seconds=60        tools/pad_probe: how the game reads the
 ##                                browser's gamepads (PAD_PROBE lines)
+##   ?tool=stages&only=giza       tools/stage_shots in WebGL: every stage
+##                                from fixed views, base64 PNG STAGE_SHOT
+##                                lines (web_tools.sh saves them)
 ## Both read the rest of the query as their `key=value` args (ToolArgs).
 ## Each tool ends with its own `... DONE` line (REPLAY_HASH DONE, NET_BENCH
 ## DONE) before calling quit().
@@ -29,6 +32,7 @@ const TOOLS := {
 	"vfx": "res://tools/vfx_preview.tscn",
 	"shader_probe": "res://tools/shader_probe.tscn",
 	"pads": "res://tools/pad_probe.tscn",
+	"stages": "res://tools/stage_shots.tscn",
 }
 
 

@@ -45,6 +45,8 @@ fi
 # would then run the sim and the effects past what the shot was meant to catch.
 ENGINE_ARGS="${ENGINE_ARGS-}"
 [[ -z "$ENGINE_ARGS" && "$*" == *tool=vfx* ]] && ENGINE_ARGS="--fixed-fps 60"
+# tool=stages too: TIME-driven stage shaders (water) then match between runs.
+[[ -z "$ENGINE_ARGS" && "$*" == *tool=stages* ]] && ENGINE_ARGS="--fixed-fps 60"
 ARGS_JSON="$(printf '%s\n' $ENGINE_ARGS | sed '/^$/d; s/.*/"&"/' | paste -sd, -)"
 sed -i -E "s/\"args\":\[[^]]*\]/\"args\":[$ARGS_JSON]/" "$OUT/index.html"
 QUERY="$(IFS='&'; echo "$*")"
@@ -83,14 +85,14 @@ else
 		--enable-logging=stderr --v=0 --window-size=1280,720 \
 		"http://127.0.0.1:$PORT/index.html?$QUERY" >"$LOG" 2>&1 &
 fi
-DONE_RE='(REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE) DONE|WEB_TOOLS unknown'
+DONE_RE='(REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|STAGE_SHOTS) DONE|WEB_TOOLS unknown'
 for _ in $(seq "$LIMIT"); do
 	grep -qE "$DONE_RE" "$LOG" && break
 	sleep 1
 done
 # net_peer keeps feeding the far peer for a few seconds after DONE.
 [[ "$*" == *tool=net_peer* ]] && sleep 5
-grep -oE '(WEB_TOOLS|REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|SCRIPT ERROR|ERROR:).*' "$LOG" | sed 's/", source: .*//; s/"$//'
+grep -oE '(WEB_TOOLS|REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|STAGE_SHOTS|SHADER ERROR|SCRIPT ERROR|ERROR:).*' "$LOG" | sed 's/", source: .*//; s/"$//'
 # tool=vfx: each VFX_SHOT <name> <base64 jpeg> line -> $SHOTS/<name>.jpg.
 SHOTS="${SHOTS:-$OUT/shots}"
 if grep -q "VFX_SHOT " "$LOG"; then
@@ -99,6 +101,14 @@ if grep -q "VFX_SHOT " "$LOG"; then
 		echo "$data" | base64 -d >"$SHOTS/$name.jpg"
 	done
 	echo "VFX_SHOT $(ls "$SHOTS" | wc -l) shots in $SHOTS"
+fi
+# tool=stages: each STAGE_SHOT <name> <base64 png> line -> $SHOTS/<name>.png.
+if grep -q "STAGE_SHOT " "$LOG"; then
+	mkdir -p "$SHOTS"
+	grep -oE 'STAGE_SHOT [^ ]+ [A-Za-z0-9+/=]+' "$LOG" | while read -r _ name data; do
+		echo "$data" | base64 -d >"$SHOTS/$name.png"
+	done
+	echo "STAGE_SHOT $(ls "$SHOTS"/*.png | wc -l) shots in $SHOTS"
 fi
 grep -q "REPLAY_HASH DONE MISMATCH\|NET_BENCH DONE FAIL\|NET_PEER DONE FAIL\|MUSIC_CHECK DONE FAIL" "$LOG" && exit 1
 grep -qE "$DONE_RE" "$LOG" || { echo "no DONE line within ${LIMIT}s, see $LOG"; exit 1; }

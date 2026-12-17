@@ -48,7 +48,7 @@ const BENCH_BATCH := 20
 
 var _args := {"mode": "fight", "frames": 2400, "level": 9, "spike_ms": 25.0, "gap": 40, "reps": 3,
 		"max_spikes": 40, "arena": "cristo_redentor", "chars": 0, "shadows": -1, "part_ms": 8.0, "warm": 1, "coop": 0,
-		"rematch": 0, "settle": 900}
+		"rematch": 0, "next": "", "settle": 900}
 var _match: MatchScene
 var _frame := 0
 var _t0 := 0

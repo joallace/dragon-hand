@@ -433,8 +433,13 @@ func _build_scenery() -> void:
 		scenery.add_child(mi)
 
 
+## A plain coloured material on the prop material's shader: PropMesh's
+## flags (vertex colour as albedo), only its uniforms (colour, roughness)
+## set. A primitive mesh has no vertex colours (read as white), so it draws
+## `color`; and a stage with props compiles one StandardMaterial3D shader,
+## not two (each is a blocking compile on web, docs/web_performance.md).
 static func _flat_mat(color: Color, roughness: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
+	var m := PropMesh.material()
 	m.albedo_color = color
 	m.roughness = roughness
 	return m

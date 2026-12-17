@@ -44,6 +44,7 @@ func _ready() -> void:
 	_test_giza_layout(Tuning.match_rules.arena_radius)
 	_test_giza_layout(biggest)
 	await _test_build()
+	_test_one_standard_shader()
 	await _test_times_square_build()
 	await _test_great_wall_build()
 	await _test_eiffel_build(Tuning.match_rules.arena_radius)
@@ -311,6 +312,59 @@ func _test_build() -> void:
 	check(Tuning.arena_beach.brand_a_name in texts and Tuning.arena_beach.brand_b_name in texts, "both brands are shown")
 	check(texts.size() < 32, "wordmarks stay few enough to be cheap (%d)" % texts.size())
 	arena.queue_free()
+
+
+## BaseMaterial3D properties that are only uniforms: materials differing in
+## nothing else share one compiled shader (Godot keys it by the rest).
+const UNIFORM_ONLY := ["albedo_color", "roughness", "resource_name", "resource_path",
+		"resource_local_to_scene", "resource_scene_unique_id", "script"]
+
+
+## What decides a BaseMaterial3D's shader: every stored property but the
+## uniform-only ones.
+static func _shader_signature(m: BaseMaterial3D) -> String:
+	var parts := PackedStringArray()
+	for p: Dictionary in m.get_property_list():
+		if p["usage"] & PROPERTY_USAGE_STORAGE and not p["name"] in UNIFORM_ONLY:
+			parts.append("%s=%s" % [p["name"], m.get(p["name"])])
+	return ";".join(parts)
+
+
+## Each StandardMaterial3D variant is a blocking first-draw compile on web
+## (docs/web_performance.md, open item D): a stage's plain materials
+## (Arena._flat_mat) share the prop material's shader, so every stage
+## compiles at most one.
+func _test_one_standard_shader() -> void:
+	check(_shader_signature(Arena._flat_mat(Color.RED, 1.0)) == _shader_signature(PropMesh.material()),
+			"a flat material is on the prop material's shader")
+	for id: StringName in ArenaCatalog.IDS:
+		var arena := Arena.create(id)
+		arena.radius = Tuning.match_rules.arena_radius
+		while arena.build_next():
+			pass
+		var sigs := {}
+		var nodes: Array[Node] = [arena]
+		nodes.append_array(arena.find_children("*", "GeometryInstance3D", true, false))
+		for n in nodes:
+			var mats: Array[Material] = []
+			if n is GeometryInstance3D and (n as GeometryInstance3D).material_override != null:
+				mats.append((n as GeometryInstance3D).material_override)
+			var mesh: Mesh = null
+			if n is MeshInstance3D:
+				mesh = (n as MeshInstance3D).mesh
+			elif n is MultiMeshInstance3D and (n as MultiMeshInstance3D).multimesh != null:
+				mesh = (n as MultiMeshInstance3D).multimesh.mesh
+			if mesh != null:
+				for s in mesh.get_surface_count():
+					if mesh.surface_get_material(s) != null:
+						mats.append(mesh.surface_get_material(s))
+			if mesh is PrimitiveMesh and (mesh as PrimitiveMesh).material != null:
+				mats.append((mesh as PrimitiveMesh).material)
+			for m in mats:
+				if m is BaseMaterial3D:
+					sigs[_shader_signature(m as BaseMaterial3D)] = true
+		check(sigs.size() <= 1, "%s compiles at most one StandardMaterial3D shader (%d)" % [id, sigs.size()])
+		arena.free()
 
 
 func _test_times_square_layout(r: float) -> void:

@@ -166,7 +166,8 @@ lot; what repeated across three runs is called out below.
   row took 1.6-5.3 s across three identical runs (the spread: the shared
   machine; Mesa's on-disk cache wasn't written, so it isn't a driver cache
   warming). Slowest compiles, in the 5.3 s run (the 1.6 s runs had the
-  same order at about a quarter): the Curb's StandardMaterial3D 1.5 s, Sea
+  same order at about a quarter): the prop StandardMaterial3D (its group
+  named after the Curb, its first node; open item D) 1.5 s, Sea
   0.87 s, Terrace 0.76 s, City 0.74 s, Clouds 0.35 s, the toon body 0.2 s,
   each effect shader 0.06-0.14 s. The build has no
   `KHR_parallel_shader_compile`: every compile blocks the main thread.
@@ -229,10 +230,20 @@ C. **Bake stage geometry offline.** The terrain / city / tree placement is
    procedural.
 D. **Fewer distinct stage shaders (fewer first-load compiles).** Each one
    is a 0.35-1.5 s first compile on web (cold driver cache), per stage.
-   Move the Curb (and every `_flat_mat` StandardMaterial3D) onto a shader
-   the stage already compiles, and grow toward one shared stage shader
-   (vertex colour + a few uniforms) for ground / props / city, so a second
-   stage compiles almost nothing. Shadows off on web (open item 1, or blob
+   Done (2026-12-17): `Arena._flat_mat` is on the prop material's shader
+   (`PropMesh.material()`'s flags, only colour and roughness set), so every
+   stage compiles one StandardMaterial3D shader (`arena_stage_test` holds
+   it); that removed one compile on Beach (its headland), the only stage
+   with both. The Curb was never its own compile: it draws with Cristo's
+   prop material (`_prop_mat`, with ~20 other props: walls, balusters,
+   statue, trees, boats), and was only the first node of that draw group,
+   so its "1.5 s" is the prop shader's compile, needed by every prop
+   stage. (The `mode=stages` "shaders" count keys a StandardMaterial3D by
+   its object, so plain materials of one shader count once each.) Next:
+   one shared stage shader (vertex colour + a few uniforms) for ground /
+   props / city, so a second stage compiles almost nothing; measure first
+   whether the prop shader's 1.5 s is its own or the session's first lit
+   compile paying a one-time setup. Shadows off on web (open item 1, or blob
    shadows only: fighters already have one) also drops the shadow-pass
    variants of every shader.
 E. **A PS1 triangle budget for scenery.** Background trees at ~100-140

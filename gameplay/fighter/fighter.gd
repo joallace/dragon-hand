@@ -38,7 +38,8 @@ extends CombatEntity
 ##            reviving_slot() -> int, restore(health_ratio: float, ki_amount: float),
 ##            is_gaining_ki() -> bool, is_regenerating_ki() -> bool,
 ##            charge_lag_left() -> int,
-##            can_dash() -> bool, dash_cooldown_left() -> int, dash_phase() -> int,
+##            can_dash() -> bool, can_air_smash() -> bool,
+##            dash_cooldown_left() -> int, dash_phase() -> int,
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
 ##            is_free_roaming() -> bool, soft_target() -> Fighter,
@@ -2116,6 +2117,14 @@ func _try_air_smash() -> bool:
 	_tp_anchor_slot = victim.slot
 	_enter_teleport(TeleportKind.AIR_SMASH)
 	return true
+
+
+## Stick back + HEAVY would air smash now, where the state takes HEAVY (idle,
+## walk, guard, a jump's air action, an attack right after one of its hits):
+## the aim target is airborne within air_smash_range, this combo still has
+## its air smash and a teleport, and the ki is there. Read-only (CpuBrain).
+func can_air_smash() -> bool:
+	return _air_smash_affordable()
 
 
 ## _try_air_smash would go through (target, combo cap, ki), checked quietly.

@@ -114,6 +114,14 @@ extends Resource
 @export var mixup_chance: Vector2 = Vector2(0.1, 0.6)
 ## Chance to teleport after a landed finisher and keep the combo going.
 @export var teleport_chase_chance: Vector2 = Vector2(0.0, 0.8)
+## Target in the air within the air smash's reach (jumping, launched,
+## juggled) and the air smash available (Fighter.can_air_smash: a bar, one
+## per combo): chance to teleport onto it and hammer it into a ground bounce
+## (stick back + HEAVY). Rolled once per time they are seen up there (from
+## idle, walk or guard), right off its own knockdown melee hit, and at the
+## last planned hit of a juggle string (see air_smash_chase_share for
+## launchers). Negative = never.
+@export var air_smash_chance: Vector2 = Vector2(-0.15, 0.6)
 ## Mid-string HEAVY against a target seen ducking: chance to go low (back +
 ## HEAVY, the sweep) on purpose; otherwise mid or low, never the high
 ## launcher that whiffs over a duck. God Hand's enemies pick their low attack
@@ -215,6 +223,10 @@ extends Resource
 @export_range(0.0, 1.0) var back_throw_share: float = 0.3
 ## Teleport chases: share reappearing at a flank instead of behind.
 @export_range(0.0, 1.0) var teleport_flank_share: float = 0.3
+## A launcher landed for a teleport chase: share that air smash straight off
+## the hit instead (the rest teleport behind and juggle, and may end the
+## juggle string with it: air_smash_chance).
+@export_range(0.0, 1.0) var air_smash_chase_share: float = 0.35
 ## Max sideways stick while walking in.
 @export_range(0.0, 1.0) var approach_strafe: float = 0.4
 ## Random +- frames on every think interval (keeps it from feeling metronomic).

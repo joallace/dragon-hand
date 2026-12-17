@@ -11,7 +11,13 @@ play area is always the arena_radius circle, so nothing solid may stand
 inside it; `BeachArena`, `TimesSquareArena` (night, LED screens = one
 MultiMesh, pattern in INSTANCE_CUSTOM; fictional brands from tuning) on
 `PropArena` + `PropMesh`: repeated props are MultiMeshes of one
-vertex-coloured mesh; `PropArena.placements` keeps their transforms for
+vertex-coloured mesh; props, plain surfaces, grounds and cities of every
+stage draw with one shared shader (`StageShader`,
+`arena/shaders/stage.gdshader`, a `stage_kind` branch per look: one web
+compile per session for all of them; a new opaque lit look is a Kind + a
+branch, not a new shader; `tests/arena_stage_test` forbids
+StandardMaterial3D on stages; diff a stage's look before / after with
+`tools/web_tools.sh tool=stages`); `PropArena.placements` keeps their transforms for
 tests, the headless renderer drops them; `RoadTraffic`: car/bus meshes
 and moving traffic driven in its vertex shader by `drive_time` from a
 pausable `RoadTraffic.Clock` node (not TIME, which runs through the pause

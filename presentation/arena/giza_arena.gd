@@ -10,59 +10,7 @@ extends PropArena
 ## Reads Tuning.arena_giza (data/tuning/arena_giza.tres). Stone shares one
 ## material (STONE_SHADER: strata, weathering, block joints up close),
 ## painted parts PropMesh's; repeated props are MultiMeshes of one PropMesh.
-
-const COURT_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 stone_light : source_color;
-uniform vec4 stone_dark : source_color;
-uniform vec4 sand : source_color;
-uniform vec4 granite : source_color;
-uniform vec4 gold : source_color;
-uniform float radius = 18.0;
-uniform float court_half = 28.0;
-varying vec3 world_pos;
-
-//NOISE
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float near = 1.0 - smoothstep(20.0, 60.0, length(world_pos - CAMERA_POSITION_WORLD));
-	// Big limestone slabs in running bond.
-	vec2 size = vec2(1.8, 1.2);
-	vec2 q = p / size;
-	q.x += mod(floor(q.y), 2.0) * 0.5;
-	vec2 cell = floor(q);
-	vec2 f = fract(q);
-	float tone = fbm(p * 0.1);
-	vec3 c = mix(stone_light.rgb, stone_dark.rgb, clamp(hash(cell) * 0.5 + tone * 0.6 - 0.2, 0.0, 1.0));
-	float e = min(min(f.x, 1.0 - f.x) * size.x, min(f.y, 1.0 - f.y) * size.y);
-	float joint = 1.0 - smoothstep(0.02, 0.06, e);
-	c = mix(c, stone_dark.rgb * 0.75, joint * near);
-	// Sand blown into the joints and drifting in from the edges.
-	float edge = max(abs(p.x), abs(p.y));
-	float drift = smoothstep(0.5, 0.8, fbm(p * 0.22 + 7.0) + smoothstep(court_half - 6.0, court_half, edge) * 0.4);
-	c = mix(c, sand.rgb, max(joint * 0.6, drift * 0.85));
-	// The inlay: a granite band at the boundary with a gold line, and a
-	// sun disc with its rays in the middle.
-	float r = length(p);
-	float band = 1.0 - smoothstep(0.34, 0.4, abs(r - (radius - 0.5)));
-	float line = 1.0 - smoothstep(0.04, 0.08, abs(r - (radius - 0.5)));
-	float disc = 1.0 - smoothstep(1.5, 1.56, r);
-	float ring = 1.0 - smoothstep(0.12, 0.17, abs(r - 2.4));
-	float a = atan(p.y, p.x);
-	float rays = step(0.6, 0.5 + 0.5 * cos(a * 12.0)) * step(2.7, r) * (1.0 - step(4.2 - 0.3 * abs(sin(a * 6.0)), r));
-	float worn = 0.75 + 0.25 * smoothstep(0.3, 0.7, fbm(p * 0.6));
-	c = mix(c, granite.rgb, max(band, ring) * worn);
-	c = mix(c, gold.rgb, max(line, max(disc, rays * 0.85)) * worn);
-	// The court's edge: a coping course of darker stone.
-	c = mix(c, stone_dark.rgb * 0.9, 1.0 - smoothstep(0.55, 0.6, court_half - edge));
-	ALBEDO = c;
-	ROUGHNESS = 0.9;
-}
-"""
+## The court draws with the shared stage shader (StageShader.Kind.GIZA_COURT).
 
 ## Limestone and sandstone: horizontal strata by world height, weathered
 ## patches, block joints on vertical faces up close. Vertex colour times the
@@ -302,7 +250,7 @@ static func _terrain_noise() -> FastNoiseLite:
 func _build_ground() -> void:
 	var g := Tuning.arena_giza
 	_stone_mat = _shader_material(STONE_SHADER)
-	var mat := _shader_material(COURT_SHADER)
+	var mat := StageShader.material(StageShader.Kind.GIZA_COURT)
 	mat.set_shader_parameter("stone_light", g.paving_light)
 	mat.set_shader_parameter("stone_dark", g.paving_dark)
 	mat.set_shader_parameter("sand", g.sand_color)

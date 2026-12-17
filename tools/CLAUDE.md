@@ -49,13 +49,17 @@ next frame), `mode=bench` (per-call cost of nodes, materials, tweens, audio),
 `mode=load` (`tools/load_probe.gd`: main menu, lobby, each character's first
 show, the loading curtain by row with each slow frame's shader group, the
 first match frames; `arena= chars= shadows=0|1|2 warm=0 coop=1`;
-`rematch=N`: then N times results screen -> Rematch through the curtain),
+`rematch=N`: then N times results screen -> Rematch through the curtain;
+`next=<id>,...`: then a match on each of those stages, a later stage of
+the session),
 `mode=stages` (script cost of every stage's build parts, `part_ms=`, and
 what each stage draws: triangles, biggest meshes, distinct shaders),
 `mode=settings` (`tools/settings_probe.gd`: each render setting's frame
 cost in a running match, twice over; for phones: `?mode=settings`).
 `HEADLESS=1 tools/web_probe.sh mode=load` runs the web build in headless
-Chrome on the real GPU (ANGLE GL), no window needed.
+Chrome on the real GPU (ANGLE GL; it needs an X display even headless:
+without one, `ANGLE=vulkan`). Compile times vary a lot run to run: repeat
+(3+) before comparing.
 Desktop: `godot res://tools/frame_probe.tscn -- mode=fight frames=2400`
 (rendered = real pacing; `--headless --fixed-fps 60` = CPU only). Web, where
 GDScript is several times slower (WASM, single thread): `tools/web_probe.sh
@@ -178,7 +182,14 @@ Ultimate 2 over Bluetooth into it: Chromium on Linux numbers it like
 Windows does (the reported bug), so it walks the whole setup. Never run it
 while headless tests run: they see real pads.
 
-`tools/web_tools.sh tool=replay|bench|net_peer|music|vfx|shader_probe|pads ...`
+`tools/stage_shots.tscn`: every stage from three fixed views (its
+thumbnail spot, the ground from above, the scenery from the ring), to
+diff a rendering change: `tools/web_tools.sh tool=stages [only=giza,...]`
+in WebGL (SwiftShader, headless, no display; PNGs in
+`builds/web-tools/shots`, `SHOTS=<dir>`; deterministic run to run), or
+desktop `-- out=<dir>` (needs a window).
+
+`tools/web_tools.sh tool=replay|bench|net_peer|music|vfx|shader_probe|pads|stages ...`
 (`DEBUG=1` debug export, `ENGINE_ARGS=` engine flags) runs a tool in the WASM
 build in headless Chrome and prints its console lines; `tools/crossplay_e2e.sh`
 plays desktop <-> browser WebRTC matches through the real signaling server and

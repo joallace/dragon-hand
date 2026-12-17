@@ -18,39 +18,9 @@ extends Node3D
 ## compat_unshadowed (picked by the shadow setting, re-applied when it
 ## changes), fitted to Forward+ by tools/compat_light_fit.tscn.
 
-const GROUND_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 color_a : source_color;
-uniform vec4 color_b : source_color;
-uniform vec4 grout : source_color;
-uniform vec4 mark : source_color;
-uniform float tile_size = 2.0;
-uniform float radius = 18.0;
-varying vec3 world_pos;
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = world_pos.xz / tile_size;
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	float checker = mod(cell.x + cell.y, 2.0);
-	// per-tile brightness jitter
-	float n = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-	vec3 c = mix(color_a.rgb, color_b.rgb, checker) * (0.92 + 0.16 * n);
-	float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-	float g = 1.0 - smoothstep(0.015, 0.04, edge);
-	c = mix(c, grout.rgb, g);
-	float r = length(world_pos.xz);
-	// concentric markings: center circle + inner boundary line
-	float ring1 = 1.0 - smoothstep(0.05, 0.12, abs(r - 2.5));
-	float ring2 = 1.0 - smoothstep(0.08, 0.16, abs(r - (radius - 1.0)));
-	c = mix(c, mark.rgb, max(ring1, ring2) * 0.85);
-	ALBEDO = c;
-	ROUGHNESS = 0.85;
-}
-"""
+## The ground, the props and the plain surfaces of every stage draw with the
+## shared stage shader (StageShader): one compile on the web build for all
+## of them.
 
 const WALL_SHADER := """
 shader_type spatial;
@@ -283,10 +253,7 @@ func _on_video_applied() -> void:
 
 func _build_ground() -> void:
 	var a := Tuning.arena
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = GROUND_SHADER
-	mat.shader = sh
+	var mat := StageShader.material(StageShader.Kind.GROUND)
 	mat.set_shader_parameter("color_a", a.tile_color_a)
 	mat.set_shader_parameter("color_b", a.tile_color_b)
 	mat.set_shader_parameter("grout", a.grout_color)
@@ -433,13 +400,9 @@ func _build_scenery() -> void:
 		scenery.add_child(mi)
 
 
-## A plain coloured material on the prop material's shader: PropMesh's
-## flags (vertex colour as albedo), only its uniforms (colour, roughness)
-## set. A primitive mesh has no vertex colours (read as white), so it draws
-## `color`; and a stage with props compiles one StandardMaterial3D shader,
-## not two (each is a blocking compile on web, docs/web_performance.md).
-static func _flat_mat(color: Color, roughness: float) -> StandardMaterial3D:
-	var m := PropMesh.material()
-	m.albedo_color = color
-	m.roughness = roughness
-	return m
+## A plain coloured material: the prop look (StageShader.Kind.PROP) with
+## its colour and roughness set. A primitive mesh has no vertex colours
+## (read as white), so it draws `color`, and it compiles nothing new (each
+## distinct shader is a blocking compile on web, docs/web_performance.md).
+static func _flat_mat(color: Color, roughness: float) -> ShaderMaterial:
+	return StageShader.prop_material(color, roughness)

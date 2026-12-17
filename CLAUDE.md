@@ -132,7 +132,8 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
 - `frame_probe` — presentation hitches on the real match scene (desktop/web).
 - `pose_fit`, `pose_sheet` (window), `anim_viewer` (window) — animation.
 - `vfx_preview`, `arena_preview`, `stage_thumbnails` (window) — effects /
-  stage screenshots, stage picker thumbnails.
+  stage screenshots, stage picker thumbnails; `stage_shots` — every stage
+  in WebGL, headless, to diff a rendering change.
 - `character_portraits`, `lobby_shot`, `results_shot`, `touch_shot`
   (window) — lobby portraits, lobby / results / touch controls screenshots.
 - `compat_light_fit` (window), `shader_probe` — web (Compatibility) light

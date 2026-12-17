@@ -10,98 +10,11 @@ extends PropArena
 ## to the city, the beach and the bay, Sugarloaf rising from the water with
 ## its cable car, forested hills all around and clouds below the summit.
 ## Reads Tuning.arena_cristo_redentor (data/tuning/arena_cristo_redentor.tres).
-## Repeated props are MultiMeshes of one PropMesh each; the city's buildings
-## share one shader that draws their windows.
-
-const FLOOR_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 stone_light : source_color;
-uniform vec4 stone_dark : source_color;
-uniform vec4 band : source_color;
-uniform float radius = 18.0;
-uniform float wave_period = 1.7;
-uniform float wave_length = 3.4;
-uniform float wave_amplitude = 0.42;
-uniform float stone_size = 0.16;
-varying vec3 world_pos;
-
-//NOISE
-float line(float d, float w, float aa) {
-	return 1.0 - smoothstep(w - aa, w + aa, abs(d));
-}
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float r = length(p);
-	// The wave mosaic: dark and light stripes of equal width, waving along x.
-	float v = p.y / wave_period + wave_amplitude * sin(p.x * 6.2831853 / wave_length);
-	float aa = max(fwidth(v), 0.001);
-	float s = fract(v);
-	float dark = smoothstep(0.5 - aa, 0.5 + aa, s) * (1.0 - smoothstep(1.0 - aa, 1.0, s));
-	vec3 c = mix(stone_light.rgb, stone_dark.rgb, dark);
-	// Small cut stones, faded out where they would shimmer.
-	vec2 q = p / stone_size;
-	vec2 cell = floor(q + vec2(mod(floor(q.y), 2.0) * 0.5, 0.0));
-	float fine = clamp(1.0 - fwidth(q.x) * 1.5, 0.0, 1.0);
-	c *= 1.0 + (hash(cell) - 0.5) * 0.14 * fine;
-	vec2 f = fract(q + vec2(mod(floor(q.y), 2.0) * 0.5, 0.0));
-	float grout = 1.0 - smoothstep(0.03, 0.09, min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)));
-	c *= 1.0 - grout * 0.18 * fine;
-	// Weathering.
-	c *= 0.93 + 0.1 * fbm(p * 0.15);
-	// The boundary: a dark band with light lines either side, at the curb.
-	float raa = max(fwidth(r), 0.001);
-	float b = line(r - (radius - 0.45), 0.32, raa);
-	float edge = max(line(r - (radius - 0.95), 0.06, raa), line(r - (radius + 0.05), 0.06, raa));
-	c = mix(c, band.rgb, b);
-	c = mix(c, stone_light.rgb, edge);
-	// The compass star at the centre.
-	float a = atan(p.y, p.x + 1e-5);  // atan(0, 0) is undefined
-	float star_r = 2.6 * (0.45 + 0.55 * pow(abs(cos(a * 4.0)), 6.0));
-	float inside_star = 1.0 - smoothstep(star_r - raa, star_r + raa, r);
-	float halves = step(0.0, sin(a * 8.0));
-	c = mix(c, mix(stone_light.rgb, band.rgb, halves), inside_star);
-	c = mix(c, band.rgb, line(r - 3.0, 0.08, raa));
-	c = mix(c, stone_light.rgb, line(r - 0.35, 0.35, raa));
-	ALBEDO = c;
-	ROUGHNESS = 0.8;
-}
-"""
-
-## Windows by world position on the buildings' walls, floors 3 m apart:
-## dark glass, a few lit by the low sun's hour. Roofs and the vertex colour
-## times the instance colour are the paint.
-const CITY_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 glass : source_color;
-uniform vec4 lit : source_color;
-varying vec3 world_pos;
-varying vec3 world_n;
-
-//NOISE
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-void fragment() {
-	vec3 paint = pow(COLOR.rgb, vec3(2.2));  // vertex colours are sRGB, as on PropMesh.material()
-	float side = step(abs(world_n.y), 0.5);
-	vec2 t = normalize(vec2(-world_n.z, world_n.x) + vec2(0.0001));
-	float across = dot(world_pos.xz, t) / 2.6;
-	float up = world_pos.y / 3.0;
-	vec2 f = fract(vec2(across, up));
-	float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.8);
-	float on = step(0.93, hash(floor(vec2(across, up)) + floor(world_pos.xz * 0.01)));
-	vec3 w = mix(glass.rgb, lit.rgb, on);
-	ALBEDO = mix(paint, w, win * side * 0.85);
-	EMISSION = lit.rgb * on * win * side * 0.25;
-	ROUGHNESS = 0.8;
-}
-"""
+## Repeated props are MultiMeshes of one PropMesh each. The floor (the wave
+## mosaic) and the city's buildings (windows by world position on their
+## walls, floors 3 m apart: dark glass, a few lit by the low sun's hour)
+## draw with the shared stage shader (StageShader: Kind.CRISTO_FLOOR,
+## Kind.CRISTO_CITY).
 
 const SEA_SHADER := """
 shader_type spatial;
@@ -382,11 +295,11 @@ static func _terrain_noise() -> FastNoiseLite:
 
 func _build_ground() -> void:
 	var c := Tuning.arena_cristo_redentor
-	_city_mat = _shader_material(CITY_SHADER)
+	_city_mat = StageShader.material(StageShader.Kind.CRISTO_CITY)
 	_city_mat.set_shader_parameter("glass", c.window_color)
 	_city_mat.set_shader_parameter("lit", c.window_lit)
 
-	var mat := _shader_material(FLOOR_SHADER)
+	var mat := StageShader.material(StageShader.Kind.CRISTO_FLOOR)
 	mat.set_shader_parameter("stone_light", c.paving_light)
 	mat.set_shader_parameter("stone_dark", c.paving_dark)
 	mat.set_shader_parameter("band", c.band_color)

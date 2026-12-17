@@ -127,8 +127,7 @@ build part). Done:
 - **SFX registered at boot** (`Sfx._register_sample`): every sound's Web
   Audio sample is made when the bank loads, not on its first play mid-match.
 
-Still open: fewer distinct shaders per stage (each one is a compile: e.g.
-the curb could share the prop material); splitting the terrain / city grid
+Still open: splitting the terrain / city grid
 loops further; the boot script cascade (`coop_tuning.gd` exporting
 `CoopConfig.Structure` pulls the sim graph into the autoloads); the lobby
 scene's own open (~280-510 ms: load + instantiate); the co-op KO fade
@@ -239,13 +238,30 @@ D. **Fewer distinct stage shaders (fewer first-load compiles).** Each one
    statue, trees, boats), and was only the first node of that draw group,
    so its "1.5 s" is the prop shader's compile, needed by every prop
    stage. (The `mode=stages` "shaders" count keys a StandardMaterial3D by
-   its object, so plain materials of one shader count once each.) Next:
-   one shared stage shader (vertex colour + a few uniforms) for ground /
-   props / city, so a second stage compiles almost nothing; measure first
-   whether the prop shader's 1.5 s is its own or the session's first lit
-   compile paying a one-time setup. Shadows off on web (open item 1, or blob
-   shadows only: fighters already have one) also drops the shadow-pass
-   variants of every shader.
+   its object, so plain materials of one shader count once each.)
+   Done (2026-12-17): **one shared stage shader** (`StageShader`,
+   `presentation/arena/shaders/stage.gdshader`, a `stage_kind` uniform per
+   look) for every stage's props and plain surfaces, grounds (8) and cities
+   (4), held for the session, so a later stage compiles none of them again.
+   Measured on headless Chrome / ANGLE Vulkan on a desktop GPU (RADV),
+   `ANGLE=vulkan HEADLESS=1 tools/web_probe.sh mode=load
+   arena=cristo_redentor next=beach_bar,times_square`, mean of 3 runs, base
+   -> shared: Cristo (first) 2425 -> 2304 ms to the reveal (in the noise),
+   Beach (second) 1197 -> 926 ms, Times Square (third) 1691 -> 1471 ms;
+   Beach's compile spikes 669 -> 257 ms. On a first load the one big shader
+   costs about what the three small ones did (330-740 ms across runs vs
+   ~550-700 ms): compile cost here grows with the code, it is not a fixed
+   cost per shader. Looks checked with `web_tools.sh tool=stages`
+   (`tools/stage_shots`): grounds and cities pixel-identical; props and
+   plain surfaces lose StandardMaterial3D's `diffuse_burley` (one shader has
+   one diffuse mode, and the stage shaders' default lights differently
+   here), a slight change at grazing light (up to ~10% of pixels by up to
+   ~25 levels on the default stage, more on Giza's dunes). Left on their own
+   shaders: sky, sea, water, clouds, stone / brick / sandstone / lattice,
+   glass, the unshaded and transparent effects, the traffic, and Eiffel's
+   deck (`discard` would cost every shared draw its early depth test).
+   Shadows off on web (open item 1, or blob shadows only: fighters already
+   have one) also drops the shadow-pass variants of every shader.
 E. **A PS1 triangle budget for scenery.** Background trees at ~100-140
    triangles each, by the thousand, are most of every big stage's geometry
    (and drawn again in the shadow passes when they cast). Crossed-quad or

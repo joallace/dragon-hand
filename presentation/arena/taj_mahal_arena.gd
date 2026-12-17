@@ -10,142 +10,9 @@ extends PropArena
 ## canal and the garden walls' pavilions.
 ## Reads Tuning.arena_taj_mahal (data/tuning/arena_taj_mahal.tres). Marble is
 ## PropMesh's material, red sandstone SANDSTONE_SHADER's (white inlay lines);
-## repeated props are MultiMeshes of one PropMesh each.
-
-const DAIS_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 marble : source_color;
-uniform vec4 vein : source_color;
-uniform vec4 inlay_dark : source_color;
-uniform vec4 inlay_red : source_color;
-uniform vec4 inlay_green : source_color;
-uniform vec4 gold : source_color;
-uniform float radius = 18.0;
-varying vec3 world_pos;
-
-//NOISE
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-float line(float d, float w) {
-	return 1.0 - smoothstep(w, w + 0.05, abs(d));
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float near = 1.0 - smoothstep(20.0, 60.0, length(world_pos - CAMERA_POSITION_WORLD));
-	// Slabs with veins.
-	vec2 q = p / 1.6;
-	vec2 cell = floor(q);
-	vec2 f = fract(q);
-	vec3 c = marble.rgb * (0.86 + 0.06 * hash(cell));
-	float v = abs(sin(p.x * 0.6 + p.y * 0.25 + fbm(p * 0.35) * 7.0));
-	c = mix(c, vein.rgb, (1.0 - smoothstep(0.0, 0.07, v)) * 0.5 * near);
-	float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 1.6;
-	c = mix(c, vein.rgb, (1.0 - smoothstep(0.01, 0.03, e)) * near * 0.45);
-	float r = length(p);
-	// Outside the ring: a diagonal grid of dark inlay.
-	float dg = abs(fract((p.x + p.y) / 4.0) - 0.5) * 4.0;
-	float dg2 = abs(fract((p.x - p.y) / 4.0) - 0.5) * 4.0;
-	float grid = max(line(dg - 2.0, 0.06), line(dg2 - 2.0, 0.06));
-	c = mix(c, inlay_dark.rgb, grid * smoothstep(radius + 0.4, radius + 0.9, r) * 0.8);
-	// The ring: a dark band with red and green threads.
-	c = mix(c, inlay_dark.rgb, line(r - (radius - 0.4), 0.24));
-	c = mix(c, inlay_red.rgb, line(r - (radius - 0.4), 0.04));
-	c = mix(c, inlay_green.rgb, line(r - (radius - 1.0), 0.05));
-	// An eight-pointed star of two squares.
-	float s1 = max(abs(p.x), abs(p.y));
-	float s2 = (abs(p.x) + abs(p.y)) * 0.7071;
-	float star = min(s1, s2) - radius * 0.5;
-	c = mix(c, inlay_dark.rgb, line(star, 0.1) * 0.85);
-	c = mix(c, inlay_green.rgb, line(star - 0.45, 0.04));
-	// A lotus rosette in the middle, gold rings around it.
-	float a = atan(p.y, p.x);
-	float petal = 2.2 * (0.55 + 0.45 * abs(cos(a * 4.0)));
-	float in_petal = 1.0 - smoothstep(petal - 0.05, petal, r);
-	c = mix(c, mix(inlay_red.rgb, inlay_green.rgb, step(0.5, fract(a * 4.0 / 6.2832 + 0.25))), in_petal * 0.7);
-	c = mix(c, gold.rgb, max(line(r - 2.6, 0.05), line(r - 3.0, 0.08)));
-	ALBEDO = c;
-	// Honed, not mirror polished: a low sun would blow the floor out.
-	ROUGHNESS = 0.8;
-	SPECULAR = 0.15;
-}
-"""
-
-const GARDEN_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 lawn : source_color;
-uniform vec4 lawn_dark : source_color;
-uniform vec4 hedge : source_color;
-uniform vec4 path : source_color;
-uniform vec4 marble : source_color;
-uniform vec4 water_shallow : source_color;
-uniform vec4 water_deep : source_color;
-uniform vec4 river : source_color;
-uniform vec4 outer : source_color;
-uniform float garden_half = 115.0;
-uniform float canal_half = 3.0;
-uniform float canal_start = 35.0;
-uniform float edge = 1.0;
-uniform float walk = 7.0;
-uniform float path_half = 2.0;
-uniform float river_from = 240.0;
-uniform float river_to = 370.0;
-varying vec3 world_pos;
-
-//NOISE
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float near = 1.0 - smoothstep(25.0, 90.0, length(world_pos - CAMERA_POSITION_WORLD));
-	float ax = abs(p.x);
-	float az = abs(p.y);
-	float gh = garden_half;
-	// Lawn, mown in stripes, hedged round each bed.
-	vec3 c = mix(lawn.rgb, lawn_dark.rgb, fbm(p * 0.06));
-	c *= 0.95 + 0.06 * step(0.5, fract(p.x / 3.0)) * near;
-	float canal_d = min(ax, az);
-	float bed_d = min(canal_d - canal_half - edge - walk, min(abs(ax - gh * 0.5), abs(az - gh * 0.5)) - path_half);
-	bed_d = min(bed_d, gh - walk - max(ax, az));
-	c = mix(c, hedge.rgb, 1.0 - smoothstep(0.6, 0.9, bed_d));
-	// Sandstone paths and walks, in flags.
-	vec2 cell = floor(p / vec2(1.4, 0.9));
-	vec3 flag = path.rgb * (0.9 + 0.16 * hash(cell));
-	vec2 fp = fract(p / vec2(1.4, 0.9));
-	float joint = 1.0 - smoothstep(0.02, 0.06, min(min(fp.x, 1.0 - fp.x), min(fp.y, 1.0 - fp.y)));
-	flag = mix(flag, path.rgb * 0.7, joint * near);
-	c = mix(c, flag, 1.0 - step(0.0, bed_d));
-	// The canals, a marble lip round them.
-	float along = max(ax, az);
-	float in_lip = (1.0 - step(canal_half + edge, canal_d)) * step(canal_start - edge, along);
-	c = mix(c, marble.rgb, in_lip);
-	float water = (1.0 - step(canal_half, canal_d)) * step(canal_start, along) * (1.0 - step(gh - walk, along));
-	// Outside the walls: dust; behind the terrace, the river.
-	float outside = step(gh, max(ax, az));
-	c = mix(c, outer.rgb * (0.85 + 0.3 * fbm(p * 0.02)), outside);
-	float in_river = step(river_from, -p.y) * (1.0 - step(river_to, -p.y));
-	water = max(water, in_river);
-	float rough = 0.9;
-	if (water > 0.0) {
-		vec3 w = mix(water_shallow.rgb, water_deep.rgb, noise(p * 0.15));
-		w = mix(w, river.rgb, in_river);
-		c = w;
-		rough = 0.05;
-		float e = 0.3;
-		vec2 s = p * 0.9 + vec2(TIME * 0.2, TIME * 0.35);
-		float h0 = noise(s);
-		vec2 slope = vec2(noise(s + vec2(e, 0.0)) - h0, noise(s + vec2(0.0, e)) - h0);
-		vec3 wn = normalize(vec3(-slope.x * 0.25, 1.0, -slope.y * 0.25));
-		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	}
-	ALBEDO = c;
-	ROUGHNESS = rough;
-	SPECULAR = mix(0.3, 0.6, water);
-}
-"""
+## repeated props are MultiMeshes of one PropMesh each. The dais and the
+## garden draw with the shared stage shader (StageShader: Kind.TAJ_DAIS,
+## Kind.TAJ_GARDEN).
 
 ## Red sandstone with white marble inlay lines on its vertical faces, by
 ## world position; vertex colour times the instance colour is the paint, and
@@ -364,7 +231,7 @@ func _build_ground() -> void:
 	_stone_mat = _shader_material(SANDSTONE_SHADER)
 	_stone_mat.set_shader_parameter("inlay", t.marble)
 
-	var dais := _shader_material(DAIS_SHADER)
+	var dais := StageShader.material(StageShader.Kind.TAJ_DAIS)
 	dais.set_shader_parameter("marble", t.marble)
 	dais.set_shader_parameter("vein", t.marble_vein)
 	dais.set_shader_parameter("inlay_dark", t.inlay_dark)
@@ -381,7 +248,7 @@ func _build_ground() -> void:
 	floor_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_mi)
 
-	var garden := _shader_material(GARDEN_SHADER)
+	var garden := StageShader.material(StageShader.Kind.TAJ_GARDEN)
 	garden.set_shader_parameter("lawn", t.lawn_color)
 	garden.set_shader_parameter("lawn_dark", t.lawn_dark)
 	garden.set_shader_parameter("hedge", t.hedge_color)

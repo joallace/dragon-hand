@@ -9,95 +9,9 @@ extends PropArena
 ## Looking at +Z: café tables, the glowing red steps, a cross street. Looking
 ## at -Z: food carts, a cross street, the screen-clad tower with the ball.
 ## Reads Tuning.arena_times_square (data/tuning/arena_times_square.tres).
-## Brands on the screens are fictional (TimesSquareArenaTuning.brands).
-
-const STREET_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 paver_light : source_color;
-uniform vec4 paver_dark : source_color;
-uniform vec4 asphalt : source_color;
-uniform vec4 lane_paint : source_color;
-uniform vec4 curb : source_color;
-uniform vec4 sidewalk : source_color;
-uniform float radius = 18.0;
-uniform float curb_x = 27.0;
-uniform float road_width = 11.0;
-uniform float lane_count = 3.0;
-uniform float sidewalk_width = 5.0;
-uniform float cross_near = 39.0;
-uniform float cross_width = 10.0;
-varying vec3 world_pos;
-
-//NOISE
-float band(float v, float lo, float hi) {
-	return step(lo, v) * step(v, hi);
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float view_dist = length(world_pos - CAMERA_POSITION_WORLD);
-	float near_detail = 1.0 - smoothstep(25.0, 70.0, view_dist);
-	float ax = abs(p.x);
-	float rx = ax - curb_x;  // 0..road_width on an avenue
-	float cz = abs(p.y) - cross_near;  // 0..cross_width on a cross street
-	float on_avenue = band(rx, 0.0, road_width);
-	float on_cross = band(cz, 0.0, cross_width);
-	float on_road = max(on_avenue, on_cross);
-	float tone = fbm(p * 0.21);
-
-	// Plaza: staggered dark pavers with silver discs set in them.
-	vec2 tp = p / vec2(1.2, 0.6);
-	tp.x += mod(floor(tp.y), 2.0) * 0.5;
-	vec2 cell = floor(tp);
-	vec2 f = fract(tp);
-	vec3 c = mix(paver_light.rgb, paver_dark.rgb, hash(cell) * 0.6 + tone * 0.4);
-	float grout = 1.0 - smoothstep(0.02, 0.06, min(min(f.x, 1.0 - f.x) * 1.2, min(f.y, 1.0 - f.y) * 0.6));
-	c = mix(c, paver_dark.rgb * 0.5, grout * near_detail);
-	vec2 dc = floor(p / 2.6);
-	vec2 dp = (dc + vec2(hash(dc), hash(dc + 7.1)) * 0.8 + 0.1) * 2.6;
-	float disc = 1.0 - smoothstep(0.05, 0.07, length(p - dp));
-	c = mix(c, vec3(0.55, 0.57, 0.6), disc * near_detail);
-	float rough = mix(0.8, 0.25, disc);
-	float scuff = (1.0 - smoothstep(radius - 1.5, radius + 0.5, length(p))) * smoothstep(0.4, 0.7, fbm(p * 0.6));
-	c *= 1.0 - scuff * 0.15;
-
-	// Sidewalks: square concrete slabs.
-	float on_walk = band(rx, road_width, road_width + sidewalk_width + 400.0) * (1.0 - on_cross);
-	vec2 sf = fract(p / 1.5);
-	vec3 walk = sidewalk.rgb * (0.9 + 0.2 * hash(floor(p / 1.5)));
-	walk = mix(walk, walk * 0.6, (1.0 - smoothstep(0.01, 0.03, min(min(sf.x, 1.0 - sf.x), min(sf.y, 1.0 - sf.y)))) * near_detail);
-	c = mix(c, walk, on_walk);
-
-	// Asphalt, patched, with puddles that catch the screens.
-	vec3 road = asphalt.rgb * (0.8 + 0.4 * tone);
-	float puddle = smoothstep(0.58, 0.64, fbm(p * 0.09 + 3.0));
-	road = mix(road, asphalt.rgb * 0.55, puddle);
-	float lane_w = road_width / lane_count;
-	float lane_line = 1.0 - smoothstep(0.06, 0.1, abs(mod(rx + lane_w * 0.5, lane_w) - lane_w * 0.5));
-	lane_line *= band(rx, 0.5, road_width - 0.5) * step(0.5, fract(p.y / 6.0)) * (1.0 - on_cross);
-	road = mix(road, lane_paint.rgb, lane_line);
-	// Zebras: across the avenues at the cross streets' edges, across the
-	// cross streets at the curbs.
-	float zebra_a = on_avenue * (band(cz, 0.6, 3.6) + band(cz, cross_width - 3.6, cross_width - 0.6));
-	zebra_a *= step(0.5, fract(p.x / 1.2));
-	float zebra_c = on_cross * (band(rx, -3.6, -0.6) + band(rx, road_width + 0.6, road_width + 3.6));
-	zebra_c *= step(0.5, fract(p.y / 1.2));
-	road = mix(road, lane_paint.rgb, clamp(zebra_a + zebra_c, 0.0, 1.0) * (0.8 + 0.2 * tone));
-	c = mix(c, road, on_road);
-	rough = mix(rough, mix(0.75, 0.06, puddle), on_road);
-
-	// Curbs where a road meets a walk.
-	float curb_line = (band(rx, -0.3, 0.0) + band(rx, road_width, road_width + 0.3)) * (1.0 - on_cross)
-			+ (band(cz, -0.3, 0.0) + band(cz, cross_width, cross_width + 0.3)) * (1.0 - on_avenue);
-	c = mix(c, curb.rgb, clamp(curb_line, 0.0, 1.0));
-	ALBEDO = c;
-	ROUGHNESS = rough;
-	SPECULAR = 0.5;
-}
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-"""
+## The street and the buildings (night facades: lit and dark windows, shop
+## fronts at street level; instance colour = wall paint) draw with the
+## shared stage shader (StageShader: Kind.TIMES_STREET, Kind.TIMES_BUILDING).
 
 const SKY_SHADER := """
 shader_type sky;
@@ -126,43 +40,6 @@ void sky() {
 		c = horizon * 0.5;
 	}
 	COLOR = c;
-}
-"""
-
-## Night facades: lit and dark windows, shop fronts at street level. Instance
-## colour = wall paint.
-const BUILDING_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 window_lit : source_color;
-uniform vec4 storefront : source_color;
-uniform float storefront_height = 4.5;
-uniform float energy = 3.0;
-varying vec3 world_pos;
-varying vec3 world_n;
-varying vec2 seed;
-
-//NOISE
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	seed = MODEL_MATRIX[3].xz;
-}
-void fragment() {
-	vec3 paint = pow(COLOR.rgb, vec3(2.2));  // instance colours are sRGB, as on PropMesh.material()
-	float side = 1.0 - abs(world_n.y);
-	float across = abs(world_n.x) > 0.5 ? world_pos.z : world_pos.x;
-	vec2 cell = vec2(floor(across / 3.2), floor(world_pos.y / 3.6));
-	vec2 f = vec2(fract(across / 3.2), fract(world_pos.y / 3.6));
-	float pane = step(0.28, f.x) * step(f.x, 0.72) * step(0.3, f.y) * step(f.y, 0.8);
-	float lit = step(0.66, hash(cell + seed * 0.37)) * pane;
-	float shop = step(0.4, world_pos.y) * step(world_pos.y, storefront_height) * pane;
-	vec3 glass = vec3(0.02, 0.025, 0.04);
-	ALBEDO = mix(paint, glass, pane * side);
-	ROUGHNESS = mix(0.85, 0.2, pane);
-	vec3 glow = window_lit.rgb * lit * (0.35 + 0.65 * hash(cell + 3.1));
-	glow = world_pos.y < storefront_height ? storefront.rgb * shop : glow;
-	EMISSION = glow * side * energy * 0.2;
 }
 """
 
@@ -416,7 +293,7 @@ static func lamp_spots(play_radius: float) -> Array[Vector3]:
 
 func _build_ground() -> void:
 	var t := Tuning.arena_times_square
-	var mat := _shader_material(STREET_SHADER)
+	var mat := StageShader.material(StageShader.Kind.TIMES_STREET)
 	for key: String in ["paver_light", "paver_dark", "asphalt", "lane_paint", "road_width", "sidewalk_width",
 			"cross_width"]:
 		mat.set_shader_parameter(key, t.get(key))
@@ -462,7 +339,7 @@ func _build_scenery() -> void:
 	_build_tower()
 	_build_skyline()
 	_build_screens()
-	var bmat := _shader_material(BUILDING_SHADER)
+	var bmat := StageShader.material(StageShader.Kind.TIMES_BUILDING)
 	var t := Tuning.arena_times_square
 	bmat.set_shader_parameter("window_lit", t.window_lit)
 	bmat.set_shader_parameter("storefront", t.storefront_color)

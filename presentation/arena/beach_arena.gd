@@ -8,124 +8,8 @@ extends PropArena
 ## Reads Tuning.arena_beach (data/tuning/arena_beach.tres). Repeated props are
 ## MultiMeshes of one PropMesh each; the only per-prop nodes are the wordmarks.
 
-const BEACH_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 sand_light : source_color;
-uniform vec4 sand_dark : source_color;
-uniform vec4 sand_wet : source_color;
-uniform vec4 grass : source_color;
-uniform vec4 promenade : source_color;
-uniform vec4 water_shallow : source_color;
-uniform vec4 water_deep : source_color;
-uniform vec4 water_glint : source_color;
-uniform vec4 foam : source_color;
-uniform float radius = 18.0;
-uniform float shore_z = 35.0;
-uniform float shore_bend = 0.001;
-uniform float grass_z = -44.0;
-uniform float grass_depth = 12.0;
-uniform float promenade_width = 9.0;
-uniform float road_width = 13.0;
-uniform float road_lanes = 4.0;
-uniform vec4 road_mark : source_color;
-uniform vec4 road_centre : source_color;
-uniform float swash_reach = 2.5;
-uniform float swash_speed = 0.5;
-uniform float wet_width = 3.5;
-uniform float breaker_spacing = 17.0;
-uniform float breaker_speed = 0.05;
-varying vec3 world_pos;
-
-//NOISE
-// Coverage of a painted line `w` wide at distance d from its middle, `aa`
-// metres a pixel: thinner than a pixel, it fades instead of shimmering.
-float paint_line(float d, float w, float aa) {
-	return clamp((w * 0.5 + aa * 0.5 - d) / aa, 0.0, 1.0) * min(1.0, w / aa);
-}
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float view_dist = length(world_pos - CAMERA_POSITION_WORLD);
-	float near_detail = 1.0 - smoothstep(25.0, 70.0, view_dist);
-	float d = p.y - (shore_z - shore_bend * p.x * abs(p.x));
-	float wobble = noise(vec2(p.x * 0.07, TIME * 0.05)) * 3.0;
-	float swash = (sin(TIME * swash_speed + p.x * 0.035 + wobble) * 0.5 + 0.5) * swash_reach;
-
-	// Dry sand: broad tone, wind ripples, grain, scuffed inside the rope.
-	float tone = fbm(p * 0.13);
-	float ripples = sin((p.y + fbm(p * 0.09) * 14.0) * 4.5) * 0.5 + 0.5;
-	float grain = hash(floor(p * 38.0));
-	vec3 sand = mix(sand_light.rgb, sand_dark.rgb, clamp(tone * 1.3 - 0.2, 0.0, 1.0));
-	float scuff = (1.0 - smoothstep(radius - 1.5, radius + 0.5, length(p))) * smoothstep(0.35, 0.65, fbm(p * 0.5));
-	sand = mix(sand, sand_dark.rgb, scuff * 0.45);
-	sand *= 1.0 + (ripples - 0.5) * 0.09 * near_detail + (grain - 0.5) * 0.09 * near_detail;
-	float wet = smoothstep(-wet_width - swash_reach, -swash_reach * 0.25, d);
-	sand = mix(sand, sand_wet.rgb, wet * 0.85);
-	float rough = mix(0.95, 0.3, wet);
-
-	// Past the sand: grass, then the promenade, following the bay.
-	float land = p.y + shore_bend * p.x * abs(p.x) - grass_z;
-	float edge = (fbm(vec2(p.x * 0.04, 1.3)) - 0.5) * 7.0;
-	float on_grass = 1.0 - smoothstep(-0.5, 0.5, land - edge);
-	vec3 c = mix(sand, grass.rgb * (0.75 + tone * 0.55), on_grass);
-	float on_walk = 1.0 - smoothstep(-0.2, 0.2, land + grass_depth);
-	c = mix(c, promenade.rgb, on_walk);
-	c = mix(c, promenade.rgb * 0.45, 1.0 - smoothstep(-0.2, 0.2, land + grass_depth + promenade_width));
-
-	// The avenue's paint: edge lines, dashed lanes, the double centre line.
-	float r = -(land + grass_depth + promenade_width);  // metres into the road
-	float aa = max(fwidth(r), 0.001);  // outside the branch: derivatives need uniform control flow
-	if (r > -1.0 && r < road_width + 1.0) {
-		float lane_w = road_width / road_lanes;
-		float mid = road_width * 0.5;
-		float edges = paint_line(min(abs(r - 0.3), abs(r - road_width + 0.3)), 0.12, aa);
-		float centre = paint_line(abs(abs(r - mid) - 0.13), 0.1, aa);
-		float to_lane = abs(fract(r / lane_w + 0.5) - 0.5) * lane_w;
-		float dash = step(fract(p.x / 9.0), 0.35) * step(0.5 * lane_w, abs(r - mid)) * step(0.5 * lane_w, r)
-				* step(r, road_width - 0.5 * lane_w);
-		float lanes = paint_line(to_lane, 0.12, aa) * dash;
-		c = mix(c, road_mark.rgb, max(edges, lanes) * 0.85);
-		c = mix(c, road_centre.rgb, centre * 0.85);
-	}
-
-	// The sea, skipped on dry land.
-	float water = smoothstep(-0.25, 0.25, d + swash);
-	if (d + swash > -1.0) {
-	float depth = smoothstep(0.0, 130.0, d);
-	vec3 sea = mix(water_shallow.rgb, water_deep.rgb, sqrt(depth));
-	sea = mix(sea, water_glint.rgb, smoothstep(40.0, 260.0, d) * 0.42);
-	float chop = noise(vec2(p.x * 0.22 + TIME * 0.2, p.y * 0.5 - TIME * 0.35));
-	sea *= 0.9 + chop * 0.2;
-	float wave_d = d + (noise(vec2(p.x * 0.03, 7.0)) - 0.5) * 9.0;
-	float phase = fract(wave_d / breaker_spacing + TIME * breaker_speed);
-	float band = smoothstep(0.0, 0.03, phase) * (1.0 - smoothstep(0.03, 0.16, phase));
-	float lacy = smoothstep(0.3, 0.6, fbm(vec2(p.x * 0.3, p.y * 0.9 + TIME * 0.2)));
-	float breakers = band * lacy * (1.0 - smoothstep(35.0, 75.0, d));
-	float lip = smoothstep(-0.5, 0.0, d + swash) * (1.0 - smoothstep(0.0, 1.6, d + swash));
-	lip *= 0.55 + 0.45 * lacy;
-	float foamy = clamp(max(breakers, lip), 0.0, 1.0);
-	c = mix(c, sea, water);
-	c = mix(c, foam.rgb, foamy * water);
-	rough = mix(rough, mix(0.16, 0.8, foamy), water);
-	}
-
-	// Ripple normals on the water and on the shine of wet sand.
-	if (water + wet > 0.0) {
-		float e = 0.35;
-		float h0 = noise(p * 0.8 + TIME * 0.5);
-		vec2 slope = vec2(noise(p * 0.8 + vec2(e, 0.0) + TIME * 0.5) - h0, noise(p * 0.8 + vec2(0.0, e) + TIME * 0.5) - h0);
-		float bump = (water * 0.7 + wet * 0.08) * mix(0.15, 1.0, near_detail);
-		vec3 wn = normalize(vec3(-slope.x * bump, 1.0, -slope.y * bump));
-		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	}
-	ALBEDO = c;
-	ROUGHNESS = rough;
-	SPECULAR = 0.35;
-}
-"""
+## The sand, the sea and the towers draw with the shared stage shader
+## (StageShader: Kind.BEACH, Kind.BEACH_TOWER).
 
 const SKY_SHADER := """
 shader_type sky;
@@ -155,26 +39,6 @@ void sky() {
 	}
 	c += sun_glow * pow(toward_sun, 900.0) * 3.0;
 	COLOR = c;
-}
-"""
-
-const TOWER_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-varying vec3 world_pos;
-varying vec3 world_n;
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-void fragment() {
-	float across = abs(world_n.x) > 0.5 ? world_pos.z : world_pos.x;
-	float side = 1.0 - abs(world_n.y);
-	float floors = smoothstep(0.35, 0.5, abs(fract(world_pos.y / 3.0) - 0.5));
-	float bays = smoothstep(0.3, 0.42, abs(fract(across / 3.5) - 0.5));
-	vec3 paint = pow(COLOR.rgb, vec3(2.2));  // instance colours are sRGB, as on PropMesh.material()
-	ALBEDO = paint * (1.0 - side * 0.32 * floors * (0.4 + 0.6 * bays));
-	ROUGHNESS = 0.75;
 }
 """
 
@@ -307,10 +171,7 @@ static func _arc_spots(play_radius: float, gaps: PackedFloat32Array, spacing: fl
 
 func _build_ground() -> void:
 	var b := Tuning.arena_beach
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = BEACH_SHADER.replace("//NOISE", NOISE_GLSL)
-	mat.shader = sh
+	var mat := StageShader.material(StageShader.Kind.BEACH)
 	for key: String in ["sand_light", "sand_dark", "sand_wet", "water_shallow", "water_deep", "water_glint",
 			"swash_reach", "swash_speed", "wet_width", "breaker_spacing", "breaker_speed", "shore_bend",
 			"grass_depth", "promenade_width", "road_width"]:
@@ -460,11 +321,7 @@ func _build_palms() -> void:
 func _build_city() -> void:
 	var b := Tuning.arena_beach
 	var box := BoxMesh.new()
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = TOWER_SHADER
-	mat.shader = sh
-	box.material = mat
+	box.material = StageShader.material(StageShader.Kind.BEACH_TOWER)
 	var towers: Array = []
 	for i in b.tower_count:
 		var x := _rng.randf_range(-b.tower_span * 0.45, b.tower_span)

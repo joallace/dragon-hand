@@ -9,13 +9,15 @@
 #   tools/web_probe.sh mode=load frames=600  # lobby, loading curtain, match start
 #   NO_EXPORT=1 tools/web_probe.sh ...       # reuse builds/web-probe/
 #   HEADLESS=1 tools/web_probe.sh ...        # no window, still the real GPU
+#   ANGLE=vulkan HEADLESS=1 tools/web_probe.sh ...  # same, no X display at all
 # Exports the "Web Probe" preset (feature tag web_probe makes the probe the
 # main scene; tools/ included) to builds/web-probe/, serves it with
 # tools/serve_web.py on https://localhost:$PORT (default 8443, localhost
 # only) and opens it in a fresh Chrome profile on $DISPLAY (a real GPU:
 # plain headless Chrome would measure a software rasterizer). HEADLESS=1
 # runs headless Chrome on the GPU through ANGLE's GL backend instead
-# (--use-angle=gl; WebGL then reports the real GPU, not SwiftShader). Needs
+# (--use-angle=gl; WebGL then reports the real GPU, not SwiftShader; GL
+# still needs an X display: ANGLE=vulkan doesn't). Needs
 # the engine's web export templates and google-chrome, else chromium (or
 # CHROME=<binary>). Each run is a fresh profile: no shader cache, the
 # first visit's compile costs.

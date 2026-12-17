@@ -102,13 +102,9 @@ func commit() -> ArrayMesh:
 
 
 ## The one material every PropMesh is drawn with: vertex colour times the
-## MultiMesh instance colour.
-static func material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.85
-	return m
+## MultiMesh instance colour, on the shared stage shader (StageShader).
+static func material() -> ShaderMaterial:
+	return StageShader.prop_material()
 
 
 ## Godot's front faces are clockwise.

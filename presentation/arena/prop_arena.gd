@@ -25,7 +25,7 @@ float fbm(vec2 p) {
 """
 
 var _props: Node3D
-var _prop_mat: StandardMaterial3D
+var _prop_mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 ## Batch name -> Array of the Transform3Ds put in it, for tests: the headless
 ## renderer doesn't keep MultiMesh transforms.

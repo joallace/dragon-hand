@@ -11,8 +11,13 @@ extends PropArena
 ## sun setting at -X.
 ## Reads Tuning.arena_eiffel_tower (data/tuning/arena_eiffel_tower.tres). The
 ## tower and the railings are LatticeMeshes drawn with LATTICE_SHADER
-## (X-braced panels cut out of plain quads), the city's walls share
-## FACADE_SHADER, everything else is PropMesh; repeated props are MultiMeshes.
+## (X-braced panels cut out of plain quads), the city's walls the shared
+## stage shader's Kind.EIFFEL_FACADE (storeys and window bays by world
+## position, so a scaled instance keeps its windows square; shopfronts on
+## the ground floor, wrought-iron balconies on the second and fifth),
+## everything else is PropMesh; repeated props are MultiMeshes. The deck
+## keeps its own shader: its `discard` would cost every shared-shader draw
+## its early depth test.
 
 const DECK_SHADER := """
 shader_type spatial;
@@ -146,43 +151,6 @@ void fragment() {
 }
 """
 
-## City walls: storeys and window bays by world position, so a scaled
-## instance keeps its windows square. Shopfronts on the ground floor,
-## wrought-iron balconies on the second and fifth.
-const FACADE_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 window_color : source_color;
-uniform float ground_y = -57.0;
-// MultiMesh buildings: each one's street level is its INSTANCE_CUSTOM.r.
-uniform bool per_instance = false;
-varying vec3 world_pos;
-varying vec3 world_n;
-varying float foot;
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	foot = per_instance ? INSTANCE_CUSTOM.r : ground_y;
-}
-void fragment() {
-	vec3 paint = pow(COLOR.rgb, vec3(2.2));  // vertex and instance colours are sRGB
-	float side = 1.0 - abs(world_n.y);
-	float across = abs(world_n.x) > 0.5 ? world_pos.z : world_pos.x;
-	float y = world_pos.y - foot;
-	float storey = floor(y / 3.2);
-	float fy = fract(y / 3.2);
-	float fx = fract(across / 3.6);
-	float win = step(0.3, fx) * step(fx, 0.7) * step(0.28, fy) * step(fy, 0.86) * step(1.0, storey);
-	float shop = (1.0 - step(1.0, storey)) * step(0.1, fx) * step(fx, 0.9) * step(0.08, fy) * step(fy, 0.82);
-	float balcony = (1.0 - step(0.5, abs(storey - 2.0)) + 1.0 - step(0.5, abs(storey - 5.0))) * step(0.2, fy) * step(fy, 0.28);
-	float glass = max(win, shop) * side;
-	vec3 c = mix(paint, window_color.rgb, glass);
-	c = mix(c, window_color.rgb * 0.5, min(balcony, 1.0) * side);
-	ALBEDO = c;
-	ROUGHNESS = mix(0.85, 0.25, glass);
-	SPECULAR = mix(0.3, 0.7, glass);
-}
-"""
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -580,7 +548,7 @@ static func _slope(keys: PackedFloat32Array, vals: PackedFloat32Array, i: int) -
 func _build_ground() -> void:
 	var e := Tuning.arena_eiffel_tower
 	_lattice_mat = _shader_material(LATTICE_SHADER)
-	_facade_mat = _shader_material(FACADE_SHADER)
+	_facade_mat = StageShader.material(StageShader.Kind.EIFFEL_FACADE)
 	_facade_mat.set_shader_parameter("window_color", e.window_color)
 	_facade_mat.set_shader_parameter("ground_y", ground_y(radius))
 	_water_mat = _shader_material(WATER_SHADER)

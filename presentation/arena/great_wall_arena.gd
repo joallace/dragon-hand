@@ -11,54 +11,6 @@ extends Arena
 ## work shares one material (BRICK_SHADER), painted parts PropMesh's;
 ## repeated props are MultiMeshes of one PropMesh each.
 
-const TERRACE_SHADER := """
-shader_type spatial;
-render_mode cull_back;
-uniform vec4 stone_light : source_color;
-uniform vec4 stone_dark : source_color;
-uniform vec4 moss : source_color;
-uniform vec4 inlay : source_color;
-uniform vec4 inlay_red : source_color;
-uniform float radius = 18.0;
-varying vec3 world_pos;
-
-//NOISE
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 p = world_pos.xz;
-	float near = 1.0 - smoothstep(20.0, 60.0, length(world_pos - CAMERA_POSITION_WORLD));
-	// Flagstones in running bond.
-	vec2 size = vec2(1.2, 0.8);
-	vec2 q = p / size;
-	q.x += mod(floor(q.y), 2.0) * 0.5;
-	vec2 cell = floor(q);
-	vec2 f = fract(q);
-	float tone = fbm(p * 0.12);
-	vec3 c = mix(stone_light.rgb, stone_dark.rgb, clamp(hash(cell) * 0.6 + tone * 0.6 - 0.2, 0.0, 1.0));
-	float e = min(min(f.x, 1.0 - f.x) * size.x, min(f.y, 1.0 - f.y) * size.y);
-	float joint = 1.0 - smoothstep(0.015, 0.05, e);
-	float mossy = smoothstep(0.58, 0.8, fbm(p * 0.3 + 4.0));
-	c = mix(c, stone_dark.rgb * 0.7, joint * near);
-	c = mix(c, moss.rgb, max(joint * 0.5 * mossy, mossy * 0.3));
-	// Worn smooth inside the ring.
-	float r = length(p);
-	c *= 1.0 + (1.0 - smoothstep(radius - 2.0, radius, r)) * 0.06;
-	// The inlay: the ring at the boundary, an octagon, the centre circles.
-	float band = 1.0 - smoothstep(0.28, 0.34, abs(r - (radius - 0.4)));
-	float red = 1.0 - smoothstep(0.05, 0.1, abs(r - (radius - 0.4)));
-	float oct = max(max(abs(p.x), abs(p.y)), (abs(p.x) + abs(p.y)) * 0.7071);
-	float octl = 1.0 - smoothstep(0.1, 0.16, abs(oct - radius * 0.55));
-	float hub = 1.0 - smoothstep(0.1, 0.15, abs(r - 3.0));
-	float hub_red = 1.0 - smoothstep(0.04, 0.08, abs(r - 2.6));
-	c = mix(c, inlay.rgb, max(band, max(hub, octl) * 0.6));
-	c = mix(c, inlay_red.rgb, max(red, hub_red));
-	ALBEDO = c;
-	ROUGHNESS = 0.9;
-}
-"""
-
 ## Brick courses on vertical faces, by world position; vertex colour times
 ## the instance colour is the paint.
 const BRICK_SHADER := """
@@ -141,7 +93,7 @@ const DOOR_SIZE := Vector2(3.4, 3.8)
 const FAR_MARGIN := 30.0
 
 var _props: Node3D
-var _prop_mat: StandardMaterial3D
+var _prop_mat: ShaderMaterial
 var _brick_mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 ## Terrain heights at the grid's vertices, (terrain_cells + 1)^2, row by row.
@@ -325,10 +277,7 @@ func _build_ground() -> void:
 	_props.name = "Props"
 	add_child(_props)
 
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = TERRACE_SHADER.replace("//NOISE", PropArena.NOISE_GLSL)
-	mat.shader = sh
+	var mat := StageShader.material(StageShader.Kind.GREAT_WALL_TERRACE)
 	mat.set_shader_parameter("stone_light", g.paving_light)
 	mat.set_shader_parameter("stone_dark", g.paving_dark)
 	mat.set_shader_parameter("moss", g.moss_color)

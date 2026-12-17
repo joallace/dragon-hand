@@ -553,10 +553,11 @@ func _test_game_state(engine: StrudelEngine) -> void:
 			"match track, every cue on: audible, not clipping (rms %.3f, peak %.3f)" % [_rms(out), _peak(out)])
 	var busy := _rms(out)
 	engine.restart()
-	engine.set_state({"calm": 1.0, "paused": 1.0})
+	# (The pause is not the song's: Music ducks every track, _test_pause_duck.)
+	engine.set_state({"calm": 1.0})
 	result = await _load(engine, FileAccess.get_file_as_string(Music.track_path(&"match")))
 	out = _play(engine, 8.0)
-	_check(_rms(out) > SILENCE and _rms(out) < busy * 0.5, "match track, calm and paused: much quieter (rms %.3f vs %.3f)" % [_rms(out), busy])
+	_check(_rms(out) > SILENCE and _rms(out) < busy, "match track, calm: quieter (rms %.3f vs %.3f)" % [_rms(out), busy])
 	engine.set_state({})
 
 
@@ -732,10 +733,20 @@ func _test_autoload() -> void:
 		await get_tree().process_frame
 	_check(not Music.is_cue_on(&"danger") and not Music._state_sent.has("health_min"), "clear_signals turns it off")
 	Music.cue_changed.disconnect(on_cue)
+	await _test_pause_duck()
 	_events.clear()
 	Music.play("this is not a song(")
 	await _wait_for_event()
 	_check(not _events.is_empty() and not _events[0][0], "song_failed for a syntax error")
+	# A song that fails from silence stops the autoload's processing; the next
+	# song must start it again (rendering, state, the pause duck).
+	_events.clear()
+	Music.play("this is not a song either(", true)
+	await _wait_for_event()
+	_check(not _events.is_empty() and not _events[0][0] and not Music.is_processing(),
+			"a song failing from silence stops processing")
+	Music.play_file(DEMO)
+	_check(Music.is_processing(), "the next song starts processing again")
 	_events.clear()
 	Music.play_file("res://data/music/missing.strudel")
 	_check(not _events.is_empty() and not _events[0][0], "song_failed for a missing file")
@@ -752,6 +763,56 @@ func _test_autoload() -> void:
 	# The audio server releases a stopped playback on its next mixes.
 	for i in AUDIO_SETTLE_FRAMES:
 		await get_tree().process_frame
+
+
+## Behind the pause menu every track is turned down and muffled by the Music
+## autoload itself (Tuning.music.pause_*), not by each song.
+func _test_pause_duck() -> void:
+	var t := Tuning.music
+	var bus := AudioServer.get_bus_index(t.bus)
+	_check(is_equal_approx(Music.duck_cutoff_hz(0.0), t.pause_open_hz)
+			and is_equal_approx(Music.duck_cutoff_hz(1.0), t.pause_lowpass_hz)
+			and is_equal_approx(Music.duck_cutoff_hz(0.5), sqrt(t.pause_open_hz * t.pause_lowpass_hz)),
+			"the low-pass sweeps on a log scale")
+	_check(not _lowpass_enabled(bus) and is_equal_approx(Music._player.volume_db, t.volume_db),
+			"not paused: no low-pass on the music bus, track volume as tuned")
+	Music.set_signal(t.pause_signal, 1.0)
+	await _wait_for_duck(1.0)
+	var effect := _lowpass(bus)
+	_check(effect != null and _lowpass_enabled(bus) and is_equal_approx(effect.cutoff_hz, t.pause_lowpass_hz),
+			"paused: the music bus is low-passed at pause_lowpass_hz")
+	_check(is_equal_approx(Music._player.volume_db, t.volume_db + t.pause_duck_db),
+			"paused: the music is turned down by pause_duck_db (%.1f dB)" % Music._player.volume_db)
+	# Leaving the match from the pause menu drops the signal: back to normal.
+	Music.clear_signals()
+	await _wait_for_duck(0.0)
+	_check(not _lowpass_enabled(bus) and is_equal_approx(Music._player.volume_db, t.volume_db),
+			"signal gone: the low-pass is off and the volume is back")
+	for track: StringName in t.tracks:
+		var code := FileAccess.get_file_as_string(Music.track_path(track))
+		_check(not code.contains("game(\"%s\")" % t.pause_signal),
+				"%s track leaves the pause duck to the engine (no double duck)" % track)
+
+
+func _wait_for_duck(target: float) -> void:
+	var start := Time.get_ticks_msec()
+	while Music.pause_duck() != target and Time.get_ticks_msec() - start < SIGNAL_TIMEOUT_MSEC:
+		await get_tree().process_frame
+
+
+func _lowpass(bus: int) -> AudioEffectLowPassFilter:
+	for i in AudioServer.get_bus_effect_count(bus):
+		var effect := AudioServer.get_bus_effect(bus, i) as AudioEffectLowPassFilter
+		if effect != null:
+			return effect
+	return null
+
+
+func _lowpass_enabled(bus: int) -> bool:
+	for i in AudioServer.get_bus_effect_count(bus):
+		if AudioServer.get_bus_effect(bus, i) is AudioEffectLowPassFilter:
+			return AudioServer.is_bus_effect_enabled(bus, i)
+	return false
 
 
 ## Named tracks, the user's replacement folder and the scene -> track map.

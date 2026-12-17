@@ -49,6 +49,8 @@
   const PROCESSOR_NAME = 'gh-music';
   const REPORT_SECONDS = 0.02; // how often a processor reports its state
   const GAIN_SMOOTHING_SECONDS = 0.03;
+  // A lowpass BiquadFilterNode's Q is in dB: 20 * log10(1 / sqrt(2)).
+  const BUTTERWORTH_Q_DB = -3.0103;
   const MAX_GAIN = 4;
   const SPARE_ATTEMPTS = 2; // failed spare workers before giving up on them
   // Gestures that let a browser start audio.
@@ -319,6 +321,8 @@
       this.node = null; // AudioWorkletNode running the synth
       this.gain = null; // GainNode: the game's music volume
       this.gainValue = 1;
+      this.filter = null; // BiquadFilterNode: the pause low-pass
+      this.cutoff = 0; // Hz; 0 = open
       this.fields = 0;
       this.capacity = 0;
       this.ready = false;
@@ -363,7 +367,11 @@
           this.node.onprocessorerror = () => this.breakDown('music synth crashed');
           this.gain = ctx.createGain();
           this.gain.gain.value = this.gainValue;
-          this.node.connect(this.gain).connect(ctx.destination);
+          this.filter = ctx.createBiquadFilter();
+          this.filter.type = 'lowpass';
+          this.filter.Q.value = BUTTERWORTH_Q_DB; // flat, no bump at the cutoff
+          this.filter.frequency.value = this.cutoffHz();
+          this.node.connect(this.filter).connect(this.gain).connect(ctx.destination);
           this.node.port.postMessage({ type: 'reset', epoch: this.epoch });
           this.ready = true;
           if (this.waitingCode !== null) this.startLoad(this.waitingCode);
@@ -391,8 +399,10 @@
         this.node.onprocessorerror = null;
         this.node.disconnect();
       }
+      this.filter?.disconnect();
       this.gain?.disconnect();
       this.node = null;
+      this.filter = null;
       this.gain = null;
     }
 
@@ -428,6 +438,19 @@
       if (value === this.gainValue) return;
       this.gainValue = value;
       if (this.gain) this.gain.gain.setTargetAtTime(value, this.ctx.currentTime, GAIN_SMOOTHING_SECONDS);
+    }
+
+    // The pause low-pass (Hz); 0 or anything past Nyquist leaves it open.
+    setLowpass(hz) {
+      hz = Math.max(Number(hz) || 0, 0);
+      if (hz === this.cutoff) return;
+      this.cutoff = hz;
+      if (this.filter) this.filter.frequency.setTargetAtTime(this.cutoffHz(), this.ctx.currentTime, GAIN_SMOOTHING_SECONDS);
+    }
+
+    cutoffHz() {
+      const nyquist = (this.ctx?.sampleRate ?? 48000) / 2;
+      return this.cutoff > 0 ? Math.min(this.cutoff, nyquist) : nyquist;
     }
 
     // The outcome of a load (song_loaded), or with `loaded` false a note
@@ -724,6 +747,8 @@
     tick(id) { return engine(id)?.tick() ?? ''; },
     // The game's music volume (linear), applied after the synth.
     gain(id, value) { engine(id)?.setGain(value); },
+    // Low-pass cutoff (Hz) after the synth, before the volume; 0 = open.
+    lowpass(id, hz) { engine(id)?.setLowpass(hz); },
     // The game state for songs: JSON { name: number }, all of it, and JSON
     // [name] of the events fired / cues changed since the last call.
     state(id, json, moments) { engine(id)?.setState(String(json), String(moments ?? '[]')); },

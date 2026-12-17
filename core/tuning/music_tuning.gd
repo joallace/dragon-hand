@@ -74,6 +74,20 @@ extends Resource
 	MusicCue.make(&"calm", "fighting < 0.5 or breather > 0.5"),
 ]
 
+@export_group("Pause")
+## Every track is turned down and muffled while this signal is on (0..1;
+## MatchMusic sets it while the pause menu is open). Done by the Music
+## autoload after the synth, so songs need nothing for it.
+@export var pause_signal: StringName = &"paused"
+## Volume change at full pause (dB).
+@export var pause_duck_db: float = -8.0
+## Low-pass cutoff at full pause (Hz): the music heard through a wall.
+@export var pause_lowpass_hz: float = 600.0
+## Where the cutoff sweep starts from (Hz); at 0 pause the filter is off.
+@export var pause_open_hz: float = 18000.0
+## Seconds to sweep fully in or out.
+@export var pause_fade_seconds: float = 0.25
+
 @export_group("Match signals")
 ## `time_left` (seconds) when the round has no timer.
 @export var time_left_infinite: float = 9999.0

@@ -26,6 +26,7 @@ and read the `FRAME_PROBE` lines in the browser console.
   release template: `tools/web_tools.sh tool=bench`, SPEC_online.md §12.1.)
 - **Single-threaded** (`web_nothreads` templates): sim, scripts, rendering
   and (sample-mode) audio calls all run on the browser's main thread.
+  The threaded template was measured and is no better (next section).
 - **Compatibility renderer** (WebGL2, `rendering_method.web`): no FSR, no
   pipeline-compilation monitors (they read 0), and shaders compile
   synchronously on first use of each variant.
@@ -43,6 +44,38 @@ Measured costs in Chrome (AMD Lucienne iGPU, 2026-10; desktop-class machine):
 | reusing a node: color + position + scale | ~0.003 ms |
 | `Sfx.play` (sample playback) | ~0.6-2.3 ms |
 | `AudioStreamPlayer.play()`, same stream | ~0.27-0.58 ms |
+
+## Threaded vs single-threaded template
+
+Measured 2026-12-16 with Godot 4.8 and the same project, changing only
+`variant/thread_support` in the "Web Probe" / "Web Tools" presets. The test
+ran in Chrome 150 headless on the AMD Lucienne iGPU (ANGLE GL), on a 12-core
+desktop. `tools/web_tools.sh` sends COOP/COEP, so both variants run
+there. The threaded variant only starts on a cross-origin isolated page.
+
+| Measure | nothreads | threads |
+|---|---|---|
+| `mode=fight` p95 frame (3 runs) | 18.2 / 20.3 / 18.6 ms | 22.6 / 25.0 / 21.9 ms |
+| `mode=fight` frames over 25 ms (3 runs) | 3 / 39 / 4 | 55 / 120 / 41 |
+| `mode=load`: curtain to the reveal | 2842 ms | 2938 ms |
+| `mode=load`: first 2400 match frames over 25 ms | 15 | 69 |
+| net_bench versus `est_p95` / `full_p95` | 2.17 / 3.08 ms | 3.09 / 4.42 ms |
+| net_bench coop 2+4 `est_p95` / `full_p95` | 8.01 / 11.12 ms | 7.11 / 9.81 ms |
+| `mode=events` per-call costs | same within noise | same within noise |
+| `index.wasm` / `index.js` | 32.0 MB / 283 KB | 31.8 MB / 318 KB |
+
+`tool=music` passes on both variants.
+
+The sim's cost is the same either way, because GDScript stays on the main
+thread. Loading is the same too, so `ResourceLoader.load_threaded_request`
+gains nothing visible. In a match the threaded build has more and longer
+frame spikes, most of them on frames with no event. They are probably
+thread sync with the render/audio threads. So the build stays
+single-threaded, and needs no COOP/COEP from its host.
+
+These numbers are from one desktop machine. A phone, or a run with
+`audio/general/default_playback_type.web` set to Stream, could come out
+differently.
 
 ## First load
 

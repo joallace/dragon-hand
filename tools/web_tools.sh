@@ -49,7 +49,17 @@ ARGS_JSON="$(printf '%s\n' $ENGINE_ARGS | sed '/^$/d; s/.*/"&"/' | paste -sd, -)
 sed -i -E "s/\"args\":\[[^]]*\]/\"args\":[$ARGS_JSON]/" "$OUT/index.html"
 QUERY="$(IFS='&'; echo "$*")"
 PROFILE="$(mktemp -d)"
-python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$OUT" >"$OUT/serve.log" 2>&1 &
+# Cross-origin isolation headers (COOP/COEP), so a threaded export
+# (variant/thread_support) runs too; the single-threaded one ignores them.
+python3 -c '
+import functools, http.server, sys
+class H(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        super().end_headers()
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), functools.partial(H, directory=sys.argv[2])).serve_forever()
+' "$PORT" "$OUT" >"$OUT/serve.log" 2>&1 &
 SRV=$!
 trap 'kill "$SRV" 2>/dev/null; pkill -f "user-data-dir=$PROFILE" 2>/dev/null; sleep 1; rm -rf "$PROFILE"' EXIT
 sleep 1

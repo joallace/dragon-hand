@@ -483,7 +483,7 @@ func _test_join_screen_coop() -> void:
 			and j._rules_label.text.contains("No enemy specials"), "enemy specials off (row and top bar)")
 	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
 	await pad_tap(0, JOY_BUTTON_DPAD_LEFT)
-	var hp := CoopConfig.FULL_HEALTH_PERCENT - Tuning.coop.enemy_health_step_percent
+	var hp := Tuning.coop.default_enemy_health_percent - Tuning.coop.enemy_health_step_percent
 	check(j.model.coop_enemy_health == hp and (j._row_labels[Lobby.Row.ENEMY_HEALTH] as Label).text.contains("%d%%" % hp)
 			and j._options_hint.template.contains("health"), "enemy health stepped down, with its blurb")
 	await key_tap(KEY_Q)

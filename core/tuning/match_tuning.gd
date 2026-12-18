@@ -8,7 +8,7 @@ extends Resource
 ## at level 2, tools/matchup_sim.tscn time=0). BT3 plays one long round.
 @export_range(1, 5) var rounds_to_win: int = 1
 ## Round time in seconds. 0 = infinite.
-@export_range(0, 999) var round_time_seconds: int = 180
+@export_range(0, 999) var round_time_seconds: int = 0
 @export var round_time_options: PackedInt32Array = PackedInt32Array([120, 180, 0])
 @export var round_intro_frames: int = 90
 @export var round_outro_frames: int = 150

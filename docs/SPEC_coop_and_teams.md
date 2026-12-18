@@ -132,7 +132,8 @@ the player), so this is our own design built on top of that idea.
 - Tokens apply only to the CPU **enemy** team attacking humans/allies. The
   ally and humans are unrestricted. In a future n-vs-n with humans on both
   sides, tokens are off (a `MatchConfig` flag).
-- Optional tuning toggle, off by default: `coop.offscreen_attack_rule`
+- Tuning toggle, **on by default since 2026-12-17** (the user's call after
+  the crowd fix; it was off): `coop.offscreen_attack_rule`
   (an enemy outside the target's sim-computed view cone can't start an
   attack). The cone comes from fighter positions and facing, never from the
   real camera.
@@ -429,4 +430,5 @@ CPU stand-ins, so the numbers describe the AI, not human play.
   per run, no KOs against 4 enemies), so crowds win on attrition. A
   human-skill playtest still has to set the defaults.
 - The rule stays off by default, as agreed. It is a single flag
-  (`coop.offscreen_attack_rule`).
+  (`coop.offscreen_attack_rule`). *(2026-12-17: now on by default, and the
+  lobby's enemy health defaults to 50%, after the user's crowd review.)*

@@ -3,7 +3,9 @@
 Branch `worktree-coop-crowd-fix` @ 900f577. Launch:
 `godot --path /home/joallace/git/god-hand-tenkaichi/.claude/worktrees/coop-crowd-fix`,
 then Play → Co-op tab → you alone (no CPU ally), Run: Brawl, Enemies: 4,
-default enemy level, Enemy health 100% → any stage. For the waves items:
+default enemy level, default Enemy health (now 50%) → any stage.
+New defaults (second commit): enemy health 50%, no attacks started from
+behind you (offscreen rule on), infinite timer in every mode. For the waves items:
 Run: Waves, 3 waves.
 Captures: `builds/playtest/coop-crowd-fix/coop_sim_before.txt` and
 `coop_sim_after.txt` (in that worktree, not committed).
@@ -30,15 +32,17 @@ still clears 0 of 12 runs and never KOs an enemy.
 - [ ] Not too easy: the crowd should still feel threatening (an idle
       player still takes about one hit a second). If it feels toothless,
       say which way: too long a wait between attacks, or too few attackers.
-- [ ] Hits from behind: the sim still lands about half its hits from
-      outside your facing. Do back attacks feel unfair? (The optional
-      offscreen rule, off by default, stops enemies behind you from
-      starting attacks.)
+- [ ] No attacks from behind: an enemy behind you (outside ±70° of your
+      facing) waits instead of starting an attack. Turn your back on one
+      and it should hold off; face it and it may come. Hits can still land
+      from the side when you turn mid-attack.
 - [ ] A ki-blast enemy shoots once, then waits its turn: no blast
       barrage from one enemy while the others also attack.
-- [ ] Clearing a Brawl of 4 alone at 100% enemy health: can you win at
-      all? The CPU stand-in never KO'd one in 2 minutes. If it drags on,
-      that is enemy health, not the crowd: say so (tune note).
+- [ ] Clearing a Brawl of 4 alone at the new 50% enemy health: you can
+      win, and it doesn't drag on. (At 100% the CPU stand-in never KO'd
+      one in 2 minutes.)
+- [ ] Versus: the timer now defaults to infinite (∞ in the lobby); 120 /
+      180 s are still there.
 - [ ] Still holds: with a CPU ally (or two players), enemies split
       between you and each of you gets one attacker at a time.
 - [ ] Still holds: Waves mode, wave breaks, revives and the results
@@ -57,6 +61,9 @@ still clears 0 of 12 runs and never KOs an enemy.
 - `attackers_per_player` (1): enemies attacking one player at once.
 - `token_regrant_delay_frames` (40): the breather between attacks.
 - `melee_tokens_per_player` (1) / `ranged_tokens_per_player` (1).
-- `offscreen_attack_rule` (false): no attacks started from behind you.
+- `offscreen_attack_rule` (true): no attacks started from behind you;
+  `offscreen_cone_half_angle` (70°) sets what counts as behind.
+- `default_enemy_health_percent` (50): the lobby's Enemy health row.
+- Timer: `data/tuning/match_rules.tres` `round_time_seconds` (0 = ∞).
 
 ## Notes

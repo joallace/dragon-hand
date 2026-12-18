@@ -43,9 +43,9 @@ extends Resource
 ## A token request that isn't renewed within this many frames is dropped
 ## (its wait time starts over).
 @export_range(1, 600) var token_request_frames: int = 60
-## Experimental: enemies outside the target's (sim-computed) view cone can't
-## start an attack.
-@export var offscreen_attack_rule: bool = false
+## Enemies outside the target's (sim-computed) view cone can't start an
+## attack: no attacks from behind (on by default since 2026-12-17).
+@export var offscreen_attack_rule: bool = true
 ## Half-angle (degrees) of that view cone around the player's facing.
 @export_range(0.0, 180.0) var offscreen_cone_half_angle: float = 70.0
 
@@ -84,7 +84,7 @@ extends Resource
 ## Enemies may use supers (rush, beam, ultimate) by default.
 @export var default_enemy_specials: bool = true
 ## Enemy max health, percent of their normal max health (lobby default).
-@export_range(0, 100) var default_enemy_health_percent: int = CoopConfig.FULL_HEALTH_PERCENT
+@export_range(0, 100) var default_enemy_health_percent: int = 50
 ## Lobby step of the enemy health row (percent).
 @export_range(1, 100) var enemy_health_step_percent: int = 10
 ## Floor of a scaled enemy max health (0% = this much: one hit downs it).

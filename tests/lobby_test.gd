@@ -637,6 +637,9 @@ func _test_model_enemy_rules() -> void:
 	check(m.coop_enemy_specials == Tuning.coop.default_enemy_specials
 			and m.coop_enemy_health == Tuning.coop.default_enemy_health_percent, "defaults from Tuning.coop")
 	var step := Tuning.coop.enemy_health_step_percent
+	m.coop_enemy_health = CoopConfig.FULL_HEALTH_PERCENT - step
+	m.change_rule(R.ENEMY_HEALTH, 1)
+	check(m.coop_enemy_health == CoopConfig.FULL_HEALTH_PERCENT, "right steps health up")
 	m.change_rule(R.ENEMY_HEALTH, 1)
 	check(m.coop_enemy_health == CoopConfig.FULL_HEALTH_PERCENT, "health can't go past 100%")
 	m.change_rule(R.ENEMY_HEALTH, -1)

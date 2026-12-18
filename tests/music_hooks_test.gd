@@ -185,6 +185,7 @@ func _stop(nodes: Array) -> void:
 func _test_match() -> void:
 	var cfg := _config(MatchConfig.Mode.LOCAL_VERSUS, 2)
 	cfg.rounds_to_win = 2
+	cfg.round_time_seconds = 180  # a timed round: the clock signals are checked
 	var nodes := _start(cfg)
 	var director: MatchDirector = nodes[0]
 	var music: MatchMusic = nodes[2]

@@ -274,7 +274,7 @@ What has to be built:
 | Question | Your answer | Now |
 |---|---|---|
 | Soft hitstun | approved | **withdrawn by me**: BT3 does not work that way (phase 0) |
-| Longer rounds | approved | done (stage 1): one 180 s round by default |
+| Longer rounds | approved | done (stage 1): one 180 s round by default; infinite timer by default since 2026-12-17 (user's call) |
 | String loadouts | yes | stands (stage 4; design written 2026-11-24) |
 | (2026-11-24) Custom characters from files, like MUGEN | add to the roadmap | stage 5, proposal |
 | Co-op and online stay on the old core until a switch-over | yes | moot for now: stage 1 changes the shared core, so every mode gets it; `matchup_sim` and `coop_sim` rerun after |

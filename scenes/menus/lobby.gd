@@ -2119,7 +2119,7 @@ func _refresh_rules() -> void:
 		else:
 			parts.append("%d waves of %d" % [model.coop_waves, model.coop_enemy_count])
 		parts.append(Tuning.cpu.level_name(model.level_of(model.coop_enemy_level)))
-		if model.coop_enemy_health != CoopConfig.FULL_HEALTH_PERCENT:
+		if model.coop_enemy_health != Tuning.coop.default_enemy_health_percent:
 			parts.append("Enemy health %d%%" % model.coop_enemy_health)
 		if not model.coop_enemy_specials:
 			parts.append("No enemy specials")

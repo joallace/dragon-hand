@@ -12,6 +12,7 @@ extends RefCounted
 ##                its own CpuInput, see MatchDirector.spawn_fighter)}
 ##   &"ki_blast": {caster: caster sim_id, move: MoveData resource_path}
 ##   &"beam":     same as ki_blast
+##   &"pickup":   {kind: Pickup.Kind, value: int} (story coins / orbs; no links)
 ## Two phases: create() builds the node from `init` alone; links to other
 ## entities (a projectile's caster) are restored by SimEntity.resolve_links()
 ## once every entity of the snapshot exists.
@@ -19,6 +20,7 @@ extends RefCounted
 const FIGHTER := &"fighter"
 const KI_BLAST := &"ki_blast"
 const BEAM := &"beam"
+const PICKUP := &"pickup"
 
 
 static func create(desc: Dictionary) -> SimEntity:
@@ -31,6 +33,8 @@ static func create(desc: Dictionary) -> SimEntity:
 			e = KiBlast.new()
 		BEAM:
 			e = Beam.new()
+		PICKUP:
+			e = Pickup.new()
 		_:
 			push_error("EntityFactory: unknown entity type %s" % desc["type"])
 			return null

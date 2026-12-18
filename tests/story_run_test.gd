@@ -176,6 +176,7 @@ func _stage_director(minions: int, health_permille := 1000, last_wave_only := tr
 	cfg.coop.enemy_level = 0
 	if last_wave_only:
 		cfg.coop.waves = [cfg.coop.waves[cfg.coop.waves.size() - 1]]
+	cfg.story.health_drops = 0  # orbs would heal the player (story_gold_test covers drops)
 	var d := MatchDirector.new()
 	d.auto_step = false
 	add_child(d)
@@ -183,6 +184,15 @@ func _stage_director(minions: int, health_permille := 1000, last_wave_only := tr
 	while d.phase != MatchDirector.Phase.FIGHT:
 		d.step()
 	return d
+
+
+## Step through the stage clear window (story_gold_test covers it) until
+## the run ends.
+func _step_to_end(d: MatchDirector) -> void:
+	for i in Tuning.story.stage_clear_frames + 30:
+		if d.coop.is_ended():
+			return
+		d.step()
 
 
 func _enemies(d: MatchDirector) -> Array[Fighter]:
@@ -226,8 +236,7 @@ func _test_boss_entry() -> void:
 		d.step()
 	_check(d.phase == MatchDirector.Phase.FIGHT and not d.coop.is_ended(), "the stage isn't clear while the general stands")
 	boss.health = 0.0
-	for i in 5:
-		d.step()
+	_step_to_end(d)
 	_check(d.coop.is_ended() and d.last_winner_team == CoopRun.HUMAN_TEAM, "beating the general clears the stage")
 
 
@@ -282,8 +291,7 @@ func _test_result_from() -> void:
 	var b := _boss(d)
 	if b != null:
 		b.health = 0.0
-	for i in 10:
-		d.step()
+	_step_to_end(d)
 	var res := StoryRun.result_from(d)
 	_check(bool(res["cleared"]) and int(res["stage"]) == 0, "result: cleared, stage 0")
 	var s: Dictionary = res["slots"].get(0, {})

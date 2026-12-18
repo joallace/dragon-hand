@@ -17,6 +17,8 @@ const FULL_PERMILLE := 1000
 @export var gold_budget: int = 0
 ## Minion health drops this stage (SPEC_story §5.3; build step 3).
 @export var health_drops: int = 0
+## Gold the general carries on top of the budget (SPEC_story §5.1).
+@export var general_gold: int = 0
 ## Per team-0 slot: {"slot": int, "health_permille": int} = the health
 ## (of max, in permille) the slot starts the stage with. Slots not listed
 ## start at full health.
@@ -37,7 +39,8 @@ func to_dict() -> Dictionary:
 		bs.append({"slot": int(b["slot"]), "health_permille": int(b["health_permille"])})
 	return {
 		"stage_index": stage_index, "general": String(general),
-		"gold_budget": gold_budget, "health_drops": health_drops, "builds": bs,
+		"gold_budget": gold_budget, "health_drops": health_drops, "general_gold": general_gold,
+		"builds": bs,
 	}
 
 
@@ -51,8 +54,9 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 	var general_v: Variant = MatchConfig.dict_character(d, "general")
 	var gold_v: Variant = MatchConfig.dict_int(d, "gold_budget", 0, 0, 1 << 30)
 	var drops_v: Variant = MatchConfig.dict_int(d, "health_drops", 0, 0, 1 << 10)
+	var general_gold_v: Variant = MatchConfig.dict_int(d, "general_gold", 0, 0, 1 << 30)
 	var bs: Variant = d.get("builds", [])
-	if stage_v == null or general_v == null or gold_v == null or drops_v == null \
+	if stage_v == null or general_v == null or gold_v == null or drops_v == null or general_gold_v == null \
 			or not bs is Array or (bs as Array).size() > MatchConfig.MAX_PLAYERS:
 		return null
 	var seen := {}
@@ -70,4 +74,5 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 	s.general = general_v
 	s.gold_budget = gold_v
 	s.health_drops = drops_v
+	s.general_gold = general_gold_v
 	return s

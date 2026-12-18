@@ -150,14 +150,14 @@ static func stage_line(run: StoryRun, i: int, portrait := false) -> String:
 	return place + ("\n     " if portrait else "  ·  ") + "  ·  ".join(rest)
 
 
-## "Brawler  ·  Health 72%  (+25% at the stage start)" (upright: the
-## top-up on a second line). A player who ended the last stage down gets
-## no top-up (StoryRun.start_health).
+## "Brawler  ·  Health 72%  ·  150 G  (+25% at the stage start)" (upright:
+## the top-up on a second line). A player who ended the last stage down
+## gets no top-up (StoryRun.start_health).
 static func health_text(run: StoryRun, portrait := false) -> String:
 	var parts := PackedStringArray()
 	for p in run.players:
-		parts.append("%s  ·  Health %d%%" % [MenuHelpers.character_name(StringName(p["character"])),
-				roundi(int(p["health_permille"]) / 10.0)])
+		parts.append("%s  ·  Health %d%%  ·  %s" % [MenuHelpers.character_name(StringName(p["character"])),
+				roundi(int(p["health_permille"]) / 10.0), Tuning.hud.text_gold % int(p["gold"])])
 	var revived := run.players.any(func(p: Dictionary) -> bool: return bool(p.get("revived", false)))
 	var note := "(back from a knockout: no top-up)" if revived \
 			else "(+%d%% at the stage start)" % roundi(Tuning.story.stage_start_heal_ratio * 100.0)

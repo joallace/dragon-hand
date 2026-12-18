@@ -32,6 +32,10 @@ extends RefCounted
 ## (or none is left standing), then it enters on the ring edge like the rest,
 ## at full health, once the field has room. Until it is beaten the wave isn't
 ## cleared; it counts in enemies_left() while waiting.
+##
+## Story stages (director.story): spawns report to StoryStage (gold and
+## health carriers), and a clear first holds the stage clear window
+## (StoryStage.hold_clear, is_clearing()) before the run ends.
 
 const HUMAN_TEAM := 0
 const ENEMY_TEAM := 1
@@ -60,6 +64,8 @@ var _last_left: int = -1
 var _boss_pending := false
 ## Slots of the bosses spawned this run (full health: is_boss_slot).
 var _boss_slots := PackedInt32Array()
+## Story stage clear window open (StoryStage.hold_clear).
+var _clearing := false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -108,6 +114,7 @@ static func human_transform(i: int, n: int) -> Transform3D:
 ## Run start (after team 0 is placed): fill the field from the first wave.
 func start() -> void:
 	_ended = false
+	_clearing = false
 	_waves_cleared = 0
 	_break_left = -1
 	_boss_slots = PackedInt32Array()
@@ -139,6 +146,14 @@ func tick_fight() -> void:
 	if _ended:
 		return
 	_tick_fades()
+	if _clearing:
+		# A world freeze holds the window like the round timer (pickups
+		# don't move meanwhile).
+		if director.world_freeze == 0 and director.story.clear_tick():
+			_clearing = false
+			_ended = true
+			director._end_run(true)
+		return
 	if _break_left >= 0:
 		_break_left -= 1
 		if _break_left <= 0:
@@ -171,6 +186,23 @@ func boss_pending() -> bool:
 
 func is_ended() -> bool:
 	return _ended
+
+
+## In story mode's stage clear window (cleared, the run ends when it closes).
+func is_clearing() -> bool:
+	return _clearing
+
+
+## Minions in the whole run (every wave's count, bosses not included); 0
+## when endless.
+func planned_minions() -> int:
+	var total := wave_total()
+	if total < 0:
+		return 0
+	var n := 0
+	for i in total:
+		n += _enemies_for_wave(i)
+	return n
 
 
 func is_waves() -> bool:
@@ -263,7 +295,14 @@ func _begin_break() -> void:
 		f.restore(t.wave_heal_ratio, t.wave_ki_refill * Tuning.fighter.ki_bar_size)
 
 
+## Run over. Story mode holds a clear for its clear window (StoryStage
+## .hold_clear; tick_fight ends the run when it closes).
 func _finish(cleared: bool) -> void:
+	if cleared and director.story != null and director.story.hold_clear():
+		_clearing = true
+		_break_left = -1
+		_refill_wait = -1
+		return
 	_ended = true
 	director._end_run(cleared)
 
@@ -277,6 +316,8 @@ func _tick_fades() -> void:
 		_fading[f.slot] -= 1
 		if _fading[f.slot] <= 0:
 			_fading.erase(f.slot)
+			if director.story != null:
+				director.story.release_all(f)  # never leaves with gold (a world freeze hid its KO)
 			director.remove_fighter(f)
 
 
@@ -316,6 +357,8 @@ func _tick_boss() -> void:
 	f.reset_for_round(_edge_transform(0))
 	f.target = director.pick_default_target(f)
 	f.begin_entry(Tuning.coop.entry_frames)
+	if director.story != null:
+		director.story.on_boss_spawned(f)
 
 
 ## Spawn one queued enemy; `k` spreads several spawned on the same tick.
@@ -328,6 +371,8 @@ func _spawn_enemy(k: int) -> void:
 		var ids := CharacterRegistry.ids()
 		character = ids[_rng.randi_range(0, ids.size() - 1)]
 	var f := director.spawn_fighter(slot, character, _level_for_wave(wave), ENEMY_TEAM)
+	if director.story != null:
+		director.story.on_minion_queued(f)
 	if f == null:
 		return
 	f.reset_for_round(_edge_transform(k))
@@ -381,13 +426,16 @@ func save_state() -> Dictionary:
 	var fading := {}
 	for k: int in keys:
 		fading[k] = _fading[k]
-	return {
+	var s := {
 		"queue": _queue, "next_slot": _next_slot, "refill_wait": _refill_wait,
 		"fading": fading, "wave": wave, "ended": _ended,
 		"waves_cleared": _waves_cleared, "break_left": _break_left,
 		"last_left": _last_left, "rng": _rng.state,
 		"boss_pending": _boss_pending, "boss_slots": _boss_slots.duplicate(),
 	}
+	if director.story != null:
+		s["clearing"] = _clearing  # story only: plain co-op snapshots keep their shape
+	return s
 
 
 func load_state(s: Dictionary) -> void:
@@ -403,3 +451,4 @@ func load_state(s: Dictionary) -> void:
 	_rng.state = s["rng"]
 	_boss_pending = s["boss_pending"]
 	_boss_slots = (s["boss_slots"] as PackedInt32Array).duplicate()
+	_clearing = s.get("clearing", false)

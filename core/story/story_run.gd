@@ -6,8 +6,10 @@ extends RefCounted
 ## (result_from(director), read from the sim at MATCH_OVER, the same on every
 ## peer) is folded in by apply_result(). Saved as to_dict() by StorySave.
 ##
-## Build step 2: the map is the plain stage list of Tuning.story; gold, the
-## shop and builds come in later steps (the fields are there: `gold`).
+## The map is the plain stage list of Tuning.story. Gold: each stage's
+## budget and health drops come from Tuning.story (StoryStage plays them),
+## each player's pickups add to their `gold`; the shop and builds come in
+## later steps.
 
 const FORMAT_VERSION := 1
 const RUNNING := &""
@@ -126,6 +128,10 @@ func stage_config(devices: Array = []) -> MatchConfig:
 	c.story = StoryStageConfig.new()
 	c.story.stage_index = i
 	c.story.general = boss_for(i)
+	c.story.gold_budget = maxi(StoryTuning.pick(t.stage_gold, i), 0) if not t.stage_gold.is_empty() else 0
+	c.story.health_drops = maxi(StoryTuning.pick(t.stage_health_drops, i), 0) \
+			if not t.stage_health_drops.is_empty() else 0
+	c.story.general_gold = maxi(StoryTuning.pick(t.general_gold, i), 0) if not t.general_gold.is_empty() else 0
 	for k in players.size():
 		var p := players[k]
 		var ps := PlayerSlotConfig.new()
@@ -142,9 +148,10 @@ func stage_config(devices: Array = []) -> MatchConfig:
 
 ## A stage match's outcome, read from the sim at MATCH_OVER (the same on
 ## every peer): {"stage": int, "cleared": bool, "slots": {slot: {
-## "health_permille": int, "out": bool, "revive_permille": int}}} for the
-## config's players; revive_permille = the fighter's own revive health
-## (Fighter.revived_health_ratio, lower per down), used when out.
+## "health_permille": int, "out": bool, "revive_permille": int, "gold": int}}}
+## for the config's players; revive_permille = the fighter's own revive
+## health (Fighter.revived_health_ratio, lower per down), used when out;
+## gold = picked up this stage (StoryStage purse).
 static func result_from(d: MatchDirector) -> Dictionary:
 	var slots := {}
 	for p in d.config.players:
@@ -155,6 +162,7 @@ static func result_from(d: MatchDirector) -> Dictionary:
 			"health_permille": roundi(f.health_ratio() * FULL_PERMILLE),
 			"out": f.is_ko() or f.is_downed() or f.is_out(),
 			"revive_permille": roundi(f.revived_health_ratio() * FULL_PERMILLE),
+			"gold": d.story.purse(p.slot) if d.story != null else 0,
 		}
 	return {
 		"stage": d.config.story.stage_index if d.config.story != null else -1,
@@ -171,7 +179,7 @@ func begin_stage() -> void:
 ## Fold a stage result (result_from) in: cleared = next stage (or the run is
 ## won after the HQ), carried health per player (a player who ended the
 ## stage down comes back at their revive health, without the next stage's
-## top-up); a wipe loses the run.
+## top-up) and the gold each picked up; a wipe loses the run.
 ## A result for another stage than the current one is ignored.
 func apply_result(res: Dictionary) -> void:
 	if is_over() or int(res.get("stage", -1)) != stage:
@@ -190,6 +198,7 @@ func apply_result(res: Dictionary) -> void:
 		var hp := int(s.get("revive_permille", revived)) if out else int(s.get("health_permille", FULL_PERMILLE))
 		p["health_permille"] = clampi(hp, 1, FULL_PERMILLE)
 		p["revived"] = out
+		p["gold"] = clampi(int(p["gold"]) + maxi(int(s.get("gold", 0)), 0), 0, MAX_GOLD)
 	stage += 1
 	if stage >= stage_count():
 		result = CLEARED

@@ -98,7 +98,14 @@
   `start_story_stage`, `fold_story_result` (from `finish_match`). The
   general is `WaveConfig.boss`: `CoopRun` holds it until
   `Tuning.story.general_entry_ratio` of its wave is down, full health
-  (`is_boss_slot`). Numbers in `Tuning.story`.
+  (`is_boss_slot`). Numbers in `Tuning.story`. `StoryStage`
+  (`director.story`, story stages only, saved with the director under
+  `"story"`, a key absent elsewhere so other snapshots keep their shape):
+  gold budget split over the minions + the general's bonus, released as
+  health crosses integer steps (polled each tick: who hit doesn't matter),
+  minion health orbs picked from the stage seed, per-slot purses, the
+  stage clear window (`CoopRun._finish` -> `hold_clear`); drops are
+  `gameplay/story/Pickup` entities (`EntityFactory.PICKUP`).
 - `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
   from `data/tuning/<key>.tres`.
 - `game.gd`: `Game` autoload, scene flow. Offline Restart / Rematch /

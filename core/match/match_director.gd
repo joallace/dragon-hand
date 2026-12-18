@@ -87,6 +87,8 @@ var encounter: EncounterDirector
 var arena_radius: float = 0.0
 ## Co-op run flow (null outside Mode.COOP).
 var coop: CoopRun
+## Story stage gold / health drops (null unless co-op with MatchConfig.story).
+var story: StoryStage
 var sources: Array[InputSource] = []
 
 var tick: int = 0
@@ -151,6 +153,8 @@ func setup(p_config: MatchConfig) -> void:
 	arena_radius = arena_radius_for(config)
 	if is_coop():
 		coop = CoopRun.new(self)
+		if config.story != null:
+			story = StoryStage.new(self)
 	var max_team := CoopRun.ENEMY_TEAM if is_coop() else 0
 	for p in config.players:
 		max_team = maxi(max_team, _config_team(p))
@@ -230,6 +234,8 @@ func step() -> void:
 			_tick_entity(e)
 		combat.resolve(tick)
 		encounter.sim_tick(tick)
+		if story != null:
+			story.sim_tick(tick)
 		_reap_entities()
 
 	phase_frames += 1
@@ -273,7 +279,8 @@ func _tick_fight() -> void:
 		_emit_timer()
 	if coop != null:
 		coop.tick_fight()
-		if phase == Phase.FIGHT and not config.is_infinite_time() and round_frames_left <= 0:
+		if phase == Phase.FIGHT and not config.is_infinite_time() and round_frames_left <= 0 \
+				and not coop.is_clearing():
 			_end_run(false)
 		if phase == Phase.FIGHT:
 			_update_targets()
@@ -309,6 +316,8 @@ func _start_round() -> void:
 		f.target = pick_default_target(f)
 	for s in sources:
 		s.reset()
+	if story != null:
+		story.start()  # before the first wave spawns its carriers
 	if coop != null:
 		coop.start()
 	_last_second_emitted = -2
@@ -828,7 +837,7 @@ func _free_node(e: SimEntity) -> void:
 ## load_state can rebuild entities spawned or freed since. Sources are saved
 ## in fighter order.
 func save_state() -> Dictionary:
-	return {
+	var s := {
 		"tick": tick, "phase": phase, "phase_frames": phase_frames,
 		"round_number": round_number, "round_frames_left": round_frames_left,
 		"wins": wins.duplicate(), "world_freeze": world_freeze, "next_sim_id": next_sim_id,
@@ -840,6 +849,9 @@ func save_state() -> Dictionary:
 		"slot_controller": slot_controller.duplicate(), "takeover_level": takeover_level.duplicate(),
 		"last_winner_team": last_winner_team, "end_reason": String(end_reason),
 	}
+	if story != null:
+		s["story"] = story.save_state()  # story only: other snapshots (and replay hashes) keep their shape
+	return s
 
 
 ## Restore a save_state() snapshot. The sim command log is kept (it isn't
@@ -862,6 +874,8 @@ func load_state(s: Dictionary) -> void:
 	encounter.load_state(s["encounter"])
 	if coop != null:
 		coop.load_state(s["coop"])
+	if story != null:
+		story.load_state(s["story"])
 	var created: Array[SimEntity] = []
 	_restore_fighters(s["fighters"], s["sources"], created, old_controller, old_level)
 	_restore_entities(s["entities"], created)

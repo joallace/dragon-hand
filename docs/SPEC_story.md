@@ -1,10 +1,9 @@
 # Story mode ("The Dragon Clan") — spec
 
-Status: draft (step 1 of `docs/story_mode_plan.md` §10), started
-2026-12-17. The plan holds the why, the story and the decisions taken;
-this file holds how it is built. Items marked **(proposed)** are this
-draft's answer to a question the plan left open: confirm or change them
-before the step that needs them (§16).
+Status: agreed 2026-12-17 (step 1 of `docs/story_mode_plan.md` §10). The
+plan holds the why, the story and the decisions taken; this file holds
+how it is built. The draft's proposals were all accepted by the user on
+2026-12-17, plus health drops (§5.3); §16 lists what is still open.
 
 ## 1. Goal
 
@@ -26,7 +25,7 @@ sim between matches.
 | Layer | What | Where | Saved how |
 |---|---|---|---|
 | **Run** | map position, generals drawn, each player's gold, build, health, story pieces | `StoryRun` (RefCounted, plain data, `to_dict`/`from_dict`) | suspend file (§11), host-authoritative online (§12) |
-| **Stage match** | waves, coins, purses, boss phase | `MatchDirector` + `CoopRun` + new `StoryStage` | `save_state`/`load_state` (rollback, replays) |
+| **Stage match** | waves, pickups (gold, health), purses, boss phase | `MatchDirector` + `CoopRun` + new `StoryStage` | `save_state`/`load_state` (rollback, replays) |
 
 - **Run → match:** before a stage, `StoryRun.stage_config()` builds a
   normal `MatchConfig` (Mode.COOP, Structure.WAVES) plus a new
@@ -75,6 +74,7 @@ validated like `CoopConfig`:
 stage_index: int               # 0..4 (4 = HQ)
 general: StringName            # boss of the last wave (&"" = none)
 gold_budget: int               # total gold the stage's minions carry (§5.1)
+health_drops: int              # minion health drops this stage (§5.3)
 builds: Array[Dictionary]      # per slot: slot, StoryBuild dict, start health ratio, gold held
 ```
 
@@ -89,13 +89,11 @@ title -> character select -> world map -> stage 1 -> map -> shop -> map -> stage
 ```
 
 - **5 boss fights:** stages 1-4 end with a general, the HQ is the final
-  boss alone (a short minion wave first, **(proposed)**, so the HQ isn't a
-  cold start).
-- **A wipe ends the run (proposed).** Roguelite rule, as in Picayune Dreams:
-  back to the title with an unlocks screen (moves unlocked, pieces seen).
-  One **continue** per run, bought in the shop at a steep price, restarts
-  the lost stage from its start with the health the team had on entering it
-  (§16 Q1).
+  boss alone, after a short minion wave so the HQ isn't a cold start.
+- **A wipe ends the run.** Roguelite rule, as in Picayune Dreams: back to
+  the title with an unlocks screen (moves unlocked, pieces seen). One
+  **continue** per run, bought in the shop at a steep price, restarts the
+  lost stage from its start with the health the team had on entering it.
 - **Generals:** a pool of about 6 (plan §6), 4 per run. Linear map
   segments draw from `seed` (seeded `RandomNumberGenerator`, so every peer
   draws the same); a fork on the map (§8) lets the player pick between two
@@ -105,9 +103,9 @@ title -> character select -> world map -> stage 1 -> map -> shop -> map -> stage
   screen shows the pieces seen so far, in story order, with gaps for the
   missing ones.
 
-## 5. Gold
+## 5. Gold and health drops
 
-### 5.1 Budget
+### 5.1 Gold budget
 
 - Each stage has a gold budget (`StoryTuning.stage_gold`, one per stage
   index), split evenly over the stage's minions when the stage starts (the
@@ -120,39 +118,67 @@ title -> character select -> world map -> stage 1 -> map -> shop -> map -> stage
 - Integers only: carried gold, thresholds and drops are ints, crossings are
   computed from health ratio steps, so no float rounding reaches the purse.
 
-### 5.2 Coins (new spawnable `&"coin"`)
+### 5.2 Pickups (new spawnable `&"pickup"`)
 
-- A coin is a `SimEntity` (`gameplay/story/coin.gd`): spawned at the minion
-  with a small scatter velocity from the stage RNG, falls, rests, lives
-  `coin_lifetime_frames`, then blinks and vanishes (its gold is lost).
-- **Pickup:** the first team-0 fighter within `coin_pickup_radius` takes
-  it; inside `coin_magnet_radius` it slides toward the nearest one. A
-  fighter in hitstun, DOWNED or OUT doesn't collect. Ties go to the lowest
-  slot (deterministic).
-- Picking a coin adds its value to that slot's purse (§5.3).
-- Factory case, `spawn_type()`, `spawn_init` {value, origin, velocity
-  seed}; no links, so no `resolve_links`. Saved: position, velocity, age.
-- Presentation: a gold coin mesh with a spin and a glint; the minion's
-  drop pops a few coins per release (several coins per release are one
-  entity each, capped by `coin_max_alive`; past the cap a release spawns
-  fewer, bigger coins).
+One entity type for everything dropped: `Pickup` (`gameplay/story/pickup.gd`,
+a `SimEntity`) with a `kind`: GOLD (a coin, value = gold) or HEALTH (an
+orb, value = heal in permille of max health, an integer).
 
-### 5.3 Purses
+- Spawned at the dropper with a small scatter velocity from the stage RNG,
+  falls, rests, lives `coin_lifetime_frames` (health:
+  `health_lifetime_frames`), then blinks and vanishes (its value is lost).
+- **Collecting:** the first eligible team-0 fighter within
+  `pickup_radius` takes it; inside `coin_magnet_radius` a coin slides
+  toward the nearest eligible one (health orbs don't slide: you go to
+  them). A fighter in hitstun, DOWNED or OUT never collects; **a fighter
+  at full health doesn't collect health** (it stays for a hurt teammate).
+  Ties go to the lowest slot (deterministic).
+- A coin adds its value to that slot's purse (§5.4); an orb heals that
+  fighter by its value (capped at max health).
+- Factory case, `spawn_type()`, `spawn_init` {kind, value, origin,
+  velocity seed}; no links, so no `resolve_links`. Saved: position,
+  velocity, age.
+- Presentation: a spinning gold coin with a glint; a health orb in its own
+  colour with a pulse and a distinct pickup sound. A gold release pops a
+  few coins (one entity each, capped by `coin_max_alive`; past the cap a
+  release spawns fewer, bigger coins).
+
+### 5.3 Health drops
+
+As in Picayune Dreams, health comes back during a run from drops, not only
+from the shop. Fixed counts, like the gold budget, so a stage's healing is
+tuned, not luck:
+
+- **Minions:** each stage has `stage_health_drops` (one count per stage
+  index). At stage start the stage RNG picks which minions carry one; it
+  drops on that minion's KO as a small orb (`health_drop_permille`).
+- **Generals:** drop a big orb (`boss_health_drop_permille`) when their
+  health crosses `general_health_drop_at` (mid-fight) and another when
+  beaten.
+- **Final boss:** a big orb at each phase change (into phase 2 and into
+  phase 3) and none at the end.
+- **Stage clear window:** when the last enemy of a stage falls, the stage
+  doesn't end at once: for `stage_clear_frames` every pickup left flies to
+  its nearest eligible team-0 fighter and is collected (a health orb with
+  nobody hurt is lost), then MATCH_OVER. The general's last orb and its
+  coins are never wasted, and the health they give carries into the next
+  stage (§6.4). In story mode `CoopRun._finish(true)` waits for this
+  window (a `StoryStage` hook; versus and plain co-op are unchanged).
+
+### 5.4 Purses
 
 - `StoryStage` (core/story/story_stage.gd, owned by the director like
   `CoopRun`, saved with it) holds per-slot gold picked up this stage and
   each minion's carried gold left.
 - A hired CPU ally's pickups go to the purse of the player who hired it.
-- **Purses are per player (proposed):** in co-op each player shops with
-  what they picked up; the ending (§9) looks at the team total. A shared
-  team purse is the alternative (§16 Q2).
+- **Purses are per player:** in co-op each player shops with what they
+  picked up; the ending (§9) looks at the team total.
 
 ## 6. Stages
 
 ### 6.1 Shape
 
-- 3 waves of minions + the general in the last wave **(proposed)**,
-  targeting 4-6 minutes per stage at the stage's tuned level. The general
+- 3 waves of minions + the general in the last wave, targeting 4-6 minutes per stage at the stage's tuned level. The general
   enters when the last wave's minions are half down (its ENTERING state,
   a name banner), so the stage ends on the boss, not on a straggler.
 - Per-stage tables in `StoryTuning` (§14): wave counts, enemies per wave,
@@ -167,16 +193,18 @@ mountain), built in the final-boss steps.
 ### 6.3 Breathers
 
 The existing wave breather (revive, `wave_heal_ratio`, ki refill) stays
-between waves. Shopping only happens on map shop nodes, not between waves
-**(proposed)** (§16 Q3).
+between waves. Shopping only happens on map shop nodes, not between waves.
 
-### 6.4 Health between stages (proposed)
+### 6.4 Health between stages
 
 Health carries over between stages (`StoryPlayer.health_ratio`), topped up
 by `stage_start_heal_ratio` when a stage starts. That gives health drinks
-their point and the run its tension. Ki starts each stage at the normal
-match start. A slot that ended a stage OUT starts the next one at
-`revived_health_ratio`.
+and the health drops (§5.3: minion orbs inside a stage, the bosses' big
+orbs) their point and the run its tension. Ki starts each stage at the
+normal match start. A slot that ended a stage OUT starts the next one at
+`revived_health_ratio`. Healing sources in a run: wave breathers, minion
+and boss drops, the stage-start top-up, shop drinks, the *Second wind*
+passive.
 
 ## 7. Shop
 
@@ -206,15 +234,14 @@ Every item gets a balance pass with `coop_sim` before it ships (plan
 - **Roles you can buy into:** `super1`, `super2`, `ultimate`, `heavy`,
   `heavy_high`, `heavy_low`, `dash_attack`, `throw`, `counter`,
   `getup_attack`, `air_smash`. Not the LIGHT string or the finisher: they
-  chain through `cancel_into` lists that belong to their character
-  (proposed; §16 Q4).
+  chain through `cancel_into` lists that belong to their character.
 - A move ref is `"<character_id>/<move_id>"` (a generated
   `data/moves/*.tres`). Candidates = every role move of every character
   (generals included) that the slot doesn't already have in that role.
   Each shop offers `shop_move_offers` of them, drawn from the run seed and
   the node, **plus every move the player has unlocked** (§11). Buying a
   move unlocks it for good (plan §3: new options, not more power; it
-  still costs gold on each run). **(proposed)**
+  still costs gold on each run).
 - In the sim: the fighter's spawn init gains `loadout` (role -> ref).
   `CharacterDef.with_loadout(loadout)` returns a private copy (like
   `build_tuning`) whose `moves` gets the bought `MoveData` appended and
@@ -230,7 +257,7 @@ Every item gets a balance pass with `coop_sim` before it ships (plan
 ### 7.2 Passives (powers)
 
 Small, Cuphead-style, each a flag the sim reads at a single place, with
-its numbers in `StoryTuning`. First set **(proposed)**, more later:
+its numbers in `StoryTuning`. First set, more later:
 
 - *Second wind*: once per stage, the first time health would hit 0, stay
   at 1 and get a brief guard.
@@ -266,7 +293,7 @@ platform.
   GIVE / HQ, arena id, position on the miniature) and edges. A fork is a
   node with two outgoing edges; each branch's next STAGE node offers one
   of two undrawn generals (§4).
-- **Give nodes (proposed):** a village or shrine where the player can give
+- **Give nodes:** a village or shrine where the player can give
   gold away to the people the clan robbed (counts toward `given_gold`,
   §9). The only place gold leaves the economy outside the shop.
 - The map screen (`scenes/menus/story_map.tscn`) is presentation: a
@@ -282,14 +309,12 @@ Decided at the end of the HQ fight from the run's gold:
 - **Hoard ending ("a new dragon")** if the team held at least
   `hoard_ratio` of all gold it ever picked up when it reached the HQ
   (gold kept, not spent or given).
-- **Free ending** otherwise; gold spent on allies counts like gold given
-  (proposed).
+- **Free ending** otherwise; gold spent on allies counts like gold given.
 - A third, secret ending (all 6 generals' pieces seen + free ending) is a
   later option, not in the first build.
 
-The exact rule is §16 Q5; the counters (`given_gold`, gold picked up,
-gold held) are in `StoryRun` from the start, so changing the rule only
-touches one function.
+The counters (`given_gold`, gold picked up, gold held) are in `StoryRun`
+from the start, so tuning or changing the rule only touches one function.
 
 ## 10. Bosses
 
@@ -304,7 +329,10 @@ touches one function.
   knockdown from minion-level light hits (super armour on chosen moves,
   set in MoveData), immune to the co-op attack-token cap (it always holds
   one token, so with minions alive it still attacks at most one player at
-  a time, **(proposed)**).
+  a time).
+- Bosses drop health orbs (§5.3): generals mid-fight and when beaten, the
+  final boss at each phase change (the orb pops at the start of the
+  transition, so the player can grab it while the boss can't act).
 - Each boss gets a `CpuBrain` profile (`data/tuning/cpu.tres` gains boss
   profiles), not character-specific code.
 
@@ -313,7 +341,7 @@ touches one function.
 Dragon-folk characters on the shared rig (`build_fighter.py` dragon-folk
 body variant, gold adornments, claws), added through
 `generate_moves.gd` profiles. Pool of 6, each a clear play style so the
-draw changes the run **(proposed, names and look later)**: a grappler, a
+draw changes the run (names and look later): a grappler, a
 zoner with fire breath, a rushdown clawer, a counter-guard specialist, a
 teleporter, an armoured heavy. Their role moves join the shop's
 candidates (§7.1) once the player has beaten them in some run.
@@ -344,7 +372,7 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 
 - A suspend file from another content hash offers "Abandon run" only.
 - There is no save inside a stage: quitting mid-stage abandons the run (the
-  title asks first). **(proposed)**
+  title asks first).
 - Online: only the host writes the suspend file (§12); unlocks are
   per machine, and every player's own unlocks count for their shop.
 
@@ -367,20 +395,21 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 - **Drop-out:** inside a stage, the usual CPU takeover (SPEC_online.md §13).
   Between stages, a dropped guest's player stays in the run as a CPU with
   its build and purse (spent by nobody). Host leaves = the run ends for
-  everyone; the host can resume it offline from its suspend file
-  **(proposed)**. Reconnect / drop-in wait for milestone 4.
+  everyone; the host can resume it offline from its suspend file.
+  Reconnect / drop-in wait for milestone 4.
 
 ## 13. Presentation
 
-- HUD: gold counter per player (coin icon + number), coin pickup pops; a
-  boss bar with name and 5 layers for generals and the final boss.
+- HUD: gold counter per player (coin icon + number), coin pickup pops, a
+  heal flash on the health bar for an orb; a boss bar with name and 5
+  layers for generals and the final boss.
 - Map screen (§8), shop screen (list + preview of the move on the
   player's character with `FighterVisual.preview_play_track`), results
   card per stage (gold picked up, health, pieces), ending screen.
 - Story text: short text cards on the map before each general and after
-  its defeat **(proposed)**, stills later (plan §11 open question).
-- All of it observes `MatchEventHub` signals (`coin_spawned`,
-  `coin_picked(slot, value)`, `boss_phase_changed`) or reads state; never
+  its defeat, stills later.
+- All of it observes `MatchEventHub` signals (`pickup_spawned`,
+  `pickup_collected(slot, kind, value)`, `boss_phase_changed`) or reads state; never
   writes sim state. Button names only through `PromptLabel` tokens.
 
 ## 14. Tuning (`StoryTuning`, data/tuning/story.tres)
@@ -392,8 +421,8 @@ Starting values are placeholders for `coop_sim` to tune.
 | Group | Values |
 |---|---|
 | Stages (arrays, one per stage index) | `stage_gold`, `stage_waves`, `stage_enemies_per_wave`, `stage_level`, `stage_enemy_health_percent`, `general_level`, `general_gold` |
-| Gold | `gold_per_drop`, `coin_lifetime_frames`, `coin_blink_frames`, `coin_pickup_radius`, `coin_magnet_radius`, `coin_magnet_speed`, `coin_max_alive`, `coin_scatter_speed` |
-| Health | `stage_start_heal_ratio`, `drink_heal_ratio` |
+| Pickups | `gold_per_drop`, `coin_lifetime_frames`, `health_lifetime_frames`, `pickup_blink_frames`, `pickup_radius`, `coin_magnet_radius`, `coin_magnet_speed`, `coin_max_alive`, `pickup_scatter_speed`, `stage_clear_frames` |
+| Health | `stage_health_drops` (one per stage index), `health_drop_permille`, `boss_health_drop_permille`, `general_health_drop_at`, `stage_start_heal_ratio`, `drink_heal_ratio` |
 | Shop | `price_growth`, `max_health_step`, `armor_step`, `max_ki_bars`, `ally_price`, `continue_price`, `shop_move_offers` |
 | Bosses | `boss_phase_transition_frames`, `phase2_health_ratio`, `general_entry_ratio` |
 | Endings | `hoard_ratio` |
@@ -409,8 +438,14 @@ Item prices and passive numbers live in their `StoryItem` resources.
 - `story_gold_test`: a stage's minions drop exactly the budget (sum of
   every coin = budget + general bonus), whoever hits; integer drops; coin
   expiry loses its gold; pickup tie goes to the lowest slot.
-- `coin_rollback_test`: save mid-drop with live coins, run K ticks, load,
-  run again: same hash. Coins in `determinism_lint_test`'s scope.
+- `story_health_drop_test`: a stage drops exactly `stage_health_drops`
+  minion orbs (same minions for the same seed); a general drops at its
+  threshold and on defeat, the final boss at each phase change; a fighter
+  at full health leaves an orb for a hurt teammate; the stage clear window
+  collects what is left, and the health carries into the next stage.
+- `pickup_rollback_test`: save mid-drop with live coins and orbs, run K
+  ticks, load, run again: same hash. Pickups in `determinism_lint_test`'s
+  scope.
 - `story_loadout_test`: every buyable role move equipped on every
   character performs (enters startup, hits a dummy), and a rebuilt fighter
   (load_state) keeps the loadout.
@@ -429,30 +464,36 @@ Item prices and passive numbers live in their `StoryItem` resources.
 - Plus the standing ones for sim changes: `determinism_lint_test`,
   `rollback_test`, `net_bench` determinism.
 
-## 16. Open questions (answer before the step that needs them)
+## 16. Decisions and open questions
 
-1. **Losing:** a wipe ends the run, with one continue bought in the shop
-   (proposed), or a free retry of the stage, or no continue at all?
-2. **Purses:** per player (proposed) or one team purse in co-op?
-3. **Shop timing:** only on map shop nodes (proposed), or also during wave
-   breathers?
-4. **Buyable roles:** supers, heavies and specials only (proposed), or
-   whole light strings too (bigger cross-character `cancel_into` work)?
-5. **Ending rule:** gold held at the HQ vs. gold picked up (proposed), or
-   counting only gold given at give nodes?
-6. **Health carry-over** between stages (proposed) or a full heal per
-   stage?
-7. The giant gold dragon fight (plan §11), story presentation (text cards
-   proposed), general names and looks.
+Decided by the user on 2026-12-17 (every draft proposal accepted):
+
+1. **Losing:** a wipe ends the run; one continue per run, bought in the
+   shop (§4).
+2. **Purses:** per player; endings use the team total (§5.4, §9).
+3. **Shop timing:** only on map shop nodes (§6.3).
+4. **Buyable roles:** supers, heavies and specials, not light strings or
+   finishers (§7.1).
+5. **Ending rule:** share of picked-up gold still held at the HQ; gold
+   spent on allies counts as given (§9).
+6. **Health carries over** between stages, and **health drops** refill it
+   during the run, as in Picayune Dreams: minion orbs inside a stage and
+   the bosses' big orbs (§5.3, §6.4).
+7. Also accepted: the HQ's short minion wave, give nodes, the first
+   passives, the boss token rule, no mid-stage save, host resume offline,
+   text cards for story.
+
+Still open: the giant gold dragon fight (plan §11; its own section before
+step 8), the generals' names and looks, stills for story text.
 
 ## 17. Build steps (from the plan's §10, with this spec's pieces)
 
 | Step | Delivers | Spec |
 |---|---|---|
 | 2 Ladder run | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
-| 3 Gold | budget, `coin` entity, `StoryStage` purses, HUD counter | §5, §13 |
+| 3 Gold and health drops | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
 | 4 Shop | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
-| 5 Generals | dragon-folk variant, 4 generals then the pool, boss rules | §10.1-§10.2 |
+| 5 Generals | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map | `StoryMap`, map screen, forks, give nodes | §8 |
 | 7 Final boss 1-2 | phase state, def swap, HQ arena | §10.3 |
 | 8 Final boss 3 | gold dragon (its own spec section) | — |

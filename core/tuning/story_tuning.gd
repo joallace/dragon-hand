@@ -78,6 +78,10 @@ extends Resource
 @export_range(1, 6000) var health_lifetime_frames: int = 900
 ## Last frames of a pickup's life it blinks (presentation).
 @export_range(0, 600) var pickup_blink_frames: int = 120
+## Frames a dropped coin falls before anyone can take it (no pickup, no
+## magnet): long enough to see it pop out (its coin_drop sound plays at the
+## release); after it, the magnet floats it to the player.
+@export_range(0, 600) var coin_grab_delay_frames: int = 60
 ## A fighter this close (metres, on the ground plane) collects a pickup.
 @export_range(0.1, 5.0) var pickup_radius: float = 0.8
 ## Inside this radius a coin slides toward the nearest fighter that can take it.
@@ -91,9 +95,10 @@ extends Resource
 ## Sideways scatter speed of a dropped pickup (m/s, scaled 50-100% at random).
 @export_range(0.0, 20.0) var pickup_scatter_speed: float = 2.5
 ## Upward pop speed of a dropped pickup (m/s).
-@export_range(0.0, 20.0) var pickup_pop_speed: float = 4.0
-## Fall acceleration of pickups (m/s²).
-@export_range(0.0, 60.0) var pickup_gravity: float = 18.0
+@export_range(0.0, 20.0) var pickup_pop_speed: float = 5.0
+## Fall acceleration of pickups (m/s²): low, so a drop hangs in the air
+## about as long as coin_grab_delay_frames.
+@export_range(0.0, 60.0) var pickup_gravity: float = 10.0
 ## Height pickups rest at (metres above the floor).
 @export_range(0.0, 2.0) var pickup_rest_height: float = 0.35
 ## Height above the dropper's feet pickups pop from.

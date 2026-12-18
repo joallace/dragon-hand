@@ -134,6 +134,11 @@ orb, value = heal in permille of max health, an integer).
   them). A fighter in hitstun, DOWNED or OUT never collects; **a fighter
   at full health doesn't collect health** (it stays for a hurt teammate).
   Ties go to the lowest slot (deterministic).
+- **Grab delay:** a coin can't be taken nor pulled by the magnet for its
+  first `coin_grab_delay_frames` (it falls in view instead of vanishing
+  into the hitter on the hit that dropped it); the release plays a
+  `coin_drop` spill (the carrier's `gold_dropped` {value, position}
+  event), then the magnet floats it in. Health orbs have no delay.
 - A coin adds its value to that slot's purse (§5.4); an orb heals that
   fighter by its value (capped at max health).
 - Factory case (`EntityFactory.PICKUP`), `spawn_type()`, `spawn_init`
@@ -465,7 +470,7 @@ Starting values are placeholders for `coop_sim` to tune.
 | Group | Values |
 |---|---|
 | Stages (arrays, one per stage index) | `stage_gold`, `stage_waves`, `stage_enemies_per_wave`, `stage_level`, `stage_enemy_health_percent`, `general_level`, `general_gold` |
-| Pickups | `gold_per_drop`, `coin_lifetime_frames`, `health_lifetime_frames`, `pickup_blink_frames`, `pickup_radius`, `coin_magnet_radius`, `coin_magnet_speed`, `coin_max_alive`, `pickup_scatter_speed`, `stage_clear_frames` |
+| Pickups | `gold_per_drop`, `coin_lifetime_frames`, `health_lifetime_frames`, `pickup_blink_frames`, `coin_grab_delay_frames`, `pickup_radius`, `coin_magnet_radius`, `coin_magnet_speed`, `coin_max_alive`, `pickup_scatter_speed`, `stage_clear_frames` |
 | Health | `stage_health_drops` (one per stage index), `health_drop_permille`, `boss_health_drop_permille`, `general_health_drop_at`, `stage_start_heal_ratio`, `drink_heal_ratio` |
 | Shop | `price_growth`, `max_health_step`, `armor_step`, `max_ki_bars`, `ally_price`, `continue_price`, `shop_move_offers` |
 | Bosses | `boss_phase_transition_frames`, `phase2_health_ratio`, `general_entry_ratio` |

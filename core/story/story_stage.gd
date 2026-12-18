@@ -149,7 +149,7 @@ func sim_tick(_tick: int) -> void:
 			c[1] = due
 			if amount > 0:
 				c[3] = int(c[3]) - amount
-				_release_gold(amount, _drop_point(f))
+				_release_gold(f, amount, _drop_point(f))
 
 
 ## Carrier `f` is down (or leaving the field): drop all the gold it still
@@ -162,7 +162,7 @@ func release_all(f: Fighter) -> void:
 	_carriers.erase(f.slot)
 	var at := _drop_point(f)
 	if int(c[3]) > 0:
-		_release_gold(int(c[3]), at)
+		_release_gold(f, int(c[3]), at)
 	if int(c[4]) > 0:
 		_spawn(Pickup.Kind.HEALTH, int(c[4]), at)
 	if int(c[2]) > 0:
@@ -179,7 +179,7 @@ func shake_loose(f: Fighter, amount: int) -> void:
 	if n <= 0:
 		return
 	c[3] = int(c[3]) - n
-	_release_gold(n, _drop_point(f))
+	_release_gold(f, n, _drop_point(f))
 
 
 ## Second wind (story passive): true the first time `slot` asks this stage.
@@ -195,8 +195,9 @@ static func _drop_point(f: Fighter) -> Vector3:
 
 
 ## Pop `amount` gold as coins_per_release coins (fewer for little gold or
-## past coin_max_alive: then bigger coins).
-func _release_gold(amount: int, at: Vector3) -> void:
+## past coin_max_alive: then bigger coins). The carrier `f` emits `event`
+## &"gold_dropped" {value, position} (presentation: the coin_drop sound).
+func _release_gold(f: Fighter, amount: int, at: Vector3) -> void:
 	var t := Tuning.story
 	var room := maxi(t.coin_max_alive - _alive_coins(), 1)
 	var n := clampi(mini(t.coins_per_release, amount), 1, room)
@@ -204,6 +205,7 @@ func _release_gold(amount: int, at: Vector3) -> void:
 	for i in n:
 		_spawn(Pickup.Kind.GOLD, each + (amount - each * n if i == n - 1 else 0), at)
 	_dropped_gold += amount
+	f.event.emit(&"gold_dropped", {"value": amount, "position": at})
 
 
 func _spawn(kind: Pickup.Kind, value: int, at: Vector3) -> void:

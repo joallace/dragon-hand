@@ -21,6 +21,8 @@ extends Node
 ## sounds, an enemy's &"entry" plays enemy_entry, waves after the first play
 ## wave_start, wave clears before the last wave_clear, run_ended plays
 ## match_win / time_up; loops of fighters leaving the match stop.
+## Story: a carrier's &"gold_dropped" plays coin_drop (the coins falling,
+## not yet takeable), &"pickup_collected" coin / heal_orb.
 ## Footsteps: each fighter's FighterVisual.footstep (a walk footfall, drawn
 ## from the visual, so never rolled back) plays the stage's step_<surface>
 ## (Tuning.sfx.arena_surfaces); &"land" plays land_<surface> on the feet or
@@ -239,6 +241,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"ki_guard")  # energy fizzling out
 		&"entry":
 			Sfx.play_varied(&"enemy_entry")
+		&"gold_dropped":
+			Sfx.play_varied(&"coin_drop")
 		&"pickup_collected":
 			Sfx.play_varied(&"heal_orb" if int(data.get("kind", -1)) == Pickup.Kind.HEALTH else &"coin")
 		&"downed", &"revive_start", &"revived", &"out", &"lock_broken":

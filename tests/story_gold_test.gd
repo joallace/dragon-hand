@@ -15,7 +15,7 @@ var _failures := 0
 func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_budget_by_ko, _test_budget_by_chip, _test_expiry, _test_tie_lowest_slot,
-		_test_magnet, _test_fold, _test_hud,
+		_test_magnet, _test_grab_delay, _test_fold, _test_hud,
 	]
 	for t in tests:
 		t.call()
@@ -101,11 +101,69 @@ func _test_budget_by_chip() -> void:
 	_check(d.story.purse(0) + d.story.expired_gold() == expected, "chip: picked up + expired = dropped")
 
 
-func _lone_coin(d: MatchDirector, value: int, at: Vector3) -> Pickup:
+## A coin at `at`; `landed`: already past its grab delay (takeable now).
+func _lone_coin(d: MatchDirector, value: int, at: Vector3, landed := true) -> Pickup:
 	var p := Pickup.new()
 	d.spawn_entity(p)
 	p.drop(Pickup.Kind.GOLD, value, at, Vector3.ZERO)
+	if landed:
+		p.age = Tuning.story.coin_grab_delay_frames
 	return p
+
+
+## A dropped coin falls for coin_grab_delay_frames out of reach (no pickup,
+## no magnet) even right on a fighter, then floats in and is collected.
+func _test_grab_delay() -> void:
+	var d := _director()
+	_freeze_enemies(d)
+	var f := d.fighter_for_slot(0)
+	var t := Tuning.story
+	_check(t.coin_grab_delay_frames > 0, "coins have a grab delay")
+	var on := _lone_coin(d, 6, f.global_position + Vector3.UP * t.pickup_rest_height, false)
+	var gap := (t.pickup_radius + t.coin_magnet_radius) * 0.5
+	var near_at := f.global_position + Vector3(gap, t.pickup_rest_height, 0.0)
+	var near := _lone_coin(d, 2, near_at, false)
+	for i in t.coin_grab_delay_frames - 1:
+		d.step()
+	_check(not on.sim_dead and d.story.purse(0) == 0, "a coin on the fighter isn't taken during the delay")
+	_check(not on.can_grab() and near.global_position.distance_to(near_at) < 0.001,
+			"no magnet pull during the delay")
+	d.step()
+	_check(on.sim_dead and d.story.purse(0) == 6, "taken once the delay is over")
+	d.step()
+	_check(not near.sim_dead and near.global_position.distance_to(near_at) > 0.01,
+			"then a nearby coin floats toward the fighter")
+	for i in 60:
+		d.step()
+	_check(d.story.purse(0) == 8, "and is collected")
+	# A real drop: the hit that releases gold never takes it at once, and the
+	# carrier says so (gold_dropped, the coin_drop sound) once per release.
+	var d2 := _director()
+	var drops: Array[Dictionary] = []
+	var carrier: Fighter = null
+	for e in Util.enemies(d2):
+		if not e.is_entering():
+			carrier = e
+			break
+	carrier.event.connect(func(kind: StringName, data: Dictionary) -> void:
+		if kind == &"gold_dropped":
+			drops.append(data))
+	var hero := d2.fighter_for_slot(0)
+	hero.global_position = carrier.global_position + Vector3(0.3, 0.0, 0.0)
+	carrier.health = carrier.tuning.max_health * 0.5
+	d2.step()
+	var coins := Util.pickups(d2, Pickup.Kind.GOLD)
+	_check(drops.size() == 1 and int(drops[0].get("value", 0)) > 0, "a release emits one gold_dropped (%d)" % drops.size())
+	_check(not coins.is_empty() and d2.story.purse(0) == 0, "its coins are in the air, not in the purse")
+	var air := 0
+	for i in t.coin_grab_delay_frames - 1:
+		hero.global_position = carrier.global_position + Vector3(0.3, 0.0, 0.0)
+		d2.step()
+		if coins.any(func(p: Pickup) -> bool: return p.global_position.y > t.pickup_rest_height + 0.01):
+			air += 1
+	_check(d2.story.purse(0) == 0, "nobody takes them while they fall")
+	_check(air >= t.coin_grab_delay_frames * 3 / 4, "they stay airborne most of the delay (%d frames)" % air)
+	_check(ResourceLoader.exists("res://assets/sfx/coin_drop.wav"), "the coin_drop sound is rendered")
 
 
 ## A point on the floor far from every fighter.
@@ -132,7 +190,7 @@ func _freeze_enemies(d: MatchDirector) -> void:
 func _test_expiry() -> void:
 	var d := _director()
 	_freeze_enemies(d)
-	var p := _lone_coin(d, 9, _far_point(d))
+	var p := _lone_coin(d, 9, _far_point(d), false)
 	for i in Tuning.story.coin_lifetime_frames - 1:
 		d.step()
 	_check(not p.sim_dead and d.story.expired_gold() == 0, "a coin lasts its lifetime")

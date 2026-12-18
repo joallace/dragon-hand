@@ -223,6 +223,11 @@ const PRESETS := {
 	# Coin: the classic two-note pickup chirp, short and bright.
 	"coin": {"wave_type": SQUARE, "base_freq": 0.52, "duty": 0.3, "env_sustain": 0.04,
 			"env_decay": 0.22, "env_punch": 0.35, "arp_speed": 0.62, "arp_mod": 0.45, "hpf_freq": 0.1},
+	# Coin drop: gold spilling out of a hit enemy, a falling tinkle that
+	# repeats while the coins are in the air (they can't be taken yet).
+	"coin_drop": {"wave_type": SQUARE, "base_freq": 0.6, "duty": 0.4, "freq_ramp": -0.08,
+			"env_sustain": 0.22, "env_decay": 0.4, "env_punch": 0.25, "arp_speed": 0.55,
+			"arp_mod": 0.3, "repeat_speed": 0.62, "hpf_freq": 0.18},
 	# Health orb: a soft rising sine shimmer, longer than the coin.
 	"heal_orb": {"wave_type": SINE, "base_freq": 0.34, "freq_ramp": 0.18, "env_attack": 0.04,
 			"env_sustain": 0.18, "env_decay": 0.35, "vib_strength": 0.12, "vib_speed": 0.55,

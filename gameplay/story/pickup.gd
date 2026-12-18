@@ -6,6 +6,8 @@ extends SimEntity
 ## rests at Tuning.story.pickup_rest_height, and is collected by the nearest
 ## team-0 fighter that can take it (StoryStage.taker_for) within
 ## pickup_radius; a coin also slides toward one inside coin_magnet_radius.
+## A coin does neither for its first coin_grab_delay_frames (it is seen
+## falling, not grabbed on the hit that dropped it; can_grab).
 ## It vanishes after its lifetime (a coin's gold is lost). In the stage clear
 ## window (`homing`) it flies to a taker instead and never expires.
 ##
@@ -57,6 +59,12 @@ func frames_left() -> int:
 	return lifetime() - age
 
 
+## Can it be taken (or pulled by the magnet) yet: a coin only once it has
+## fallen for Tuning.story.coin_grab_delay_frames; a health orb at once.
+func can_grab() -> bool:
+	return kind != Kind.GOLD or age >= Tuning.story.coin_grab_delay_frames
+
+
 func velocity() -> Vector3:
 	return _vel
 
@@ -77,12 +85,13 @@ func sim_tick(_tick: int) -> void:
 	if p.y <= t.pickup_rest_height:
 		p.y = t.pickup_rest_height
 		_vel = Vector3.ZERO
-	if kind == Kind.GOLD:
+	var grab := can_grab()
+	if grab and kind == Kind.GOLD:
 		var m := st.taker_for(self, t.coin_magnet_radius, true)
 		if m != null:
 			p = _slide_toward(p, m.global_position, t.coin_magnet_speed * dt)
 	global_position = _clamp_to_arena(p)
-	var f := st.taker_for(self, t.pickup_radius)
+	var f := st.taker_for(self, t.pickup_radius) if grab else null
 	if f != null:
 		st.collect(self, f)
 		return

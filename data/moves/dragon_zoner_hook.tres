@@ -6,7 +6,7 @@
 script = ExtResource("1_mcqph")
 id = &"dragon_zoner_hook"
 button = 1
-pose = &"hook"
+pose = &"claw_hook"
 startup = 8
 recovery = 13
 damage = 9.5

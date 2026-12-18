@@ -6,7 +6,7 @@
 script = ExtResource("1_biix0")
 id = &"dragon_clawer_upper_hook"
 button = 2
-pose = &"uppercut"
+pose = &"claw_uppercut"
 height = 1
 startup = 10
 active = 4

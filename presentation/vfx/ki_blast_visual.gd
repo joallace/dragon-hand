@@ -19,6 +19,9 @@ var _tail_length := 1.0
 var _tail_alpha := 0.9
 var _flare_alpha := 0.9
 var _tint := Color.WHITE
+var _fire := false
+var _tail_color := Color.WHITE
+var _flare_color := Color.WHITE
 var _core_scale := Vector3.ONE
 var _shell_scale := Vector3.ONE
 var _flare_scale := Vector3.ONE
@@ -31,26 +34,40 @@ var _fade_t := -1.0
 static var _ball: SphereMesh
 
 
-func setup(blast: KiBlast, radius: float, tint: Color) -> void:
+## `fire`: drawn as a fireball (CharacterDef.ki_fx; FxMaterials.set_fire):
+## flame-coloured, a bigger licking shell, a fire tail and a hot glint.
+func setup(blast: KiBlast, radius: float, tint: Color, fire: bool = false) -> void:
 	var v := Tuning.vfx
 	name = "KiBlastVisual"
 	_blast = blast
+	_fire = fire
+	if fire:
+		tint = FxMaterials.fire_color(tint)
+		_tail_color = v.fire_tail_color
+		_flare_color = v.fire_flare_color
+	else:
+		_tail_color = Color(tint.lightened(0.2), _tail_alpha)
+		_flare_color = Color(tint.lightened(0.5), _flare_alpha)
 	_tint = tint
 	var fx_seed := fmod(float(get_instance_id() % 997) * 0.618, 1.0)
 	var dir := _dir()
 	var flow := dir * v.energy_flow_speed
+	var shell_r := radius * v.blast_shell_scale * (v.fire_shell_grow if fire else 1.0)
 	_core = _sphere(FxMaterials.Fx.ENERGY_CORE, radius * v.blast_core_scale, tint, flow, fx_seed)
-	_shell = _sphere(FxMaterials.Fx.ENERGY_SHELL, radius * v.blast_shell_scale, tint.lightened(0.15), flow, fx_seed)
+	_shell = _sphere(FxMaterials.Fx.ENERGY_SHELL, shell_r, tint.lightened(0.15), flow, fx_seed)
 	FxMaterials.param(_shell,&"fx_wobble", v.energy_wobble)
 	FxMaterials.param(_shell,&"fx_freq", v.energy_freq)
+	if fire:
+		FxMaterials.set_fire(_core)
+		FxMaterials.set_fire(_shell)
 	_core_scale = _core.scale
 	_shell_scale = _shell.scale
 	_tail_length = radius * v.blast_tail_length
-	_tail = FxMaterials.sprite(FxMaterials.Shape.TAIL, Color(tint.lightened(0.2), _tail_alpha), FxMaterials.Facing.AXIS)
+	_tail = FxMaterials.sprite(FxMaterials.Shape.TAIL, _tail_color, FxMaterials.Facing.AXIS)
 	_tail.scale = Vector3(radius * v.blast_tail_width, _tail_length, 1.0)
 	FxMaterials.param(_tail,&"fx_seed", fx_seed)
 	add_child(_tail)
-	_flare = FxMaterials.sprite(FxMaterials.Shape.FLARE, Color(tint.lightened(0.5), _flare_alpha))
+	_flare = FxMaterials.sprite(FxMaterials.Shape.FLARE, _flare_color)
 	_flare.scale = Vector3.ONE * radius * v.blast_flare_scale
 	_flare_scale = _flare.scale
 	FxMaterials.param(_flare,&"fx_spin", v.blast_flare_spin)
@@ -99,9 +116,9 @@ func _apply_fade(p: float) -> void:
 	# The shell bursts outward fast, then slows (ease out).
 	_shell.scale = _shell_scale * (1.0 + v.energy_fade_swell * (1.0 - out * out))
 	_tail.scale.y = _tail_length * out * out
-	FxMaterials.param(_tail, &"fx_color", Color(_tint.lightened(0.2), _tail_alpha * out))
+	FxMaterials.param(_tail, &"fx_color", Color(_tail_color, _tail_color.a * out))
 	_flare.scale = _flare_scale * (1.0 + p)
-	FxMaterials.param(_flare, &"fx_color", Color(_tint.lightened(0.5), _flare_alpha * out))
+	FxMaterials.param(_flare, &"fx_color", Color(_flare_color, _flare_color.a * out))
 	_orient()
 
 

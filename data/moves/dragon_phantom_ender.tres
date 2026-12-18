@@ -6,7 +6,7 @@
 script = ExtResource("1_xsnby")
 id = &"dragon_phantom_ender"
 button = 1
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 11
 active = 4
 recovery = 67

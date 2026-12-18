@@ -116,7 +116,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
-	_chars = CharacterRegistry.ids()
+	_chars = CharacterRegistry.all_ids()  # the story's generals too
 	_char_i = maxi(_chars.find(StringName(args.get("char", ""))), 0)
 	_build_world()
 	_build_ui()

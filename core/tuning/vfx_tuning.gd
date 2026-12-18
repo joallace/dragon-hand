@@ -166,6 +166,30 @@ extends Resource
 @export var energy_wobble: float = 0.08
 @export var energy_freq: float = 3.0
 @export var energy_flow_speed: float = 6.0
+## Fire ki (CharacterDef.ki_fx &"fire" / &"fire_breath": the dragon
+## generals' blasts, beams and beam supers). The flame's body colour,
+## `fire_tint_mix` of the way toward the caster's own; its yellow-white heart
+## and deep red edge; how fast the flame noise rises (m/s); the comet tail and
+## glints over a fire blast / beam.
+@export var fire_color: Color = Color(1.0, 0.45, 0.08)
+@export_range(0.0, 1.0) var fire_tint_mix: float = 0.2
+@export var fire_hot: Color = Color(1.0, 0.94, 0.55)
+@export var fire_edge: Color = Color(0.85, 0.2, 0.04)
+@export var fire_rise: float = 2.5
+@export var fire_tail_color: Color = Color(1.0, 0.55, 0.12, 0.85)
+@export var fire_flare_color: Color = Color(1.0, 0.9, 0.5, 0.9)
+## Fire's shell flames lick farther out than ki's (multiple of the shell size).
+@export var fire_shell_grow: float = 1.15
+## Fire breath (&"fire_breath"): the beam is drawn from the drawn mouth
+## (this point in the head joint's space, the dragon body's snout tip), and
+## its flame widens from `breath_start_width` of the beam's width at the
+## mouth to the full width over the first `breath_widen_length` m.
+@export var breath_mouth_offset: Vector3 = Vector3(0.0, 0.14, -0.34)
+@export_range(0.05, 1.0) var breath_start_width: float = 0.3
+@export var breath_widen_length: float = 3.0
+## A breath's hot core is thinner than a beam's (multiple of beam_core_scale):
+## mostly flame.
+@export_range(0.1, 1.0) var breath_core_scale: float = 0.6
 ## Muzzle flash where a blast leaves the hand (size m, duration s).
 @export var muzzle_size: float = 0.9
 @export var muzzle_duration: float = 0.18

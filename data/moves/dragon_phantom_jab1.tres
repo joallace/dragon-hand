@@ -6,7 +6,7 @@
 script = ExtResource("1_covmg")
 id = &"dragon_phantom_jab1"
 button = 1
-pose = &"jab"
+pose = &"claw_jab"
 startup = 6
 damage = 7.125
 hitstun = 20

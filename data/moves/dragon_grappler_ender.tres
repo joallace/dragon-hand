@@ -6,7 +6,7 @@
 script = ExtResource("1_dcotd")
 id = &"dragon_grappler_ender"
 button = 1
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 13
 active = 4
 recovery = 74

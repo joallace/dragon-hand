@@ -6,7 +6,7 @@
 script = ExtResource("1_nnl32")
 id = &"dragon_clawer_hook"
 button = 1
-pose = &"hook"
+pose = &"claw_hook"
 startup = 7
 damage = 9.5
 hitstun = 22

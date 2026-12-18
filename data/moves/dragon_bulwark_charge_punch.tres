@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_fpnup")
 id = &"dragon_bulwark_charge_punch"
-pose = &"heavy"
+pose = &"claw_heavy"
 startup = 22
 active = 4
 recovery = 49

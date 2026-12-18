@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_8i741")
 id = &"dragon_zoner_smash_down"
-pose = &"hammer"
+pose = &"claw_hammer"
 height = 2
 startup = 18
 active = 4

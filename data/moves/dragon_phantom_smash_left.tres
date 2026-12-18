@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_6ps84")
 id = &"dragon_phantom_smash_left"
-pose = &"smash_left"
+pose = &"claw_smash_left"
 startup = 17
 active = 4
 recovery = 42

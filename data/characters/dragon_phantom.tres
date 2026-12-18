@@ -52,7 +52,7 @@ id = &"dragon_phantom"
 display_name = "Phantom General"
 color = Color(0.5, 0.25, 0.65, 1)
 body_scale = Vector3(1.12, 1.12, 1.12)
-model_path = "res://assets/models/fighter_dragon.glb"
+model_path = "res://assets/models/fighter_dragon_phantom.glb"
 health_bars = 5
 gait = {
 "arm_swing_deg": 12.0,
@@ -66,6 +66,13 @@ gait = {
 "stance_width": 0.34,
 "step_legs": 0.8
 }
+palette = {
+"cloth": Color(0.09, 0.07, 0.13, 1),
+"hair": Color(0.16, 0.1, 0.22, 1),
+"skin": Color(0.76, 0.66, 0.86, 1),
+"trim": Color(0.86, 0.83, 0.96, 1)
+}
+ki_fx = &"fire"
 tagline = "Teleporter"
 difficulty = 3
 traits = PackedStringArray("Cheap teleports and vanishes", "Light on its feet")

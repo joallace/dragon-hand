@@ -30,6 +30,9 @@ const BLAST_HOLD_FRAMES := 6
 const LIVE_AIR_PRESS := 6
 const LIVE_SPECIAL_STEPS := 400
 const MOVES_DIR := "res://data/moves/"
+## Claw slashes: the least the hand travels into the contact and on past it
+## (m, as played between u 0.6, 1.0 and 1.6).
+const CLAW_ARC_MIN := 0.3
 
 var _failures := 0
 var _visual: FighterVisual
@@ -42,6 +45,7 @@ func _ready() -> void:
 	_test_feet()
 	_test_track_shape()
 	_test_all_moves_tracked()
+	_test_claw_arcs()
 	_test_state_tracks()
 	_test_taunts()
 	_test_result_tracks()
@@ -277,6 +281,52 @@ func _test_live_taunts() -> void:
 
 
 ## Every attack pose any move uses has a track (no static fallbacks left).
+## Claw slashes (the dragon generals) swing through the hitbox: the hand
+## comes from far (wind-up), meets the hitbox on the contact key and goes on
+## past it to the other side (follow-through), unlike the punch it replaces,
+## which snaps back. Measured as played (sampled tracks), on the default body.
+func _test_claw_arcs() -> void:
+	var idle: Dictionary = FighterVisual.POSES[&"idle"]
+	for track: StringName in MoveTracks.CLAW_SWINGS:
+		var claw := MoveTracks.claw_pose(track)
+		if not _check(MoveTracks.has_track(claw), "punch %s has claw track %s" % [track, claw]):
+			continue
+		var limb: StringName = &""
+		for k: Array in MoveTracks.TRACKS[claw]:
+			if MoveTracks.CONTACTS.has(k[1]):
+				limb = MoveTracks.CONTACTS[k[1]][0]
+				break
+		var at := {}
+		for u in [0.6, 1.0, 1.6]:  # wound up, contact, follow-through
+			_apply(MoveTracks.sample(claw, u, idle))
+			at[u] = _effector(_visual._joints, limb)
+		var into: Vector3 = at[1.0] - at[0.6]
+		var past: Vector3 = at[1.6] - at[1.0]
+		# Same way across the front (x, y): a slash curves round the body, so
+		# its depth comes back in on the follow-through.
+		var across := Vector2(into.x, into.y).dot(Vector2(past.x, past.y))
+		_check(into.length() >= CLAW_ARC_MIN and past.length() >= CLAW_ARC_MIN and across > 0.0,
+			"%s rakes through the hitbox: %.2f m in, %.2f m on past it, the same way across (hand %s -> %s -> %s)"
+			% [claw, into.length(), past.length(), at[0.6], at[1.0], at[1.6]])
+		_apply(MoveTracks.sample(track, 1.6, idle))
+		var punch_past := _effector(_visual._joints, limb).distance_to(at[1.0])
+		_check(past.length() > punch_past, "%s follows through farther than %s (%.2f vs %.2f m)"
+			% [claw, track, past.length(), punch_past])
+		# The wind-up and the contact key of a claw track keep the punch's body
+		# and legs: only the arms (and wrists) differ.
+		for k: Array in MoveTracks.TRACKS[claw]:
+			var id := k[1] as StringName
+			if not String(id).begins_with(MoveTracks.CLAW_PREFIX):
+				continue
+			var base: Dictionary = MoveTracks.BASE_KEY_POSES[StringName(String(id).trim_prefix(
+				MoveTracks.CLAW_PREFIX))]
+			var same := true
+			for j: StringName in base:
+				if not (String(j).begins_with("sh_") or String(j).begins_with("el_") or String(j).begins_with("wr_")):
+					same = same and MoveTracks.KEY_POSES[id][j] == base[j]
+			_check(same, "%s keeps its punch pose's body and legs" % id)
+
+
 func _test_all_moves_tracked() -> void:
 	for file in DirAccess.get_files_at(MOVES_DIR):
 		if file.get_extension() != "tres":

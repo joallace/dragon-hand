@@ -6,7 +6,7 @@
 script = ExtResource("1_jwp6g")
 id = &"dragon_bulwark_jab2"
 button = 1
-pose = &"jab2"
+pose = &"claw_jab2"
 recovery = 17
 damage = 9.75
 hitstun = 20

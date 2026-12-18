@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_nr3bj")
 id = &"dragon_phantom_counter"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 3
 active = 4
 recovery = 21

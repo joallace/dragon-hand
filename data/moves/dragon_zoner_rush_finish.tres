@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_ykdgs")
 id = &"dragon_zoner_rush_finish"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 6
 recovery = 28
 damage = 28.5

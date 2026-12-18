@@ -75,6 +75,16 @@ const SMASH_KI_GUARD_MULT := 1.4
 # Matchup sim (runs=50), spread of mean win % across L2/L4/L6/L7: full
 # scaling 42/14/20/52, 0 -> 53/32/9/51, 0.5 -> 38/28/8/49.
 const RECOVERY_SCALE_SHARE := 0.5
+## A profile with "claws" (the dragon generals) slashes instead of punching:
+## its hand strikes on these poses play CLAW_PREFIX + the pose (MoveTracks
+## CLAW_SWINGS, kept in step by tests/move_tracks_test: every move's pose has
+## a track; MoveTracks itself isn't loadable from this script), except the
+## CLAW_KEEP_POSE Brawler moves (keys without BASE_PREFIX), which start in
+## the air and keep their air tracks (MoveTracks.track_for).
+const CLAW_PREFIX := "claw_"
+const CLAW_POSES: Array[StringName] = [&"jab", &"jab2", &"hook", &"heavy", &"finisher", &"hammer",
+	&"smash_right", &"smash_left", &"uppercut", &"dash_punch"]
+const CLAW_KEEP_POSE: Array[String] = ["air_smash", "rush"]
 const FRAME_PROPS: Array[String] = ["startup", "recovery", "cancel_start", "cancel_end", "spawn_frame",
 	"charge_frame", "lunge_start"]
 
@@ -583,6 +593,9 @@ func _generals() -> Array[Dictionary]:
 	for p: Dictionary in [
 		{  # Grappler: long grabs that hurt, slow strikes, hard to move.
 			"id": &"dragon_grappler", "name": "Grip General", "color": Color(0.7, 0.45, 0.2),
+			# Bronze scales, cream plates, a red wrestler's belt and wraps.
+			"palette": {"skin": Color(0.93, 0.83, 0.6), "cloth": Color(0.5, 0.09, 0.07),
+				"trim": Color(0.93, 0.88, 0.74), "hair": Color(0.22, 0.11, 0.05)},
 			"tagline": "Grappler", "traits": ["Long, painful throws", "Slow strikes"],
 			"scale": 1.25, "damage": 1.1, "frames": 1.12, "reach": 1.12, "height": 1.1, "guard_ki": 1.1,
 			"stats": {"max_health": 1500.0, "walk_speed": 5.0, "dash_speed": 13.5, "knockback_taken_mult": 0.7},
@@ -594,6 +607,11 @@ func _generals() -> Array[Dictionary]:
 		{  # Zoner: fire breath (a short, wide, fast beam) and cheap ki blasts;
 			# keeps you at mid range.
 			"id": &"dragon_zoner", "name": "Flame General", "color": Color(0.85, 0.2, 0.1),
+			# Breathes its beams (the breath and the super) from the mouth.
+			"ki_fx": &"fire_breath",
+			# Red scales, ember-orange plates, a charcoal coat.
+			"palette": {"skin": Color(1.0, 0.66, 0.22), "cloth": Color(0.13, 0.1, 0.1),
+				"trim": Color(0.96, 0.9, 0.78), "hair": Color(0.17, 0.05, 0.04)},
 			"tagline": "Fire-breathing zoner", "traits": ["Fire breath at mid range", "Cheap, quick ki blasts"],
 			"scale": 1.18, "damage": 0.95, "frames": 1.0, "reach": 1.05, "height": 1.05, "guard_ki": 1.0,
 			"stats": {"max_health": 1300.0, "walk_speed": 5.6, "dash_speed": 15.0, "knockback_taken_mult": 0.8,
@@ -609,6 +627,9 @@ func _generals() -> Array[Dictionary]:
 		},
 		{  # Rushdown clawer: fast feet and hands, short reach, always on you.
 			"id": &"dragon_clawer", "name": "Claw General", "color": Color(0.2, 0.55, 0.3),
+			# Green scales, lime plates, short brown leather pants.
+			"palette": {"skin": Color(0.78, 0.86, 0.48), "cloth": Color(0.32, 0.2, 0.12),
+				"trim": Color(0.96, 0.95, 0.86), "hair": Color(0.05, 0.16, 0.08)},
 			"tagline": "Rushdown clawer", "traits": ["Fast strings and dashes", "Short reach"],
 			"scale": 1.1, "damage": 0.95, "frames": 0.85, "reach": 0.98, "height": 1.0, "guard_ki": 0.95,
 			"stats": {"max_health": 1300.0, "walk_speed": 6.8, "dash_speed": 18.0, "jump_velocity": 8.0,
@@ -617,6 +638,9 @@ func _generals() -> Array[Dictionary]:
 		},
 		{  # Counter-guard specialist: waits, catches your string, punishes hard.
 			"id": &"dragon_warden", "name": "Ward General", "color": Color(0.25, 0.4, 0.8),
+			# Blue scales, pale plates, saffron monk's cloth, a white sage's beard.
+			"palette": {"skin": Color(0.8, 0.86, 0.95), "cloth": Color(0.9, 0.55, 0.15),
+				"trim": Color(0.95, 0.95, 0.98), "hair": Color(0.92, 0.92, 0.95)},
 			"tagline": "Counter-guard specialist", "traits": ["Catches strings with counter guards",
 				"Hard-hitting counters"],
 			"scale": 1.2, "damage": 1.05, "frames": 1.05, "reach": 1.08, "height": 1.05, "guard_ki": 1.15,
@@ -628,6 +652,9 @@ func _generals() -> Array[Dictionary]:
 		},
 		{  # Teleporter: cheap teleports and vanishes, chases every launch.
 			"id": &"dragon_phantom", "name": "Phantom General", "color": Color(0.5, 0.25, 0.65),
+			# Violet scales, lavender plates, a near-black hood and cape.
+			"palette": {"skin": Color(0.76, 0.66, 0.86), "cloth": Color(0.09, 0.07, 0.13),
+				"trim": Color(0.86, 0.83, 0.96), "hair": Color(0.16, 0.1, 0.22)},
 			"tagline": "Teleporter", "traits": ["Cheap teleports and vanishes", "Light on its feet"],
 			"scale": 1.12, "damage": 0.95, "frames": 0.92, "reach": 1.0, "height": 1.0, "guard_ki": 0.95,
 			"stats": {"max_health": 1300.0, "walk_speed": 6.2, "dash_speed": 17.0, "knockback_taken_mult": 0.9,
@@ -636,6 +663,9 @@ func _generals() -> Array[Dictionary]:
 		},
 		{  # Armoured heavy: every heavy takes two hits and keeps going.
 			"id": &"dragon_bulwark", "name": "Bulwark General", "color": Color(0.55, 0.55, 0.6),
+			# Grey scales under dark iron armour, oxblood cloth.
+			"palette": {"skin": Color(0.8, 0.78, 0.7), "cloth": Color(0.38, 0.12, 0.1),
+				"trim": Color(0.3, 0.31, 0.36), "hair": Color(0.12, 0.12, 0.14)},
 			"tagline": "Armoured heavy", "traits": ["Heavies shrug off two hits", "Slowest of the clan"],
 			"scale": 1.32, "damage": 1.3, "frames": 1.22, "reach": 1.15, "height": 1.12, "guard_ki": 1.2,
 			"armor_heavies": 2,
@@ -656,7 +686,11 @@ func _general(p: Dictionary) -> Dictionary:
 	var g := p.duplicate(true)
 	g.erase("scale")
 	g["body_scale"] = Vector3(s, s, s)
-	g["model"] = "res://assets/models/fighter_dragon.glb"
+	# Its own body (build_fighter.py char=<id>: horns, armour, clothes, claws
+	# by style) and flames for ki.
+	g["model"] = "res://assets/models/fighter_%s.glb" % p["id"]
+	g["ki_fx"] = p.get("ki_fx", &"fire")
+	g["claws"] = true
 	g["health_bars"] = 5
 	g["difficulty"] = 3
 	g["armor_heavies"] = maxi(int(p.get("armor_heavies", 1)), 1)
@@ -701,6 +735,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.model_path = p.get("model", "")
 	d.health_bars = p.get("health_bars", 0)
 	d.gait = p.get("gait", {}).duplicate()
+	d.palette = p.get("palette", {}).duplicate()
+	d.ki_fx = p.get("ki_fx", &"")
 	d.moves = moves
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
@@ -734,6 +770,8 @@ func _variant_move(src: Resource, p: Dictionary, prefix: String, overrides: Dict
 		if src.is_heavy and not src.single_target and not src.is_throw:
 			m.armor_hits = maxi(src.armor_hits, p.get("armor_heavies", 0))
 	var key := String(src.id).trim_prefix(BASE_PREFIX)
+	if p.get("claws", false) and not payload and not key in CLAW_KEEP_POSE and m.pose in CLAW_POSES:
+		m.pose = StringName(CLAW_PREFIX + String(m.pose))
 	if overrides.has(key):
 		for prop: String in overrides[key]:
 			m.set(prop, overrides[key][prop])

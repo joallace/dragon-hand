@@ -62,7 +62,11 @@ sprites (`FxMaterials.Shape` = `SHAPE_*` in `shaders/fx_sprite.gdshaderinc`,
 `BeamVisual` uses the same energy shaders. An ended blast / beam doesn't
 vanish: `VfxManager` (director `entity_removed`, skipped while
 `hub.is_rewinding()`) reparents its visual and calls `dissipate()`
-(`fx_dissolve` on the energy shaders; `*_fade_*` in `Tuning.vfx`). Look them over with
+(`fx_dissolve` on the energy shaders; `*_fade_*` in `Tuning.vfx`). Fire
+ki (`CharacterDef.ki_fx`, the story generals): `FxMaterials.set_fire` turns
+an energy mesh to flames (`fx_fire`, `Tuning.vfx` `fire_*`); `fire_breath`
+draws a beam from `FighterVisual.mouth_position()` (`breath_*`), the sim's
+beam unchanged. Look them over with
 `tools/vfx_preview.tscn` (needs a window: `-- out=<dir> cam=side
 only=aura,blast,beam,fade,charge2,fx,fall`; in the real WebGL build:
 `HEADLESS=0 tools/web_tools.sh tool=vfx`).

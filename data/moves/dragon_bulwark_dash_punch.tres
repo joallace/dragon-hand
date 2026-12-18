@@ -6,7 +6,7 @@
 script = ExtResource("1_pnb3r")
 id = &"dragon_bulwark_dash_punch"
 button = 1
-pose = &"dash_punch"
+pose = &"claw_dash_punch"
 startup = 7
 active = 5
 recovery = 20

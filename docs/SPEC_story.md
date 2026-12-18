@@ -372,8 +372,26 @@ zoner with fire breath, a rushdown clawer, a counter-guard specialist, a
 teleporter, an armoured heavy. Their role moves join the shop's
 candidates (§7.1) once the player has beaten them in some run.
 
-As built (step 5): all six on the one dragonkin body
-(`fighter_dragon.glb`), apart by colour, uniform `body_scale` (1.1-1.32,
+Looks (after step 5): each general has its own body on the shared
+dragonkin one (`build_fighter.py char=dragon_<style>`,
+`fighter_dragon_<style>.glb`: the grappler's bull horns, lion mane and
+championship belt; the zoner's swept horns, jaw frill, gold gorget and
+coat tails; the clawer's raptor crest, long hooked talons, forearm blades
+and bare shins; the warden's wide antlers, circlet, beard, sash and round
+shield; the phantom's hood, gold mask and tattered cape; the bulwark's
+helm with ram horns, pauldrons, breastplate, greaves and club tail) and
+its own palette (`CharacterDef.palette`: scales = its colour, plates,
+cloth, horns/talons, hair). They strike with their claws: their ground
+hand strikes play `MoveTracks`' claw tracks (`claw_<punch>`, the punch's
+body and timing with the arm swung through an arc; the air smash and the
+rush keep their air tracks), set by `generate_moves.gd` (`claws`). Their
+ki is fire (`CharacterDef.ki_fx`: blasts, beams and beam supers drawn as
+flames, `fx_fire` on the energy shaders); the zoner breathes its beams
+from the drawn mouth (`fire_breath`; the sim's beam starts at the hands
+as any beam's, only the drawing differs).
+
+As built (step 5, before the looks above): all six on the one dragonkin
+body (`fighter_dragon.glb`, still built as the shared base), apart by colour, uniform `body_scale` (1.1-1.32,
 hurtbox scaled to match) and their profile: ids by style
 (`CharacterRegistry.GENERAL_IDS`: `dragon_grappler`, `dragon_zoner`,
 `dragon_clawer`, `dragon_warden`, `dragon_phantom`, `dragon_bulwark`;
@@ -542,7 +560,7 @@ step 8), the generals' names and looks, stills for story text.
 | 2 Ladder run (done 2026-12-18: `core/story/`, the general as `WaveConfig.boss`, `StoryScreen` ladder list, `tests/story_run_test`; continues and the HQ's distinct look come with the shop / final boss) | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
 | 3 Gold and health drops (done 2026-12-18: `core/story/story_stage.gd`, `gameplay/story/pickup.gd`, `PickupVisual`, HUD gold counter + heal callout, `coin` / `heal_orb` sounds; tests `story_gold_test`, `story_health_drop_test`, `pickup_rollback_test`; boss health drops come with step 5) | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
 | 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout` (moved to `StoryBuild.loadout_def` in step 5: `CharacterDef` stays plain data the move generator loads without autoloads), `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
-| 5 Generals (done 2026-12-18: the dragonkin body (`build_fighter.py char=dragon`, from the unmerged `worktree-dragon-boss` commit) under all six generals at once, `generate_moves.gd` `_generals()` (ids by style `dragon_grappler` / `_zoner` / `_clawer` / `_warden` / `_phantom` / `_bulwark`, placeholder display names), `CharacterRegistry.GENERAL_IDS` (out of the lobby; `MatchConfig.dict_character(.., generals = true)` for boss fields), `Fighter.boss` + its own colour, the boss token rule (`EncounterDirector._grant_boss`), `CpuTuning.boss_profiles` (`for_character`), general orbs in `StoryStage`, beaten generals in `StoryUnlocks` feeding the shop; test `story_general_test`. Not yet: a model pass on the dragon body (its tail rides the pelvis rigidly and goes through the floor lying down and dips into it walking; its antlers top a crouch past the bound; so `character_model_test` floor checks, `fighter_feet_test` and `strike_gait_test` skip the generals, `walk_gait_test` covers them with a shorter-stepping shared gait), per-general looks (one body, colour and scale apart), claw / fire-breath effects (the zoner's breath is a short wide beam that still draws as a beam), the `coop_sim` tuning pass, story pieces) | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
+| 5 Generals (done 2026-12-18: the dragonkin body (`build_fighter.py char=dragon`, from the unmerged `worktree-dragon-boss` commit) under all six generals at once, `generate_moves.gd` `_generals()` (ids by style `dragon_grappler` / `_zoner` / `_clawer` / `_warden` / `_phantom` / `_bulwark`, placeholder display names), `CharacterRegistry.GENERAL_IDS` (out of the lobby; `MatchConfig.dict_character(.., generals = true)` for boss fields), `Fighter.boss` + its own colour, the boss token rule (`EncounterDirector._grant_boss`), `CpuTuning.boss_profiles` (`for_character`), general orbs in `StoryStage`, beaten generals in `StoryUnlocks` feeding the shop; test `story_general_test`. Not yet: a model pass on the dragon body (its tail rides the pelvis rigidly and goes through the floor lying down and dips into it walking; its antlers top a crouch past the bound; so `character_model_test` floor checks, `fighter_feet_test` and `strike_gait_test` skip the generals, `walk_gait_test` covers them with a shorter-stepping shared gait), the `coop_sim` tuning pass, story pieces. Since done: per-general bodies and palettes, claw-slash strike tracks, fire ki and the zoner's breath from the mouth (§10.2 "Looks"; `tests/general_looks_test`); still open: a claw trail and fire sounds) | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map | `StoryMap`, map screen, forks, give nodes | §8 |
 | 7 Final boss 1-2 | phase state, def swap, HQ arena | §10.3 |
 | 8 Final boss 3 | gold dragon (its own spec section) | — |

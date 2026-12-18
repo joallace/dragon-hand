@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_rhqoc")
 id = &"dragon_phantom_smash_right"
-pose = &"smash_right"
+pose = &"claw_smash_right"
 startup = 17
 active = 4
 recovery = 42

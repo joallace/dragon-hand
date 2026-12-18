@@ -6,7 +6,7 @@
 script = ExtResource("1_qcs8v")
 id = &"dragon_phantom_finisher_1_charged"
 button = 2
-pose = &"heavy"
+pose = &"claw_heavy"
 startup = 12
 active = 4
 recovery = 36

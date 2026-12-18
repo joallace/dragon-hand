@@ -97,5 +97,6 @@ func _build_visual() -> void:
 	add_child(smoothed)
 	var look := KiBlastVisual.new()
 	smoothed.add_child(look)
-	look.setup(self, move.hitbox_radius, (caster.tint() if caster else Color.WHITE).lightened(Tuning.vfx.energy_lighten))
+	look.setup(self, move.hitbox_radius, (caster.tint() if caster else Color.WHITE).lightened(Tuning.vfx.energy_lighten),
+			FxMaterials.is_fire(caster.def if caster else null))
 	_visual = look

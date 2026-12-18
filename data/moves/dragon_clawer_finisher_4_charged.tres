@@ -6,7 +6,7 @@
 script = ExtResource("1_evv0n")
 id = &"dragon_clawer_finisher_4_charged"
 button = 2
-pose = &"hammer"
+pose = &"claw_hammer"
 startup = 13
 active = 4
 recovery = 39

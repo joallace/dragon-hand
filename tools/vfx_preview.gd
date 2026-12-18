@@ -2,7 +2,9 @@ extends Node
 ## Screenshots the match effects as a player sees them: a scripted 1v1 on a
 ## real MatchScene (ki charge aura, ki blasts, a beam, the opponent charging),
 ## then a gallery of hit / guard / vanish / KO effects fired at the opponent.
-## `cam=side` films from the side (frozen camera) instead of P1's view.
+## `cam=side` films from the side (frozen camera) instead of P1's view;
+## `p1=<character id>` plays P1 as that character (`p1=dragon_zoner`: fire
+## ki and the breath).
 ## Needs a real window (no --headless):
 ##   godot res://tools/vfx_preview.tscn --resolution 1280x720 --fixed-fps 60 -- out=<dir>
 ##   [arena=beach_bar only=aura,blast,beam,fade distance=6]
@@ -21,6 +23,7 @@ var _p: Array[ScriptedInput] = []
 
 func _ready() -> void:
 	var arena := ArenaCatalog.BEACH_BAR
+	var p1 := &""
 	for pair in ToolArgs.pairs():
 		var kv := pair.split("=", true, 1)
 		if kv.size() != 2:
@@ -31,8 +34,11 @@ func _ready() -> void:
 			"only": _only = kv[1].split(",")
 			"distance": _distance = kv[1].to_float()
 			"cam": _side = kv[1] == "side"
+			"p1": p1 = StringName(kv[1])
 	var cfg := MatchScene.build_default_config()
 	cfg.arena_id = arena
+	if p1 != &"":  # any character, the story's generals too (their fire ki)
+		cfg.players[0].character_id = p1
 	cfg.round_time_seconds = 0
 	cfg.players[1].input_kind = PlayerSlotConfig.InputKind.CPU  # one view: P1's
 	Game.current_config = cfg

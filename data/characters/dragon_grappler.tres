@@ -52,7 +52,7 @@ id = &"dragon_grappler"
 display_name = "Grip General"
 color = Color(0.7, 0.45, 0.2, 1)
 body_scale = Vector3(1.25, 1.25, 1.25)
-model_path = "res://assets/models/fighter_dragon.glb"
+model_path = "res://assets/models/fighter_dragon_grappler.glb"
 health_bars = 5
 gait = {
 "arm_swing_deg": 12.0,
@@ -66,6 +66,13 @@ gait = {
 "stance_width": 0.34,
 "step_legs": 0.8
 }
+palette = {
+"cloth": Color(0.5, 0.09, 0.07, 1),
+"hair": Color(0.22, 0.11, 0.05, 1),
+"skin": Color(0.93, 0.83, 0.6, 1),
+"trim": Color(0.93, 0.88, 0.74, 1)
+}
+ki_fx = &"fire"
 tagline = "Grappler"
 difficulty = 3
 traits = PackedStringArray("Long, painful throws", "Slow strikes")

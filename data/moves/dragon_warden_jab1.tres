@@ -6,7 +6,7 @@
 script = ExtResource("1_j1wed")
 id = &"dragon_warden_jab1"
 button = 1
-pose = &"jab"
+pose = &"claw_jab"
 startup = 7
 damage = 7.875
 hitstun = 20

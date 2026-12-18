@@ -6,7 +6,7 @@
 script = ExtResource("1_uyoa3")
 id = &"dragon_clawer_finisher_4"
 button = 2
-pose = &"hammer"
+pose = &"claw_hammer"
 startup = 9
 active = 4
 recovery = 39

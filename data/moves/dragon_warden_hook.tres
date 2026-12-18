@@ -6,7 +6,7 @@
 script = ExtResource("1_gpwbb")
 id = &"dragon_warden_hook"
 button = 1
-pose = &"hook"
+pose = &"claw_hook"
 startup = 8
 recovery = 13
 damage = 10.5

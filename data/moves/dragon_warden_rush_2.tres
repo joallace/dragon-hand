@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_jigna")
 id = &"dragon_warden_rush_2"
-pose = &"jab"
+pose = &"claw_jab"
 startup = 3
 active = 2
 recovery = 6

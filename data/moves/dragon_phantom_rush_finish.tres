@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_1iuft")
 id = &"dragon_phantom_rush_finish"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 6
 recovery = 27
 damage = 28.5

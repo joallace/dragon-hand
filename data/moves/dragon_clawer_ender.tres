@@ -6,7 +6,7 @@
 script = ExtResource("1_frolx")
 id = &"dragon_clawer_ender"
 button = 1
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 10
 active = 4
 recovery = 65

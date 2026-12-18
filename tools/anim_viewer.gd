@@ -19,8 +19,10 @@ extends Node
 ## skids on the dash's frame data), its moves that have a
 ## MoveTracks track (its own
 ## startup/active/recovery; the hitbox shows as a sphere, solid while live),
-## and every static / key pose. State overlays that are code, not keys
-## (backflip and get-up spins, charge shake), are not shown.
+## and every static / key pose. A dodge track's flight (the backflip's turn
+## and hop, DodgeFlight) plays in place, its travel not drawn
+## (tools/dodge_sheet draws a real fighter's); other state overlays that
+## are code, not keys (the get-up spin, charge shake), are not shown.
 ## Keys: Space play/pause, Left/Right step a frame (pauses; a walk only
 ## steps forward), Up/Down animation, Q/E character, R restart, L loop,
 ## K springs, H hitbox, C camera preset, -/= speed. Drag to orbit, wheel to
@@ -169,13 +171,16 @@ func _process(delta: float) -> void:
 				_playing = false
 	var in_anim: bool = _frame < _length(e) or e["kind"] == Kind.POSE
 	var pose := _target(e, _frame) if in_anim else FighterVisual.POSES[&"idle"]
+	# A dodge track's turn and hop (the backflip's), played in place.
+	var flight := StateTracks.flight(e["key"], _frame, _tuning) \
+			if in_anim and e["kind"] == Kind.STATE else Vector3.ZERO
 	if not is_equal_approx(_stage.position.y, _lift(e)):
 		_stage.position.y = _lift(e)  # the visual (a SmoothedVisual) follows its parent
 		_visual.snap()
 	if _springs:
-		_visual.drive_pose(pose, delta * SPEEDS[_speed_i], in_anim and e["kind"] != Kind.POSE)
+		_visual.drive_pose(pose, delta * SPEEDS[_speed_i], in_anim and e["kind"] != Kind.POSE, flight)
 	else:
-		_visual.snap_to_pose(pose)
+		_visual.snap_to_pose(pose, flight)
 	_update_hitbox(e)
 	_timeline.set_value_no_signal(_frame)
 	_update_info(e)

@@ -89,7 +89,13 @@ left"`; the dash: `anim=walk:dash`, `frame=` plays it up to that frame) /
 moves on its own body and frame
 data through the match springs, hitbox shown; keys listed on screen;
 `-- char= anim= frame= shot=<png>` for a screenshot, `anim="walk:side
-right"`).
+right"`). `tools/dodge_sheet.tscn` (needs a window) has a real fighter in a
+match dodge once and writes `<char>_<dodge>_<view>_grid.png` (every
+`every` frames) and `_trail.png` (onion skin), and prints per frame the sim's
+and the drawn hips' travel, hip height, turn and the lowest point / each
+boot's height: `-- dodge=back|left|right|forward char= out=<dir> view=side|front
+every=2 frames= smoothing=0|1` (window size from `user://video.cfg`: isolate
+it with an `XDG_DATA_HOME` of your own).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
 cam=side only=aura,blast,beam,charge2,fx,fall`). In the WebGL build:

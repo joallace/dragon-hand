@@ -41,6 +41,22 @@ dodges (sways, duck, backflip), dash start/travel/stop, guard enter, hitstun
 by height and side (head snap vs body fold), launch -> fall -> knockdown ->
 wakeup, charge enter/loop/release, taunt, throw hold/toss, thrown.
 
+Dodge weight (done): the sim carries a dodge at one speed from its first
+frame, which drew the backflip as a wheel sliding back and the sways as a
+glide. A track's "flight" (`presentation/fighter/DodgeFlight`, `Tuning.anim`
+"Dodges") now times the drawn body on its own, never ahead of the sim and
+meeting it where the travel ends. The backflip crouches and holds its
+ground, pushes off with its arms thrown up, flies a gravity arc (up fast, a
+hang, a hard drop), turns slow off the floor and fastest tucked, opens out
+at touchdown and lands into a deep crouch with a skid and a landing dip.
+The sways drop into a wide lunge at once, and the drawn body eases into the
+stop instead of stopping dead. The duck drops in about 2 frames on stiff
+springs and rises slower. A dodge cut short (a counter, a hit) eases the
+drawn body onto the sim's instead of jumping there. `tests/dodge_anim_test`; captures:
+`tools/dodge_sheet.tscn`. Open: the sways' feet slide with the body (real
+side-steps need `WalkGait` STRIKE's forward-only lunge made 2D); the air
+tech and get-up roll keep the old even turn.
+
 ## Step 5: richer rig (Blender model + rig joints) (done: chest, wrists, ankles)
 Split torso into pelvis/spine/chest, add neck, wrists and ankles (maybe a
 clenched-fist bone). `tools/blender/build_fighter.py` + `FighterModel` bone

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StoryItem" format=3]
+
+[ext_resource type="Script" path="res://core/story/story_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"second_wind"
+display_name = "Second Wind"
+shop_text = "Once per stage, a knockout blow leaves you standing."
+kind = 4
+order = 40
+price = 120
+max_count = 1
+amount = 60.0

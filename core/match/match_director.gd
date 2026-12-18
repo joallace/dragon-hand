@@ -820,6 +820,11 @@ func _apply_mode_flags(f: Fighter) -> void:
 	f.body_color = config.color_of(f.slot)
 	f.health_scale = config.coop.enemy_health_scale() \
 			if _is_coop_enemy(f) and not coop.is_boss_slot(f.slot) else 1.0
+	# Story shop build (config players only; applied in the fighter's _ready).
+	f.story_build = config.story.build_for(f.slot) \
+			if config.story != null and f.team == CoopRun.HUMAN_TEAM and config_index(f.slot) >= 0 else {}
+	if StoryBuild.is_empty(f.story_build):
+		f.story_build = {}
 
 
 func _is_coop_enemy(f: Fighter) -> bool:

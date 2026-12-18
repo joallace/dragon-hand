@@ -246,11 +246,16 @@ Every item gets a balance pass with `coop_sim` before it ships (plan
   the node, **plus every move the player has unlocked** (§11). Buying a
   move unlocks it for good (plan §3: new options, not more power; it
   still costs gold on each run).
-- In the sim: the fighter's spawn init gains `loadout` (role -> ref).
-  `CharacterDef.with_loadout(loadout)` returns a private copy (like
-  `build_tuning`) whose `moves` gets the bought `MoveData` appended and
-  whose role fields point at it. Rebuilt fighters (rollback) get the same
-  copy from `spawn_init`, so `load_state` needs nothing new.
+- In the sim: the director hands each team-0 config player its build
+  (`MatchConfig.story.builds`, `StoryBuild` dict) as `Fighter.story_build`
+  in `_apply_mode_flags`, like `health_scale`; the fighter applies it in
+  `_ready`. `CharacterDef.with_loadout(loadout)` returns a private copy
+  (like `build_tuning`) whose `moves` gets the bought `MoveData` appended
+  (with the moves it runs into by itself: rush follow-ups, charged
+  version, smash variants; not its cancel list) and whose role fields
+  point at it. Rebuilt fighters (rollback) go through `_apply_mode_flags`
+  too, and the config is immutable and in every replay, so `spawn_init`
+  and `load_state` need nothing new.
 - A borrowed move keeps its own frame data and animation; only the body
   drawing it changes (characters share the rig). Spawn moves (ki blasts,
   beams) already carry their `MoveData` path, so they work across
@@ -272,7 +277,8 @@ its numbers in `StoryTuning`. First set, more later:
 - *Iron skin*: knockdowns from minion hits become flinches.
 
 Passives are part of `StoryBuild`, applied at spawn (`_apply_mode_flags`)
-and kept in `spawn_init` like the loadout.
+like the loadout. Their one piece of sim state, Second wind's use this
+stage, lives in `StoryStage` (saved under `"story"`).
 
 ### 7.3 Hired ally
 
@@ -501,7 +507,7 @@ step 8), the generals' names and looks, stills for story text.
 |---|---|---|
 | 2 Ladder run (done 2026-12-18: `core/story/`, the general as `WaveConfig.boss`, `StoryScreen` ladder list, `tests/story_run_test`; continues and the HQ's distinct look come with the shop / final boss) | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
 | 3 Gold and health drops (done 2026-12-18: `core/story/story_stage.gd`, `gameplay/story/pickup.gd`, `PickupVisual`, HUD gold counter + heal callout, `coin` / `heal_orb` sounds; tests `story_gold_test`, `story_health_drop_test`, `pickup_rollback_test`; boss health drops come with step 5) | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
-| 4 Shop | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
+| 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout`, `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
 | 5 Generals | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map | `StoryMap`, map screen, forks, give nodes | §8 |
 | 7 Final boss 1-2 | phase state, def swap, HQ arena | §10.3 |

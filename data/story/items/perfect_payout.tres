@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StoryItem" format=3]
+
+[ext_resource type="Script" path="res://core/story/story_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"perfect_payout"
+display_name = "Perfect Payout"
+shop_text = "A perfect dodge shakes a coin loose from the attacker."
+kind = 4
+order = 43
+price = 70
+max_count = 1
+amount = 5.0

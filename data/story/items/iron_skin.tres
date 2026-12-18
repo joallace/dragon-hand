@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StoryItem" format=3]
+
+[ext_resource type="Script" path="res://core/story/story_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"iron_skin"
+display_name = "Iron Skin"
+shop_text = "Minions' knockdowns only make you flinch."
+kind = 4
+order = 44
+price = 110
+max_count = 1

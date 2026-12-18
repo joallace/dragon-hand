@@ -1,0 +1,216 @@
+class_name StoryShopPanel
+extends VBoxContainer
+## The story shop (docs/SPEC_story.md §7), shown by StoryScreen between
+## stages in place of the ladder. Built in code. One row per item
+## (StoryItems, in shop order), the move offers (StoryRun.shop_moves: drawn
+## for this stop + the moves unlocked on this machine, StoryUnlocks) and the
+## ally on offer; pressing a row buys it for the shopping player
+## (StoryRun.buy) or says why it can't. Every purchase saves the run; a
+## bought move is unlocked for good. Done (or back) closes it.
+##
+## Presentation only: the run's rules live in StoryRun.
+
+signal closed
+
+const ROLE_NAMES := {
+	&"super1": "Super 1", &"super2": "Super 2", &"ultimate": "Ultimate", &"heavy": "Heavy",
+	&"heavy_high": "High Heavy", &"heavy_low": "Low Heavy", &"dash_attack": "Dash Attack",
+	&"throw": "Throw", &"counter": "Counter", &"getup_attack": "Get-up Attack", &"air_smash": "Air Smash",
+}
+const REASONS := {
+	"sold out": "Sold out.", "not enough gold": "Not enough gold.", "health full": "Health is full.",
+	"max ki": "Ki bars are maxed out.", "max armour": "Armour is maxed out.", "owned": "Already yours.",
+	"ally hired": "You already have an ally.", "team full": "The team is full.",
+	"not offered": "Not on offer here.", "closed": "The shop is closed.", "unknown": "Not for sale.",
+}
+
+var run: StoryRun
+## The shopping player's slot.
+var slot: int = 0
+## Tests: replaces StoryUnlocks.moves() when set.
+var unlocked_override: Variant = null
+## Tests: no save / unlock writes when false.
+var persist := true
+
+var _header: Label
+var _rows: VBoxContainer
+var _scroll: ScrollContainer
+var _status: Label
+## Per row: [item id, arg].
+var _row_items: Array = []
+var _portrait := false
+
+
+static func create(p_run: StoryRun, p_slot: int, portrait := false) -> StoryShopPanel:
+	var s := StoryShopPanel.new()
+	s.run = p_run
+	s.slot = p_slot
+	s._portrait = portrait
+	s.name = "Shop"
+	return s
+
+
+func _ready() -> void:
+	var u := UiTheme.tuning()
+	alignment = BoxContainer.ALIGNMENT_CENTER
+	add_theme_constant_override("separation", u.list_separation)
+	_header = MenuHelpers.label("", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_header.name = "Header"
+	add_child(_header)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = &"PanelBox"
+	panel.custom_minimum_size = u.story_shop_list_size_portrait if _portrait else u.story_shop_list_size
+	add_child(panel)
+	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(_scroll)
+	_rows = VBoxContainer.new()
+	_rows.name = "Items"
+	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rows.add_theme_constant_override("separation", u.list_separation)
+	_scroll.add_child(_rows)
+	_status = MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_CENTER)
+	_status.name = "Status"
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_status)
+	var done := MenuHelpers.button("Done", _close)
+	done.name = "Done"
+	add_child(done)
+	refresh()
+	MenuHelpers.focus_first(_rows)
+
+
+func unlocked() -> Array[String]:
+	if unlocked_override is Array:
+		var out: Array[String] = []
+		for r: Variant in unlocked_override:
+			out.append(String(r))
+		return out
+	return StoryUnlocks.moves()
+
+
+## Rebuild the header and rows (after a purchase), keeping the focused row.
+func refresh() -> void:
+	var focused := -1
+	for i in _rows.get_child_count():
+		if _rows.get_child(i).has_focus():
+			focused = i
+	for c in _rows.get_children():
+		_rows.remove_child(c)
+		c.queue_free()
+	_row_items.clear()
+	var p := run.player(slot)
+	_header.text = "SHOP  ·  %s  ·  %s  ·  Health %d%%" % [MenuHelpers.character_name(StringName(p["character"])),
+			Tuning.hud.text_gold % int(p["gold"]), roundi(int(p["health_permille"]) / 10.0)]
+	var have := unlocked()
+	for item in StoryItems.all():
+		match item.kind:
+			StoryItem.Kind.MOVE:
+				for ref in run.shop_moves(slot, have):
+					_add_row(item, ref, "%s: %s" % [ROLE_NAMES.get(StoryBuild.role_of(ref), "Move"), move_name(ref)])
+			StoryItem.Kind.ALLY:
+				var who := run.ally_offer()
+				var label := "%s: %s" % [item.display_name, MenuHelpers.character_name(who)]
+				if not run.ally.is_empty():
+					label = "Ally: %s (hired)" % MenuHelpers.character_name(StringName(run.ally["character"]))
+				_add_row(item, String(who), label)
+			_:
+				_add_row(item, "", item.display_name + _count_text(item))
+	if focused >= 0:
+		_focus_row.call_deferred(focused)
+
+
+## Focus row `index` (or the last one) once the rebuilt rows are in.
+func _focus_row(index: int) -> void:
+	if not is_inside_tree() or _rows.get_child_count() == 0:
+		return
+	var row := _rows.get_child(mini(index, _rows.get_child_count() - 1)) as Control
+	if row != null and row.is_inside_tree() and not row.is_queued_for_deletion():
+		row.grab_focus()
+
+
+func _count_text(item: StoryItem) -> String:
+	var n := run.bought(slot, item.id)
+	if item.max_count > 1:
+		return "  (%d/%d)" % [n, item.max_count]
+	return ""
+
+
+func _add_row(item: StoryItem, arg: String, label: String) -> void:
+	var why := run.can_buy(slot, item.id, arg, unlocked())
+	var price := Tuning.hud.text_gold % run.price(slot, item)
+	var b := MenuHelpers.button("%s   %s" % [label, price])
+	b.name = "Row%d" % _row_items.size()
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if why != "":
+		b.add_theme_color_override("font_color", UiTheme.tuning().color_text_dim)
+		b.add_theme_color_override("font_focus_color", UiTheme.tuning().color_text_dim)
+	var index := _row_items.size()
+	_row_items.append([item.id, arg])
+	b.pressed.connect(func() -> void: buy_row(index))
+	b.focus_entered.connect(func() -> void: _status.text = _describe(item, arg, why))
+	_rows.add_child(b)
+
+
+func _describe(item: StoryItem, arg: String, why: String) -> String:
+	var text := item.shop_text
+	if item.kind == StoryItem.Kind.MOVE:
+		text = "%s's %s into your %s. %s" % [MenuHelpers.character_name(StringName(arg.get_slice("/", 0))),
+				move_name(arg, false), ROLE_NAMES.get(StoryBuild.role_of(arg), "move"), item.shop_text]
+	return text if why == "" else "%s  %s" % [text, REASONS.get(why, "")]
+
+
+## "Titan · Upper Hook" (the move id without its character prefix).
+static func move_name(ref: String, with_owner := true) -> String:
+	var who := ref.get_slice("/", 0)
+	var id := ref.get_slice("/", 1).trim_prefix(who + "_").capitalize()
+	return "%s · %s" % [MenuHelpers.character_name(StringName(who)), id] if with_owner else id
+
+
+## Row count (tests).
+func row_count() -> int:
+	return _row_items.size()
+
+
+## [item id, arg] of row `index` (tests).
+func row_item(index: int) -> Array:
+	return _row_items[index]
+
+
+## Buy row `index` for the shopping player. True when bought.
+func buy_row(index: int) -> bool:
+	if index < 0 or index >= _row_items.size():
+		return false
+	var id: StringName = _row_items[index][0]
+	var arg: String = _row_items[index][1]
+	var have := unlocked()
+	var why := run.can_buy(slot, id, arg, have)
+	if why != "":
+		_status.text = REASONS.get(why, "")
+		Sfx.play(&"ui_back")
+		return false
+	run.buy(slot, id, arg, have)
+	var item := StoryItems.get_item(id)
+	if persist:
+		if item.kind == StoryItem.Kind.MOVE:
+			StoryUnlocks.unlock_move(arg)
+		StorySave.save(run)
+	_status.text = "Bought: %s." % (move_name(arg) if item.kind == StoryItem.Kind.MOVE else item.display_name)
+	refresh()
+	return true
+
+
+func _close() -> void:
+	closed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_close()
+	elif get_viewport().gui_get_focus_owner() == null and (event.is_action_pressed("ui_up")
+			or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_accept")):
+		MenuHelpers.focus_first(_rows)  # a mouse click cleared the focus
+		get_viewport().set_input_as_handled()

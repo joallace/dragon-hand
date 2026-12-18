@@ -441,6 +441,9 @@ extends Resource
 @export var online_recent_max_height: int = 260
 @export var online_recent_row_height: int = 46
 @export var online_delete_button_size: Vector2 = Vector2(56, 46)
+## Story shop item list (it scrolls past this size), landscape / upright.
+@export var story_shop_list_size: Vector2 = Vector2(820, 420)
+@export var story_shop_list_size_portrait: Vector2 = Vector2(600, 640)
 ## Status / error line colours.
 @export var color_error: Color = Color(1.0, 0.4, 0.35)
 @export var color_ok: Color = Color(0.35, 1.0, 0.4)

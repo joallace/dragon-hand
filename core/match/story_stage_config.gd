@@ -19,24 +19,48 @@ const FULL_PERMILLE := 1000
 @export var health_drops: int = 0
 ## Gold the general carries on top of the budget (SPEC_story §5.1).
 @export var general_gold: int = 0
-## Per team-0 slot: {"slot": int, "health_permille": int} = the health
-## (of max, in permille) the slot starts the stage with. Slots not listed
-## start at full health.
+## Per team-0 slot: {"slot": int, "health_permille": int, "build":
+## StoryBuild dict, "purse_slot": int} = the health (of max, in permille)
+## the slot starts the stage with, its shop build (applied at spawn,
+## Fighter.story_build) and whose purse its pickups fill (a hired ally's
+## go to its hirer, §5.4). Slots not listed start at full health, no
+## build, their own purse.
 @export var builds: Array[Dictionary] = []
+
+
+func _entry(slot: int) -> Dictionary:
+	for b in builds:
+		if int(b["slot"]) == slot:
+			return b
+	return {}
 
 
 ## Start health ratio of `slot` (1.0 when not listed).
 func start_health_ratio(slot: int) -> float:
-	for b in builds:
-		if int(b["slot"]) == slot:
-			return clampi(int(b["health_permille"]), 1, FULL_PERMILLE) / float(FULL_PERMILLE)
-	return 1.0
+	var b := _entry(slot)
+	if b.is_empty():
+		return 1.0
+	return clampi(int(b["health_permille"]), 1, FULL_PERMILLE) / float(FULL_PERMILLE)
+
+
+## StoryBuild dict of `slot` (empty build when not listed).
+func build_for(slot: int) -> Dictionary:
+	var b := _entry(slot)
+	return b.get("build", StoryBuild.empty()) if not b.is_empty() else StoryBuild.empty()
+
+
+## Slot whose purse `slot`'s pickups fill.
+func purse_slot(slot: int) -> int:
+	var b := _entry(slot)
+	return int(b.get("purse_slot", slot)) if not b.is_empty() else slot
 
 
 func to_dict() -> Dictionary:
 	var bs: Array = []
 	for b in builds:
-		bs.append({"slot": int(b["slot"]), "health_permille": int(b["health_permille"])})
+		bs.append({"slot": int(b["slot"]), "health_permille": int(b["health_permille"]),
+				"build": StoryBuild.normalized(b.get("build", StoryBuild.empty())),
+				"purse_slot": int(b.get("purse_slot", b["slot"]))})
 	return {
 		"stage_index": stage_index, "general": String(general),
 		"gold_budget": gold_budget, "health_drops": health_drops, "general_gold": general_gold,
@@ -65,11 +89,15 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 			return null
 		var slot_v: Variant = MatchConfig.dict_int(bd, "slot", -1, 0, PlayerSlotConfig.MAX_SLOT, false)
 		var hp_v: Variant = MatchConfig.dict_int(bd, "health_permille", FULL_PERMILLE, 1, FULL_PERMILLE)
+		var build_v: Variant = StoryBuild.from_dict((bd as Dictionary).get("build", StoryBuild.empty()))
+		var purse_v: Variant = MatchConfig.dict_int(bd, "purse_slot", slot_v if slot_v != null else 0, 0,
+				PlayerSlotConfig.MAX_SLOT, false)
 		# dict_int returns the default unchecked when the key is missing.
-		if not (bd as Dictionary).has("slot") or slot_v == null or hp_v == null or seen.has(slot_v):
+		if not (bd as Dictionary).has("slot") or slot_v == null or hp_v == null or build_v == null \
+				or purse_v == null or seen.has(slot_v):
 			return null
 		seen[slot_v] = true
-		s.builds.append({"slot": slot_v, "health_permille": hp_v})
+		s.builds.append({"slot": slot_v, "health_permille": hp_v, "build": build_v, "purse_slot": purse_v})
 	s.stage_index = stage_v
 	s.general = general_v
 	s.gold_budget = gold_v

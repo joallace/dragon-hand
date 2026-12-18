@@ -134,7 +134,7 @@ canvas (true phone heights don't fit the monitor; the window's own size
 otherwise, from `user://video.cfg`: isolate it with an `XDG_DATA_HOME` of
 your own).
 `tools/menu_shot.tscn` the main menu / settings / controls / join online
-screens, the story ladder mid-run (`story`) and the web controller setup's
+screens, the story ladder mid-run (`story`) and its shop (`story_shop`) and the web controller setup's
 views on a made-up pad (`pad_setup_pick|capture|test`; needs a window):
 `-- out=<dir> [only=main_menu,settings]` (2026-12-18, a Wayland session:
 only the main menu shot drew; settings, controls and story stopped drawing

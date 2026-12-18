@@ -212,7 +212,8 @@ most adorned of all the dragons.
    save/load test. Done 2026-12-18 (with minion health orbs and the stage
    clear window; gold carries in the run, the shop spends it in step 4).
 4. **Shop screen:** items as tuning Resources; bought moves wired through
-   `generate_moves.gd` data.
+   `generate_moves.gd` data. Done 2026-12-18 (Shop on the ladder between
+   stages; prices are placeholders until the `coop_sim` balance pass).
 5. **Mini-bosses:** dragon-folk model variant, gold adornments, claw
    moves, CPU tuning. Four first (one run), then the rest of the pool.
 6. **World map** screen with the walking miniature.

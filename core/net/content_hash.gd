@@ -2,7 +2,8 @@ class_name ContentHash
 extends RefCounted
 ## Fingerprint of the game data the sim depends on (SPEC_ONLINE.md §5.3):
 ## every tuning Resource (Tuning.REGISTRY, as loaded), every MoveData
-## (data/moves) and CharacterDef (data/characters), in sorted path order.
+## (data/moves), CharacterDef (data/characters) and StoryItem
+## (data/story/items), in sorted path order.
 ## Two machines with different hand-tuned .tres files would desync, so the
 ## handshake and replays compare this.
 ##
@@ -11,12 +12,14 @@ extends RefCounted
 ## properties, sorted by name, with sub-resources by path (or inlined when
 ## embedded) and Dictionaries as key-sorted pairs.
 
-const DATA_DIRS: Array[String] = ["res://data/moves/", "res://data/characters/"]
+const DATA_DIRS: Array[String] = ["res://data/moves/", "res://data/characters/", StoryItems.DIR]
 const SKIP_PROPS: Array[String] = [
 	"script", "resource_path", "resource_name", "resource_local_to_scene", "resource_scene_unique_id",
 	# CharacterDef's lobby text (presentation only): rewording it must not
 	# split peers or invalidate replays.
 	"tagline", "difficulty", "traits",
+	# StoryItem's shop line (presentation only).
+	"shop_text",
 	# The walk's style (CharacterDef's overrides and AnimTuning's base; the
 	# sim never reads it): retuning a walk must not either.
 	"gait",

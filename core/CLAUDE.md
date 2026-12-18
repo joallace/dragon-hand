@@ -105,7 +105,17 @@
   health crosses integer steps (polled each tick: who hit doesn't matter),
   minion health orbs picked from the stage seed, per-slot purses, the
   stage clear window (`CoopRun._finish` -> `hold_clear`); drops are
-  `gameplay/story/Pickup` entities (`EntityFactory.PICKUP`).
+  `gameplay/story/Pickup` entities (`EntityFactory.PICKUP`). Shop (§7):
+  `StoryItem`s in `data/story/items` (`StoryItems`, in `ContentHash`;
+  prices + passive numbers there, step sizes in `Tuning.story`),
+  `StoryRun.can_buy` / `buy` / `shop_moves` / `ally_offer` (run ops, the
+  future host check), `StoryBuild` (the build dict: steps, passives,
+  loadout role -> "<character>/<move>"), `StoryUnlocks`
+  (`user://story/unlocks.cfg`, moves bought once). Builds ride in
+  `StoryStageConfig.builds` and reach the fighter as `story_build`
+  through `_apply_mode_flags` (also on a rollback rebuild); a hired ally
+  is a CPU config player on team 0 whose coins fill its hirer's purse
+  (`purse_slot`).
 - `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
   from `data/tuning/<key>.tres`.
 - `game.gd`: `Game` autoload, scene flow. Offline Restart / Rematch /

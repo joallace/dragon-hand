@@ -78,7 +78,7 @@ func sim_tick(_tick: int) -> void:
 		p.y = t.pickup_rest_height
 		_vel = Vector3.ZERO
 	if kind == Kind.GOLD:
-		var m := st.taker_for(self, t.coin_magnet_radius)
+		var m := st.taker_for(self, t.coin_magnet_radius, true)
 		if m != null:
 			p = _slide_toward(p, m.global_position, t.coin_magnet_speed * dt)
 	global_position = _clamp_to_arena(p)

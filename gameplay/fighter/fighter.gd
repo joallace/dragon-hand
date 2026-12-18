@@ -316,6 +316,13 @@ var downable: bool = false
 ## Set by the MatchDirector from the config before the fighter enters the
 ## tree (applied in _ready), not saved.
 var health_scale: float = 1.0
+## Story mode: this player's shop build (StoryBuild dict: max health, ki
+## bars, armour, passives, moves into roles), from MatchConfig.story. Set by
+## the MatchDirector before the fighter enters the tree (applied in _ready:
+## private tuning and def copies), not saved. Empty outside story mode.
+var story_build: Dictionary = {}
+## Damage taken multiplier (story armour), derived from story_build.
+var damage_taken_mult: float = 1.0
 var health: float
 var ki: float
 var combo_hits: int = 0
@@ -472,8 +479,36 @@ func _ready() -> void:
 	if health_scale != 1.0:
 		tuning = tuning.duplicate()  # build_tuning may hand back the shared base
 		tuning.max_health = maxf(tuning.max_health * health_scale, Tuning.coop.min_enemy_health)
+	if not story_build.is_empty():
+		_apply_story_build()
 	health = tuning.max_health
 	ki = tuning.ki_start
+
+
+## Story shop build (SPEC_story §7.4): max health x (1 + steps x step), ki
+## bars + steps (capped), armour as a damage taken multiplier, bought moves
+## into their roles (CharacterDef.with_loadout). Integer steps and tuning,
+## so the same numbers on every peer.
+func _apply_story_build() -> void:
+	var st := Tuning.story
+	var b := story_build
+	tuning = tuning.duplicate()  # build_tuning may hand back the shared base
+	tuning.max_health *= 1.0 + int(b.get("max_health_steps", 0)) * st.max_health_step / 100.0
+	tuning.ki_bars = maxi(mini(tuning.ki_bars + int(b.get("ki_bar_steps", 0)), st.max_ki_bars), tuning.ki_bars)
+	damage_taken_mult = StoryBuild.armor_percent(int(b.get("armor_steps", 0))) / 100.0
+	var lo: Dictionary = b.get("loadout", {})
+	if not lo.is_empty():
+		def = def.with_loadout(lo)
+
+
+func has_passive(id: StringName) -> bool:
+	return not story_build.is_empty() and StoryBuild.has_passive(story_build, id)
+
+
+## A co-op enemy that isn't the stage's boss (story passives single them out).
+func _is_minion(f: Fighter) -> bool:
+	return director != null and director.coop != null and f.team == CoopRun.ENEMY_TEAM \
+			and not director.coop.is_boss_slot(f.slot)
 
 
 # =============================================================================
@@ -2481,7 +2516,7 @@ func _try_armor(hb: Hitbox) -> bool:
 	if hb.move.is_heavy or not hb.move.grants_hit_ki or hb.stun_frames > 0:
 		return false
 	_armor_left -= 1
-	var dmg := hb.move.damage * hb.damage_mult * tuning.armor_damage_ratio
+	var dmg := hb.move.damage * hb.damage_mult * tuning.armor_damage_ratio * damage_taken_mult
 	_set_health(maxf(health - dmg, minf(health, tuning.chip_min_health)))  # armor can't KO
 	_emit_hit(hb, dmg, true, MoveData.GuardResult.PLAIN)
 	return true
@@ -2489,7 +2524,7 @@ func _try_armor(hb: Hitbox) -> bool:
 
 func _take_blocked(hb: Hitbox, res: int) -> void:
 	var m := hb.move
-	var chip := m.damage * hb.damage_mult * tuning.guard_chip_ratio
+	var chip := m.damage * hb.damage_mult * tuning.guard_chip_ratio * damage_taken_mult
 	_set_health(maxf(health - chip, minf(health, tuning.chip_min_health)))  # chip can't KO
 	var push := hb.world_knockback(global_position) * tuning.guard_pushback_ratio * tuning.knockback_taken_mult
 	push.y = 0.0
@@ -2547,6 +2582,10 @@ func _take_hit(hb: Hitbox) -> void:
 	var dmg := m.damage * hb.damage_mult * scale
 	if state == State.TAUNT:
 		dmg *= tuning.taunt_counter_damage_mult
+	dmg *= damage_taken_mult
+	var second_wind := _try_second_wind(dmg)
+	if second_wind:
+		dmg = maxf(health - 1.0, 0.0)
 	_set_health(health - dmg)
 	_add_ki(tuning.ki_gain_on_hit_taken)
 	if _vanish_battle != null:
@@ -2560,6 +2599,12 @@ func _take_hit(hb: Hitbox) -> void:
 		_enter_ko(kb)
 	elif loop:
 		_push_out(hb)
+	elif m.knockdown and hb.knockdown_ok and not was_juggle and has_passive(&"iron_skin") \
+			and attacker != null and _is_minion(attacker):
+		# Iron skin (story passive): a minion's knockdown is a flinch.
+		_enter(State.HITSTUN)
+		_state_len = m.hitstun
+		_vel = Vector3(kb.x, 0.0, kb.z)
 	elif (m.knockdown and hb.knockdown_ok) or was_juggle:
 		_enter(State.KNOCKDOWN)
 		_land_frame = -1
@@ -2580,6 +2625,18 @@ func _take_hit(hb: Hitbox) -> void:
 		_state_len = m.hitstun
 		_vel = Vector3(kb.x, kb.y if is_airborne() else 0.0, kb.z)
 	_emit_hit(hb, dmg, false)
+
+
+## Second wind (story passive): the first blow of a stage that would take
+## this fighter to 0 leaves it at 1 HP with the passive's invulnerable
+## frames instead. Once per stage (StoryStage keeps the use: sim state).
+func _try_second_wind(dmg: float) -> bool:
+	if health - dmg > 0.0 or health <= 1.0 or not has_passive(&"second_wind") \
+			or director == null or director.story == null or not director.story.use_second_wind(slot):
+		return false
+	_invuln_frames = maxi(_invuln_frames, roundi(StoryBuild.passive_amount(&"second_wind")))
+	event.emit(&"second_wind", {"slot": slot, "position": global_position})
+	return true
 
 
 func _in_combo_state() -> bool:
@@ -2760,6 +2817,8 @@ func _on_perfect_dodge(hb: Hitbox) -> void:
 	})
 	if _dodge_dir == InputFrame.Dodge.FORWARD and hb.is_melee and hb.attacker != null:
 		hb.attacker._stagger(tuning.perfect_duck_stagger_frames)
+	if has_passive(&"perfect_payout") and hb.attacker != null and director != null and director.story != null:
+		director.story.shake_loose(hb.attacker, roundi(StoryBuild.passive_amount(&"perfect_payout")))
 
 
 ## Forced open stance (perfect duck punish). Uses the GuardBreak state.
@@ -2780,6 +2839,8 @@ func _on_hit_dealt(m: MoveData, victim: Fighter) -> void:
 		_air_smashed_in_combo = true
 	if m.grants_hit_ki:
 		_add_ki(tuning.ki_gain_on_hit_dealt + m.ki_gain)
+	if has_passive(&"ki_thief") and _is_minion(victim):
+		_add_ki(StoryBuild.passive_amount(&"ki_thief"))
 
 
 func _emit_hit(hb: Hitbox, dmg: float, blocked: bool, guard_result: int = -1) -> void:

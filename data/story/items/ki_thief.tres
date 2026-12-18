@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StoryItem" format=3]
+
+[ext_resource type="Script" path="res://core/story/story_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ki_thief"
+display_name = "Ki Thief"
+shop_text = "Hitting minions refills extra ki."
+kind = 4
+order = 42
+price = 90
+max_count = 1
+amount = 8.0

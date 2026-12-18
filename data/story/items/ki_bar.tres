@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StoryItem" format=3]
+
+[ext_resource type="Script" path="res://core/story/story_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ki_bar"
+display_name = "Ki Bar"
+shop_text = "One more ki bar for the rest of the run."
+kind = 2
+order = 20
+price = 100
+max_count = 2

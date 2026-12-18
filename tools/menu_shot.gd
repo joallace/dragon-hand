@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1). The pad_setup_* shots are the web
@@ -16,6 +16,8 @@ const SCREENS := {
 	"join_online": Game.SCENE_JOIN_ONLINE,
 	# A run at stage 3 (Game.story_run, never the suspend file).
 	"story": Game.SCENE_STORY,
+	# The same run with the shop open (StoryShopPanel), some gold to spend.
+	"story_shop": Game.SCENE_STORY,
 	# Built in code (the lobby shows it once everyone is ready).
 	"stage_picker": "",
 	# Overlays opened over the main menu (see _open_pad_setup).
@@ -83,13 +85,17 @@ func _ready() -> void:
 			picker.show_choice(stage)
 			screen = root
 		else:
-			if key == "story":
+			if key.begins_with("story"):
 				var chars: Array[StringName] = [&"brawler"]
 				Game.story_run = StoryRun.create(1, chars)
 				Game.story_run.stage = 2
 				Game.story_run.players[0]["health_permille"] = 640
+				Game.story_run.players[0]["gold"] = 260
 			screen = (load(SCREENS[key]) as PackedScene).instantiate()
 		add_child(screen)
+		if key == "story_shop":
+			await get_tree().process_frame
+			(screen as StoryScreen).open_shop()
 		var setup: PadSetupScreen = null
 		if key.begins_with("pad_setup"):
 			await get_tree().process_frame

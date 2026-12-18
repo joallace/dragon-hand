@@ -35,6 +35,8 @@ var _minions_spawned: int = 0
 ## Gold released by carriers / lost to expired coins this stage.
 var _dropped_gold: int = 0
 var _expired_gold: int = 0
+## Team-0 slots that used their Second wind this stage (slot -> true).
+var _second_wind: Dictionary = {}
 ## Clear window frames left; -1 = not in the window.
 var _clear_left: int = -1
 ## Scatter RNG (state, saved).
@@ -59,6 +61,7 @@ func start() -> void:
 	_minions_spawned = 0
 	_dropped_gold = 0
 	_expired_gold = 0
+	_second_wind.clear()
 	_clear_left = -1
 	_rng.seed = _mix_seed(director.config.rng_seed, 0x5EED601D)
 	_plan(director.coop.planned_minions() if director.coop != null else 0)
@@ -128,10 +131,12 @@ func sim_tick(_tick: int) -> void:
 				0, StoryStageConfig.FULL_PERMILLE)
 		var due := mini(lost * total / (per * StoryStageConfig.FULL_PERMILLE), total / per)
 		if due > int(c[1]):
-			var amount := (due - int(c[1])) * per
+			# Capped by what it still carries (Perfect payout may have shaken some loose).
+			var amount := mini((due - int(c[1])) * per, int(c[3]))
 			c[1] = due
-			c[3] = int(c[3]) - amount
-			_release_gold(amount, _drop_point(f))
+			if amount > 0:
+				c[3] = int(c[3]) - amount
+				_release_gold(amount, _drop_point(f))
 
 
 ## Carrier `f` is down (or leaving the field): drop all the gold it still
@@ -146,6 +151,27 @@ func release_all(f: Fighter) -> void:
 		_release_gold(int(c[3]), at)
 	if int(c[2]) == 1:
 		_spawn(Pickup.Kind.HEALTH, Tuning.story.health_drop_permille, at)
+
+
+## Perfect payout (story passive): carrier `f` drops up to `amount` of the
+## gold it still carries now (out of the budget, never on top of it).
+func shake_loose(f: Fighter, amount: int) -> void:
+	if not _carriers.has(f.slot) or amount <= 0:
+		return
+	var c: Array = _carriers[f.slot]
+	var n := mini(amount, int(c[3]))
+	if n <= 0:
+		return
+	c[3] = int(c[3]) - n
+	_release_gold(n, _drop_point(f))
+
+
+## Second wind (story passive): true the first time `slot` asks this stage.
+func use_second_wind(slot: int) -> bool:
+	if _second_wind.has(slot):
+		return false
+	_second_wind[slot] = true
+	return true
 
 
 static func _drop_point(f: Fighter) -> Vector3:
@@ -197,16 +223,18 @@ static func can_take(f: Fighter, p: Pickup) -> bool:
 
 
 ## Nearest fighter that can take `p` within `radius` (ground plane); ties go
-## to the lowest slot. null if none.
-func taker_for(p: Pickup, radius: float) -> Fighter:
+## to the lowest slot. null if none. `magnet`: the coin magnet's reach, which
+## the Gold sense passive multiplies for its owner.
+func taker_for(p: Pickup, radius: float, magnet := false) -> Fighter:
 	var best: Fighter = null
 	var best_d := INF
-	var r2 := radius * radius
+	var sense := maxf(StoryBuild.passive_amount(&"gold_sense"), 1.0) if magnet else 1.0
 	for f in director.fighters:
 		if not can_take(f, p):
 			continue
 		var d := _flat_dist2(f.global_position, p.global_position)
-		if d > r2:
+		var r := radius * sense if magnet and f.has_passive(&"gold_sense") else radius
+		if d > r * r:
 			continue
 		if best == null or d < best_d or (d == best_d and f.slot < best.slot):
 			best = f
@@ -241,7 +269,10 @@ func collect(p: Pickup, f: Fighter) -> void:
 		return
 	p.sim_dead = true
 	if p.kind == Pickup.Kind.GOLD:
-		_purse[f.slot] = int(_purse.get(f.slot, 0)) + p.value
+		var to := cfg.purse_slot(f.slot)  # a hired ally's gold goes to its hirer
+		if director.config_index(to) < 0:
+			to = f.slot  # a purse nobody reads would lose the gold
+		_purse[to] = int(_purse.get(to, 0)) + p.value
 	else:
 		f.restore(p.value / float(StoryStageConfig.FULL_PERMILLE), 0.0)
 	f.event.emit(&"pickup_collected", {"kind": int(p.kind), "value": p.value, "position": p.global_position})
@@ -338,7 +369,7 @@ func save_state() -> Dictionary:
 	return {
 		"purse": _sorted(_purse), "carriers": _sorted(_carriers, true),
 		"minions_spawned": _minions_spawned, "dropped": _dropped_gold, "expired": _expired_gold,
-		"clear_left": _clear_left, "rng": _rng.state,
+		"clear_left": _clear_left, "rng": _rng.state, "second_wind": _sorted(_second_wind),
 	}
 
 
@@ -350,6 +381,7 @@ func load_state(s: Dictionary) -> void:
 	_expired_gold = s["expired"]
 	_clear_left = s["clear_left"]
 	_rng.state = s["rng"]
+	_second_wind = s["second_wind"].duplicate()
 	if _shares.is_empty() and director.coop != null:
 		_plan(director.coop.planned_minions())
 

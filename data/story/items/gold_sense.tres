@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="StoryItem" format=3]
+
+[ext_resource type="Script" path="res://core/story/story_item.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"gold_sense"
+display_name = "Gold Sense"
+shop_text = "Coins come to you from twice as far."
+kind = 4
+order = 41
+price = 60
+max_count = 1
+amount = 2.0

@@ -6,7 +6,9 @@ extends Control
 ## No run: pick a fighter and start one. A run: the stages with their
 ## general (the HQ last), the next one highlighted, the fighter's carried
 ## health; Fight starts the next stage (Game.start_story_stage), Abandon Run
-## (confirmed) ends it, Main Menu leaves it saved. A run that just ended
+## (confirmed) ends it, Main Menu leaves it saved; Shop (between stages,
+## StoryRun.shop_open) swaps the ladder for a StoryShopPanel until Done; a
+## spent continue shows the retry. A run that just ended
 ## shows its outcome over the new-run setup.
 ##
 ## The run comes from Game.story_run, else the suspend file (StorySave). A
@@ -32,6 +34,9 @@ var _ids: Array[StringName] = []
 ## Shown once: an ended run's outcome or a dropped save.
 var _notice: String = ""
 var _prompt: ConfirmPrompt
+## The shop panel is open (in place of the ladder).
+var _shopping := false
+var _shop: StoryShopPanel
 ## Upright screen (648 wide): ladder lines break in two.
 var _portrait := false
 
@@ -88,13 +93,37 @@ func _build() -> void:
 		var n := MenuHelpers.label(_notice, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
 		n.name = "Notice"
 		_col.add_child(n)
+	_shop = null
 	if Game.story_run == null:
+		_shopping = false
 		_build_setup()
+	elif _shopping and Game.story_run.shop_open():
+		_build_shop(Game.story_run)
 	else:
+		_shopping = false
 		_build_ladder(Game.story_run)
 	_col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
 	add_child(MenuHelpers.centered(_col))
-	MenuHelpers.focus_first(_list)
+	if _shop == null:
+		MenuHelpers.focus_first(_list)
+
+
+func _build_shop(run: StoryRun) -> void:
+	_shop = StoryShopPanel.create(run, int(run.players[0]["slot"]), _portrait)
+	_shop.closed.connect(_on_shop_closed)
+	_list = null
+	_col.add_child(_shop)
+
+
+## Open the shop (the ladder's Shop button).
+func open_shop() -> void:
+	_shopping = true
+	_build()
+
+
+func _on_shop_closed() -> void:
+	_shopping = false
+	_build()
 
 
 func _build_setup() -> void:
@@ -128,11 +157,20 @@ func _build_ladder(run: StoryRun) -> void:
 	var health := MenuHelpers.label(health_text(run, _portrait), &"", HORIZONTAL_ALIGNMENT_CENTER)
 	health.name = "Health"
 	_col.add_child(health)
-	_list = MenuHelpers.vlist([
-		MenuHelpers.button("Fight: Stage %d" % (run.stage + 1), _on_fight),
-		MenuHelpers.button("Abandon Run", _on_abandon),
-		MenuHelpers.button("Main Menu", _on_main_menu),
-	])
+	if run.retrying:
+		var r := MenuHelpers.label("Continue used: one more try at stage %d." % (run.stage + 1), &"",
+				HORIZONTAL_ALIGNMENT_CENTER)
+		r.name = "Retry"
+		_col.add_child(r)
+	var buttons: Array = [MenuHelpers.button(("Retry: Stage %d" if run.retrying else "Fight: Stage %d") % (run.stage + 1),
+			_on_fight)]
+	if run.shop_open():
+		var shop := MenuHelpers.button("Shop", open_shop)
+		shop.name = "ShopButton"
+		buttons.append(shop)
+	buttons.append(MenuHelpers.button("Abandon Run", _on_abandon))
+	buttons.append(MenuHelpers.button("Main Menu", _on_main_menu))
+	_list = MenuHelpers.vlist(buttons)
 	_list.name = "Buttons"
 	_col.add_child(_list)
 
@@ -219,8 +257,8 @@ func _goto(path: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _prompt != null:
-		return
+	if _prompt != null or _shop != null:
+		return  # the shop panel handles its own back
 	if event.is_action_pressed("ui_cancel"):
 		_on_main_menu()
 		get_viewport().set_input_as_handled()

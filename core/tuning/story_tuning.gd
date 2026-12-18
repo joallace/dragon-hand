@@ -6,6 +6,8 @@ extends Resource
 ## picks for coop_sim to tune, not playtested.
 ##
 ## Gold and health drops (build step 3): `Gold`, `Pickups`, `Health`.
+## Shop (build step 4): `Shop`; item prices and passive numbers live in
+## data/story/items (StoryItem).
 ##
 ## Until the dragon generals exist (build step 5) the general pool and the
 ## final boss are roster characters at a higher CPU level.
@@ -93,6 +95,24 @@ extends Resource
 ## Lowest flight speed of a pickup during the clear window (m/s); faster when
 ## it would not arrive in time.
 @export_range(0.1, 60.0) var clear_fly_speed: float = 12.0
+
+@export_group("Shop")
+## Price rise per purchase of the same item, integer percent (compounded).
+@export_range(0, 500) var price_growth: int = 25
+## Health a drink restores, ratio of max health.
+@export_range(0.0, 1.0) var drink_heal_ratio: float = 0.35
+## Max health per Max health upgrade, percent of the character's max health.
+@export_range(0, 100) var max_health_step: int = 10
+## Damage taken per Armour upgrade, percent less (summed over the upgrades).
+@export_range(0, 50) var armor_step: int = 8
+## Lowest damage taken armour can reach, percent.
+@export_range(10, 100) var armor_floor_percent: int = 60
+## Most ki bars a build reaches with Ki upgrades.
+@export_range(1, 10) var max_ki_bars: int = 7
+## Moves drawn for one shop stop (plus every move the player has unlocked).
+@export_range(0, 12) var shop_move_offers: int = 3
+## A hired ally's CPU level, one entry per stage index (the stage it plays).
+@export var ally_level: PackedInt32Array = PackedInt32Array([2, 3, 4, 5, 5])
 
 
 ## Number of stages in a run: the generals' plus the HQ.

@@ -27,6 +27,10 @@ formula to the sim.
 on; clear rate, hits from outside the view cone, token leaks). Run with
 `godot --headless res://tools/coop_sim.tscn -- runs=12 enemies=4
 coop.melee_tokens_per_player=1` (any `coop.<prop>=<n>` overrides tuning).
+`story=<stage> level=<n> seconds=420` plays that story stage
+(`StoryRun.stage_config`: its waves, general, levels) with one CPU stand-in
+for the player: clear rate, stage length, when the general came in, health
+left. The stand-in plays crowds worse than a person (bounds, not targets).
 
 `tools/net_bench.tscn`: headless rollback cost bench (SPEC_ONLINE.md §12).
 CPU-only match, then mean/p50/p95/max of `step`, `save_state`, `load_state`,
@@ -130,9 +134,11 @@ canvas (true phone heights don't fit the monitor; the window's own size
 otherwise, from `user://video.cfg`: isolate it with an `XDG_DATA_HOME` of
 your own).
 `tools/menu_shot.tscn` the main menu / settings / controls / join online
-screens and the web controller setup's views on a made-up pad
-(`pad_setup_pick|capture|test`; needs a window): `-- out=<dir>
-[only=main_menu,settings]`;
+screens, the story ladder mid-run (`story`) and the web controller setup's
+views on a made-up pad (`pad_setup_pick|capture|test`; needs a window):
+`-- out=<dir> [only=main_menu,settings]` (2026-12-18, a Wayland session:
+only the main menu shot drew; settings, controls and story stopped drawing
+after 2 frames and hung at the capture, cause not found);
 `tests/ui_layout_test` checks the fit headless. These three and
 `arena_preview` take `pixel=<n>` (the pixel look, UI included, for that run
 only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).

@@ -7,10 +7,15 @@ extends Node
 ##   godot --headless res://tools/coop_sim.tscn [-- runs=8 humans=1 enemies=4 level=3 enemy_level=3 seconds=120]
 ## Any `coop.<property>=<number>` argument overrides that Tuning.coop value
 ## for the session (e.g. coop.melee_tokens_per_player=1).
+## `story=<stage>` (SPEC_story §15) plays that story stage instead, built by
+## StoryRun.stage_config (its waves, general, levels), the offscreen rule
+## off only, with one CPU player at `level`; `seconds` still caps a run.
+## It reports clear rate, stage length, when the general entered and the
+## player's health left (what carries to the next stage).
 
 ## Attacker state name -> hits landed on team 0 without a token on the victim.
 var _untokened_states: Dictionary = {}
-var _args := {"runs": 8, "humans": 1, "enemies": 4, "level": 3, "enemy_level": 3, "seconds": 120}
+var _args := {"runs": 8, "humans": 1, "enemies": 4, "level": 3, "enemy_level": 3, "seconds": 120, "story": -1}
 
 
 func _ready() -> void:
@@ -24,6 +29,11 @@ func _ready() -> void:
 			Tuning.coop.set(prop, float(kv[1]) if cur is float else int(kv[1]))
 			print("override coop.%s = %s" % [prop, Tuning.coop.get(prop)])
 	print("coop_sim ", _args)
+	if _args["story"] >= 0:
+		Tuning.coop.offscreen_attack_rule = false
+		_story_batch(_args["story"])
+		get_tree().quit(0)
+		return
 	for rule in [false, true]:
 		Tuning.coop.offscreen_attack_rule = rule
 		_batch(rule)
@@ -58,7 +68,38 @@ func _batch(rule: bool) -> void:
 		dealt / n, kos / float(n), _untokened_states])
 
 
-func _run(seed_value: int) -> Dictionary:
+## Story stage `stage` (StoryRun.stage_config), one CPU player.
+func _story_batch(stage: int) -> void:
+	var cleared := 0
+	var frames := 0
+	var entry := 0
+	var entries := 0
+	var health := 0.0
+	var n: int = _args["runs"]
+	for i in n:
+		var chars: Array[StringName] = [&"brawler"]
+		var run := StoryRun.create(1000 + i, chars)
+		run.stage = clampi(stage, 0, run.stage_count() - 1)
+		var cfg := run.stage_config()
+		cfg.players[0].input_kind = PlayerSlotConfig.InputKind.CPU
+		cfg.players[0].cpu_level = _args["level"]
+		cfg.round_time_seconds = _args["seconds"]
+		var entered := [-1]
+		var r := _run(1000 + i, cfg, func(d: MatchDirector) -> void:
+			if entered[0] < 0 and d.coop != null and d.coop.is_last_wave() and not d.coop.boss_pending():
+				entered[0] = d.tick)
+		cleared += int(r["cleared"])
+		frames += r["frames"]
+		health += r["health_left"]
+		if entered[0] >= 0:
+			entry += entered[0]
+			entries += 1
+	print("story stage %d%s  cleared %d/%d  mean %.1fs  general in at %.1fs (tick)  player health left %.0f%%" % [
+		stage, " (HQ)" if stage >= Tuning.story.generals_per_run else "",
+		cleared, n, frames / 60.0 / n, entry / 60.0 / maxi(entries, 1), 100.0 * health / n])
+
+
+func _run(seed_value: int, story_cfg: MatchConfig = null, per_tick := Callable()) -> Dictionary:
 	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.COOP)
 	cfg.round_time_seconds = _args["seconds"]
 	cfg.rng_seed = seed_value
@@ -71,6 +112,8 @@ func _run(seed_value: int) -> Dictionary:
 		p.input_kind = PlayerSlotConfig.InputKind.CPU
 		p.cpu_level = _args["level"]
 		cfg.players.append(p)
+	if story_cfg != null:
+		cfg = story_cfg
 	var d := MatchDirector.new()
 	d.auto_step = false
 	add_child(d)
@@ -112,6 +155,10 @@ func _run(seed_value: int) -> Dictionary:
 		d.step()
 		if start < 0 and d.phase == MatchDirector.Phase.FIGHT:
 			start = d.tick
+		if per_tick.is_valid():
+			per_tick.call(d)
 	out["frames"] = d.tick - maxi(start, 0)
+	var p0 := d.fighter_for_slot(cfg.players[0].slot) if not cfg.players.is_empty() else null
+	out["health_left"] = p0.health_ratio() if p0 != null else 0.0
 	d.queue_free()
 	return out

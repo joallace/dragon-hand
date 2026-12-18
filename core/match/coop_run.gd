@@ -26,6 +26,12 @@ extends RefCounted
 ## start at enemy_count and grow by coop.endless_count_growth per wave (up to
 ## endless_max_count), one CPU level per endless_waves_per_level waves. Brawl
 ## is a single wave without banners.
+##
+## Boss (WaveConfig.boss, story mode's general): a wave with one holds it
+## back until Tuning.story.general_entry_ratio of the wave's enemies are down
+## (or none is left standing), then it enters on the ring edge like the rest,
+## at full health, once the field has room. Until it is beaten the wave isn't
+## cleared; it counts in enemies_left() while waiting.
 
 const HUMAN_TEAM := 0
 const ENEMY_TEAM := 1
@@ -50,6 +56,10 @@ var _break_left: int = -1
 var _ended := false
 ## Last value sent with enemies_left_changed (-1 = none yet).
 var _last_left: int = -1
+## The current wave's boss hasn't entered yet.
+var _boss_pending := false
+## Slots of the bosses spawned this run (full health: is_boss_slot).
+var _boss_slots := PackedInt32Array()
 var _rng := RandomNumberGenerator.new()
 
 
@@ -67,7 +77,7 @@ static func planned_field_size(config: MatchConfig) -> int:
 	var enemies := c.enemy_count
 	if c.structure == CoopConfig.Structure.WAVES:
 		for w in c.waves:
-			enemies = maxi(enemies, w.count)
+			enemies = maxi(enemies, w.count + (1 if w.boss != &"" else 0))
 		if c.endless:
 			enemies = maxi(enemies, Tuning.coop.endless_max_count)
 	return mini(field_cap_for(config), config.players.size() + enemies)
@@ -100,6 +110,7 @@ func start() -> void:
 	_ended = false
 	_waves_cleared = 0
 	_break_left = -1
+	_boss_slots = PackedInt32Array()
 	_start_wave(0)
 
 
@@ -109,6 +120,8 @@ func _start_wave(i: int) -> void:
 	_break_left = -1
 	_queue = _enemies_for_wave(wave)
 	_refill_wait = -1
+	var wc := _wave_config(wave)
+	_boss_pending = wc != null and wc.boss != &""
 	if is_waves():
 		director.wave_started.emit(wave)
 	var k := 0
@@ -132,16 +145,28 @@ func tick_fight() -> void:
 			_start_wave(wave + 1)
 		return
 	_tick_refill()
+	_tick_boss()
 	_emit_left()
-	if _queue == 0 and _alive(ENEMY_TEAM) == 0:
+	if _queue == 0 and _alive(ENEMY_TEAM) == 0 and not _boss_pending:
 		_on_field_cleared()
 	elif _alive(HUMAN_TEAM) == 0:
 		_finish(false)
 
 
-## Enemies still to beat: queued + standing on the field.
+## Enemies still to beat: queued + standing on the field + a boss not in yet.
 func enemies_left() -> int:
-	return _queue + _alive(ENEMY_TEAM)
+	return _queue + _alive(ENEMY_TEAM) + (1 if _boss_pending else 0)
+
+
+## True for a boss's slot (WaveConfig.boss): full health, not the setup's
+## enemy health percent.
+func is_boss_slot(slot: int) -> bool:
+	return slot in _boss_slots
+
+
+## The current wave's boss is still to enter.
+func boss_pending() -> bool:
+	return _boss_pending
 
 
 func is_ended() -> bool:
@@ -269,6 +294,30 @@ func _tick_refill() -> void:
 	_spawn_enemy(0)
 
 
+## The waiting boss enters once enough of its wave is down (or nobody of it
+## is standing) and the field has room.
+func _tick_boss() -> void:
+	if not _boss_pending or director.fighters.size() >= field_cap_for(director.config):
+		return
+	var w := _wave_config(wave)
+	var alive := _alive(ENEMY_TEAM)
+	var total := _enemies_for_wave(wave)
+	var downed := total - _queue - alive
+	var needed := ceili(total * Tuning.story.general_entry_ratio)
+	if downed < needed and not (_queue == 0 and alive == 0):
+		return
+	_boss_pending = false
+	var slot := _next_slot
+	_next_slot += 1
+	_boss_slots.append(slot)  # before the spawn: _apply_mode_flags reads it
+	var f := director.spawn_fighter(slot, w.boss, Tuning.cpu.clamp_level(w.boss_level), ENEMY_TEAM)
+	if f == null:
+		return
+	f.reset_for_round(_edge_transform(0))
+	f.target = director.pick_default_target(f)
+	f.begin_entry(Tuning.coop.entry_frames)
+
+
 ## Spawn one queued enemy; `k` spreads several spawned on the same tick.
 func _spawn_enemy(k: int) -> void:
 	_queue -= 1
@@ -337,6 +386,7 @@ func save_state() -> Dictionary:
 		"fading": fading, "wave": wave, "ended": _ended,
 		"waves_cleared": _waves_cleared, "break_left": _break_left,
 		"last_left": _last_left, "rng": _rng.state,
+		"boss_pending": _boss_pending, "boss_slots": _boss_slots.duplicate(),
 	}
 
 
@@ -351,3 +401,5 @@ func load_state(s: Dictionary) -> void:
 	_ended = s["ended"]
 	_last_left = s["last_left"]
 	_rng.state = s["rng"]
+	_boss_pending = s["boss_pending"]
+	_boss_slots = (s["boss_slots"] as PackedInt32Array).duplicate()

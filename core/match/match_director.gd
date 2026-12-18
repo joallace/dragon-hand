@@ -301,6 +301,10 @@ func _start_round() -> void:
 	for i in fighters.size():
 		fighters[i].reset_for_round(spawn_transform(i))
 		fighters[i].set_control_enabled(false)
+		if config.story != null:
+			var ratio := config.story.start_health_ratio(fighters[i].slot)
+			if ratio < 1.0:
+				fighters[i].set_start_health(ratio)
 	for f in fighters:
 		f.target = pick_default_target(f)
 	for s in sources:
@@ -805,7 +809,8 @@ func _config_team(p: PlayerSlotConfig) -> int:
 func _apply_mode_flags(f: Fighter) -> void:
 	f.downable = coop != null and f.team == CoopRun.HUMAN_TEAM
 	f.body_color = config.color_of(f.slot)
-	f.health_scale = config.coop.enemy_health_scale() if _is_coop_enemy(f) else 1.0
+	f.health_scale = config.coop.enemy_health_scale() \
+			if _is_coop_enemy(f) and not coop.is_boss_slot(f.slot) else 1.0
 
 
 func _is_coop_enemy(f: Fighter) -> bool:

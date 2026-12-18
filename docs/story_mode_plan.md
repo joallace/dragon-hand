@@ -205,7 +205,9 @@ most adorned of all the dragons.
    stage length, general pool and draw), gold budget, shop list, unlocks
    save, ending rule, save/rollback impact, online path.
 2. **Ladder run:** a sequence of wave stages with a boss slot, run state
-   kept between matches, suspend-save at each node.
+   kept between matches, suspend-save at each node. Done 2026-12-18
+   (Story on the main menu; generals are roster characters at a higher CPU
+   level until step 5).
 3. **Gold:** coin drops from the stage budget, pickup, HUD counter,
    save/load test.
 4. **Shop screen:** items as tuning Resources; bought moves wired through

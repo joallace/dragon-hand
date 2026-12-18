@@ -155,6 +155,9 @@ extends Resource
 ## Main menu emblem side (px) and the extra gap between tagline and buttons.
 @export var main_menu_emblem_size: float = 124.0
 @export var main_menu_title_gap: float = 4.0
+## Smallest the emblem shrinks to (px) when the menu is taller than a short
+## window (1152x648 landscape).
+@export var main_menu_emblem_min_size: float = 56.0
 ## Tagline rules: length and thickness of the gold lines either side.
 @export var ruled_line_size: Vector2 = Vector2(56, 2)
 ## How-to-play overlay: space kept free around the panel (x: sides, y: top/bottom),

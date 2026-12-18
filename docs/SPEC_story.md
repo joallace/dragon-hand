@@ -370,7 +370,8 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 | `user://story/suspend.dat` | `StoryRun.to_dict()` + content hash + format version | written on every map node, deleted when the run ends |
 | `user://story/unlocks.cfg` | moves unlocked (bought once), generals beaten, story pieces seen, endings seen, runs played / cleared | after every run |
 
-- A suspend file from another content hash offers "Abandon run" only.
+- A suspend file from another content hash (or one that doesn't parse) is
+  dropped, with a notice on the story screen.
 - There is no save inside a stage: quitting mid-stage abandons the run (the
   title asks first).
 - Online: only the host writes the suspend file (§12); unlocks are
@@ -490,7 +491,7 @@ step 8), the generals' names and looks, stills for story text.
 
 | Step | Delivers | Spec |
 |---|---|---|
-| 2 Ladder run | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
+| 2 Ladder run (done 2026-12-18: `core/story/`, the general as `WaveConfig.boss`, `StoryScreen` ladder list, `tests/story_run_test`; continues and the HQ's distinct look come with the shop / final boss) | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
 | 3 Gold and health drops | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
 | 4 Shop | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
 | 5 Generals | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |

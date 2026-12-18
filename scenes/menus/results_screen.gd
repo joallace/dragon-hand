@@ -129,12 +129,20 @@ func _ready() -> void:
 	if _online:
 		_build_online(res)
 	else:
-		_rematch_btn = MenuHelpers.button("Retry" if is_coop(res) else "Rematch", _on_rematch, cfg == null)
-		var buttons: Array = [
-			_rematch_btn,
-			MenuHelpers.button("Change Setup", _on_change_setup),
-			MenuHelpers.button("Main Menu", _on_main_menu),
-		]
+		var buttons: Array
+		if is_story(res):
+			# A story stage is never retried: on to the ladder (SPEC_story §4).
+			buttons = [
+				MenuHelpers.button("Continue", _on_story_continue),
+				MenuHelpers.button("Main Menu", _on_main_menu),
+			]
+		else:
+			_rematch_btn = MenuHelpers.button("Retry" if is_coop(res) else "Rematch", _on_rematch, cfg == null)
+			buttons = [
+				_rematch_btn,
+				MenuHelpers.button("Change Setup", _on_change_setup),
+				MenuHelpers.button("Main Menu", _on_main_menu),
+			]
 		if is_coop(res):
 			# Side by side under the stats: the fighters take the height
 			# (stacked upright: _apply_orientation).
@@ -178,6 +186,12 @@ static func headline_text(res: Dictionary) -> String:
 	if cfg != null and cfg.is_online():
 		return "%s WINS!" % cfg.player_tag(winner).to_upper()
 	return "PLAYER %d WINS!" % (winner + 1)
+
+
+## A story mode stage (MatchConfig.story).
+static func is_story(res: Dictionary) -> bool:
+	var cfg := res.get("config") as MatchConfig
+	return cfg != null and cfg.story != null
 
 
 static func is_coop(res: Dictionary) -> bool:
@@ -625,6 +639,11 @@ func _on_change_setup() -> void:
 
 func _on_main_menu() -> void:
 	_goto(Game.SCENE_MAIN_MENU)
+
+
+## Story stage: back to the ladder (the result is already in Game.story_run).
+func _on_story_continue() -> void:
+	_goto(Game.SCENE_STORY)
 
 
 func _goto(path: String) -> void:

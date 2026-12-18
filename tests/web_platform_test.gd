@@ -100,7 +100,7 @@ func _test_room_code_menus() -> void:
 	await frames(3)
 	var labels: Array = (m.get("_list") as Node).get_children().map(
 			func(b: Node) -> String: return (b as Button).text if b is Button else "")
-	check(labels == ["Play", "Join online", "How to Play", "Settings"],
+	check(labels == ["Play", "Story", "Join online", "How to Play", "Settings"],
 			"web+codes main menu: Join online, no Quit (got %s)" % [labels])
 	m.call("_on_how_to_play")
 	await frames(2)
@@ -179,7 +179,7 @@ func _test_main_menu() -> void:
 	await frames(3)
 	var labels: Array = (m.get("_list") as Node).get_children().map(
 			func(b: Node) -> String: return (b as Button).text if b is Button else "")
-	check(labels == ["Play", "How to Play", "Settings"], "web main menu: no Join online / Quit (got %s)" % [labels])
+	check(labels == ["Play", "Story", "How to Play", "Settings"], "web main menu: no Join online / Quit (got %s)" % [labels])
 	m.call("_on_how_to_play")
 	await frames(2)
 	var online_found := false

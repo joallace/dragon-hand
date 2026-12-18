@@ -3,7 +3,9 @@
 Status: proposal, agreed with the user on 2026-12-17. Source: the user's
 voice note of 2026-12-17 (transcribed locally with Whisper, polished by the
 user; full text in the appendix) and the follow-up notes in the same
-session. Step 0 (co-op crowd fix) is in progress.
+session. Step 0 (co-op crowd fix) is in progress. Run structure (single
+run, 4 generals + final boss, carry-over, separate Arena) decided on
+2026-12-17 after comparing Picayune Dreams and Madness Project Nexus (§4).
 
 ## 1. Why
 
@@ -24,6 +26,13 @@ final boss.
   the back of their clothes.
 - You travel the world (our stages) fighting the clan's henchmen and its
   dragon generals, then take on the clan's leader at the Dragon Clan HQ.
+- **Each general beaten reveals a piece of the clan's story** (Picayune
+  Dreams' pattern, §4.1), so later runs, with other generals, fill it in.
+- **Endings follow what you do with the gold.** Hoard it and you become a
+  dragon yourself; spend it on allies or give it back and you get another
+  ending. The gold system is the story's moral choice, which fits the
+  capitalism metaphor. The exact rule (gold held at the end, gold given
+  away, allies hired) goes in the spec.
 
 ## 3. Decisions taken
 
@@ -36,17 +45,73 @@ final boss.
   only splits the stage's gold, never adds to it.
 - **Co-op must be fixed first** (step 0): the waves are impossibly hard
   because every enemy attacks at once.
+- **Story mode is a single run, played in one sitting** (roguelite, not a
+  long persistent arena): 4 dragon generals, then the final boss.
+- **Gold and stat upgrades reset every run; unlocks carry over.** A move
+  bought once stays in the shop's pool on later runs (new options, not
+  more power), so every run climbs the same difficulty curve.
+- **The long arena is a separate mode, built later** (§4.3), out of the
+  story's waves, coins and shop.
 
-## 4. Run structure (Mortal Kombat tower + Madness Project Nexus arena)
+## 4. Run structure (Mortal Kombat tower + Picayune Dreams)
 
 - A run is a ladder of stages, like the classic MK tower: you fight your
   way up through several opponents until you reach the final boss.
-- Each stage is a run of waves of minions (the co-op Waves mode), like
-  Madness Project Nexus's arena mode, ending with a dragon mini-boss.
-- 3 or 4 mini-bosses, then the final boss: the count gets decided in the
-  spec (step 1).
+- Each stage is a run of waves of minions (the co-op Waves mode), ending
+  with a dragon general: crowd survival, then a boss, stage after stage.
+- **5 bosses per run:** 4 generals, then the final boss.
+- **Stage length:** about 4-6 minutes of waves before the general. A
+  stage is paced by its boss at the end, not by how long the waves last.
+  A whole run lands around 30-45 minutes plus shopping.
+- **More generals than slots:** a pool of about 6 generals, 4 drawn per
+  run (from the run's seed, so it is deterministic and agreed online), or
+  chosen by a branching path on the world map (§5).
 - The difficulty climbs stage after stage: CPU level and enemy count per
   wave (`WaveConfig` already carries both), and the bosses get stronger.
+  Upgrades compound so late stages feel strong; the ramp keeps up with
+  them.
+- **Suspend-save at every map node:** the run state is plain data, so
+  quitting between stages and resuming later is cheap. There is no
+  save mid-match.
+
+### 4.1 Lessons from Picayune Dreams
+
+Picayune Dreams (Mangadrive, 2024) is a bullet heaven whose run is a
+string of short levels (about 5 minutes), each capped by a boss, with
+upgrades through the run, story pieces unlocked by beating bosses, and
+several endings. Notes from reviews, not our own playthrough:
+
+- **Keep it:** the crowd-then-boss rhythm, about five bosses, a different
+  boss than on the last run (players praised it), story pieces as the
+  reward for beating a boss (repeat runs keep paying out story).
+- **Avoid:**
+  - Bosses that stall: reviewers disliked a boss regenerating health
+    between hits. Ours never regenerate or hide behind invulnerable time;
+    a phase changes on damage taken, never on a timer.
+  - Too few bosses to keep people playing after the first clear (hence
+    the pool, §4).
+  - Unbalanced items (weapon balance was a common complaint): every shop
+    item gets a `coop_sim` balance pass.
+  - A story called short and confusing: keep ours legible (§2).
+
+### 4.2 Why a single run, not a long arena
+
+| | Single run | Long arena (Madness Project Nexus) |
+|---|---|---|
+| Story pacing | steady climb to the final boss | story lost among hundreds of waves |
+| Online co-op | one session; fine before drop-in/reconnect (SPEC_ONLINE.md §15, milestone 4) | hours long; one dropped peer ends it |
+| Save / sim scope | run state resets: small, testable | persistent character, save versioning |
+| Replay | general pool, endings, move unlocks | building up your fighter, grinding |
+| Content cost | 6-7 strong bosses | long progression curve, many waves |
+
+### 4.3 Arena mode (later, separate)
+
+The grind of Madness Project Nexus's arena (a persistent fighter, endless
+waves that get harder, cash for weapons, armour and hired squadmates)
+becomes a mode of its own: endless waves, the story's coins and shop, a
+persistent fighter, hired CPU allies, ranks. Once the run, gold and shop
+exist, it is mostly a new `MatchConfig` setup and a save file. It does not
+change the story run.
 
 ## 5. World map (Crash Bandicoot 1 / Castle Crashers)
 
@@ -55,6 +120,9 @@ final boss.
   or Castle Crashers' world map.
 - Nodes are our stages; shop nodes sit between them; the path ends at the
   Dragon Clan HQ.
+- The path may fork (Castle Crashers): picking a branch picks which
+  general you face next, one way to vary the generals between runs (§4).
+- Each node is a suspend-save point (§4).
 - The map is presentation only. The run state (gold, upgrades, bought
   moves, cleared nodes) lives in a run resource that is saved and, online,
   agreed by every peer.
@@ -66,6 +134,10 @@ final boss.
 - **Mini-bosses (dragon generals):** humanoid dragon-folk fighters with
   gold adornments; some of their strikes use claws. They are original
   designs inspired by D&D's dragonkin, without D&D's names or lore.
+  A pool of about 6, 4 per run (§4); each carries a piece of the story.
+- **Boss rule:** no health regeneration and no stalling behind
+  invulnerable time; phases change on damage taken, never on a timer
+  (§4.1).
 - Every boss stays a ground fighter on the shared rig except the final
   boss's last phase (§7).
 
@@ -101,8 +173,12 @@ most adorned of all the dragons.
   - powers / passive upgrades (Cuphead-style);
   - new moves, for any character;
   - a hired CPU ally.
-- Upgrades last for the run; whether anything carries over between runs
-  is open (§11).
+- Gold, drinks, stat upgrades, powers and hired allies last for the run
+  only. A move bought once is unlocked for good: it stays in the shop's
+  pool on later runs (it still costs gold each run). Unlocks are a small
+  save of their own, outside the run state.
+- Every item gets a balance pass with `coop_sim` before it ships: no
+  dominant buy (§4.1).
 
 ## 9. Technical constraints
 
@@ -120,21 +196,25 @@ most adorned of all the dragons.
 ## 10. Build order (each step playable on its own)
 
 0. **Co-op crowd fix** (in progress, below).
-1. **Spec** `docs/SPEC_story.md`: run shape, mini-boss count, gold
-   budget, shop list, save/rollback impact, online path.
+1. **Spec** `docs/SPEC_story.md`: run shape (4 generals + final boss,
+   stage length, general pool and draw), gold budget, shop list, unlocks
+   save, ending rule, save/rollback impact, online path.
 2. **Ladder run:** a sequence of wave stages with a boss slot, run state
-   kept between matches.
+   kept between matches, suspend-save at each node.
 3. **Gold:** coin drops from the stage budget, pickup, HUD counter,
    save/load test.
 4. **Shop screen:** items as tuning Resources; bought moves wired through
    `generate_moves.gd` data.
 5. **Mini-bosses:** dragon-folk model variant, gold adornments, claw
-   moves, CPU tuning.
+   moves, CPU tuning. Four first (one run), then the rest of the pool.
 6. **World map** screen with the walking miniature.
 7. **Final boss phases 1 and 2:** greatsword + fire breath, then claws;
    mid-fight phase switch.
 8. **Final boss phase 3:** the giant gold dragon set piece.
-9. **Story framing:** emblems on minions, intro/outro per stage, ending.
+9. **Story framing:** emblems on minions, a story piece per general,
+   the gold-based endings.
+10. **Arena mode** (separate, §4.3): endless waves, shop, persistent
+    fighter.
 
 ### Step 0: co-op crowd fix (status)
 
@@ -164,12 +244,12 @@ the default level, an idle player who can't go down, 60 s):
 
 ## 11. Open questions
 
-- 3 or 4 mini-bosses?
-- Does anything carry over between runs (unlocked moves, gold), or is
-  every run fresh?
-- Is the Arena also a separate mode (endless waves + shop, outside the
-  story), or only the story's wave-and-shop loop?
+Answered on 2026-12-17 (§3, §4): 4 generals + the final boss; unlocks
+carry over, gold and stats don't; the Arena is a separate mode, later.
+
 - Shop between stages only, or also between waves?
+- Generals drawn from the seed, picked by map branches, or both?
+- The ending rule: gold held at the end, gold given away, allies hired?
 - How the giant gold dragon fight plays (the player's options against a
   giant: weak points, platforms of gold, QTE-like finishers?).
 - How story text is presented (stills, in-engine scenes, text on the

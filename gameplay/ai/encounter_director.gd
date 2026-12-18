@@ -10,6 +10,10 @@ extends RefCounted
 ## grab lock (one grabber at a time). A CPU enemy must hold the right token on
 ## its target before starting an attack (CpuBrain asks; fighters never check).
 ## Team-0 attackers, and attacks on fighters outside team 0, are never limited.
+## Melee and ranged holders together are capped by attackers_per_player (one
+## at a time by default, like God Hand), and after an attack on a player ends
+## that player gets token_regrant_delay_frames of breather before the next
+## grant. A ranged token stays held while its holder's projectile is alive.
 ##
 ## Requests queue: request_token() registers / renews a request and returns
 ## false until sim_tick() grants it, longest-waiting first (ties: lower slot).
@@ -40,6 +44,11 @@ const T_VICTIM := 1
 const T_KIND := 2
 const T_SINCE := 3
 const T_STARTED := 4
+## T_STARTED values: granted, not used yet / attack under way / attack over,
+## ranged shot still flying (holds the attacker slot, allows no new attack).
+const UNUSED := 0
+const STARTED := 1
+const SPENT := 2
 const R_HOLDER := 0
 const R_VICTIM := 1
 const R_KIND := 2
@@ -49,6 +58,8 @@ const G_VICTIM := 0
 const G_HOLDER := 1
 const G_SINCE := 2
 const G_STARTED := 3
+const B_VICTIM := 0
+const B_READY := 1
 
 var director: MatchDirector
 var enabled := false
@@ -56,6 +67,8 @@ var enabled := false
 var _tokens: Array[PackedInt32Array] = []
 var _requests: Array[PackedInt32Array] = []
 var _grabs: Array[PackedInt32Array] = []
+## Breathers: (victim slot, first tick a token on it may be granted again).
+var _breathers: Array[PackedInt32Array] = []
 
 
 func _init(p_director: MatchDirector) -> void:
@@ -87,12 +100,13 @@ func request_token(attacker: Fighter, victim: Fighter, kind: Kind) -> bool:
 
 
 ## Whether `attacker` currently holds a `kind` token (on any victim).
-## Unlimited attackers (disabled, or team 0) always do.
+## Unlimited attackers (disabled, or team 0) always do. A spent token (shot
+## still flying) doesn't count: it allows no new attack.
 func holds_token(attacker: Fighter, kind: Kind) -> bool:
 	if not enabled or attacker == null or attacker.team == PROTECTED_TEAM:
 		return true
 	for t in _tokens:
-		if t[T_HOLDER] == attacker.slot and t[T_KIND] == kind:
+		if t[T_HOLDER] == attacker.slot and t[T_KIND] == kind and t[T_STARTED] != SPENT:
 			return true
 	return false
 
@@ -126,11 +140,24 @@ func release_grab(attacker: Fighter) -> void:
 			_grabs.remove_at(i)
 
 
-## Tokens of `kind` still free on `victim` (0 when tokens don't apply).
+## Tokens of `kind` still free on `victim` (0 when tokens don't apply): the
+## kind's pool, capped by the attackers it may still take on; none during a
+## breather.
 func free_tokens(victim: Fighter, kind: Kind) -> int:
-	if not enabled or victim == null or victim.team != PROTECTED_TEAM:
+	if not enabled or victim == null or victim.team != PROTECTED_TEAM or director.tick < breather_until(victim):
 		return 0
-	return maxi(_cap(kind) - holders(victim, kind).size(), 0)
+	var by_kind := _cap(kind) - holders(victim, kind).size()
+	var by_attackers := Tuning.coop.attackers_per_player - _attackers_on(victim.slot)
+	return maxi(mini(by_kind, by_attackers), 0)
+
+
+## Tick from which `victim` may be granted tokens again (breather; 0 = now).
+func breather_until(victim: Fighter) -> int:
+	if victim != null:
+		for b in _breathers:
+			if b[B_VICTIM] == victim.slot:
+				return b[B_READY]
+	return 0
 
 
 ## Slots holding a `kind` token on `victim`, in grant order.
@@ -160,17 +187,22 @@ func sim_tick(_tick: int) -> void:
 	_expire_tokens(now)
 	_expire_grabs(now)
 	_expire_requests(now)
+	_expire_breathers(now)
 	_grant(now)
 
 
 func save_state() -> Dictionary:
-	return {"tokens": _tokens.duplicate(true), "requests": _requests.duplicate(true), "grabs": _grabs.duplicate(true)}
+	return {
+		"tokens": _tokens.duplicate(true), "requests": _requests.duplicate(true), "grabs": _grabs.duplicate(true),
+		"breathers": _breathers.duplicate(true),
+	}
 
 
 func load_state(s: Dictionary) -> void:
 	_tokens.assign((s.get("tokens", []) as Array).duplicate(true))
 	_requests.assign((s.get("requests", []) as Array).duplicate(true))
 	_grabs.assign((s.get("grabs", []) as Array).duplicate(true))
+	_breathers.assign((s.get("breathers", []) as Array).duplicate(true))
 
 
 # --- internals ----------------------------------------------------------------
@@ -202,15 +234,49 @@ func _in_view(attacker: Fighter, victim: Fighter) -> bool:
 func _token_index(holder: int, victim: int, kind: int) -> int:
 	for i in _tokens.size():
 		var t := _tokens[i]
-		if t[T_HOLDER] == holder and t[T_VICTIM] == victim and t[T_KIND] == kind:
+		if t[T_HOLDER] == holder and t[T_VICTIM] == victim and t[T_KIND] == kind and t[T_STARTED] != SPENT:
 			return i
 	return -1
+
+
+## Distinct enemies holding any token on victim slot `vs`.
+func _attackers_on(vs: int) -> int:
+	var seen: Array[int] = []
+	for t in _tokens:
+		if t[T_VICTIM] == vs and not t[T_HOLDER] in seen:
+			seen.append(t[T_HOLDER])
+	return seen.size()
+
+
+## Take token `i` out; one whose attack was started opens a breather on its
+## victim.
+func _remove_token(i: int) -> void:
+	var t := _tokens[i]
+	_tokens.remove_at(i)
+	if t[T_STARTED] == UNUSED or Tuning.coop.token_regrant_delay_frames <= 0:
+		return
+	var ready := director.tick + Tuning.coop.token_regrant_delay_frames
+	for j in _breathers.size():
+		if _breathers[j][B_VICTIM] == t[T_VICTIM]:
+			var b := _breathers[j]
+			b[B_READY] = maxi(b[B_READY], ready)
+			_breathers[j] = b
+			return
+	_breathers.append(PackedInt32Array([t[T_VICTIM], ready]))
+
+
+## Whether `h` has a projectile (ki blast, beam) still alive.
+func _projectile_alive(h: Fighter) -> bool:
+	for e in director.entities:
+		if not e.sim_dead and e.get(&"caster") == h:
+			return true
+	return false
 
 
 func _drop_holder(holder: int) -> void:
 	for i in range(_tokens.size() - 1, -1, -1):
 		if _tokens[i][T_HOLDER] == holder:
-			_tokens.remove_at(i)
+			_remove_token(i)
 	for i in range(_requests.size() - 1, -1, -1):
 		if _requests[i][R_HOLDER] == holder:
 			_requests.remove_at(i)
@@ -231,13 +297,23 @@ func _expire_tokens(now: int) -> void:
 		var drop := h == null or _victim_gone(v) or h.state in INTERRUPTED or h.target != v \
 			or age > c.token_timeout_frames
 		if not drop:
-			if h.state in ATTACKING:
-				t[T_STARTED] = 1
+			if t[T_STARTED] == SPENT:
+				drop = not _projectile_alive(h)
+			elif h.state in ATTACKING:
+				t[T_STARTED] = STARTED
 				_tokens[i] = t
-			elif t[T_STARTED] == 1 or age > c.token_unused_frames:
-				drop = true  # the attack ended, or was never started
+			elif t[T_STARTED] == STARTED:
+				# The attack ended; a ranged one keeps its attacker slot while
+				# the shot flies, spent (it allows no new attack).
+				if t[T_KIND] == Kind.RANGED and _projectile_alive(h):
+					t[T_STARTED] = SPENT
+					_tokens[i] = t
+				else:
+					drop = true
+			elif age > c.token_unused_frames:
+				drop = true  # never started
 		if drop:
-			_tokens.remove_at(i)
+			_remove_token(i)
 
 
 func _expire_grabs(now: int) -> void:
@@ -265,6 +341,12 @@ func _expire_requests(now: int) -> void:
 			_requests.remove_at(i)
 
 
+func _expire_breathers(now: int) -> void:
+	for i in range(_breathers.size() - 1, -1, -1):
+		if now >= _breathers[i][B_READY]:
+			_breathers.remove_at(i)
+
+
 ## Hand free tokens to waiting requests: per victim (slot order) and kind,
 ## longest wait first, ties to the lower slot.
 func _grant(now: int) -> void:
@@ -277,6 +359,8 @@ func _grant(now: int) -> void:
 	victims.sort()
 	for vs in victims:
 		var v := director.fighter_for_slot(vs)
+		if now < breather_until(v):
+			continue
 		for kind: int in [Kind.MELEE, Kind.RANGED]:
 			var free := free_tokens(v, kind)
 			if free <= 0:

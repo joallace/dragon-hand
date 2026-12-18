@@ -106,9 +106,17 @@ the player), so this is our own design built on top of that idea.
 
 - New `EncounterDirector` (sim object owned by `MatchDirector`, saved and
   loaded with it) keeps, **per human/ally fighter**:
-  - `melee_tokens` = `coop.melee_tokens_per_player` *(tunable, start 2)*
-  - `ranged_tokens` = `coop.ranged_tokens_per_player` *(start 1)*: ki blasts,
+  - `melee_tokens` = `coop.melee_tokens_per_player` *(tunable, 1; was 2)*
+  - `ranged_tokens` = `coop.ranged_tokens_per_player` *(1)*: ki blasts,
     beams, supers, ultimates, air ki blasts
+  - both pools together capped by `coop.attackers_per_player` *(1)*: one
+    enemy attacks a player at a time, like God Hand
+  - a **breather**: once an attack on the player ends, no token on them is
+    granted for `coop.token_regrant_delay_frames` *(40)*; a ranged token is
+    held while its projectile is alive. Measured by
+    `tests/coop_pressure_test` (2026-12-17: with 2 melee + 1 ranged and no
+    breather, two or more enemies threatened an idle player 58% of the time;
+    now 0%, with ~50% of the time free of any attack)
   - `grab_lock`: at most one throw attempt or hold on that player at a time
     (like God Hand's `plCatched`).
 - An enemy brain must hold the right token for its target before pressing an

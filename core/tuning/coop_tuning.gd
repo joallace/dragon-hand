@@ -26,9 +26,15 @@ extends Resource
 
 @export_group("Attack tokens")
 ## Enemies that may be attacking one player in melee at the same time.
-@export_range(0, 8) var melee_tokens_per_player: int = 2
+@export_range(0, 8) var melee_tokens_per_player: int = 1
 ## Enemies that may be firing ranged attacks (blasts, beams, supers) at one player.
 @export_range(0, 8) var ranged_tokens_per_player: int = 1
+## Enemies that may be attacking one player at the same time, melee and ranged
+## together (God Hand: one at a time, the rest wait their turn).
+@export_range(1, 16) var attackers_per_player: int = 1
+## Breather: after an enemy's attack on a player ends, no new token on that
+## player is granted for this many frames.
+@export_range(0, 600) var token_regrant_delay_frames: int = 40
 ## A token returns to the pool after this many frames even if unused.
 @export_range(1, 1200) var token_timeout_frames: int = 180
 ## A granted token whose holder hasn't started the attack within this many

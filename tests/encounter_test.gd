@@ -22,7 +22,7 @@ func _ready() -> void:
 		_test_disabled_grants_everything, _test_token_caps_in_a_crowd, _test_grab_lock,
 		_test_release_on_ko_and_timeout, _test_grant_order, _test_deterministic_grants,
 		_test_enemies_spread_over_two_players, _test_target_request, _test_target_stickiness,
-		_test_save_load,
+		_test_save_load, _test_attackers_cap, _test_breather,
 	]
 	for t in tests:
 		t.call()
@@ -185,7 +185,28 @@ func _test_release_on_ko_and_timeout() -> void:
 	_check(g[2].target == g[1] and not d2.encounter.holds_token(g[2], K.MELEE), "changing target gives the token back")
 
 
+## Set the token caps for a test; returns the old ones for _restore_caps.
+func _set_caps(melee: int, ranged: int, attackers: int) -> Array[int]:
+	var c := Tuning.coop
+	var old: Array[int] = [c.melee_tokens_per_player, c.ranged_tokens_per_player, c.attackers_per_player]
+	c.melee_tokens_per_player = melee
+	c.ranged_tokens_per_player = ranged
+	c.attackers_per_player = attackers
+	return old
+
+
+func _restore_caps(old: Array[int]) -> void:
+	_set_caps(old[0], old[1], old[2])
+
+
+## Grant order needs a pool of two to show who comes second.
 func _test_grant_order() -> void:
+	var caps := _set_caps(2, 1, 3)
+	_grant_order_checks()
+	_restore_caps(caps)
+
+
+func _grant_order_checks() -> void:
 	var d := _new_match(1, 4, false)
 	var f := d.fighters
 	var enc := d.encounter
@@ -306,3 +327,51 @@ func _test_save_load() -> void:
 		_step(d, 1)
 		same = same and var_to_str(d.encounter.save_state()) == after[n]
 	_check(same and var_to_str(d.save_state()) == end_state, "re-simulated crowd after load is identical")
+	_check(d.encounter.save_state().has("breathers"), "breathers are part of the encounter state")
+
+
+## Melee and ranged holders together stay under attackers_per_player.
+func _test_attackers_cap() -> void:
+	var caps := _set_caps(2, 1, 2)
+	var d := _new_match(1, 3, false)
+	var f := d.fighters
+	var enc := d.encounter
+	_check(_grant(d, f[1], f[0], K.MELEE), "attackers cap: first melee granted")
+	_check(_grant(d, f[2], f[0], K.RANGED), "attackers cap: a ranged one too (2 attackers)")
+	_check(not _grant(d, f[3], f[0], K.MELEE), "attackers cap: a third attacker waits though the melee pool has room")
+	_check(enc.free_tokens(f[0], K.MELEE) == 0, "attackers cap: free_tokens counts the shared cap")
+	_restore_caps(caps)
+
+
+## After an attack that was carried out, the victim gets a breather before
+## the next grant; a token returned unused opens none.
+func _test_breather() -> void:
+	var c := Tuning.coop
+	var d := _new_match(1, 2, false)
+	var f := d.fighters
+	var enc := d.encounter
+	_check(_grant(d, f[1], f[0], K.MELEE), "breather: token granted")
+	enc._tokens[0][EncounterDirector.T_STARTED] = EncounterDirector.STARTED  # as if the attack had run
+	enc.release(f[1])
+	var opened := d.tick
+	_check(enc.breather_until(f[0]) == opened + c.token_regrant_delay_frames, "breather: opened when a carried-out attack's token returns")
+	var granted_at := -1
+	for n in c.token_regrant_delay_frames + 5:
+		enc.request_token(f[2], f[0], K.MELEE)
+		d.step()
+		if granted_at < 0 and enc.holds_token(f[2], K.MELEE):
+			granted_at = d.tick
+	_check(granted_at >= opened + c.token_regrant_delay_frames, "breather: no grant before it ends (granted at +%d)" % (granted_at - opened))
+	enc.release(f[2])  # never started: no new breather
+	_check(enc.breather_until(f[0]) <= d.tick, "breather: an unused token opens none")
+	_check(enc.free_tokens(f[0], K.MELEE) > 0, "breather over: tokens free again")
+	# A ranged token whose shot is still flying is spent: it keeps the
+	# attacker slot but allows no new attack, and goes back when the shot dies.
+	_check(_grant(d, f[1], f[0], K.RANGED), "spent: ranged token granted")
+	enc._tokens[0][EncounterDirector.T_STARTED] = EncounterDirector.SPENT
+	_check(not enc.holds_token(f[1], K.RANGED) and not enc.request_token(f[1], f[0], K.RANGED),
+		"spent: no new attack on a spent token")
+	_check(enc.free_tokens(f[0], K.MELEE) == 0, "spent: the shot still holds the attacker slot")
+	d.step()  # no projectile of f[1] alive
+	_check(enc.holders(f[0], K.RANGED).is_empty() and enc.breather_until(f[0]) > d.tick,
+		"spent: returned once the shot is gone, opening a breather")

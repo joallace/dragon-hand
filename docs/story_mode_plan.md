@@ -152,12 +152,15 @@ the default level, an idle player who can't go down, 60 s):
 - Change (all in `CoopTuning`): one attacker per player at a time
   (`attackers_per_player`, melee cap 2 -> 1), a breather of
   `token_regrant_delay_frames` (40) after each attack before the next
-  token, and a ranged token held while its projectile flies.
-- After: 0% multi-threat, 0% crossfire hits, 52% quiet, the crowd still
-  lands about 1.25 hits a second on a player who does nothing.
-- Still to do: tests for the new rules and their save/load, the full
-  suite, then a `/playtest` session for the feel (it may now be too easy;
-  the delay and caps are tunable).
+  token, and a ranged token held (spent: no new attack on it) while its
+  projectile flies.
+- After: 0% multi-threat, 0% crossfire hits, ~55% quiet, the crowd still
+  lands about one hit a second on a player who does nothing (53-58 a
+  minute).
+- Done: unit tests for the shared cap, breather and spent tokens, save/load,
+  full suite, `net_bench` determinism. Still to do: a `/playtest` session
+  for the feel (it may now be too easy; the delay and caps are tunable in
+  `data/tuning/coop.tres`).
 
 ## 11. Open questions
 

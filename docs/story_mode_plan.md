@@ -166,6 +166,10 @@ most adorned of all the dragons.
   the stage's gold budget (§3).
 - Coins are sim entities: spawned, picked up and saved deterministically
   (a new spawnable type: factory case, `spawn_desc`, save/load).
+- Health drops too, as in Picayune Dreams (decided 2026-12-17): minions
+  drop small health orbs inside a stage, bosses drop big ones (generals
+  mid-fight and when beaten, the final boss at each phase change). Health
+  carries over between stages. Details: `docs/SPEC_story.md` §5.3.
 - The shop (God Hand's casino shop, Cuphead's upgrades, Madness Project
   Nexus's arena purchases) sells:
   - health drinks;

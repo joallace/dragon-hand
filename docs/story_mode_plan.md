@@ -196,7 +196,8 @@ most adorned of all the dragons.
 ## 10. Build order (each step playable on its own)
 
 0. **Co-op crowd fix** (in progress, below).
-1. **Spec** `docs/SPEC_story.md`: run shape (4 generals + final boss,
+1. **Spec** `docs/SPEC_story.md` (draft started 2026-12-17; its §16
+   lists the questions still to answer): run shape (4 generals + final boss,
    stage length, general pool and draw), gold budget, shop list, unlocks
    save, ending rule, save/rollback impact, online path.
 2. **Ladder run:** a sequence of wave stages with a boss slot, run state

@@ -130,7 +130,8 @@ Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
 - `coop_sim` — CPU-only co-op batches.
 - `net_bench` — rollback cost + determinism check.
 - `frame_probe` — presentation hitches on the real match scene (desktop/web).
-- `pose_fit`, `pose_sheet` (window), `anim_viewer` (window) — animation.
+- `pose_fit`, `pose_sheet` (window), `anim_viewer` (window), `dodge_sheet`
+  (window) — animation.
 - `vfx_preview`, `arena_preview`, `stage_thumbnails` (window) — effects /
   stage screenshots, stage picker thumbnails; `stage_shots` — every stage
   in WebGL, headless, to diff a rendering change.

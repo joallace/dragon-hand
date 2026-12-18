@@ -159,26 +159,48 @@ const POSES := {
 		&"hip_r": Vector3(85, 0, 35), &"kn_r": Vector3(-150, 0, 0), &"root": Vector3(0, -0.608, 0)},
 	&"sway_l": {&"torso": Vector3(-5, 0, 30), &"head": Vector3(0, 0, 15), &"root": Vector3(0, -0.04, 0)},
 	&"sway_r": {&"torso": Vector3(-5, 0, -30), &"head": Vector3(0, 0, -15), &"root": Vector3(0, -0.04, 0)},
-	# Sway start (StateTracks): ducked further under, knees giving.
-	&"sway_l_dip": {&"torso": Vector3(-10, 0, 42), &"head": Vector3(4, 0, 22),
-		&"sh_l": Vector3(60, 0, -20), &"el_l": Vector3(120, 0, 0), &"sh_r": Vector3(55, 0, 25), &"el_r": Vector3(120, 0, 0),
-		&"hip_l": Vector3(30, 0, -12), &"kn_l": Vector3(-45, 0, 0), &"hip_r": Vector3(5, 0, 12), &"kn_r": Vector3(-40, 0, 0),
-		&"root": Vector3(0, -0.1, 0)},
-	&"sway_r_dip": {&"torso": Vector3(-10, 0, -42), &"head": Vector3(4, 0, -22),
-		&"sh_l": Vector3(55, 0, -25), &"el_l": Vector3(120, 0, 0), &"sh_r": Vector3(60, 0, 20), &"el_r": Vector3(120, 0, 0),
-		&"hip_l": Vector3(30, 0, -12), &"kn_l": Vector3(-45, 0, 0), &"hip_r": Vector3(5, 0, 12), &"kn_r": Vector3(-40, 0, 0),
-		&"root": Vector3(0, -0.1, 0)},
-	# Backflip push-off and landing crouches (StateTracks).
-	&"backflip_load": {&"torso": Vector3(-15, 0, 0), &"head": Vector3(8, 0, 0),
-		&"sh_l": Vector3(-40, 0, -15), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-40, 0, 15), &"el_r": Vector3(30, 0, 0),
-		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-75, 0, 0), &"hip_r": Vector3(40, 0, 5), &"kn_r": Vector3(-70, 0, 0),
-		&"root": Vector3(0, -0.187, 0)},
-	&"backflip_land": {&"torso": Vector3(-20, 0, 0), &"head": Vector3(12, 0, 0),
-		&"sh_l": Vector3(40, 0, -35), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(40, 0, 35), &"el_r": Vector3(60, 0, 0),
-		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-75, 0, 0), &"hip_r": Vector3(40, 0, 5), &"kn_r": Vector3(-70, 0, 0),
-		&"root": Vector3(0, -0.187, 0)},
-	&"backflip": {&"hip_l": Vector3(100, 0, 0), &"kn_l": Vector3(-120, 0, 0), &"hip_r": Vector3(100, 0, 0),
-		&"kn_r": Vector3(-120, 0, 0), &"sh_l": Vector3(150, 0, -20), &"sh_r": Vector3(150, 0, 20)},
+	# Sway start (StateTracks): a low lunge off the line, the head ducked
+	# under and over the lead leg (bent, taking the weight), the trailing
+	# leg out wide, pushing off (both reach the floor alike; the ankles roll
+	# the boots flat).
+	&"sway_l_dip": {&"torso": Vector3(-14, 0, 40), &"head": Vector3(6, 0, 20),
+		&"sh_l": Vector3(60, 0, -18), &"el_l": Vector3(120, 0, 0), &"sh_r": Vector3(55, 0, 22), &"el_r": Vector3(120, 0, 0),
+		&"hip_l": Vector3(48, 0, -20), &"kn_l": Vector3(-76, 0, 0), &"an_l": Vector3(28, 0, 20),
+		&"hip_r": Vector3(20, 0, 40), &"kn_r": Vector3(-40, 0, 0), &"an_r": Vector3(20, 0, -40),
+		&"root": Vector3(0, -0.237, 0)},
+	&"sway_r_dip": {&"torso": Vector3(-14, 0, -40), &"head": Vector3(6, 0, -20),
+		&"sh_l": Vector3(55, 0, -22), &"el_l": Vector3(120, 0, 0), &"sh_r": Vector3(60, 0, 18), &"el_r": Vector3(120, 0, 0),
+		&"hip_l": Vector3(20, 0, -40), &"kn_l": Vector3(-40, 0, 0), &"an_l": Vector3(20, 0, 40),
+		&"hip_r": Vector3(48, 0, 20), &"kn_r": Vector3(-76, 0, 0), &"an_r": Vector3(28, 0, -20),
+		&"root": Vector3(0, -0.237, 0)},
+	# Backflip (StateTracks; DodgeFlight turns and lifts the body): sinks
+	# into a crouch, the arms swung back behind the hips...
+	&"backflip_load": {&"torso": Vector3(-26, 0, 0), &"head": Vector3(18, 0, 0),
+		&"sh_l": Vector3(-65, 0, -12), &"el_l": Vector3(12, 0, 0), &"sh_r": Vector3(-65, 0, 12), &"el_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(62, 0, -6), &"kn_l": Vector3(-98, 0, 0), &"hip_r": Vector3(58, 0, 6), &"kn_r": Vector3(-94, 0, 0),
+		&"root": Vector3(0, -0.32, 0)},
+	# ...springs up off the toes, the arms thrown overhead, the chest and
+	# head arching back into the turn...
+	&"backflip_launch": {&"torso": Vector3(18, 0, 0), &"head": Vector3(22, 0, 0),
+		&"sh_l": Vector3(165, 0, -12), &"el_l": Vector3(12, 0, 0), &"sh_r": Vector3(165, 0, 12), &"el_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(-6, 0, -4), &"kn_l": Vector3(-10, 0, 0), &"hip_r": Vector3(-10, 0, 4), &"kn_r": Vector3(-8, 0, 0),
+		&"an_l": Vector3(-20, 0, 0), &"an_r": Vector3(-20, 0, 0), &"root": Vector3(0, 0.067, 0)},
+	# ...tucks tight, the knees pulled to the chest, the hands on the shins...
+	&"backflip": {&"torso": Vector3(-28, 0, 0), &"head": Vector3(-6, 0, 0),
+		&"sh_l": Vector3(40, 0, -18), &"el_l": Vector3(75, 0, 0), &"sh_r": Vector3(40, 0, 18), &"el_r": Vector3(75, 0, 0),
+		&"hip_l": Vector3(128, 0, -10), &"kn_l": Vector3(-138, 0, 0), &"hip_r": Vector3(128, 0, 10),
+		&"kn_r": Vector3(-138, 0, 0), &"an_l": Vector3(-18, 0, 0), &"an_r": Vector3(-18, 0, 0)},
+	# ...opens out, the legs reaching for the floor (the boots on it at
+	# touchdown), the arms out for balance...
+	&"backflip_open": {&"torso": Vector3(-12, 0, 0), &"head": Vector3(12, 0, 0),
+		&"sh_l": Vector3(85, 0, -40), &"el_l": Vector3(35, 0, 0), &"sh_r": Vector3(85, 0, 40), &"el_r": Vector3(35, 0, 0),
+		&"hip_l": Vector3(45, 0, -7), &"kn_l": Vector3(-55, 0, 0), &"hip_r": Vector3(40, 0, 7), &"kn_r": Vector3(-50, 0, 0),
+		&"root": Vector3(0, -0.137, 0)},
+	# ...and lands deep, folded over the knees, the arms out in front.
+	&"backflip_land": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(24, 0, 0),
+		&"sh_l": Vector3(62, 0, -38), &"el_l": Vector3(55, 0, 0), &"sh_r": Vector3(62, 0, 38), &"el_r": Vector3(55, 0, 0),
+		&"hip_l": Vector3(72, 0, -8), &"kn_l": Vector3(-112, 0, 0), &"hip_r": Vector3(66, 0, 8), &"kn_r": Vector3(-106, 0, 0),
+		&"root": Vector3(0, -0.395, 0)},
 	&"guard": {&"torso": Vector3(-12, 0, 0), &"sh_l": Vector3(80, 0, -30), &"el_l": Vector3(115, 0, 0),
 		&"sh_r": Vector3(80, 0, 30), &"el_r": Vector3(115, 0, 0), &"head": Vector3(4, 0, 0)},
 	&"guard_stun": {&"torso": Vector3(10, 0, 0), &"sh_l": Vector3(80, 0, -30), &"el_l": Vector3(115, 0, 0),
@@ -481,6 +503,8 @@ const RESULT_AIRBORNE: Array[StringName] = [&"victory_sprite_spin_hop"]
 const RESULT_KNEELING: Array[StringName] = [&"defeat_knees", &"defeat_orz", &"defeat_pound_load"]
 ## Duck low pose per Fighter.duck_variant() (Fighter.DUCK_VARIANTS long).
 const DUCK_POSES: Array[StringName] = [&"duck", &"duck_curl", &"duck_wide"]
+## A cut-short flight's carry (_carry_flight) under this is dropped (m).
+const CARRY_REST := 1e-4
 ## Get-up strike (pose &"getup_kick"): body turns this much over the
 ## move's active frames, so the extended leg sweeps all around.
 const GETUP_SPIN_DEG := -360.0
@@ -611,6 +635,18 @@ var _shake_total := 0
 var _shake_scale := 1.0
 var _shake_dir := Vector3.BACK
 var _shake_offset := Vector3.ZERO
+## A dodge track's flight (_apply_flight, DodgeFlight) this frame: the
+## drawn body's offset from the sim's (world, m: the flight's own, plus what
+## a flight cut short left, easing off) and the hips' lift (m, body scale
+## in); where the dodge's travel began (world).
+var _flight_offset := Vector3.ZERO
+var _flight_own := Vector3.ZERO
+var _flight_carry := Vector3.ZERO
+var _flight_lift := 0.0
+var _flight_from := Vector3.ZERO
+## _state_track_pose started its track over this frame (a new dodge, or the
+## same one again).
+var _state_track_restarted := false
 
 
 func _ready() -> void:
@@ -642,6 +678,10 @@ func _process(delta: float) -> void:
 	if _tracked:
 		hz = a.track_spring_hz
 		zeta = a.track_spring_damping
+	elif _fighter.current_pose() == &"duck" and st == &"dodge" \
+			and _fighter.state_frame() <= _fighter.tuning.duck_chain_from_frame:
+		hz = a.duck_drop_spring_hz
+		zeta = a.duck_drop_spring_damping
 	elif st in GROUNDED_STATES or _fighter.current_pose() == &"duck":
 		zeta = a.grounded_spring_damping
 	elif _fighter.attack_phase() == 1 or st == &"dodge":
@@ -655,7 +695,7 @@ func _process(delta: float) -> void:
 	_apply_wrist_lag()
 	_update_walk(delta)
 	_update_turn(delta)
-	_apply_procedural()
+	_apply_procedural(delta)
 	_update_look(delta)
 	_walk_legs()
 	if st not in GROUNDED_STATES:
@@ -715,7 +755,8 @@ func is_hurt_idle() -> bool:
 func _state_track_pose(key: StringName) -> Dictionary:
 	var f := float(_fighter.state_frame())
 	var at := f - 1.0 + Engine.get_physics_interpolation_fraction() if SmoothedVisual.enabled else f
-	if key != _state_key or at < _anim_frame - 1.0:
+	_state_track_restarted = key != _state_key or at < _anim_frame - 1.0
+	if _state_track_restarted:
 		_state_key = key
 		_anim_frame = at
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
@@ -848,24 +889,36 @@ static func rest_pose() -> Dictionary:
 	return complete_pose(POSES[&"idle"])
 
 
+## SmoothedVisual.snap, and nothing carried from a dodge before it.
+func snap() -> void:
+	super()
+	_flight_own = Vector3.ZERO
+	_flight_carry = Vector3.ZERO
+	_flight_offset = Vector3.ZERO
+
+
 ## Snap straight to `pose` (completed; no springs, no overlays): tests and
-## tools that measure or render a pose.
-func snap_to_pose(pose: Dictionary) -> void:
+## tools that measure or render a pose. `flight`: a dodge track's turn and
+## lift on top (StateTracks.flight; its travel isn't drawn).
+func snap_to_pose(pose: Dictionary, flight := Vector3.ZERO) -> void:
 	var full := complete_pose(pose)
 	var rest := rest_pose()
 	for j in JOINTS:
 		(_joints[j] as Node3D).rotation_degrees = full.get(j, rest[j])
 	# Scaled like _process does, so a character's body_scale snaps true.
 	_body.position = (full.get(ROOT, rest[ROOT]) as Vector3) * _body.scale.y
+	_set_flight(flight)
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 
 
 ## Spring toward `pose` for `delta` seconds and show it, as _process does for
-## a fighter (head and wrist lag included; no state overlays such as spins):
+## a fighter (head and wrist lag included; no other state overlays):
 ## tools without a Fighter (tools/anim_viewer) play tracks through this.
-## `tracked` = the stiffer track springs (attacks, state tracks).
-func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
+## `tracked` = the stiffer track springs (attacks, state tracks); `flight`:
+## a dodge track's turn and lift on top (StateTracks.flight; the body stays
+## where it is, its travel isn't drawn).
+func drive_pose(pose: Dictionary, delta: float, tracked := true, flight := Vector3.ZERO) -> void:
 	var a := Tuning.anim
 	var hz := a.track_spring_hz if tracked else a.spring_hz
 	var zeta := a.track_spring_damping if tracked else a.spring_damping
@@ -875,6 +928,7 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true) -> void:
 	_body.position = _springs.value(ROOT) * _body.scale.y
 	_apply_head_lag()
 	_apply_wrist_lag()
+	_set_flight(flight)
 	ground_feet(false)  # no Fighter: it may be an air pose, only lift
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
@@ -1357,17 +1411,28 @@ static func knee_angle(l1: float, l2: float, d: float) -> float:
 	return acos(clampf((l1 * l1 + l2 * l2 - d * d) / (2.0 * l1 * l2), -1.0, 1.0))
 
 
-## Overlays that aren't static poses: backflip spin/arc, charge shake, taunt
-## wave, thrown sway (the walk is _update_walk).
-func _apply_procedural() -> void:
+## Overlays that aren't static poses: a dodge's flight (backflip spin/arc,
+## the drawn travel), charge shake, taunt wave, thrown sway (the walk is
+## _update_walk).
+func _apply_procedural(delta: float) -> void:
 	var f := _fighter
+	var own_was := _flight_own
+	var flying := false
+	_flight_own = Vector3.ZERO
+	_flight_lift = 0.0
 	match f.current_state_name():
 		&"dodge":
-			if f.dodge_direction() == InputFrame.Dodge.BACK:
+			if StateTracks.flight_of(_state_key) != &"":
+				_apply_flight(StateTracks.flight_of(_state_key))
+				flying = true
+			elif f.dodge_direction() == InputFrame.Dodge.BACK:
+				# An air tech or a get-up roll flipping back: one even turn over
+				# its travel, a hop on top of the sim's height.
 				var p := clampf(f.state_frame() / float(maxi(f.tuning.backflip_move_frames, 1)), 0.0, 1.0)
 				var spin: Node3D = _joints[&"spin"]
 				spin.rotation_degrees.x = 360.0 * p
-				_body.position.y += sin(PI * p) * 0.8
+				_flight_lift = sin(PI * p) * Tuning.anim.backflip_height
+				_body.position.y += _flight_lift
 		&"attack":
 			var m := f.current_move()
 			if m != null and m.pose == &"getup_kick" and f.attack_phase() == 1:
@@ -1381,6 +1446,55 @@ func _apply_procedural() -> void:
 			_add_rot(&"hip_l", s)
 			_add_rot(&"hip_r", -s)
 			_add_rot(&"head", s * 0.5)
+	_carry_flight(own_was, flying and not _state_track_restarted, delta)
+
+
+## The drawn travel: the flight's own offset this frame, plus what a flight
+## cut short left (a counter off a perfect dodge, a hit, a dodge chained
+## early, a rollback moving it: the offset `own_was` it had would otherwise
+## drop at once), easing off at Tuning.anim.flight_carry_rate so the body
+## slides onto the sim's instead of jumping there. `continued`: the same
+## flight as last frame.
+func _carry_flight(own_was: Vector3, continued: bool, delta: float) -> void:
+	_flight_carry *= exp(-Tuning.anim.flight_carry_rate * delta)
+	if not continued:
+		_flight_carry += own_was - _flight_own
+	if _flight_carry.length_squared() < CARRY_REST * CARRY_REST:
+		_flight_carry = Vector3.ZERO
+	_flight_offset = _flight_own + _flight_carry
+	if _flight_offset != Vector3.ZERO:
+		_body.position += global_transform.affine_inverse().basis * _flight_offset
+
+
+## The dodge track's flight `kind` (DodgeFlight) on the track's smoothed
+## frame: the body turns over the hips and rises, and its travel
+## (_flight_own) is drawn DodgeFlight.drawn_scale of the way the sim has
+## carried it since the dodge began (held back in a backflip's crouch,
+## easing into a sway's stop; never ahead: where the sim's travel ends they
+## meet, and a travel cut short by a wall is drawn short).
+func _apply_flight(kind: StringName) -> void:
+	var t := _fighter.tuning
+	var fl := DodgeFlight.sample(kind, _anim_frame, t)
+	var sim := DodgeFlight.sim_share(kind, _anim_frame, t)
+	if _state_track_restarted:
+		# First seen now (frame 0, or later after a rollback): back to where
+		# the sim's travel began.
+		_flight_from = global_position - DodgeFlight.sim_travel(kind, t, global_transform.basis) * sim
+	var travelled := global_position - _flight_from
+	travelled.y = 0.0
+	_flight_own = travelled * (DodgeFlight.drawn_scale(fl.z, sim) - 1.0)
+	_set_flight(fl)
+
+
+## Turn the body `flight.x` degrees back over the hips and lift it
+## `flight.y` m (times its height scale): a DodgeFlight sample's turn and
+## lift (its travel is _apply_flight's).
+func _set_flight(flight: Vector3) -> void:
+	if flight.x != 0.0:
+		# Wrapped: a turn done is 0, so the foot IK (ground_feet) runs again.
+		(_joints[&"spin"] as Node3D).rotation_degrees.x = wrapf(flight.x, -180.0, 180.0)
+	_flight_lift = flight.y * _body.scale.y
+	_body.position.y += _flight_lift
 
 
 ## Head look-at (Tuning.anim "Look at"): in LOOK_STATES the head turns
@@ -1511,11 +1625,11 @@ func _set_glow(color: Color, energy: float) -> void:
 
 
 ## Blob shadow: on the floor under the drawn body, smaller and fainter as
-## the fighter rises.
+## the fighter rises (a dodge's flight too: its travel and lift).
 func _update_shadow() -> void:
 	var v := Tuning.vfx
-	var at := global_position
-	var height := maxf(at.y, 0.0)
+	var at := global_position + _flight_offset
+	var height := maxf(at.y, 0.0) + _flight_lift
 	var k := 1.0 / (1.0 + height * v.blob_shadow_height_falloff)
 	_shadow.visible = _body.visible
 	_shadow.global_position = Vector3(at.x, v.blob_shadow_lift, at.z)
@@ -1544,6 +1658,11 @@ func _on_event(kind: StringName, data: Dictionary) -> void:
 		&"land":
 			if data.get("slot", -1) == _fighter.slot and not data.get("body", false):
 				_land_reaction()
+		&"dodge_land":
+			# A backflip's (or a back roll's) drawn hop touched down.
+			if data.get("slot", -1) == _fighter.slot \
+					and not (_fighter.director != null and _fighter.director.resimulating):
+				_land_kick(_flip_fall_speed())
 
 
 ## Fall speed while airborne, measured on the sim's ticks (not the drawn
@@ -1579,10 +1698,27 @@ func last_land_scale() -> float:
 func _land_reaction() -> void:
 	if _fighter.director != null and _fighter.director.resimulating:
 		return
-	var a := Tuning.anim
-	var k := land_scale(_fall_speed)
-	_last_land_scale = k
+	_land_kick(_fall_speed)
 	_fall_speed = 0.0
+
+
+## How fast the drawn body came down as a flip back touched down (m/s): a
+## dodge's backflip arc (DodgeFlight), or the even hop of an air tech or a
+## get-up roll.
+func _flip_fall_speed() -> float:
+	var t := _fighter.tuning
+	if _fighter.dodge_kind() == Fighter.DodgeKind.DODGE:
+		return DodgeFlight.backflip_fall_speed(t) * _body.scale.y
+	var hop := maxi(t.backflip_move_frames, 1) / float(Tuning.match_rules.tick_rate)
+	return PI * Tuning.anim.backflip_height / hop
+
+
+## The landing's spring kicks (Tuning.anim "Landing"), scaled by
+## land_scale(`fall_speed`).
+func _land_kick(fall_speed: float) -> void:
+	var a := Tuning.anim
+	var k := land_scale(fall_speed)
+	_last_land_scale = k
 	_springs.kick(ROOT, Vector3(0, -a.land_dip_speed, 0) * k)
 	_springs.kick(&"torso", Vector3(-a.land_torso_impulse, 0, 0) * k)
 	_springs.kick(&"head", Vector3(a.land_head_impulse, 0, 0) * k)
@@ -1755,6 +1891,7 @@ func _preview_process(delta: float) -> void:
 	_apply_head_lag()
 	_apply_wrist_lag()
 	if m == null and _preview_track != &"":
+		_set_flight(StateTracks.flight(_preview_track, _preview_track_frame, _preview_tuning))
 		# A track sinks to its knees (the defeat): boots stay out of the floor
 		# on the way down, as in a match (only lifted: a hop leaves them).
 		ground_feet(false)

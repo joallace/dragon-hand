@@ -68,7 +68,13 @@ the pose; `tests/look_shake_test`. One breath cycle (`breath()`, faster
 and deeper while charging) drives the idle/charge breathing and the
 `KiAura` pulse; a feet-first landing kicks the springs into a dip
 (`_land_reaction`, scaled by the drawn fall speed);
-`tests/landing_aura_test`.
+`tests/landing_aura_test`. Dodges: the backflip and sway tracks name a
+"flight" (`presentation/fighter/DodgeFlight`, `Tuning.anim` "Dodges"):
+the backflip's turn and lift over the hips, and a drawn travel timed apart
+from the sim's one-speed carry, never ahead of it (a dodge stopped at the
+ring's edge is drawn short) and meeting it where the travel ends; one cut
+short (a counter, a hit) eases onto the sim's (`_carry_flight`);
+`tests/dodge_anim_test`, captures with `tools/dodge_sheet.tscn`.
 `tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs
 crossing, boots passing), the pivot steps and reach on every body. Authoring and viewing tools

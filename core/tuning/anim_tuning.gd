@@ -61,6 +61,47 @@ extends Resource
 @export var land_full_speed: float = 7.0
 @export_range(0.0, 1.0) var land_min_scale: float = 0.35
 
+@export_group("Dodges")
+## How the drawn body moves through a dodge (DodgeFlight; the poses are
+## its StateTracks track). The sim carries a dodging fighter at one speed
+## (FighterTuning backflip_* / sway_*); the drawn body travels its own way
+## and meets it where the sim's travel ends.
+## Backflip: crouched until backflip_takeoff_frame (the drawn body holds
+## its ground), the hips driving back over the last backflip_push_frames;
+## then in the air until the sim's travel ends (FighterTuning
+## backflip_move_frames: touchdown), the hips rising backflip_height (m,
+## times the body's height scale) on a gravity arc that peaks
+## backflip_apex_share of the way (past half: a quick hard drop). The body
+## turns over the hips, upside down backflip_spin_half of the way, slow off
+## the floor and fastest tucked, backflip_spin_ease the curve's power (1 =
+## one speed throughout), easing to a stop at touchdown; the drawn travel
+## slides on backflip_skid_frames after it. The landing kicks the springs
+## like a jump's (Landing), from the arc's fall speed. An air tech or a
+## get-up roll flipping back keeps one even turn over its travel, its hop
+## backflip_height high too.
+@export var backflip_takeoff_frame: float = 7.0
+@export var backflip_push_frames: float = 3.5
+@export var backflip_height: float = 0.8
+@export_range(0.05, 0.95) var backflip_apex_share: float = 0.55
+@export_range(0.05, 0.95) var backflip_spin_half: float = 0.5
+@export_range(1.0, 4.0) var backflip_spin_ease: float = 1.6
+@export var backflip_skid_frames: float = 2.0
+## Sways: the drawn body goes off at the sim's speed (full at once) and,
+## sway_skid_frames before the sim's travel stops dead, eases into the stop,
+## at rest that long after it. Neither dodge draws the body ahead of the
+## sim, so one stopped short (the ring's edge, a body) is drawn short.
+@export var sway_skid_frames: float = 3.0
+## A dodge cut short (a counter off a perfect dodge, a hit, a rollback
+## moving it) leaves the drawn body off the sim's: it eases onto it at this
+## rate (1/s) instead of jumping there in one frame.
+@export var flight_carry_rate: float = 16.0
+## Duck: the drop into the crouch, until FighterTuning duck_chain_from_frame,
+## springs at duck_drop_spring_hz / duck_drop_spring_damping (under 1: the
+## hips sink a little past the crouch and settle, the weight landing); the
+## rise back up keeps the grounded springs (spring_hz, slower).
+@export var duck_drop_spring_hz: float = 15.0
+@export_range(0.1, 1.0) var duck_drop_spring_damping: float = 0.7
+
 @export_group("Results screen")
 ## Length (frames at 60 Hz) of the victory / defeat each fighter plays once
 ## on the results screen before holding its last pose (StateTracks).

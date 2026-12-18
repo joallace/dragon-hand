@@ -20,6 +20,10 @@ const E_IN := MoveTracks.EASE_IN
 const E_OUT := MoveTracks.EASE_OUT
 const E_IN_OUT := MoveTracks.EASE_IN_OUT
 const LIN := MoveTracks.LINEAR
+## A push off the floor: speeding up, but gentler than E_IN, so the hips
+## leave the floor at about the backflip arc's own rising speed (DodgeFlight)
+## instead of popping up in the push's last frame.
+const E_PUSH := 1.4
 
 ## States with per-character tracks (key_for only builds "<state>_<id>" for
 ## these: no per-frame string work for the others). VICTORY / DEFEAT are not
@@ -30,20 +34,31 @@ const VICTORY := &"victory"
 const DEFEAT := &"defeat"
 
 const TRACKS := {
-	# Sways: drop under the blow fast, ride it, rise back into stance.
-	&"sway_l": {"frames": &"sway_total_frames", "keys": [
-		[0.0, &"sway_l_dip", E_OUT], [0.3, &"sway_l_dip", LIN], [0.6, &"sway_l", E_IN_OUT],
-		[0.8, &"sway_l", LIN], [1.0, &"idle", E_IN_OUT],
+	# Sways (GH: a low lunge +2..+10, rising +12..+20): drop under the blow
+	# into the lunge at once, ride it low through the travel (the sim's
+	# sway_move_frames: "flight" eases the drawn body into the stop instead
+	# of the sim's dead one), rise back into stance.
+	&"sway_l": {"frames": &"sway_total_frames", "flight": DodgeFlight.SWAY_L, "keys": [
+		[0.0, &"idle", LIN], [0.08, &"sway_l_dip", E_OUT], [0.38, &"sway_l_dip", LIN],
+		[0.6, &"sway_l", E_IN_OUT], [0.75, &"sway_l", LIN], [1.0, &"idle", E_IN_OUT],
 	]},
-	&"sway_r": {"frames": &"sway_total_frames", "keys": [
-		[0.0, &"sway_r_dip", E_OUT], [0.3, &"sway_r_dip", LIN], [0.6, &"sway_r", E_IN_OUT],
-		[0.8, &"sway_r", LIN], [1.0, &"idle", E_IN_OUT],
+	&"sway_r": {"frames": &"sway_total_frames", "flight": DodgeFlight.SWAY_R, "keys": [
+		[0.0, &"idle", LIN], [0.08, &"sway_r_dip", E_OUT], [0.38, &"sway_r_dip", LIN],
+		[0.6, &"sway_r", E_IN_OUT], [0.75, &"sway_r", LIN], [1.0, &"idle", E_IN_OUT],
 	]},
-	# Backflip: crouch and push off, tuck through the (procedural) spin, land
-	# in a crouch, stand.
-	&"backflip": {"frames": &"backflip_total_frames", "keys": [
-		[0.0, &"backflip_load", E_OUT], [0.08, &"backflip_load", LIN], [0.2, &"backflip", E_IN],
-		[0.62, &"backflip", LIN], [0.76, &"backflip_land", E_OUT], [0.88, &"backflip_land", LIN],
+	# Backflip (GH's back-sway beats over its 36 frames: crouch +2..+6, arms
+	# up +8, touchdown +26 = backflip_move_frames, landing crouch +28..+30,
+	# upright +34..+36): sinks into the crouch and holds it, pushes up onto
+	# the toes with the arms thrown up (speeding up into the takeoff), snaps
+	# into the tuck and holds it upside down, opens for the floor and touches
+	# down on it, sinks deep taking the fall (slowing to the bottom), rises.
+	# "flight": DodgeFlight's turn, lift and travel (takeoff and touchdown
+	# in Tuning.anim "Dodges" / FighterTuning: keep the launch key on
+	# backflip_takeoff_frame and the open key on touchdown; the test checks).
+	&"backflip": {"frames": &"backflip_total_frames", "flight": DodgeFlight.BACKFLIP, "keys": [
+		[0.0, &"idle", LIN], [0.07, &"backflip_load", E_OUT], [0.1, &"backflip_load", LIN],
+		[0.194, &"backflip_launch", E_PUSH], [0.33, &"backflip", E_OUT], [0.54, &"backflip", LIN],
+		[0.722, &"backflip_open", E_IN_OUT], [0.835, &"backflip_land", E_OUT], [0.875, &"backflip_land", LIN],
 		[1.0, &"idle", E_IN_OUT],
 	]},
 	# Ki charge: gather in over the wind-up, then burst into the power-up.
@@ -222,6 +237,22 @@ static func frames_of(key: StringName, tuning: FighterTuning) -> int:
 	if v == null:
 		v = Tuning.anim.get(f)
 	return maxi(int(v) if v != null else 1, 1)
+
+
+## `key`'s body motion over its poses: its "flight" (a DodgeFlight kind),
+## &"" without one.
+static func flight_of(key: StringName) -> StringName:
+	return TRACKS[key].get("flight", &"") if TRACKS.has(key) else &""
+
+
+## `key`'s flight at state frame `frame` (DodgeFlight.sample: x = turn over
+## the hips, deg; y = hips' lift, m before body scale; z = share of the
+## distance travelled); zero for a track without one.
+static func flight(key: StringName, frame: float, tuning: FighterTuning) -> Vector3:
+	var kind := flight_of(key)
+	if kind == &"":
+		return Vector3.ZERO
+	return DodgeFlight.sample(kind, frame, tuning if tuning != null else Tuning.fighter)
 
 
 ## `key`'s sound cues ([t, name] or [t, name, pitch]; empty without any).

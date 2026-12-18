@@ -107,6 +107,31 @@ static func param(gi: GeometryInstance3D, name: StringName, value: Variant) -> v
 	(gi.material_override as ShaderMaterial).set_shader_parameter(name, value)
 
 
+## Turn ki energy mesh `gi` (ENERGY_CORE / ENERGY_SHELL) to fire
+## (ki_energy.gdshaderinc fx_fire; colours and rise from Tuning.vfx).
+static func set_fire(gi: GeometryInstance3D) -> void:
+	var v := Tuning.vfx
+	param(gi, &"fx_fire", 1.0)
+	param(gi, &"fx_fire_hot", v.fire_hot)
+	param(gi, &"fx_fire_edge", v.fire_edge)
+	param(gi, &"fx_fire_rise", v.fire_rise)
+
+
+## The flame colour of a fire caster drawn in `tint` (its body colour).
+static func fire_color(tint: Color) -> Color:
+	var v := Tuning.vfx
+	return v.fire_color.lerp(tint, v.fire_tint_mix)
+
+
+## Whether `def` draws its ki as fire / breathes its beams (CharacterDef.ki_fx).
+static func is_fire(def: CharacterDef) -> bool:
+	return def != null and (def.ki_fx == &"fire" or def.ki_fx == &"fire_breath")
+
+
+static func is_breath(def: CharacterDef) -> bool:
+	return def != null and def.ki_fx == &"fire_breath"
+
+
 ## The 1x1 quad every sprite draws on.
 static func quad() -> QuadMesh:
 	if _quad == null:

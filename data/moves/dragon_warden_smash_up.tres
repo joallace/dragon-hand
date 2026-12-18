@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_6f8oa")
 id = &"dragon_warden_smash_up"
-pose = &"uppercut"
+pose = &"claw_uppercut"
 height = 1
 startup = 19
 active = 4

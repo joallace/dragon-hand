@@ -6,7 +6,7 @@
 script = ExtResource("1_1rewi")
 id = &"dragon_phantom_finisher_3_charged"
 button = 2
-pose = &"smash_right"
+pose = &"claw_smash_right"
 startup = 13
 active = 4
 recovery = 38

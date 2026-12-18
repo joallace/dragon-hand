@@ -6,7 +6,7 @@
 script = ExtResource("1_k20h6")
 id = &"dragon_clawer_jab2"
 button = 1
-pose = &"jab2"
+pose = &"claw_jab2"
 startup = 3
 recovery = 14
 damage = 7.125

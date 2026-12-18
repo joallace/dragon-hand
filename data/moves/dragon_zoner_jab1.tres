@@ -6,7 +6,7 @@
 script = ExtResource("1_um4lw")
 id = &"dragon_zoner_jab1"
 button = 1
-pose = &"jab"
+pose = &"claw_jab"
 startup = 7
 damage = 7.125
 hitstun = 20

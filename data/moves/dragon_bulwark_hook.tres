@@ -6,7 +6,7 @@
 script = ExtResource("1_n48dy")
 id = &"dragon_bulwark_hook"
 button = 1
-pose = &"hook"
+pose = &"claw_hook"
 startup = 10
 recovery = 14
 damage = 13.0

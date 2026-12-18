@@ -52,7 +52,7 @@ id = &"dragon_warden"
 display_name = "Ward General"
 color = Color(0.25, 0.4, 0.8, 1)
 body_scale = Vector3(1.2, 1.2, 1.2)
-model_path = "res://assets/models/fighter_dragon.glb"
+model_path = "res://assets/models/fighter_dragon_warden.glb"
 health_bars = 5
 gait = {
 "arm_swing_deg": 12.0,
@@ -66,6 +66,13 @@ gait = {
 "stance_width": 0.34,
 "step_legs": 0.8
 }
+palette = {
+"cloth": Color(0.9, 0.55, 0.15, 1),
+"hair": Color(0.92, 0.92, 0.95, 1),
+"skin": Color(0.8, 0.86, 0.95, 1),
+"trim": Color(0.95, 0.95, 0.98, 1)
+}
+ki_fx = &"fire"
 tagline = "Counter-guard specialist"
 difficulty = 3
 traits = PackedStringArray("Catches strings with counter guards", "Hard-hitting counters")

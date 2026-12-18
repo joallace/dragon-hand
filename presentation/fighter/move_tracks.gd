@@ -28,7 +28,8 @@ const EASE_OUT := 0.4
 const EASE_IN_OUT := -2.0
 const LINEAR := 1.0
 
-const KEY_POSES := {
+## Authored key poses; KEY_POSES adds the claw slashes' (CLAW_SWINGS).
+const BASE_KEY_POSES := {
 	# --- jab: lead (left) straight --------------------------------------------
 	&"jab_load": {&"torso": Vector3(-4, -6, 0), &"head": Vector3(-2, 10, 0),
 		&"sh_l": Vector3(40, 0, -5), &"el_l": Vector3(120, 0, 0),
@@ -471,7 +472,8 @@ const KEY_POSES := {
 }
 
 ## Move pose -> keys [u, pose, ease].
-const TRACKS := {
+## Authored tracks; TRACKS adds the claw slashes' (CLAW_SWINGS).
+const BASE_TRACKS := {
 	&"jab": [
 		[0.0, &"jab_load", LINEAR], [0.5, &"jab_load", LINEAR],
 		[1.0, &"jab_hit", EASE_IN], [1.4, &"jab_over", EASE_OUT], [2.0, &"jab_hit", EASE_IN_OUT],
@@ -625,8 +627,8 @@ const TRACKS := {
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
 ## The limb is named by its elbow / knee; the point measured is the fist
 ## (FIST_OFFSET from the wrist) or the ball of the foot (FOOT_OFFSET from
-## the ankle): effector().
-const CONTACTS := {
+## the ankle): effector(). CONTACTS adds the claw slashes' (CLAW_SWINGS).
+const BASE_CONTACTS := {
 	&"jab_hit": [&"el_l", &"brawler_jab1"],
 	&"jab2_hit": [&"el_r", &"brawler_jab2"],
 	&"hook_hit": [&"el_r", &"brawler_hook"],
@@ -665,6 +667,138 @@ const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast"
 const AIR_PREFIX := "air_"
 const FIST_OFFSET := Vector3(0, -0.08, 0)
 const FOOT_OFFSET := Vector3(0, -0.04, -0.06)
+
+# --- claw slashes ------------------------------------------------------------
+# The dragon generals strike with their claws: tools/generate_moves.gd poses
+# their ground hand strikes on CLAW_PREFIX + the punch's pose. A claw track
+# is its punch track with the striking arm swung through an arc instead of
+# thrust: the legs, root, torso and head stay the punch's (so the feet stay
+# planted and the body drives the same way), and so does the arm on the
+# contact key (the hand still lands on the hitbox, its talons opened). The
+# arm winds up high / wide with the talons cocked back (`_load`), rakes
+# through the hitbox and on past it, down and across with the hand curled
+# (`_over`), and holds that follow-through where the punch snaps back to
+# its contact pose. tests/move_tracks_test holds the contacts and the arc.
+
+const CLAW_PREFIX := "claw_"
+## Punch track -> {striking side -> [load arm, over arm]}, an arm being
+## [shoulder, elbow, wrist] (degrees, the joint conventions above: wrist -X
+## cocks the hand back, +X curls it).
+const CLAW_SWINGS := {
+	# Lead (left) backhand rake, high outside to low across.
+	&"jab": {&"l": [[Vector3(140, 0, -45), Vector3(60, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(40, 0, 25), Vector3(20, 0, 0), Vector3(40, 0, 0)]]},
+	# Rear (right) diagonal slash, high outside to low across.
+	&"jab2": {&"r": [[Vector3(145, 0, 45), Vector3(60, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(40, 0, -25), Vector3(20, 0, 0), Vector3(40, 0, 0)]]},
+	# Wide horizontal rake: out to the side and back, across the front.
+	&"hook": {&"r": [[Vector3(0, -45, 95), Vector3(35, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(75, 0, -40), Vector3(30, 0, 0), Vector3(40, 0, 0)]]},
+	# Big diagonal from over the shoulder, down through to the far hip.
+	&"heavy": {&"r": [[Vector3(165, 0, 55), Vector3(50, 0, 0), Vector3(-55, 0, 0)],
+		[Vector3(15, 0, -30), Vector3(30, 0, 0), Vector3(45, 0, 0)]]},
+	# Rising diagonal: from low outside behind, up across to high on the far side.
+	&"finisher": {&"r": [[Vector3(-30, 0, 40), Vector3(35, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(150, 0, -40), Vector3(25, 0, 0), Vector3(40, 0, 0)]]},
+	# Both claws overhead, raked straight down.
+	&"hammer": {&"l": [[Vector3(185, 0, 15), Vector3(30, 0, 0), Vector3(-55, 0, 0)],
+		[Vector3(20, 0, 10), Vector3(10, 0, 0), Vector3(45, 0, 0)]],
+		&"r": [[Vector3(185, 0, -15), Vector3(30, 0, 0), Vector3(-55, 0, 0)],
+		[Vector3(20, 0, -10), Vector3(10, 0, 0), Vector3(45, 0, 0)]]},
+	# Sweeps: from high across the body out to the side, falling.
+	&"smash_right": {&"r": [[Vector3(125, 0, -50), Vector3(80, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(55, 0, 75), Vector3(15, 0, 0), Vector3(40, 0, 0)]]},
+	&"smash_left": {&"l": [[Vector3(125, 0, 50), Vector3(80, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(55, 0, -75), Vector3(15, 0, 0), Vector3(40, 0, 0)]]},
+	# Rising gutting rake, low behind to high overhead.
+	&"uppercut": {&"r": [[Vector3(-25, 0, 30), Vector3(40, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(165, 0, 5), Vector3(30, 0, 0), Vector3(40, 0, 0)]]},
+	# Lunging downward slash.
+	&"dash_punch": {&"r": [[Vector3(150, 0, 40), Vector3(50, 0, 0), Vector3(-45, 0, 0)],
+		[Vector3(30, 0, -25), Vector3(20, 0, 0), Vector3(40, 0, 0)]]},
+}
+## The striking hand on the contact key: starting to curl, talons leading.
+const CLAW_HIT_WRIST := Vector3(12, 0, 0)
+## The other hand while it slashes: open on guard.
+const CLAW_GUARD_WRIST := Vector3(-25, 0, 0)
+
+## Every key pose, track and contact: the authored ones plus the claw slashes'.
+static var KEY_POSES: Dictionary = _with_claw_poses()
+static var TRACKS: Dictionary = _with_claw_tracks()
+static var CONTACTS: Dictionary = _with_claw_contacts()
+
+
+## Claw track of a punch track's pose (&"" if it has none).
+static func claw_pose(pose: StringName) -> StringName:
+	return StringName(CLAW_PREFIX + String(pose)) if CLAW_SWINGS.has(pose) else &""
+
+
+## The punch key pose a claw track plays in its place (role from the key's
+## suffix), and what it becomes: load / contact / over / back.
+static func _claw_key(track: StringName, key: StringName) -> StringName:
+	var k := String(key)
+	if not k.begins_with(String(track) + "_"):
+		return key  # a shared pose (idle)
+	return StringName(CLAW_PREFIX + k)
+
+
+static func _with_claw_poses() -> Dictionary:
+	var out := BASE_KEY_POSES.duplicate()
+	for track: StringName in CLAW_SWINGS:
+		var swing: Dictionary = CLAW_SWINGS[track]
+		for key: Array in BASE_TRACKS[track]:
+			var id := key[1] as StringName
+			if not BASE_KEY_POSES.has(id) or out.has(_claw_key(track, id)):
+				continue
+			var p: Dictionary = (BASE_KEY_POSES[id] as Dictionary).duplicate()
+			var role := String(id).get_slice("_", String(id).get_slice_count("_") - 1)
+			for side in [&"l", &"r"]:
+				var wr := StringName("wr_" + side)
+				if not swing.has(side):
+					p[wr] = CLAW_GUARD_WRIST
+					continue
+				var arm: Array = []
+				if role == "load":
+					arm = swing[side][0]
+				elif role == "over":
+					arm = swing[side][1]
+				if arm.is_empty():
+					p[wr] = CLAW_HIT_WRIST if role == "hit" else Vector3.ZERO
+					continue
+				p[StringName("sh_" + side)] = arm[0]
+				p[StringName("el_" + side)] = arm[1]
+				p[wr] = arm[2]
+			out[_claw_key(track, id)] = p
+	return out
+
+
+## A claw track keys its punch track's poses' claw versions, except that
+## after the contact a return to the contact pose holds the follow-through.
+static func _with_claw_tracks() -> Dictionary:
+	var out := BASE_TRACKS.duplicate()
+	for track: StringName in CLAW_SWINGS:
+		var keys: Array = []
+		var hit := false
+		for key: Array in BASE_TRACKS[track]:
+			var id := key[1] as StringName
+			var claw := _claw_key(track, id)
+			if BASE_CONTACTS.has(id):
+				if hit:
+					claw = StringName(String(claw).trim_suffix("_hit") + "_over")
+				hit = true
+			keys.append([key[0], claw, key[2]])
+		out[claw_pose(track)] = keys
+	return out
+
+
+static func _with_claw_contacts() -> Dictionary:
+	var out := BASE_CONTACTS.duplicate()
+	for track: StringName in CLAW_SWINGS:
+		for key: Array in BASE_TRACKS[track]:
+			var id := key[1] as StringName
+			if BASE_CONTACTS.has(id):
+				out[_claw_key(track, id)] = BASE_CONTACTS[id]
+	return out
 
 
 ## World point of a limb's striking end: `limb` is an elbow (el_l/el_r: the

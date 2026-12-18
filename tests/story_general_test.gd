@@ -85,11 +85,12 @@ func _test_defs() -> void:
 			var m := def.move(def.get(role) as StringName)
 			armoured = armoured or (m != null and m.armor_hits >= 1)
 		var good := def.id == id and def.health_bars == 5 and ResourceLoader.exists(def.model_path) \
-				and def.model_path.ends_with("fighter_dragon.glb") and armoured and not id in CharacterRegistry.ids()
+				and def.model_path == "res://assets/models/fighter_%s.glb" % id and armoured \
+				and not id in CharacterRegistry.ids()
 		if not good:
 			print("  general %s: bars %d model %s armoured %s" % [id, def.health_bars, def.model_path, armoured])
 		ok = ok and good
-	_check(ok, "six generals on the dragon body: 5 bars, armoured heavies, not in the lobby roster")
+	_check(ok, "six generals, each on its own dragon body: 5 bars, armoured heavies, not in the lobby roster")
 	_check(CharacterRegistry.GENERAL_IDS.size() == 6 and Tuning.story.general_pool == CharacterRegistry.GENERAL_IDS,
 			"the general pool is the six generals")
 	var g := CharacterRegistry.GENERAL_IDS[0]

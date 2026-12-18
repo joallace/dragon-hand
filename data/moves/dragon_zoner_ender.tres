@@ -6,7 +6,7 @@
 script = ExtResource("1_nywhl")
 id = &"dragon_zoner_ender"
 button = 1
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 12
 active = 4
 recovery = 70

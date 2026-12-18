@@ -6,7 +6,7 @@
 script = ExtResource("1_aditg")
 id = &"dragon_phantom_upper_hook"
 button = 2
-pose = &"uppercut"
+pose = &"claw_uppercut"
 height = 1
 startup = 11
 active = 4

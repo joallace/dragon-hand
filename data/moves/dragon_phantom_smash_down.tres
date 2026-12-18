@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_pnjww")
 id = &"dragon_phantom_smash_down"
-pose = &"hammer"
+pose = &"claw_hammer"
 height = 2
 startup = 17
 active = 4

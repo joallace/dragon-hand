@@ -6,7 +6,7 @@
 script = ExtResource("1_0f2gx")
 id = &"dragon_warden_finisher_1"
 button = 2
-pose = &"heavy"
+pose = &"claw_heavy"
 startup = 9
 active = 4
 recovery = 39

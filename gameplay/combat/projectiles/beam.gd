@@ -208,7 +208,11 @@ func load_state(s: Dictionary) -> void:
 func _build_visual() -> void:
 	var c := caster.tint()
 	_visual = BeamVisual.new()
-	_visual.setup(self, move.hitbox_radius, c.lightened(Tuning.vfx.energy_lighten))
+	var mouth: FighterVisual = null
+	if FxMaterials.is_breath(caster.def):
+		mouth = SmoothedVisual.of(caster) as FighterVisual
+	_visual.setup(self, move.hitbox_radius, c.lightened(Tuning.vfx.energy_lighten), FxMaterials.is_fire(caster.def),
+			mouth)
 	var smoothed := SmoothedVisual.new()
 	smoothed.name = "Visual"
 	smoothed.add_child(_visual)

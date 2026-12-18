@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_1pmo2")
 id = &"dragon_grappler_counter"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 3
 active = 4
 recovery = 23

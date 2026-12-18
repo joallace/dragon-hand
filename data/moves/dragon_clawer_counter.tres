@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_dwuen")
 id = &"dragon_clawer_counter"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 3
 active = 4
 recovery = 20

@@ -24,6 +24,14 @@ extends Resource
 ## How it walks (presentation only): GaitStyle property name -> value, on
 ## top of Tuning.anim.gait (the Brawler's walk). Empty = that walk.
 @export var gait: Dictionary = {}
+## Body colours past the primary (presentation only): FighterModel.Slot name
+## in lower case ("skin", "cloth", "trim", "hair", "gold", "sole",
+## "primary_dark") -> Color, over Tuning.vfx's shared ones. Empty = those.
+@export var palette: Dictionary = {}
+## How its ki draws (presentation only): &"" = ki energy, &"fire" = flames
+## (blasts, beams and the beam supers: FxMaterials fx_fire, from the mouth
+## for a beam; the dragon generals).
+@export var ki_fx: StringName = &""
 @export_group("Lobby info")
 ## Presentation only (the lobby's character preview): one line on how the
 ## character plays, how hard it is to pick up (1 = start here, see

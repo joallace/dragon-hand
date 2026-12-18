@@ -6,7 +6,7 @@
 script = ExtResource("1_shmr2")
 id = &"dragon_warden_ender"
 button = 1
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 13
 active = 4
 recovery = 72

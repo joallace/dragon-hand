@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_sacy2")
 id = &"dragon_bulwark_counter"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 4
 active = 4
 recovery = 24

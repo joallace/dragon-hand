@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_ir6ug")
 id = &"dragon_bulwark_rush_2"
-pose = &"jab"
+pose = &"claw_jab"
 startup = 4
 active = 2
 recovery = 7

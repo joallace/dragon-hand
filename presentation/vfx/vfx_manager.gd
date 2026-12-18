@@ -239,18 +239,17 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			ground_ring(f.global_position, v.ultimate_color, v.ultimate_size * 1.2, v.ultimate_duration)
 		&"ki_blast":
 			var p := hub.event_position(f, data, v.fallback_hit_height)
-			glint(p, f.tint().lightened(v.aura_lighten), v.muzzle_size, v.muzzle_duration)
-			ring(p, f.tint().lightened(v.aura_lighten), v.muzzle_size, v.muzzle_duration)
+			glint(p, ki_color(f), v.muzzle_size, v.muzzle_duration)
+			ring(p, ki_color(f), v.muzzle_size, v.muzzle_duration)
 		&"ki_swallow", &"ki_clash":
 			var p := hub.event_position(f, data, v.fallback_hit_height)
-			var c := f.tint().lightened(v.aura_lighten)
+			var c := ki_color(f)
 			hit_spark(p, c, v.hit_flash_size, v.hit_duration, v.spark_count_light)
 			ring(p, c, v.muzzle_size, v.muzzle_duration)
 		&"beam":
 			var p := f.global_position + up
-			ring(p, f.tint().lightened(v.aura_lighten), v.muzzle_size * 2.0, v.muzzle_duration * 2.0)
-			ground_ring(f.global_position, f.tint().lightened(v.aura_lighten), v.muzzle_size * 3.0,
-					v.muzzle_duration * 2.5)
+			ring(p, ki_color(f), v.muzzle_size * 2.0, v.muzzle_duration * 2.0)
+			ground_ring(f.global_position, ki_color(f), v.muzzle_size * 3.0, v.muzzle_duration * 2.5)
 		&"entry":
 			var feet := hub.event_position(f, data, 0.0)
 			zip(feet + up, v.entry_color, v.entry_size, v.entry_duration)
@@ -268,6 +267,14 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 
 
 # --- composed effects ----------------------------------------------------------
+
+## Colour of `f`'s ki flashes (muzzle, beam rings, clashes): its body colour
+## lightened, or its flame colour when its ki is fire (CharacterDef.ki_fx).
+func ki_color(f: Fighter) -> Color:
+	if FxMaterials.is_fire(f.def):
+		return FxMaterials.fire_color(f.tint())
+	return f.tint().lightened(Tuning.vfx.aura_lighten)
+
 
 ## Impact: a cel-banded flash sphere with a white-hot core and debris chunks
 ## flying out; `heavy` adds a shock ring around it.

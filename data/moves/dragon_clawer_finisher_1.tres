@@ -6,7 +6,7 @@
 script = ExtResource("1_tas1b")
 id = &"dragon_clawer_finisher_1"
 button = 2
-pose = &"heavy"
+pose = &"claw_heavy"
 startup = 8
 active = 4
 recovery = 35

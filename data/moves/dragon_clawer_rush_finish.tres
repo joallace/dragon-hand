@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_h0rkc")
 id = &"dragon_clawer_rush_finish"
-pose = &"finisher"
+pose = &"claw_finisher"
 recovery = 26
 damage = 28.5
 hitstun = 40

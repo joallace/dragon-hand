@@ -6,7 +6,7 @@
 script = ExtResource("1_lakra")
 id = &"dragon_phantom_finisher_4_charged"
 button = 2
-pose = &"hammer"
+pose = &"claw_hammer"
 startup = 14
 active = 4
 recovery = 40

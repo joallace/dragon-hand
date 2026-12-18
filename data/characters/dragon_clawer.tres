@@ -52,7 +52,7 @@ id = &"dragon_clawer"
 display_name = "Claw General"
 color = Color(0.2, 0.55, 0.3, 1)
 body_scale = Vector3(1.1, 1.1, 1.1)
-model_path = "res://assets/models/fighter_dragon.glb"
+model_path = "res://assets/models/fighter_dragon_clawer.glb"
 health_bars = 5
 gait = {
 "arm_swing_deg": 12.0,
@@ -66,6 +66,13 @@ gait = {
 "stance_width": 0.34,
 "step_legs": 0.8
 }
+palette = {
+"cloth": Color(0.32, 0.2, 0.12, 1),
+"hair": Color(0.05, 0.16, 0.08, 1),
+"skin": Color(0.78, 0.86, 0.48, 1),
+"trim": Color(0.96, 0.95, 0.86, 1)
+}
+ki_fx = &"fire"
 tagline = "Rushdown clawer"
 difficulty = 3
 traits = PackedStringArray("Fast strings and dashes", "Short reach")

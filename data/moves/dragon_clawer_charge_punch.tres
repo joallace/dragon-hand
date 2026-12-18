@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_ddd7b")
 id = &"dragon_clawer_charge_punch"
-pose = &"heavy"
+pose = &"claw_heavy"
 startup = 15
 active = 4
 recovery = 41

@@ -6,7 +6,7 @@
 script = ExtResource("1_h1pum")
 id = &"dragon_grappler_jab1"
 button = 1
-pose = &"jab"
+pose = &"claw_jab"
 startup = 8
 recovery = 13
 damage = 8.25

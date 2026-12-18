@@ -98,11 +98,11 @@ static func sync_pose(skel: Skeleton3D, bones: Array[Node3D]) -> void:
 
 
 ## A toon material for one fighter (its own palette and glow), outlined.
-static func make_material(primary: Color) -> ShaderMaterial:
+static func make_material(primary: Color, overrides: Dictionary = {}) -> ShaderMaterial:
 	var v := Tuning.vfx
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
-	m.set_shader_parameter(&"palette", palette_for(primary))
+	m.set_shader_parameter(&"palette", palette_for(primary, overrides))
 	m.set_shader_parameter(&"threshold", v.toon_threshold)
 	m.set_shader_parameter(&"softness", v.toon_softness)
 	m.set_shader_parameter(&"shade_floor", v.toon_shade_floor)
@@ -123,7 +123,9 @@ static func outline_material() -> ShaderMaterial:
 	return _outline_mat
 
 
-static func palette_for(primary: Color) -> PackedColorArray:
+## The palette for a body in `primary`; `overrides` (CharacterDef.palette:
+## lower-case Slot name -> Color) replaces the shared colours of other slots.
+static func palette_for(primary: Color, overrides: Dictionary = {}) -> PackedColorArray:
 	var v := Tuning.vfx
 	var p := PackedColorArray()
 	p.resize(PALETTE_SIZE)
@@ -135,6 +137,12 @@ static func palette_for(primary: Color) -> PackedColorArray:
 	p[Slot.HAIR] = v.hair_color
 	p[Slot.GOLD] = v.gold_color
 	p[Slot.SOLE] = v.sole_color
+	for key: Variant in overrides:
+		var slot: int = Slot.keys().find(String(key).to_upper())
+		if slot > Slot.PRIMARY and overrides[key] is Color:
+			p[slot] = overrides[key]
+		else:
+			push_warning("FighterModel: palette key %s is not a slot past PRIMARY" % key)
 	return p
 
 

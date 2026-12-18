@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_scgww")
 id = &"dragon_grappler_rush_finish"
-pose = &"finisher"
+pose = &"claw_finisher"
 startup = 7
 recovery = 30
 damage = 33.0

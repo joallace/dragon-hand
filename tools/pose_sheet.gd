@@ -51,8 +51,8 @@ func _ready() -> void:
 	var out: String = args.get("out", "user://pose_sheet")
 	DirAccess.make_dir_recursive_absolute(out)
 	var char_id := StringName(args.get("char", ""))
-	if char_id != &"" and char_id not in CharacterRegistry.ids():
-		printerr("pose_sheet: unknown char=%s (have %s)" % [char_id, CharacterRegistry.ids()])
+	if char_id != &"" and char_id not in CharacterRegistry.all_ids():  # the story's generals too
+		printerr("pose_sheet: unknown char=%s (have %s)" % [char_id, CharacterRegistry.all_ids()])
 		get_tree().quit(1)
 		return
 	_build_stage(char_id)

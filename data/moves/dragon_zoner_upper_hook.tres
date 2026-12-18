@@ -6,7 +6,7 @@
 script = ExtResource("1_x5d4x")
 id = &"dragon_zoner_upper_hook"
 button = 2
-pose = &"uppercut"
+pose = &"claw_uppercut"
 height = 1
 startup = 12
 active = 4

@@ -756,6 +756,15 @@ func _charge_depth() -> float:
 	return lerpf(lerpf(1.0, a.hurt_breath_scale, _hurt_mix), a.charge_breath_scale, _charge_mix)
 
 
+## Where the drawn mouth is (world): Tuning.vfx.breath_mouth_offset in the
+## head joint's space (a fire breath starts here: BeamVisual).
+func mouth_position() -> Vector3:
+	var head := _joints.get(&"head") as Node3D
+	if head == null:
+		return global_position
+	return head.global_transform * Tuning.vfx.breath_mouth_offset
+
+
 ## Breath now, -1..1 (+ = in-breath: chest up, aura swelling).
 func breath() -> float:
 	return sin(_breath_phase * TAU)
@@ -1773,7 +1782,7 @@ func _build() -> void:
 	var d: CharacterDef = _fighter.def if _fighter else preview_def
 	var path := model_path_for(d)
 	if FighterModel.available(path):
-		_mat = FighterModel.make_material(tint)
+		_mat = FighterModel.make_material(tint, d.palette if d != null else {})
 		var extra := {}
 		if d != null and d.belly_radius > 0.0:
 			extra[&"belly"] = _belly_transform(d.belly_radius)

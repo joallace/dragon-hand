@@ -6,7 +6,7 @@
 script = ExtResource("1_pympw")
 id = &"dragon_grappler_hook"
 button = 1
-pose = &"hook"
+pose = &"claw_hook"
 startup = 9
 recovery = 14
 damage = 11.0

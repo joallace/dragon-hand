@@ -6,7 +6,7 @@
 script = ExtResource("1_rqupd")
 id = &"dragon_grappler_finisher_3_charged"
 button = 2
-pose = &"smash_right"
+pose = &"claw_smash_right"
 startup = 16
 active = 4
 recovery = 42

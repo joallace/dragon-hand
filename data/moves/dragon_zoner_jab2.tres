@@ -6,7 +6,7 @@
 script = ExtResource("1_xe78h")
 id = &"dragon_zoner_jab2"
 button = 1
-pose = &"jab2"
+pose = &"claw_jab2"
 startup = 4
 recovery = 15
 damage = 7.125

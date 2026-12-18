@@ -6,7 +6,7 @@
 script = ExtResource("1_h3ty3")
 id = &"dragon_clawer_dash_punch"
 button = 1
-pose = &"dash_punch"
+pose = &"claw_dash_punch"
 active = 5
 recovery = 17
 damage = 14.25

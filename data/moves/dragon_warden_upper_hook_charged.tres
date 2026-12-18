@@ -6,7 +6,7 @@
 script = ExtResource("1_owlar")
 id = &"dragon_warden_upper_hook_charged"
 button = 2
-pose = &"uppercut"
+pose = &"claw_uppercut"
 height = 1
 startup = 17
 active = 4

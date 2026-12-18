@@ -6,7 +6,7 @@
 script = ExtResource("1_ahaf2")
 id = &"dragon_bulwark_jab1"
 button = 1
-pose = &"jab"
+pose = &"claw_jab"
 startup = 9
 recovery = 13
 damage = 9.75

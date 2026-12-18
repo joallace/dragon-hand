@@ -6,7 +6,7 @@
 script = ExtResource("1_vv2fm")
 id = &"dragon_phantom_hook"
 button = 1
-pose = &"hook"
+pose = &"claw_hook"
 startup = 7
 damage = 9.5
 hitstun = 22

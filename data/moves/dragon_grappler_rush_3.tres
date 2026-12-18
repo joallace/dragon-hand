@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_bimej")
 id = &"dragon_grappler_rush_3"
-pose = &"hook"
+pose = &"claw_hook"
 startup = 3
 active = 2
 recovery = 6

@@ -12,9 +12,11 @@ rigidly skinned mesh whose skeleton copies the rig each frame, toon +
 outline shaders, palette slot in UV.x, blob shadow; primitives if the
 model is missing). Model: `tools/blender/build_fighter.py`, run with
 `~/opt/blender-5.3.0-linux-x64/blender --background --factory-startup
---python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan|dragon
-preview=<dir>]` (`dragon`: the story generals' shared body) (writes `assets/models/fighter_<char>.glb`; never
-hand-edit it), then `--import`. One body per character on the same rig
+--python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan|dragon|dragon_<style>
+preview=<dir>]` (`dragon`: the story generals' shared body; `dragon_grappler` ... `dragon_bulwark`:
+each general's, `DRAGON_STYLES`) (writes `assets/models/fighter_<char>.glb`; never
+hand-edit it), then `--import`. Colours past the primary: the shared ones
+in `Tuning.vfx`, or the character's `CharacterDef.palette` (the generals'). One body per character on the same rig
 (`CharacterDef.model_path`, set by the `model` key of a
 `generate_moves.gd` profile; empty or missing = the Brawler's), drawn
 before `body_scale`. `visual_pose_test` checks the posed model against
@@ -54,7 +56,12 @@ hold them on the ground while the lunge carries the body, stepping when
 off (`WalkGait` STRIKE, `Tuning.anim` "Strike steps"; `_update_walk`
 tells it the lunge still ahead: MoveData's lunge + the friction slide,
 stopped at the target);
-`tests/strike_gait_test`. Head look-at (`_update_look`, toward
+`tests/strike_gait_test`. Claw slashes (the story generals'
+hand strikes): `MoveTracks.CLAW_SWINGS` derives `claw_<punch>` key poses,
+tracks and contacts from the punch's (same body, arm swung through an arc;
+`KEY_POSES` / `TRACKS` / `CONTACTS` are the authored `BASE_*` plus these),
+posed by `generate_moves.gd` (`CLAW_POSES`, kept in step by
+`move_tracks_test`). Head look-at (`_update_look`, toward
 `aim_target()`: the soft target in free roam) and the victim's hitstop
 shake (`_update_hitstop_shake`, on `hitstop_left()`) are overlays after
 the pose; `tests/look_shake_test`. One breath cycle (`breath()`, faster

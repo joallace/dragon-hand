@@ -1,0 +1,230 @@
+class_name StoryScreen
+extends Control
+## Story mode's ladder (docs/SPEC_story.md §4; build step 2: the map is a
+## plain list of stages until the world map screen, step 6). Built in code.
+##
+## No run: pick a fighter and start one. A run: the stages with their
+## general (the HQ last), the next one highlighted, the fighter's carried
+## health; Fight starts the next stage (Game.start_story_stage), Abandon Run
+## (confirmed) ends it, Main Menu leaves it saved. A run that just ended
+## shows its outcome over the new-run setup.
+##
+## The run comes from Game.story_run, else the suspend file (StorySave). A
+## run still marked in a stage when this screen opens was quit mid-stage:
+## it is lost (no save inside a stage).
+##
+## Single player on this machine: the fighter plays on the device used
+## last (Prompts.last_kind / last_pad).
+
+const TITLE := "THE DRAGON CLAN"
+
+## Tests: replaces Game.goto(path) when valid.
+var navigate: Callable
+## Tests: replaces Game.start_story_stage(devices) when valid.
+var start_stage: Callable
+## The path of the last scene change asked for (tests).
+var went_to: String = ""
+
+var _col: VBoxContainer
+var _list: VBoxContainer
+var _fighter: OptionSelector
+var _ids: Array[StringName] = []
+## Shown once: an ended run's outcome or a dropped save.
+var _notice: String = ""
+var _prompt: ConfirmPrompt
+## Upright screen (648 wide): ladder lines break in two.
+var _portrait := false
+
+
+func _ready() -> void:
+	MenuHelpers.setup_screen(self)
+	add_child(AnimatedBackground.new())
+	_restore_run()
+	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
+		_portrait = portrait
+		_build())
+
+
+## Game.story_run, else the suspend file; a run left mid-stage is lost.
+func _restore_run() -> void:
+	if Game.story_run == null:
+		var loaded := StorySave.load_run()
+		match loaded["status"]:
+			StorySave.Status.OK:
+				Game.story_run = loaded["run"]
+			StorySave.Status.OTHER_VERSION, StorySave.Status.BROKEN:
+				_notice = "A saved run from another version was dropped."
+				StorySave.clear()
+	var run := Game.story_run
+	if run == null:
+		return
+	if run.in_stage:
+		run.abandon()
+	if run.is_over():
+		_notice = outcome_text(run)
+		StorySave.clear()
+		Game.story_run = null
+
+
+static func outcome_text(run: StoryRun) -> String:
+	if run.result == StoryRun.CLEARED:
+		return "RUN CLEARED! The clan's leader has fallen."
+	return "RUN OVER: you fell at stage %d of %d." % [run.stage + 1, run.stage_count()]
+
+
+func _build() -> void:
+	for c in get_children():
+		if c is CenterContainer:
+			remove_child(c)
+			c.queue_free()
+	var u := UiTheme.tuning()
+	_col = VBoxContainer.new()
+	_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	_col.add_theme_constant_override("separation", u.list_separation)
+	var title := MenuHelpers.title(TITLE)
+	MenuHelpers.fit_title(title, _portrait)
+	_col.add_child(title)
+	if not _notice.is_empty():
+		var n := MenuHelpers.label(_notice, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+		n.name = "Notice"
+		_col.add_child(n)
+	if Game.story_run == null:
+		_build_setup()
+	else:
+		_build_ladder(Game.story_run)
+	_col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
+	add_child(MenuHelpers.centered(_col))
+	MenuHelpers.focus_first(_list)
+
+
+func _build_setup() -> void:
+	_ids = MenuHelpers.character_ids()
+	var names := PackedStringArray()
+	for id in _ids:
+		names.append(MenuHelpers.character_name(id))
+	_fighter = MenuHelpers.selector("Fighter", names)
+	_fighter.name = "Fighter"
+	_list = MenuHelpers.vlist([
+		_fighter,
+		MenuHelpers.button("Start Run", _on_start_run),
+		MenuHelpers.button("Main Menu", _on_main_menu),
+	])
+	_list.name = "Buttons"
+	_col.add_child(_list)
+
+
+func _build_ladder(run: StoryRun) -> void:
+	var u := UiTheme.tuning()
+	var stages := VBoxContainer.new()
+	stages.name = "Stages"
+	for i in run.stage_count():
+		var l := MenuHelpers.label(stage_line(run, i, _portrait), &"", HORIZONTAL_ALIGNMENT_LEFT)
+		if i < run.stage:
+			l.add_theme_color_override("font_color", u.color_text_dim)
+		elif i == run.stage:
+			l.add_theme_color_override("font_color", u.color_ready)
+		stages.add_child(l)
+	_col.add_child(MenuHelpers.centered(stages))
+	var health := MenuHelpers.label(health_text(run, _portrait), &"", HORIZONTAL_ALIGNMENT_CENTER)
+	health.name = "Health"
+	_col.add_child(health)
+	_list = MenuHelpers.vlist([
+		MenuHelpers.button("Fight: Stage %d" % (run.stage + 1), _on_fight),
+		MenuHelpers.button("Abandon Run", _on_abandon),
+		MenuHelpers.button("Main Menu", _on_main_menu),
+	])
+	_list.name = "Buttons"
+	_col.add_child(_list)
+
+
+## "3  Taj Mahal  ·  General: Titan  ·  NEXT" (upright: the general on a
+## second line).
+static func stage_line(run: StoryRun, i: int, portrait := false) -> String:
+	var who := ("Clan leader: %s" if run.is_hq(i) else "General: %s") \
+			% MenuHelpers.character_name(run.boss_for(i))
+	var mark := "CLEARED" if i < run.stage else ("NEXT" if i == run.stage else "")
+	var rest := PackedStringArray([who])
+	if mark != "":
+		rest.append(mark)
+	var place := "%d  %s" % [i + 1, ArenaCatalog.display_name(Tuning.story.arena_for(i))]
+	return place + ("\n     " if portrait else "  ·  ") + "  ·  ".join(rest)
+
+
+## "Brawler  ·  Health 72%  ·  150 G  (+25% at the stage start)" (upright:
+## the top-up on a second line). A player who ended the last stage down
+## gets no top-up (StoryRun.start_health).
+static func health_text(run: StoryRun, portrait := false) -> String:
+	var parts := PackedStringArray()
+	for p in run.players:
+		parts.append("%s  ·  Health %d%%  ·  %s" % [MenuHelpers.character_name(StringName(p["character"])),
+				roundi(int(p["health_permille"]) / 10.0), Tuning.hud.text_gold % int(p["gold"])])
+	var revived := run.players.any(func(p: Dictionary) -> bool: return bool(p.get("revived", false)))
+	var note := "(back from a knockout: no top-up)" if revived \
+			else "(+%d%% at the stage start)" % roundi(Tuning.story.stage_start_heal_ratio * 100.0)
+	return "   ".join(parts) + ("\n" if portrait else "  ") + note
+
+
+## The device this machine's player uses: the one used last.
+static func local_device() -> Dictionary:
+	var kind := Prompts.last_kind
+	return {"device_kind": kind, "device_id": Prompts.last_pad if kind == Bindings.Kind.PAD else -1}
+
+
+func _on_start_run() -> void:
+	var id: StringName = _ids[clampi(_fighter.index, 0, _ids.size() - 1)]
+	var characters: Array[StringName] = [id]
+	Game.story_run = StoryRun.create(randi() & 0x7FFFFFFF, characters)
+	StorySave.save(Game.story_run)
+	_notice = ""
+	_build()
+
+
+func _on_fight() -> void:
+	var devices := [local_device()]
+	if start_stage.is_valid():
+		Game.story_run.begin_stage()
+		StorySave.save(Game.story_run)
+		start_stage.call(devices)
+		return
+	Game.start_story_stage(devices)
+
+
+func _on_abandon() -> void:
+	_prompt = ConfirmPrompt.open(self, "Abandon this run?", "Abandon", "Keep")
+	_prompt.resolved.connect(_on_abandon_resolved)
+
+
+func _on_abandon_resolved(yes: bool) -> void:
+	_prompt = null
+	if not yes or Game.story_run == null:
+		MenuHelpers.focus_first(_list)
+		return
+	Game.story_run.abandon()
+	_notice = outcome_text(Game.story_run)
+	StorySave.clear()
+	Game.story_run = null
+	_build()
+
+
+func _on_main_menu() -> void:
+	_goto(Game.SCENE_MAIN_MENU)
+
+
+func _goto(path: String) -> void:
+	went_to = path
+	if navigate.is_valid():
+		navigate.call(path)
+	else:
+		Game.goto(path)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _prompt != null:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_on_main_menu()
+		get_viewport().set_input_as_handled()
+	elif get_viewport().gui_get_focus_owner() == null and (event.is_action_pressed("ui_up")
+			or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_accept")):
+		MenuHelpers.focus_first(_list)
+		get_viewport().set_input_as_handled()

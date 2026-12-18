@@ -88,6 +88,24 @@
   (unique, unpicked slots take a free one; `PlayerSlotConfig.color_index`).
   `MatchConfig.color_of` is the one source for body, HUD and results; co-op
   enemies share `enemy_color`, outside the palette. Never in save_state.
+- `story/` (docs/SPEC_story.md): `StoryRun` (one run as plain data between
+  matches: seed, generals drawn, stage, per-player carried health / gold,
+  result; `stage_config()` builds the stage's co-op Waves `MatchConfig` +
+  `MatchConfig.story` = `StoryStageConfig` (stage, general, start health
+  permille); `result_from(director)` reads the outcome at MATCH_OVER,
+  `apply_result` folds it in) and `StorySave` (`user://story/suspend.dat`,
+  content-hashed; a run saved mid-stage loads lost). `Game.story_run`,
+  `start_story_stage`, `fold_story_result` (from `finish_match`). The
+  general is `WaveConfig.boss`: `CoopRun` holds it until
+  `Tuning.story.general_entry_ratio` of its wave is down, full health
+  (`is_boss_slot`). Numbers in `Tuning.story`. `StoryStage`
+  (`director.story`, story stages only, saved with the director under
+  `"story"`, a key absent elsewhere so other snapshots keep their shape):
+  gold budget split over the minions + the general's bonus, released as
+  health crosses integer steps (polled each tick: who hit doesn't matter),
+  minion health orbs picked from the stage seed, per-slot purses, the
+  stage clear window (`CoopRun._finish` -> `hold_clear`); drops are
+  `gameplay/story/Pickup` entities (`EntityFactory.PICKUP`).
 - `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
   from `data/tuning/<key>.tres`.
 - `game.gd`: `Game` autoload, scene flow. Offline Restart / Rematch /

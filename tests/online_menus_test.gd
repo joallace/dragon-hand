@@ -94,7 +94,7 @@ func _test_main_menu() -> void:
 	await frames(5)
 	var labels: Array = (m.get("_list") as Node).get_children().map(
 			func(b: Node) -> String: return (b as Button).text if b is Button else "")
-	check(labels == ["Play", "Join online", "How to Play", "Settings", "Quit"],
+	check(labels == ["Play", "Story", "Join online", "How to Play", "Settings", "Quit"],
 			"main menu entries in order (got %s)" % [labels])
 	check(_focus_text() == "Play", "main menu focuses Play")
 	await action("ui_up")

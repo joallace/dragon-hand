@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="StoryTuning" format=3]
+
+[ext_resource type="Script" path="res://core/tuning/story_tuning.gd" id="1_3msin"]
+
+[resource]
+script = ExtResource("1_3msin")
+stage_waves = PackedInt32Array(3, 3, 3, 3, 1)
+stage_enemies_per_wave = PackedInt32Array(3, 4, 4, 5, 3)
+stage_level = PackedInt32Array(0, 1, 2, 3, 3)
+stage_enemy_health_percent = PackedInt32Array(40, 50, 60, 70, 70)
+general_level = PackedInt32Array(3, 4, 5, 6, 7)

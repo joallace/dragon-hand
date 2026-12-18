@@ -188,6 +188,16 @@ extends Resource
 @export var banner_color: Color = Color(0.961, 0.847, 0.541)
 @export var enemies_left_font_size: int = 24
 
+@export_group("Story gold and health pickups")
+## Gold picked up this stage, beside each player's name (story stages).
+@export var gold_font_size: int = 24
+@export var gold_color: Color = Color(1.0, 0.8, 0.25)
+## The counter pops to this scale when it rises, back over gold_pop_time (s).
+@export var gold_pop_scale: float = 1.35
+@export var gold_pop_time: float = 0.18
+## Callout when a health orb heals (value in percent of max health).
+@export var heal_color: Color = Color(0.45, 1.0, 0.6)
+
 @export_group("Camera mode badge (per view)")
 ## Icon in each view's bottom-right corner: a reticle while locked on (centre
 ## dot filled for a manual lock), a forward arrow while free roaming; a ring
@@ -221,6 +231,9 @@ extends Resource
 ## Tag for enemy fighters (they have no player slot config).
 @export var text_enemy_tag: String = "ENEMY"
 @export var text_enemies_left: String = "ENEMIES  %d"
+## Story: the gold counter and the health orb callout.
+@export var text_gold: String = "%d G"
+@export var text_heal: String = "+%d%% HEALTH"
 @export var text_run_cleared: String = "CLEARED!"
 @export var text_run_failed: String = "WIPED OUT"
 ## Waves: announcer on a wave's entry / clear, and the counter under the timer.

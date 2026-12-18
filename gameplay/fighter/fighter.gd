@@ -36,6 +36,7 @@ extends CombatEntity
 ##            times_downed() -> int, bleed_out_limit() -> int,
 ##            revived_health_ratio() -> float,
 ##            reviving_slot() -> int, restore(health_ratio: float, ki_amount: float),
+##            set_start_health(health_ratio: float) (story stage start),
 ##            is_gaining_ki() -> bool, is_regenerating_ki() -> bool,
 ##            charge_lag_left() -> int,
 ##            can_dash() -> bool, can_air_smash() -> bool,
@@ -761,6 +762,13 @@ func revive_now(health_ratio: float) -> void:
 	if state != State.DOWNED and state != State.OUT:
 		return
 	_finish_revive(-1, health_ratio)
+
+
+## Round start of a story stage: health carried from the last stage,
+## `health_ratio` of max (kept above 0: 0 HP reads as KO). Call after
+## reset_for_round.
+func set_start_health(health_ratio: float) -> void:
+	_set_health(maxf(tuning.max_health * clampf(health_ratio, 0.0, 1.0), Tuning.coop.min_enemy_health))
 
 
 ## Top up a standing fighter (co-op wave break): `health_ratio` of max health

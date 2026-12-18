@@ -287,6 +287,18 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 	root.add_child(pips)
 	p["pips"] = pips
 
+	# Story stages: gold picked up this stage, where the round pips would be
+	# (a co-op run has none). Read from StoryStage state in _sync_state.
+	if director.story != null and f.team == CoopRun.HUMAN_TEAM:
+		var gold := _label(t.gold_font_size, t.gold_color, true)
+		gold.name = "Gold%d" % (f.slot + 1)
+		gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if right_side else HORIZONTAL_ALIGNMENT_RIGHT
+		gold.text = t.text_gold % director.story.purse(f.slot)
+		root.add_child(gold)
+		p["gold"] = gold
+		p["gold_shown"] = director.story.purse(f.slot)
+		p["gold_tween"] = null
+
 	var combo := _label(t.stack_combo_font_size if compact else t.combo_font_size, t.text_color)
 	combo.name = "Combo%d" % (f.slot + 1)
 	combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right_side else HORIZONTAL_ALIGNMENT_LEFT
@@ -388,6 +400,8 @@ func _layout() -> void:
 		hb.size = Vector2(bar_w, bar_h)
 		var pips: HBoxContainer = p["pips"]
 		var pips_w := pips.get_combined_minimum_size().x
+		if p.has("gold"):
+			pips_w = maxf(pips_w, bar_w * 0.4)  # the gold counter's room
 		# The name takes the bar's width up to the pips (inner end).
 		var name_w := maxf(bar_w - pips_w - t.bar_skew - 12.0, 0.0)
 		var nl: Label = p["name"]
@@ -399,6 +413,11 @@ func _layout() -> void:
 			pips.position.x += t.bar_skew + 4.0
 		else:
 			pips.position.x -= t.bar_skew + 4.0
+		if p.has("gold"):
+			var gl: Label = p["gold"]
+			gl.size = Vector2(bar_w * 0.4, name_h)
+			gl.position = Vector2(x0 if right else x0 + bar_w - gl.size.x, row_y - 4.0)
+			gl.pivot_offset = Vector2(0.0 if right else gl.size.x, gl.size.y * 0.5)
 		var kg: HudKiGauge = p["ki"]
 		kg.size = Vector2(ki_w, ki_h)
 		kg.position = Vector2(x0 + bar_w - ki_w if right else x0, ki_y)
@@ -461,7 +480,7 @@ func _on_combo_changed(hits: int, slot: int) -> void:
 	p["combo_tween"] = tw
 
 
-func _on_fighter_event(f: Fighter, kind: StringName, _data: Dictionary) -> void:
+func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 	if not panels.has(f.slot):
 		return
 	var t := Tuning.hud
@@ -474,6 +493,9 @@ func _on_fighter_event(f: Fighter, kind: StringName, _data: Dictionary) -> void:
 			callout(f.slot, t.text_throw_break, t.throw_break_color)
 		&"counter_guard":
 			callout(f.slot, t.text_counter, t.counter_color)
+		&"pickup_collected":
+			if int(data.get("kind", -1)) == Pickup.Kind.HEALTH:
+				callout(f.slot, t.text_heal % roundi(int(data.get("value", 0)) / 10.0), t.heal_color)
 
 
 ## Brief text under a player's combo counter (shown on the emitter's side).
@@ -542,6 +564,34 @@ func _sync_state() -> void:
 		if left != _shown_enemies:
 			_shown_enemies = left
 			_on_enemies_left_changed(left)
+	if director.story != null:
+		_sync_gold()
+
+
+## Story gold counters follow the purses (StoryStage state, right after any
+## rollback); a rise pops the counter.
+func _sync_gold() -> void:
+	var t := Tuning.hud
+	for slot: int in panels:
+		var p: Dictionary = panels[slot]
+		if not p.has("gold"):
+			continue
+		var v := director.story.purse(slot)
+		if v == int(p["gold_shown"]):
+			continue
+		var rose := v > int(p["gold_shown"])
+		p["gold_shown"] = v
+		var gl: Label = p["gold"]
+		gl.text = t.text_gold % v
+		if not rose:
+			continue
+		var old: Variant = p["gold_tween"]
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+		gl.scale = Vector2.ONE * t.gold_pop_scale
+		var tw := create_tween()
+		tw.tween_property(gl, "scale", Vector2.ONE, t.gold_pop_time).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		p["gold_tween"] = tw
 
 
 func _on_director_event(kind: StringName, data: Dictionary) -> void:

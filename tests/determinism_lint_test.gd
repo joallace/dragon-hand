@@ -17,7 +17,9 @@ extends Node
 ##   varying order, signal callbacks, file listings) and then iterate them.
 
 ## Directories scanned (recursively).
-const SIM_DIRS: Array[String] = ["res://core/match", "res://core/sim", "res://core/input", "res://gameplay"]
+const SIM_DIRS: Array[String] = [
+	"res://core/match", "res://core/sim", "res://core/input", "res://core/story", "res://gameplay",
+]
 ## View-only or device-facing scripts inside SIM_DIRS.
 const EXEMPT: Array[String] = [
 	"res://core/sim/det_math.gd",                  # the deterministic implementation itself

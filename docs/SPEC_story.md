@@ -75,6 +75,7 @@ stage_index: int               # 0..4 (4 = HQ)
 general: StringName            # boss of the last wave (&"" = none)
 gold_budget: int               # total gold the stage's minions carry (§5.1)
 health_drops: int              # minion health drops this stage (§5.3)
+general_gold: int              # gold the general carries on top (§5.1)
 builds: Array[Dictionary]      # per slot: slot, StoryBuild dict, start health ratio, gold held
 ```
 
@@ -135,9 +136,10 @@ orb, value = heal in permille of max health, an integer).
   Ties go to the lowest slot (deterministic).
 - A coin adds its value to that slot's purse (§5.4); an orb heals that
   fighter by its value (capped at max health).
-- Factory case, `spawn_type()`, `spawn_init` {kind, value, origin,
-  velocity seed}; no links, so no `resolve_links`. Saved: position,
-  velocity, age.
+- Factory case (`EntityFactory.PICKUP`), `spawn_type()`, `spawn_init`
+  {kind, value}; no links to other entities (`resolve_links` only reads
+  kind / value back and builds the visual). Saved: position, velocity,
+  age, homing (clear window), dead.
 - Presentation: a spinning gold coin with a glint; a health orb in its own
   colour with a pulse and a distinct pickup sound. A gold release pops a
   few coins (one entity each, capped by `coin_max_alive`; past the cap a
@@ -160,7 +162,9 @@ tuned, not luck:
 - **Stage clear window:** when the last enemy of a stage falls, the stage
   doesn't end at once: for `stage_clear_frames` every pickup left flies to
   its nearest eligible team-0 fighter and is collected (a health orb with
-  nobody hurt is lost), then MATCH_OVER. The general's last orb and its
+  nobody hurt is lost; a coin with nobody eligible, e.g. every teammate
+  left down, goes to the nearest teammate anyway: gold is never wasted),
+  then MATCH_OVER. A world freeze holds the window, like the round timer. The general's last orb and its
   coins are never wasted, and the health they give carries into the next
   stage (§6.4). In story mode `CoopRun._finish(true)` waits for this
   window (a `StoryStage` hook; versus and plain co-op are unchanged).
@@ -370,7 +374,8 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 | `user://story/suspend.dat` | `StoryRun.to_dict()` + content hash + format version | written on every map node, deleted when the run ends |
 | `user://story/unlocks.cfg` | moves unlocked (bought once), generals beaten, story pieces seen, endings seen, runs played / cleared | after every run |
 
-- A suspend file from another content hash offers "Abandon run" only.
+- A suspend file from another content hash (or one that doesn't parse) is
+  dropped, with a notice on the story screen.
 - There is no save inside a stage: quitting mid-stage abandons the run (the
   title asks first).
 - Online: only the host writes the suspend file (§12); unlocks are
@@ -408,9 +413,13 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
   card per stage (gold picked up, health, pieces), ending screen.
 - Story text: short text cards on the map before each general and after
   its defeat, stills later.
-- All of it observes `MatchEventHub` signals (`pickup_spawned`,
-  `pickup_collected(slot, kind, value)`, `boss_phase_changed`) or reads state; never
-  writes sim state. Button names only through `PromptLabel` tokens.
+- All of it observes `MatchEventHub` signals or reads state; never writes
+  sim state. Pickups: a spawn is the director's `entity_spawned` (an
+  `EntityFactory.PICKUP`), a collection the collecting fighter's event
+  `pickup_collected` {kind, value, position} on the hub's keyed stream
+  (rollback-safe like any fighter event); purses are read from
+  `director.story.purse(slot)`. `boss_phase_changed` comes with the final
+  boss. Button names only through `PromptLabel` tokens.
 
 ## 14. Tuning (`StoryTuning`, data/tuning/story.tres)
 
@@ -490,8 +499,8 @@ step 8), the generals' names and looks, stills for story text.
 
 | Step | Delivers | Spec |
 |---|---|---|
-| 2 Ladder run | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
-| 3 Gold and health drops | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
+| 2 Ladder run (done 2026-12-18: `core/story/`, the general as `WaveConfig.boss`, `StoryScreen` ladder list, `tests/story_run_test`; continues and the HQ's distinct look come with the shop / final boss) | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
+| 3 Gold and health drops (done 2026-12-18: `core/story/story_stage.gd`, `gameplay/story/pickup.gd`, `PickupVisual`, HUD gold counter + heal callout, `coin` / `heal_orb` sounds; tests `story_gold_test`, `story_health_drop_test`, `pickup_rollback_test`; boss health drops come with step 5) | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
 | 4 Shop | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
 | 5 Generals | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map | `StoryMap`, map screen, forks, give nodes | §8 |

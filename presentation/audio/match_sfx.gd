@@ -239,6 +239,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"ki_guard")  # energy fizzling out
 		&"entry":
 			Sfx.play_varied(&"enemy_entry")
+		&"pickup_collected":
+			Sfx.play_varied(&"heal_orb" if int(data.get("kind", -1)) == Pickup.Kind.HEALTH else &"coin")
 		&"downed", &"revive_start", &"revived", &"out", &"lock_broken":
 			Sfx.play_varied(kind)
 		&"perfect_dodge", &"dodge", &"guard_break", &"stagger", &"teleport", \

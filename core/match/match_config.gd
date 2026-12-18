@@ -28,6 +28,9 @@ const MAX_ROLLBACK_FRAMES := 30
 @export var friendly_fire: bool = false
 ## Co-op run setup (Mode.COOP only, else null).
 @export var coop: CoopConfig
+## Story mode stage (a Mode.COOP Waves match that is a stage of a StoryRun;
+## null otherwise). docs/SPEC_story.md §3.2.
+@export var story: StoryStageConfig
 ## Online caps the host picks for the session (apply_platform_caps), shared
 ## in MATCH_START so every peer simulates the same field. 0 = the Tuning
 ## default (coop.online_field_cap, net.max_rollback_frames).
@@ -157,6 +160,7 @@ func to_dict() -> Dictionary:
 		"round_time_seconds": round_time_seconds, "arena_id": String(arena_id),
 		"rng_seed": rng_seed, "friendly_fire": friendly_fire,
 		"coop": coop.to_dict() if coop != null else null,
+		"story": story.to_dict() if story != null else null,
 		"online_field_cap": online_field_cap, "max_rollback_frames": max_rollback_frames,
 	}
 
@@ -177,6 +181,7 @@ static func from_dict(d: Variant) -> MatchConfig:
 	var ff_v: Variant = d.get("friendly_fire", false)
 	var ps: Variant = d.get("players", [])
 	var coop_v: Variant = d.get("coop", null)
+	var story_v: Variant = d.get("story", null)
 	var cap_v: Variant = dict_int(d, "online_field_cap", 0, 0, MAX_FIELD_CAP)
 	var rb_v: Variant = dict_int(d, "max_rollback_frames", 0, 0, MAX_ROLLBACK_FRAMES)
 	if mode_v == null or rounds_v == null or time_v == null or cap_v == null or rb_v == null \
@@ -195,8 +200,14 @@ static func from_dict(d: Variant) -> MatchConfig:
 		c.coop = CoopConfig.from_dict(coop_v)
 		if c.coop == null:
 			return null
+	if story_v != null:
+		c.story = StoryStageConfig.from_dict(story_v)
+		if c.story == null:
+			return null
 	c.mode = mode_v
 	if c.mode == Mode.COOP and c.coop == null:
+		return null
+	if c.story != null and c.mode != Mode.COOP:
 		return null
 	c.rounds_to_win = rounds_v
 	c.round_time_seconds = time_v

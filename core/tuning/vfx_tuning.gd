@@ -233,6 +233,25 @@ extends Resource
 @export var aura_pulse_size: float = 0.08
 @export var aura_pulse_power: float = 0.18
 
+@export_group("Pickups (story coins and health orbs)")
+@export var pickup_coin_color: Color = Color(1.0, 0.78, 0.18)
+## Coin radius / thickness (m); the coin spins about its upright axis.
+@export var pickup_coin_radius: float = 0.2
+@export var pickup_coin_thickness: float = 0.05
+## Coin size per gold above one: scale = 1 + (value - 1) * this, capped.
+@export var pickup_coin_value_scale: float = 0.04
+@export var pickup_coin_max_scale: float = 1.8
+## Spin speed (turns per second) and glow (emission energy).
+@export var pickup_spin_turns: float = 1.2
+@export var pickup_glow: float = 0.6
+@export var pickup_orb_color: Color = Color(0.35, 1.0, 0.55)
+@export var pickup_orb_radius: float = 0.24
+## Orb pulse: scale amplitude and speed (Hz).
+@export var pickup_orb_pulse: float = 0.15
+@export var pickup_orb_pulse_hz: float = 2.0
+## Blink rate (Hz) in the last Tuning.story.pickup_blink_frames.
+@export var pickup_blink_hz: float = 8.0
+
 @export_group("Effect pools")
 ## Pooled effect sprites VfxManager creates at match start (grows on
 ## demand; a heavy hit takes 2 + spark_count_heavy, a shockwave 1 + dust_puff_count).

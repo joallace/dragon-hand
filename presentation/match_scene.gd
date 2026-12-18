@@ -358,4 +358,6 @@ func _finish(winner_slot: int, generation: int) -> void:
 	extra["replay_path"] = recorder.auto_path
 	extra["end_reason"] = director.end_reason
 	extra["cpu_takeovers"] = cpu_takeover_slots(director)
+	if director.config.story != null:
+		extra["story"] = StoryRun.result_from(director)
 	Game.finish_match(winner_slot, director.wins, extra)

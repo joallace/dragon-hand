@@ -8,6 +8,7 @@ const SCENE_SETTINGS := "res://scenes/menus/settings_screen.tscn"
 const SCENE_CONTROLS := "res://scenes/menus/controls_screen.tscn"
 const SCENE_MATCH := "res://scenes/match/match.tscn"
 const SCENE_RESULTS := "res://scenes/menus/results_screen.tscn"
+const SCENE_STORY := "res://scenes/menus/story_screen.tscn"
 ## Loaded on the first match start (not at boot with this autoload).
 const LOADING_CURTAIN_PATH := "res://scenes/menus/loading_curtain.gd"
 
@@ -30,6 +31,21 @@ var last_result: Dictionary = {}
 var parked_match: Node
 ## Black over the screen while a match restarts in place, fading out.
 var _restart_cover: CanvasLayer
+## The story run being played (docs/SPEC_story.md), null outside story mode.
+## A story stage's result ("story" in finish_match's extra) is folded in
+## when the match ends, and the run saved (StorySave), so leaving from the
+## results screen keeps it.
+var story_run: StoryRun
+
+
+## Start the next stage of story_run: marks it in progress (a quit mid-stage
+## loses the run), saves, loads the match.
+func start_story_stage(devices: Array = []) -> void:
+	if story_run == null or story_run.is_over():
+		return
+	story_run.begin_stage()
+	StorySave.save(story_run)
+	start_match(story_run.stage_config(devices))
 
 
 func start_match(config: MatchConfig) -> void:
@@ -83,6 +99,7 @@ func finish_match(winner_slot: int, wins: PackedInt32Array, extra: Dictionary = 
 	for k: Variant in extra:
 		if not last_result.has(k):
 			last_result[k] = extra[k]
+	fold_story_result(extra)
 	_free_parked()
 	var scene := get_tree().current_scene
 	if _restartable(scene):
@@ -90,6 +107,15 @@ func finish_match(winner_slot: int, wins: PackedInt32Array, extra: Dictionary = 
 		parked_match = scene
 		_park.call_deferred(scene)
 	_show(SCENE_RESULTS)
+
+
+## A story stage just ended (current_config.story, its StoryRun.result_from
+## in extra["story"]): fold it into story_run and save (an ended run
+## deletes the suspend file).
+func fold_story_result(extra: Dictionary) -> void:
+	if story_run != null and current_config != null and current_config.story != null and extra.has("story"):
+		story_run.apply_result(extra["story"])
+		StorySave.save(story_run)
 
 
 func goto(path: String) -> void:

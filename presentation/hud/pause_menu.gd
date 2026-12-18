@@ -105,12 +105,44 @@ func _on_fighters_spawned() -> void:
 			or _buttons.any(func(b: Button) -> bool: return b.pressed.is_connected(_restart)):
 		return
 	var box := _buttons[0].get_parent()
+	if director.config.story != null:
+		_story_items()
+		return
 	var coop := director.config.mode == MatchConfig.Mode.COOP
 	_add_button(box, "Restart Run" if coop else "Restart Match", _restart)
 	var b: Button = _buttons.pop_back()
 	_buttons.insert(1, b)
 	box.move_child(b, _buttons[0].get_index() + 1)
 	_wire_focus()
+
+
+## A story stage (docs/SPEC_story.md §11): no restart (no retrying a stage
+## for free) and no setup to change; leaving the stage abandons the run,
+## after a confirmation.
+func _story_items() -> void:
+	for b in _buttons.duplicate():
+		if b.pressed.is_connected(_change_setup):
+			_buttons.erase(b)
+			b.get_parent().remove_child(b)
+			b.queue_free()
+		elif b.pressed.is_connected(_quit):
+			b.text = "Abandon Run"
+			b.pressed.disconnect(_quit)
+			b.pressed.connect(_ask_abandon_run)
+	_wire_focus()
+
+
+## Pressed in a story stage: confirm, then the run is lost and we leave.
+func _ask_abandon_run() -> void:
+	var root := get_node_or_null(^"Root")
+	var p := ConfirmPrompt.open(root if root != null else self, "Abandon this run?", "Abandon", "Keep playing")
+	p.resolved.connect(func(yes: bool) -> void:
+		if not yes:
+			return
+		if Game.story_run != null:
+			Game.story_run.abandon()
+			StorySave.save(Game.story_run)  # an ended run deletes the file
+		_quit())
 
 
 ## Online: the sim never pauses, so open on the driver's local PAUSE edges

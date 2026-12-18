@@ -56,6 +56,7 @@ func _ready() -> void:
 
 func _run_all(tag: String) -> void:
 	await _check_scene(Game.SCENE_MAIN_MENU, "main menu " + tag)
+	await _check_story(tag)
 	await _check_settings(tag)
 	await _check_scene(Game.SCENE_JOIN_ONLINE, "join online (room code + address) " + tag)
 	await _check_how_to_play(tag)
@@ -146,6 +147,16 @@ func _check_scene(path: String, what: String) -> void:
 	await _assert_fits(n, what)
 	n.queue_free()
 	await frames(1)
+
+
+## The story ladder mid-run (its tallest layout), from Game.story_run so the
+## shared user:// suspend file is never read.
+func _check_story(tag: String) -> void:
+	var chars: Array[StringName] = [&"brawler"]
+	Game.story_run = StoryRun.create(1, chars)
+	Game.story_run.stage = 2
+	await _check_scene(Game.SCENE_STORY, "story ladder " + tag)
+	Game.story_run = null
 
 
 func _check_how_to_play(tag: String) -> void:

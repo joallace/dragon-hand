@@ -35,7 +35,7 @@ func _ready() -> void:
 	shared.queue_free()
 	_check(not shared_bones.is_empty(), "shared model has parts")
 	var own := 0
-	for id in CharacterRegistry.ids():
+	for id in CharacterRegistry.all_ids():  # the story's generals too
 		var d := CharacterRegistry.load_def(id)
 		var v := _make(d)
 		var path := FighterVisual.model_path_for(d)
@@ -48,7 +48,11 @@ func _ready() -> void:
 			v.queue_free()
 			continue
 		_check(_bones_with_parts(v) == shared_bones, "%s model covers the same joints as the shared one" % id)
-		_test_floor(id, d, v)
+		# Not yet the story generals: the dragon body's tail rides the pelvis
+		# rigidly (through the floor lying down) and its antlers top a crouch
+		# (SPEC_story §17 step 5: a model pass to come).
+		if not CharacterRegistry.is_general(id):
+			_test_floor(id, d, v)
 		v.queue_free()
 	_check(own > 0, "at least one character has its own model")
 	# A missing model file falls back to the shared body, not primitives.

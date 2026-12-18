@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_omax8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_jab1.tres" id="2_owiai"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_jab2.tres" id="3_buc42"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_hook.tres" id="4_43i3k"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_kick.tres" id="5_bogqs"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_ender.tres" id="6_fhnmf"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_1.tres" id="7_68kps"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_1_charged.tres" id="8_qjr66"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_2.tres" id="9_dweai"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_2_charged.tres" id="10_ui0ef"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_3.tres" id="11_3k7cv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_3_charged.tres" id="12_t5sq7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_4.tres" id="13_ewyix"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_4_charged.tres" id="14_kxtoa"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher.tres" id="15_ois06"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_finisher_charged.tres" id="16_yilvj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_upper_hook.tres" id="17_dcxc3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_upper_hook_charged.tres" id="18_072t8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_sweep.tres" id="19_60pek"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_sweep_charged.tres" id="20_umcj6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_kick_mid.tres" id="21_5bjtb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_charge_punch.tres" id="22_odd6q"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_smash_up.tres" id="23_b3pho"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_smash_down.tres" id="24_i7kfv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_smash_left.tres" id="25_o7cfw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_smash_right.tres" id="26_yfw3m"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_charge_kick.tres" id="27_ic44l"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_jump_kick.tres" id="28_6au87"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_dive_kick.tres" id="29_cxhlb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_air_smash.tres" id="30_34i81"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_duck_kick.tres" id="31_cos2j"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_getup_kick.tres" id="32_sksdj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_dash_punch.tres" id="33_ra7yu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_throw.tres" id="34_h5s6y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_counter.tres" id="35_gomii"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_ki_blast.tres" id="36_pe1db"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_ki_blast_charged.tres" id="37_aa0uy"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_rush.tres" id="38_6nab2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_rush_2.tres" id="39_ij3f0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_rush_3.tres" id="40_i6rx8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_rush_4.tres" id="41_gkees"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_rush_finish.tres" id="42_1bnjs"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_beam.tres" id="43_imewn"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_ultimate.tres" id="44_8lsn7"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_11ldj"]
+
+[resource]
+script = ExtResource("45_11ldj")
+id = &"dragon_grappler"
+display_name = "Grip General"
+color = Color(0.7, 0.45, 0.2, 1)
+body_scale = Vector3(1.25, 1.25, 1.25)
+model_path = "res://assets/models/fighter_dragon.glb"
+health_bars = 5
+gait = {
+"arm_swing_deg": 12.0,
+"bounce": 0.03,
+"crouch": 0.1,
+"duty": 0.5,
+"lean_deg": 7.0,
+"lift": 0.13,
+"side_crouch": 0.1,
+"side_step_legs": 0.75,
+"stance_width": 0.34,
+"step_legs": 0.8
+}
+tagline = "Grappler"
+difficulty = 3
+traits = PackedStringArray("Long, painful throws", "Slow strikes")
+moves = Array[ExtResource("1_omax8")]([ExtResource("2_owiai"), ExtResource("3_buc42"), ExtResource("4_43i3k"), ExtResource("5_bogqs"), ExtResource("6_fhnmf"), ExtResource("7_68kps"), ExtResource("8_qjr66"), ExtResource("9_dweai"), ExtResource("10_ui0ef"), ExtResource("11_3k7cv"), ExtResource("12_t5sq7"), ExtResource("13_ewyix"), ExtResource("14_kxtoa"), ExtResource("15_ois06"), ExtResource("16_yilvj"), ExtResource("17_dcxc3"), ExtResource("18_072t8"), ExtResource("19_60pek"), ExtResource("20_umcj6"), ExtResource("21_5bjtb"), ExtResource("22_odd6q"), ExtResource("23_b3pho"), ExtResource("24_i7kfv"), ExtResource("25_o7cfw"), ExtResource("26_yfw3m"), ExtResource("27_ic44l"), ExtResource("28_6au87"), ExtResource("29_cxhlb"), ExtResource("30_34i81"), ExtResource("31_cos2j"), ExtResource("32_sksdj"), ExtResource("33_ra7yu"), ExtResource("34_h5s6y"), ExtResource("35_gomii"), ExtResource("36_pe1db"), ExtResource("37_aa0uy"), ExtResource("38_6nab2"), ExtResource("39_ij3f0"), ExtResource("40_i6rx8"), ExtResource("41_gkees"), ExtResource("42_1bnjs"), ExtResource("43_imewn"), ExtResource("44_8lsn7")])
+light_string = Array[StringName]([&"dragon_grappler_jab1", &"dragon_grappler_jab2", &"dragon_grappler_hook", &"dragon_grappler_kick", &"dragon_grappler_ender"])
+heavy = &"dragon_grappler_kick_mid"
+heavy_high = &"dragon_grappler_upper_hook"
+heavy_low = &"dragon_grappler_sweep"
+finisher = &"dragon_grappler_finisher"
+jump_attack = &"dragon_grappler_jump_kick"
+jump_heavy = &"dragon_grappler_dive_kick"
+duck_heavy = &"dragon_grappler_duck_kick"
+air_smash = &"dragon_grappler_air_smash"
+getup_attack = &"dragon_grappler_getup_kick"
+dash_attack = &"dragon_grappler_dash_punch"
+ki_blast = &"dragon_grappler_ki_blast"
+throw = &"dragon_grappler_throw"
+counter = &"dragon_grappler_counter"
+super1 = &"dragon_grappler_rush"
+super2 = &"dragon_grappler_beam"
+ultimate = &"dragon_grappler_ultimate"
+stat_overrides = {
+"backflip_distance": 2.464,
+"body_height": 2.25,
+"body_radius": 0.61875,
+"dash_speed": 13.5,
+"duck_height": 1.125,
+"getup_attack_invuln_frames": 17,
+"knockback_taken_mult": 0.7,
+"lying_height": 0.5625,
+"max_health": 1500.0,
+"sway_distance": 1.4080000000000001,
+"walk_speed": 5.0
+}

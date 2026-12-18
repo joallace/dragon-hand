@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_775w3"]
+
+[resource]
+script = ExtResource("1_775w3")
+id = &"dragon_warden_finisher_2_charged"
+button = 2
+pose = &"kick_mid"
+startup = 15
+active = 4
+recovery = 41
+damage = 15.75
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, 5, 12)
+knockdown = true
+stagger_frames = 28
+loop_group = &"blow_away"
+loop_group_weak = &"push_back"
+guard_ki_cost = 51.74999999999999
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.2075, 0.972)
+hitbox_radius = 0.5940000000000001
+lunge_speed = 6.0
+lunge_start = 4
+lunge_frames = 8
+armor_hits = 1
+cancel_start = 17
+cancel_end = 35
+cancel_into = Array[StringName]([&"dragon_warden_jab1", &"dragon_warden_upper_hook", &"dragon_warden_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_frame = 4
+charge_max_frames = 45
+charge_damage_mult = 1.8
+charge_guard_mult = 1.4
+charge_knockdown_ratio = 0.3

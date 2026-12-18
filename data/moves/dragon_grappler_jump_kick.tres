@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_pajii"]
+
+[resource]
+script = ExtResource("1_pajii")
+id = &"dragon_grappler_jump_kick"
+button = 1
+pose = &"jump_kick"
+startup = 7
+active = 8
+recovery = 11
+damage = 13.750000000000002
+hitstun = 24
+guard_stun = 12
+knockback = Vector3(0, 0, 3)
+guard_ki_cost = 11.0
+guard_results = Array[int]([0, 0, 4])
+hitbox_offset = Vector3(0.1, 0.77, 0.896)
+hitbox_radius = 0.6160000000000001
+land_cancel = true

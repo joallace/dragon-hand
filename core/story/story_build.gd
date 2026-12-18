@@ -109,11 +109,56 @@ static func move_ref(character: StringName, move_id: StringName) -> String:
 	return "%s/%s" % [character, move_id]
 
 
-## The MoveData a ref names: a move of that character's def (null if the
-## character is unknown or doesn't have it).
+## Story shop moves on `def` (loadout: role -> "<character>/<move>"): a
+## private copy whose `moves` also hold each bought move and the moves it
+## runs into by itself (auto_next_on_hit, charge_move, smash_variants, from
+## its own character), and whose role fields point at it. Its cancel_into
+## list is left as is: entries this character doesn't have are skipped by
+## the fighter, so a borrowed move never drags in another LIGHT string.
+## Refs that don't resolve, or roles that aren't ROLES, are ignored; an
+## empty loadout hands back `def` itself. (Here, not on CharacterDef, so
+## the def stays plain data that tools/generate_moves.gd can load without
+## the autoloads.)
+static func loadout_def(def: CharacterDef, loadout: Dictionary) -> CharacterDef:
+	if loadout.is_empty():
+		return def
+	var d: CharacterDef = def.duplicate()
+	d.moves = def.moves.duplicate()
+	var have := {}
+	for m in d.moves:
+		have[m.id] = true
+	var roles := loadout.keys()
+	roles.sort()
+	for role: Variant in roles:
+		if not StringName(role) in ROLES:
+			continue
+		var ref := String(loadout[role])
+		var m := resolve_move(ref)
+		if m == null:
+			continue
+		var owner := CharacterRegistry.load_def(StringName(ref.get_slice("/", 0)))
+		var todo: Array[MoveData] = [m]
+		while not todo.is_empty():
+			var next: MoveData = todo.pop_back()
+			if next == null or have.has(next.id):
+				continue
+			have[next.id] = true
+			d.moves.append(next)
+			var linked: Array[StringName] = [next.auto_next_on_hit, next.charge_move]
+			linked.append_array(next.smash_variants)
+			for id in linked:
+				if id != &"":
+					todo.append(owner.move(id))
+		d.set(StringName(role), m.id)
+	return d
+
+
+## The MoveData a ref names: a move of that character's def, a roster
+## character or a general (null if the character is unknown or doesn't
+## have it).
 static func resolve_move(ref: String) -> MoveData:
 	var parts := ref.split("/")
-	if parts.size() != 2 or not StringName(parts[0]) in CharacterRegistry.ids():
+	if parts.size() != 2 or not CharacterRegistry.is_known(StringName(parts[0])):
 		return null
 	var def := CharacterRegistry.load_def(StringName(parts[0]))
 	return def.move(StringName(parts[1])) if def != null and parts[1] != "" else null
@@ -128,11 +173,17 @@ static func role_move_id(def: CharacterDef, loadout: Dictionary, role: StringNam
 	return def.get(role) as StringName
 
 
-## Every role move of every character, as refs: the shop's move candidates
-## (§7.1). Sorted (characters in registry order, then roles in ROLES order).
-static func all_role_moves() -> Array[String]:
+## Every role move of every roster character, then of each general in
+## `generals` (the ones beaten in some run, §10.2), as refs: the shop's move
+## candidates (§7.1). Characters in registry order (generals in
+## GENERAL_IDS order), then roles in ROLES order.
+static func all_role_moves(generals: Array[StringName] = []) -> Array[String]:
 	var out: Array[String] = []
-	for c in CharacterRegistry.ids():
+	var chars := CharacterRegistry.ids()
+	for g in CharacterRegistry.GENERAL_IDS:
+		if g in generals:
+			chars.append(g)
+	for c in chars:
 		var def := CharacterRegistry.load_def(c)
 		if def == null:
 			continue
@@ -146,7 +197,7 @@ static func all_role_moves() -> Array[String]:
 ## The role `ref`'s move fills on its own character (&"" if none).
 static func role_of(ref: String) -> StringName:
 	var parts := ref.split("/")
-	if parts.size() != 2 or not StringName(parts[0]) in CharacterRegistry.ids():
+	if parts.size() != 2 or not CharacterRegistry.is_known(StringName(parts[0])):
 		return &""
 	var def := CharacterRegistry.load_def(StringName(parts[0]))
 	for role in ROLES:

@@ -12,13 +12,15 @@ rigidly skinned mesh whose skeleton copies the rig each frame, toon +
 outline shaders, palette slot in UV.x, blob shadow; primitives if the
 model is missing). Model: `tools/blender/build_fighter.py`, run with
 `~/opt/blender-5.3.0-linux-x64/blender --background --factory-startup
---python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan
-preview=<dir>]` (writes `assets/models/fighter_<char>.glb`; never
+--python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan|dragon
+preview=<dir>]` (`dragon`: the story generals' shared body) (writes `assets/models/fighter_<char>.glb`; never
 hand-edit it), then `--import`. One body per character on the same rig
 (`CharacterDef.model_path`, set by the `model` key of a
 `generate_moves.gd` profile; empty or missing = the Brawler's), drawn
 before `body_scale`. `visual_pose_test` checks the posed model against
-the floor, `character_model_test` every character's.
+the floor, `character_model_test` every character's (the story generals'
+dragon body: model, rig and walk checked; its floor contacts, feet and
+strike steps not yet, see SPEC_story §17 step 5).
 
 Fighter/projectile visuals are `SmoothedVisual`s (presentation/view):
 top_level, blended between the last two sim ticks (motion smoothing; the

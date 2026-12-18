@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_t0dxq"]
+
+[resource]
+script = ExtResource("1_t0dxq")
+id = &"dragon_bulwark_upper_hook"
+button = 2
+pose = &"uppercut"
+height = 1
+startup = 15
+active = 4
+recovery = 44
+damage = 21.125
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, 8.5, 0.6)
+knockdown = true
+loop_group = &"launch"
+guard_ki_cost = 54.0
+guard_results = Array[int]([1, 2, 4])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.8479999, 0.9775)
+hitbox_radius = 0.5175
+lunge_speed = 6.0
+lunge_frames = 10
+armor_hits = 2
+cancel_start = 16
+cancel_end = 41
+cancel_into = Array[StringName]([&"dragon_bulwark_jab1"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_move = &"dragon_bulwark_upper_hook_charged"
+hold_gate = true

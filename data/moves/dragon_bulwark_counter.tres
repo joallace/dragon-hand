@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_sacy2"]
+
+[resource]
+script = ExtResource("1_sacy2")
+id = &"dragon_bulwark_counter"
+pose = &"finisher"
+startup = 4
+active = 4
+recovery = 24
+damage = 22.75
+hitstun = 30
+guard_stun = 16
+knockback = Vector3(0, 7, 3)
+knockdown = true
+guard_ki_cost = 54.0
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+hitbox_offset = Vector3(0, 1.5120001, 1.035)
+hitbox_radius = 0.6325
+lunge_speed = 3.0
+lunge_frames = 6
+armor_hits = 2
+cancel_start = 9
+cancel_end = 34
+cancel_requires_hit = true
+special_cancelable = true

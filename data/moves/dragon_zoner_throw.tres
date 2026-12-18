@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_3hlv1"]
+
+[resource]
+script = ExtResource("1_3hlv1")
+id = &"dragon_zoner_throw"
+button = 1024
+pose = &"throw"
+recovery = 28
+damage = 21.375
+hitstun = 30
+knockback = Vector3(0, 5, 5.5)
+knockdown = true
+is_throw = true
+is_heavy = true
+hitbox_offset = Vector3(0, 1.155, 0.735)
+hitbox_radius = 0.47250000000000003
+track_frames = 3

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_mv2hu"]
+
+[resource]
+script = ExtResource("1_mv2hu")
+id = &"dragon_phantom_duck_kick"
+button = 2
+pose = &"duck_kick"
+height = 2
+startup = 6
+active = 4
+recovery = 17
+damage = 13.0625
+hitstun = 26
+guard_stun = 12
+knockback = Vector3(0, 2.5, 1.5)
+knockdown = true
+guard_ki_cost = 42.75
+guard_results = Array[int]([1, 4, 2])
+is_heavy = true
+hitbox_offset = Vector3(0.1, 0.3, 0.95)
+hitbox_radius = 0.5
+lunge_speed = 3.0
+lunge_frames = 6
+armor_hits = 1
+low_profile = true
+cancel_start = 8
+cancel_end = 25
+cancel_requires_hit = true
+special_cancelable = true

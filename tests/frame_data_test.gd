@@ -131,7 +131,7 @@ func _run_case(d: MatchDirector, move_id: StringName, btn: int, how: StringName,
 
 
 func _test_sheet() -> void:
-	for id in CharacterRegistry.ids():
+	for id in CharacterRegistry.all_ids():  # the story's generals too
 		var def := CharacterRegistry.load_def(id)
 		var rows := FrameData.rows(def, Tuning.fighter)
 		_check(rows.size() >= def.moves.size(), "%s: a row per move (%d)" % [id, rows.size()])

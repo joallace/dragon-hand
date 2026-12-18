@@ -116,48 +116,6 @@ func unknown_gait_keys() -> Array[String]:
 	return out
 
 
-## Story shop moves (StoryBuild loadout: role -> "<character>/<move>"): a
-## private copy whose `moves` also hold each bought move and the moves it
-## runs into by itself (auto_next_on_hit, charge_move, smash_variants, from
-## its own character), and whose role fields point at it. Its cancel_into
-## list is left as is: entries this character doesn't have are skipped by
-## the fighter, so a borrowed move never drags in another LIGHT string.
-## Refs that don't resolve, or roles that aren't StoryBuild.ROLES, are
-## ignored.
-func with_loadout(loadout: Dictionary) -> CharacterDef:
-	if loadout.is_empty():
-		return self
-	var d: CharacterDef = duplicate()
-	d.moves = moves.duplicate()
-	var have := {}
-	for m in d.moves:
-		have[m.id] = true
-	var roles := loadout.keys()
-	roles.sort()
-	for role: Variant in roles:
-		if not StringName(role) in StoryBuild.ROLES:
-			continue
-		var ref := String(loadout[role])
-		var m := StoryBuild.resolve_move(ref)
-		if m == null:
-			continue
-		var owner := CharacterRegistry.load_def(StringName(ref.get_slice("/", 0)))
-		var todo: Array[MoveData] = [m]
-		while not todo.is_empty():
-			var next: MoveData = todo.pop_back()
-			if next == null or have.has(next.id):
-				continue
-			have[next.id] = true
-			d.moves.append(next)
-			var linked: Array[StringName] = [next.auto_next_on_hit, next.charge_move]
-			linked.append_array(next.smash_variants)
-			for id in linked:
-				if id != &"":
-					todo.append(owner.move(id))
-		d.set(StringName(role), m.id)
-	return d
-
-
 ## Shared tuning, or a private copy with this character's overrides applied.
 func build_tuning(base: FighterTuning) -> FighterTuning:
 	if stat_overrides.is_empty():

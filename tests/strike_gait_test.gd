@@ -79,6 +79,9 @@ func _ready() -> void:
 	# FighterVisual starts each body's idle breath at a random phase: the
 	# same one every run (STRIKE_SEED to try others).
 	seed(int(OS.get_environment("STRIKE_SEED")) if OS.has_environment("STRIKE_SEED") else 1)
+	# Roster only for now: the story generals' armoured heavies shrug off the
+	# jabs the cut-short check relies on, and their strike steps on the
+	# dragon body want the model pass first (SPEC_story §17 step 5).
 	for id in CharacterRegistry.ids():
 		_test_attack(id, "light string", [[1, B.LIGHT], [9, B.LIGHT], [17, B.LIGHT]])
 		_test_attack(id, "heavy", [[1, B.HEAVY]])

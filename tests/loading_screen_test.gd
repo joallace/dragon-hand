@@ -98,6 +98,10 @@ func _test_plans() -> void:
 	coop.coop.enemy_character = &"bulk"
 	_check(LoadingCurtain.horde_ids(coop) == ([&"bulk"] as Array[StringName]), "a fixed enemy loads only it")
 	_check(LoadingCurtain.horde_ids(_versus()).is_empty(), "no horde outside co-op")
+	var story_chars: Array[StringName] = [&"brawler"]
+	var run := StoryRun.create(5, story_chars)
+	_check(LoadingCurtain.horde_ids(run.stage_config()).has(run.generals[0]),
+			"a story stage loads its general before the fight (it enters mid-fight)")
 	var tips := LoadingCurtain._tip_rows(_versus())
 	var coop_tips := LoadingCurtain._tip_rows(_coop())
 	_check(not tips.is_empty() and coop_tips.size() > tips.size(), "co-op tips only in co-op")

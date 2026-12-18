@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_w6qhj"]
+
+[resource]
+script = ExtResource("1_w6qhj")
+id = &"dragon_clawer_throw"
+button = 1024
+pose = &"throw"
+startup = 4
+recovery = 26
+damage = 21.375
+hitstun = 30
+knockback = Vector3(0, 5, 5.5)
+knockdown = true
+guard_ki_cost = 4.75
+is_throw = true
+is_heavy = true
+hitbox_offset = Vector3(0, 1.1, 0.686)
+hitbox_radius = 0.441
+track_frames = 3

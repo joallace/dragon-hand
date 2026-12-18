@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_wfftw"]
+
+[resource]
+script = ExtResource("1_wfftw")
+id = &"dragon_phantom_air_smash"
+button = 2
+pose = &"hammer"
+startup = 9
+active = 5
+recovery = 23
+damage = 19.0
+hitstun = 30
+guard_stun = 16
+knockback = Vector3(0, -12, 1.5)
+knockdown = true
+loop_group = &"slam"
+guard_ki_cost = 42.75
+guard_results = Array[int]([1, 1, 1])
+ground_bounce = true
+is_heavy = true
+shake = 0.45
+z_counterable = true
+hitbox_offset = Vector3(0.05, 0.2, 0.4)
+hitbox_radius = 0.6
+armor_hits = 1
+air_hang_frames = 15
+land_cancel = true

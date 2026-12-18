@@ -295,8 +295,10 @@ func _test_result_from() -> void:
 	var res := StoryRun.result_from(d)
 	_check(bool(res["cleared"]) and int(res["stage"]) == 0, "result: cleared, stage 0")
 	var s: Dictionary = res["slots"].get(0, {})
-	_check(not s.is_empty() and absi(int(s["health_permille"]) - 500) <= 5 and not bool(s["out"]),
-			"result: the player's health left")
+	# The general's health orbs (step 5) heal the player in the clear window.
+	_check(not s.is_empty() and int(s["health_permille"]) >= 495
+			and absi(int(s["health_permille"]) - roundi(p.health_ratio() * 1000)) <= 1 and not bool(s["out"]),
+			"result: the player's health left (%s‰)" % s.get("health_permille"))
 
 
 # --- saves and flow ----------------------------------------------------------------

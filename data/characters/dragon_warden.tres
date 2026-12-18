@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_lneox"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_jab1.tres" id="2_jmt2y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_jab2.tres" id="3_185rc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_hook.tres" id="4_gfpot"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_kick.tres" id="5_k4lu5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_ender.tres" id="6_87vgb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_1.tres" id="7_x38c8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_1_charged.tres" id="8_bdy8m"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_2.tres" id="9_scqel"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_2_charged.tres" id="10_io3qt"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_3.tres" id="11_7t2d2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_3_charged.tres" id="12_o38ue"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_4.tres" id="13_nknkh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_4_charged.tres" id="14_yysg3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher.tres" id="15_ehhy5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_finisher_charged.tres" id="16_yawp2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_upper_hook.tres" id="17_xmn1k"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_upper_hook_charged.tres" id="18_7rb7k"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_sweep.tres" id="19_cd0v6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_sweep_charged.tres" id="20_elri1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_kick_mid.tres" id="21_vby73"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_charge_punch.tres" id="22_y72ym"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_smash_up.tres" id="23_h515t"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_smash_down.tres" id="24_n2x6n"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_smash_left.tres" id="25_15tf2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_smash_right.tres" id="26_fsarx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_charge_kick.tres" id="27_ob2x0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_jump_kick.tres" id="28_eche8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_dive_kick.tres" id="29_pm4p6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_air_smash.tres" id="30_k0rqx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_duck_kick.tres" id="31_iv1vc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_getup_kick.tres" id="32_pk8d7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_dash_punch.tres" id="33_1a8gs"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_throw.tres" id="34_j443o"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_counter.tres" id="35_8ucaj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_ki_blast.tres" id="36_tyumt"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_ki_blast_charged.tres" id="37_mh0ym"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_rush.tres" id="38_f5my1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_rush_2.tres" id="39_kn4jt"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_rush_3.tres" id="40_16q5e"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_rush_4.tres" id="41_ek0os"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_rush_finish.tres" id="42_6l7ld"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_beam.tres" id="43_8d0pc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_ultimate.tres" id="44_wu4uj"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_cqmsw"]
+
+[resource]
+script = ExtResource("45_cqmsw")
+id = &"dragon_warden"
+display_name = "Ward General"
+color = Color(0.25, 0.4, 0.8, 1)
+body_scale = Vector3(1.2, 1.2, 1.2)
+model_path = "res://assets/models/fighter_dragon.glb"
+health_bars = 5
+gait = {
+"arm_swing_deg": 12.0,
+"bounce": 0.03,
+"crouch": 0.1,
+"duty": 0.5,
+"lean_deg": 7.0,
+"lift": 0.13,
+"side_crouch": 0.1,
+"side_step_legs": 0.75,
+"stance_width": 0.34,
+"step_legs": 0.8
+}
+tagline = "Counter-guard specialist"
+difficulty = 3
+traits = PackedStringArray("Catches strings with counter guards", "Hard-hitting counters")
+moves = Array[ExtResource("1_lneox")]([ExtResource("2_jmt2y"), ExtResource("3_185rc"), ExtResource("4_gfpot"), ExtResource("5_k4lu5"), ExtResource("6_87vgb"), ExtResource("7_x38c8"), ExtResource("8_bdy8m"), ExtResource("9_scqel"), ExtResource("10_io3qt"), ExtResource("11_7t2d2"), ExtResource("12_o38ue"), ExtResource("13_nknkh"), ExtResource("14_yysg3"), ExtResource("15_ehhy5"), ExtResource("16_yawp2"), ExtResource("17_xmn1k"), ExtResource("18_7rb7k"), ExtResource("19_cd0v6"), ExtResource("20_elri1"), ExtResource("21_vby73"), ExtResource("22_y72ym"), ExtResource("23_h515t"), ExtResource("24_n2x6n"), ExtResource("25_15tf2"), ExtResource("26_fsarx"), ExtResource("27_ob2x0"), ExtResource("28_eche8"), ExtResource("29_pm4p6"), ExtResource("30_k0rqx"), ExtResource("31_iv1vc"), ExtResource("32_pk8d7"), ExtResource("33_1a8gs"), ExtResource("34_j443o"), ExtResource("35_8ucaj"), ExtResource("36_tyumt"), ExtResource("37_mh0ym"), ExtResource("38_f5my1"), ExtResource("39_kn4jt"), ExtResource("40_16q5e"), ExtResource("41_ek0os"), ExtResource("42_6l7ld"), ExtResource("43_8d0pc"), ExtResource("44_wu4uj")])
+light_string = Array[StringName]([&"dragon_warden_jab1", &"dragon_warden_jab2", &"dragon_warden_hook", &"dragon_warden_kick", &"dragon_warden_ender"])
+heavy = &"dragon_warden_kick_mid"
+heavy_high = &"dragon_warden_upper_hook"
+heavy_low = &"dragon_warden_sweep"
+finisher = &"dragon_warden_finisher"
+jump_attack = &"dragon_warden_jump_kick"
+jump_heavy = &"dragon_warden_dive_kick"
+duck_heavy = &"dragon_warden_duck_kick"
+air_smash = &"dragon_warden_air_smash"
+getup_attack = &"dragon_warden_getup_kick"
+dash_attack = &"dragon_warden_dash_punch"
+ki_blast = &"dragon_warden_ki_blast"
+throw = &"dragon_warden_throw"
+counter = &"dragon_warden_counter"
+super1 = &"dragon_warden_rush"
+super2 = &"dragon_warden_beam"
+ultimate = &"dragon_warden_ultimate"
+stat_overrides = {
+"backflip_distance": 2.566666666666667,
+"body_height": 2.16,
+"body_radius": 0.5940000000000001,
+"counter_guard_window_frames": 4,
+"dash_speed": 14.0,
+"duck_height": 1.08,
+"getup_attack_invuln_frames": 16,
+"knockback_taken_mult": 0.75,
+"lying_height": 0.54,
+"max_health": 1450.0,
+"sway_distance": 1.466666666666667,
+"walk_speed": 5.2
+}

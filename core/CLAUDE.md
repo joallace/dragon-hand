@@ -115,7 +115,13 @@
   `StoryStageConfig.builds` and reach the fighter as `story_build`
   through `_apply_mode_flags` (also on a rollback rebuild); a hired ally
   is a CPU config player on team 0 whose coins fill its hirer's purse
-  (`purse_slot`).
+  (`purse_slot`). Generals (§10): six CPU-only dragon characters
+  (`CharacterRegistry.GENERAL_IDS`, never in `ids()` / the lobby;
+  `MatchConfig.dict_character(.., true)` in boss fields), `Fighter.boss`
+  (mode flag: own colour, unscaled health, `EncounterDirector._grant_boss`
+  token rule), `Tuning.cpu.boss_profiles` per general, two big orbs each
+  in `StoryStage` (carrier slot 4 = the mid-fight orb), beaten ones in
+  `StoryUnlocks.generals()` feeding `shop_moves(.., generals)`.
 - `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
   from `data/tuning/<key>.tres`.
 - `game.gd`: `Game` autoload, scene flow. Offline Restart / Rematch /

@@ -8,6 +8,12 @@ extends RefCounted
 
 const DIR := "res://data/characters/"
 const IDS: Array[StringName] = [&"brawler", &"titan", &"bulk", &"sprite"]
+## Story mode's dragon generals (docs/SPEC_story.md §10.2): CPU-only bosses,
+## never in the lobby roster (`ids()`); a config takes them only where a
+## boss goes (WaveConfig.boss, StoryStageConfig.general, StoryRun.generals).
+const GENERAL_IDS: Array[StringName] = [
+	&"dragon_grappler", &"dragon_zoner", &"dragon_clawer", &"dragon_warden", &"dragon_phantom", &"dragon_bulwark",
+]
 ## Lobby portraits: PORTRAIT_DIR/<id>.webp (tools/character_portraits.tscn).
 const PORTRAIT_DIR := "res://assets/ui/portraits"
 
@@ -20,6 +26,23 @@ static var _defs: Dictionary = {}
 
 static func ids() -> Array[StringName]:
 	return IDS.duplicate()
+
+
+## The roster and the generals: every character with a def (body, move and
+## model tests walk these).
+static func all_ids() -> Array[StringName]:
+	var out := IDS.duplicate()
+	out.append_array(GENERAL_IDS)
+	return out
+
+
+static func is_general(id: StringName) -> bool:
+	return id in GENERAL_IDS
+
+
+## A roster character or a general.
+static func is_known(id: StringName) -> bool:
+	return id in IDS or id in GENERAL_IDS
 
 
 static func load_def(id: StringName) -> CharacterDef:

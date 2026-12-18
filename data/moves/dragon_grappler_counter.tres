@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_1pmo2"]
+
+[resource]
+script = ExtResource("1_1pmo2")
+id = &"dragon_grappler_counter"
+pose = &"finisher"
+startup = 3
+active = 4
+recovery = 23
+damage = 19.25
+hitstun = 30
+guard_stun = 16
+knockback = Vector3(0, 7, 3)
+knockdown = true
+guard_ki_cost = 49.50000000000001
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+hitbox_offset = Vector3(0, 1.485, 1.008)
+hitbox_radius = 0.6160000000000001
+lunge_speed = 3.0
+lunge_frames = 6
+armor_hits = 1
+cancel_start = 8
+cancel_end = 31
+cancel_requires_hit = true
+special_cancelable = true

@@ -90,6 +90,14 @@ func unlocked() -> Array[String]:
 	return StoryUnlocks.moves()
 
 
+## Dragon generals beaten on this machine (their moves join the draw);
+## none while a test overrides the unlocks.
+func generals() -> Array[StringName]:
+	if unlocked_override is Array:
+		return []
+	return StoryUnlocks.generals()
+
+
 ## Rebuild the header and rows (after a purchase), keeping the focused row.
 func refresh() -> void:
 	var focused := -1
@@ -107,7 +115,7 @@ func refresh() -> void:
 	for item in StoryItems.all():
 		match item.kind:
 			StoryItem.Kind.MOVE:
-				for ref in run.shop_moves(slot, have):
+				for ref in run.shop_moves(slot, have, generals()):
 					_add_row(item, ref, "%s: %s" % [ROLE_NAMES.get(StoryBuild.role_of(ref), "Move"), move_name(ref)])
 			StoryItem.Kind.ALLY:
 				var who := run.ally_offer()
@@ -138,7 +146,7 @@ func _count_text(item: StoryItem) -> String:
 
 
 func _add_row(item: StoryItem, arg: String, label: String) -> void:
-	var why := run.can_buy(slot, item.id, arg, unlocked())
+	var why := run.can_buy(slot, item.id, arg, unlocked(), generals())
 	var price := Tuning.hud.text_gold % run.price(slot, item)
 	var b := MenuHelpers.button("%s   %s" % [label, price])
 	b.name = "Row%d" % _row_items.size()
@@ -186,12 +194,13 @@ func buy_row(index: int) -> bool:
 	var id: StringName = _row_items[index][0]
 	var arg: String = _row_items[index][1]
 	var have := unlocked()
-	var why := run.can_buy(slot, id, arg, have)
+	var beaten := generals()
+	var why := run.can_buy(slot, id, arg, have, beaten)
 	if why != "":
 		_status.text = REASONS.get(why, "")
 		Sfx.play(&"ui_back")
 		return false
-	run.buy(slot, id, arg, have)
+	run.buy(slot, id, arg, have, beaten)
 	var item := StoryItems.get_item(id)
 	if persist:
 		if item.kind == StoryItem.Kind.MOVE:

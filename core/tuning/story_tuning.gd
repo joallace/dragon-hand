@@ -8,15 +8,19 @@ extends Resource
 ## Gold and health drops (build step 3): `Gold`, `Pickups`, `Health`.
 ## Shop (build step 4): `Shop`; item prices and passive numbers live in
 ## data/story/items (StoryItem).
+## Generals (build step 5): `Run` pool, `Generals` health drops.
 ##
-## Until the dragon generals exist (build step 5) the general pool and the
-## final boss are roster characters at a higher CPU level.
+## Until the final boss exists (build step 7) the HQ's boss is a roster
+## character at a higher CPU level.
 
 @export_group("Run")
 ## Generals drawn for one run (the stages before the HQ).
 @export_range(1, 8) var generals_per_run: int = 4
-## Characters a general can be (drawn from the run seed, no repeats).
-@export var general_pool: Array[StringName] = [&"brawler", &"titan", &"bulk", &"sprite"]
+## Characters a general can be (drawn from the run seed, no repeats): the
+## dragon generals (CharacterRegistry.GENERAL_IDS).
+@export var general_pool: Array[StringName] = [
+	&"dragon_grappler", &"dragon_zoner", &"dragon_clawer", &"dragon_warden", &"dragon_phantom", &"dragon_bulwark",
+]
 ## The clan leader at the HQ (the last stage).
 @export var final_boss: StringName = &"titan"
 ## Arena of each stage, in order; the last one is the HQ.
@@ -42,6 +46,11 @@ extends Resource
 ## The general enters once this share of the last wave's minions is down
 ## (or at once when that wave has none left standing).
 @export_range(0.0, 1.0) var general_entry_ratio: float = 0.5
+## A general drops a big health orb when its health falls to this permille
+## of its max (mid-fight), and another when beaten (§5.3).
+@export_range(0, 1000) var general_health_drop_at: int = 500
+## Heal of a boss's big orb, permille of max health.
+@export_range(0, 1000) var boss_health_drop_permille: int = 300
 
 @export_group("Health")
 ## Health ratio (of max) added when a stage starts, on top of the health

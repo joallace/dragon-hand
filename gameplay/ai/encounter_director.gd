@@ -22,6 +22,9 @@ extends RefCounted
 ## its victim goes down, the attack it started ends, it isn't used within
 ## token_unused_frames, or after token_timeout_frames.
 ##
+## A boss (Fighter.boss: story generals, the final boss) is immune to the
+## cap: it gets its token at once and always holds exactly one (_grant_boss).
+##
 ## Optional offscreen_attack_rule: an attacker outside the victim's view cone
 ## (victim facing +- offscreen_cone_half_angle) is refused outright.
 
@@ -86,6 +89,8 @@ func request_token(attacker: Fighter, victim: Fighter, kind: Kind) -> bool:
 	if not _in_view(attacker, victim):
 		return false
 	var now := director.tick
+	if attacker.boss:
+		return _grant_boss(attacker, victim, kind, now)
 	for i in _requests.size():
 		var r := _requests[i]
 		if r[R_HOLDER] == attacker.slot and r[R_KIND] == kind:
@@ -345,6 +350,22 @@ func _expire_breathers(now: int) -> void:
 	for i in range(_breathers.size() - 1, -1, -1):
 		if now >= _breathers[i][B_READY]:
 			_breathers.remove_at(i)
+
+
+## A boss (Fighter.boss, SPEC_story §10.1) is immune to the token cap: it
+## gets the token it asks for at once, past the cap, the queue and the
+## breather, and gives back the one it held, so it always holds exactly one
+## and attacks one player at a time. Its token still counts toward the
+## victim's attackers, so minions wait while it is on that player. Refused
+## (false) while the token it holds is in use (attack under way, shot still
+## flying): a new attack waits for that one to end, as for anyone.
+func _grant_boss(attacker: Fighter, victim: Fighter, kind: Kind, now: int) -> bool:
+	for t in _tokens:
+		if t[T_HOLDER] == attacker.slot and t[T_STARTED] != UNUSED:
+			return false
+	_drop_holder(attacker.slot)
+	_tokens.append(PackedInt32Array([attacker.slot, victim.slot, kind, now, UNUSED]))
+	return true
 
 
 ## Hand free tokens to waiting requests: per victim (slot order) and kind,

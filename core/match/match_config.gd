@@ -233,11 +233,14 @@ static func dict_int(d: Dictionary, key: String, default: int, lo: int, hi: int,
 
 
 ## d[key] as a character id: &"" when missing or empty (= random / default),
-## null when not a string or not a registered character.
-static func dict_character(d: Dictionary, key: String) -> Variant:
+## null when not a string or not a registered character. `generals`: a story
+## general (CharacterRegistry.GENERAL_IDS) is accepted too (boss fields only).
+static func dict_character(d: Dictionary, key: String, generals := false) -> Variant:
 	var v: Variant = d.get(key, "")
 	if not (v is String or v is StringName):
 		return null
 	if String(v) == "":
 		return &""
+	if generals and CharacterRegistry.is_general(StringName(v)):
+		return StringName(v)
 	return StringName(v) if StringName(v) in CharacterRegistry.ids() else null

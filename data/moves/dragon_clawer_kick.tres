@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_1cajw"]
+
+[resource]
+script = ExtResource("1_1cajw")
+id = &"dragon_clawer_kick"
+button = 1
+pose = &"kick"
+startup = 11
+active = 4
+recovery = 8
+damage = 10.6875
+hitstun = 26
+guard_ki_cost = 7.6
+hitbox_offset = Vector3(0.1, 1, 0.931)
+hitbox_radius = 0.49
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 18
+cancel_end = 22
+cancel_into = Array[StringName]([&"dragon_clawer_ender", &"dragon_clawer_finisher_4", &"dragon_clawer_upper_hook", &"dragon_clawer_sweep"])
+special_cancelable = true
+charge_move = &"dragon_clawer_charge_punch"

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_we5bu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_beam_shot.tres" id="2_g14d6"]
+
+[resource]
+script = ExtResource("1_we5bu")
+id = &"dragon_phantom_beam"
+pose = &"beam"
+startup = 17
+active = 0
+recovery = 77
+damage = 0.0
+guard_ki_cost = 4.75
+air_hang_frames = -1
+spawn_kind = &"beam"
+spawn_frame = 17
+spawn_move = ExtResource("2_g14d6")

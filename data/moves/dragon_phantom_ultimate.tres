@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_b8dsu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ultimate_shot.tres" id="2_sate7"]
+
+[resource]
+script = ExtResource("1_b8dsu")
+id = &"dragon_phantom_ultimate"
+pose = &"beam"
+startup = 28
+active = 0
+recovery = 115
+damage = 0.0
+guard_ki_cost = 4.75
+air_hang_frames = -1
+spawn_kind = &"beam"
+spawn_frame = 28
+spawn_move = ExtResource("2_sate7")

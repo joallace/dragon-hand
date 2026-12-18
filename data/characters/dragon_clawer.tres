@@ -1,0 +1,103 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ta4aj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_jab1.tres" id="2_inxne"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_jab2.tres" id="3_kbeld"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_hook.tres" id="4_0o1tj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_kick.tres" id="5_wcod8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_ender.tres" id="6_5mqof"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_1.tres" id="7_rvnsc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_1_charged.tres" id="8_wtq22"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_2.tres" id="9_mhldg"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_2_charged.tres" id="10_ygp3l"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_3.tres" id="11_1b3wd"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_3_charged.tres" id="12_nseud"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_4.tres" id="13_oknal"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_4_charged.tres" id="14_fwul5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher.tres" id="15_6aqk5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_finisher_charged.tres" id="16_wpovq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_upper_hook.tres" id="17_y52lq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_upper_hook_charged.tres" id="18_du0fv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_sweep.tres" id="19_cepv4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_sweep_charged.tres" id="20_5cl7s"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_kick_mid.tres" id="21_d08ll"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_charge_punch.tres" id="22_3v44c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_smash_up.tres" id="23_s6tcw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_smash_down.tres" id="24_bclwm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_smash_left.tres" id="25_i7mik"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_smash_right.tres" id="26_3tuy1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_charge_kick.tres" id="27_7jore"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_jump_kick.tres" id="28_kx0q0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_dive_kick.tres" id="29_g78ab"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_air_smash.tres" id="30_udxfx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_duck_kick.tres" id="31_c8hba"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_getup_kick.tres" id="32_hmmb8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_dash_punch.tres" id="33_5qi57"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_throw.tres" id="34_avc3f"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_counter.tres" id="35_chl1k"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_ki_blast.tres" id="36_xpkuj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_ki_blast_charged.tres" id="37_bladj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_rush.tres" id="38_ed8yy"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_rush_2.tres" id="39_7jqvx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_rush_3.tres" id="40_yd2ru"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_rush_4.tres" id="41_4eof8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_rush_finish.tres" id="42_khyn5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_beam.tres" id="43_ljlkm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_ultimate.tres" id="44_xmnfd"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_u154e"]
+
+[resource]
+script = ExtResource("45_u154e")
+id = &"dragon_clawer"
+display_name = "Claw General"
+color = Color(0.2, 0.55, 0.3, 1)
+body_scale = Vector3(1.1, 1.1, 1.1)
+model_path = "res://assets/models/fighter_dragon.glb"
+health_bars = 5
+gait = {
+"arm_swing_deg": 12.0,
+"bounce": 0.03,
+"crouch": 0.1,
+"duty": 0.5,
+"lean_deg": 7.0,
+"lift": 0.13,
+"side_crouch": 0.1,
+"side_step_legs": 0.75,
+"stance_width": 0.34,
+"step_legs": 0.8
+}
+tagline = "Rushdown clawer"
+difficulty = 3
+traits = PackedStringArray("Fast strings and dashes", "Short reach")
+moves = Array[ExtResource("1_ta4aj")]([ExtResource("2_inxne"), ExtResource("3_kbeld"), ExtResource("4_0o1tj"), ExtResource("5_wcod8"), ExtResource("6_5mqof"), ExtResource("7_rvnsc"), ExtResource("8_wtq22"), ExtResource("9_mhldg"), ExtResource("10_ygp3l"), ExtResource("11_1b3wd"), ExtResource("12_nseud"), ExtResource("13_oknal"), ExtResource("14_fwul5"), ExtResource("15_6aqk5"), ExtResource("16_wpovq"), ExtResource("17_y52lq"), ExtResource("18_du0fv"), ExtResource("19_cepv4"), ExtResource("20_5cl7s"), ExtResource("21_d08ll"), ExtResource("22_3v44c"), ExtResource("23_s6tcw"), ExtResource("24_bclwm"), ExtResource("25_i7mik"), ExtResource("26_3tuy1"), ExtResource("27_7jore"), ExtResource("28_kx0q0"), ExtResource("29_g78ab"), ExtResource("30_udxfx"), ExtResource("31_c8hba"), ExtResource("32_hmmb8"), ExtResource("33_5qi57"), ExtResource("34_avc3f"), ExtResource("35_chl1k"), ExtResource("36_xpkuj"), ExtResource("37_bladj"), ExtResource("38_ed8yy"), ExtResource("39_7jqvx"), ExtResource("40_yd2ru"), ExtResource("41_4eof8"), ExtResource("42_khyn5"), ExtResource("43_ljlkm"), ExtResource("44_xmnfd")])
+light_string = Array[StringName]([&"dragon_clawer_jab1", &"dragon_clawer_jab2", &"dragon_clawer_hook", &"dragon_clawer_kick", &"dragon_clawer_ender"])
+heavy = &"dragon_clawer_kick_mid"
+heavy_high = &"dragon_clawer_upper_hook"
+heavy_low = &"dragon_clawer_sweep"
+finisher = &"dragon_clawer_finisher"
+jump_attack = &"dragon_clawer_jump_kick"
+jump_heavy = &"dragon_clawer_dive_kick"
+duck_heavy = &"dragon_clawer_duck_kick"
+air_smash = &"dragon_clawer_air_smash"
+getup_attack = &"dragon_clawer_getup_kick"
+dash_attack = &"dragon_clawer_dash_punch"
+ki_blast = &"dragon_clawer_ki_blast"
+throw = &"dragon_clawer_throw"
+counter = &"dragon_clawer_counter"
+super1 = &"dragon_clawer_rush"
+super2 = &"dragon_clawer_beam"
+ultimate = &"dragon_clawer_ultimate"
+stat_overrides = {
+"backflip_distance": 2.8,
+"body_height": 1.9800000000000002,
+"body_radius": 0.5445000000000001,
+"dash_speed": 18.0,
+"duck_height": 0.9900000000000001,
+"getup_attack_invuln_frames": 15,
+"jump_velocity": 8.0,
+"knockback_taken_mult": 0.85,
+"lying_height": 0.49500000000000005,
+"max_health": 1300.0,
+"sway_distance": 1.6,
+"walk_speed": 6.8
+}

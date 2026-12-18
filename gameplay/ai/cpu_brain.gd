@@ -125,6 +125,8 @@ var level: int
 var allow_specials: bool = true
 ## 0 (weakest) .. 1 (strongest), from the level.
 var skill: float
+## Tuning.cpu; a boss's profile copy (CpuTuning.for_character) once its
+## fighter is bound. Config, not state: a rebuilt brain binds it again.
 var cfg: CpuTuning
 var rng := RandomNumberGenerator.new()
 var director: MatchDirector
@@ -298,6 +300,8 @@ func _resolve() -> bool:
 		if me == null:
 			return false
 		me.event.connect(_on_my_event)
+		if me.def != null:  # a boss plays its own style (CpuTuning.boss_profiles)
+			cfg = Tuning.cpu.for_character(me.def.id)
 	var want := me.target.slot if me.target else -1
 	if want != _opp_slot:
 		if _opp_slot >= 0:

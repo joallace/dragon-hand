@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ah0up"]
+
+[resource]
+script = ExtResource("1_ah0up")
+id = &"dragon_clawer_jab1"
+button = 1
+pose = &"jab"
+startup = 6
+recovery = 11
+damage = 7.125
+hitstun = 20
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 3.8
+hitbox_offset = Vector3(-0.15, 1.45, 0.833)
+hitbox_radius = 0.441
+lunge_speed = 9.5
+lunge_frames = 6
+cancel_start = 10
+cancel_end = 19
+cancel_into = Array[StringName]([&"dragon_clawer_jab2", &"dragon_clawer_finisher_1", &"dragon_clawer_upper_hook", &"dragon_clawer_sweep"])
+special_cancelable = true
+charge_move = &"dragon_clawer_charge_punch"

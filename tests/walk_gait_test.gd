@@ -100,7 +100,7 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _ready() -> void:
-	for id in CharacterRegistry.ids():
+	for id in CharacterRegistry.all_ids():  # the story's generals too
 		var def := CharacterRegistry.load_def(id)
 		var unknown := def.unknown_gait_keys()
 		_check(unknown.is_empty(), "%s: gait keys are GaitStyle properties (unknown %s)" % [id, unknown])

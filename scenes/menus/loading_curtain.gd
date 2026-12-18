@@ -153,19 +153,27 @@ static func fighter_ids(cfg: MatchConfig) -> Array[StringName]:
 	return out
 
 
-## Co-op enemy characters (a random pick anywhere = the whole roster);
-## empty outside co-op.
+## Co-op enemy characters (a random pick anywhere = the whole roster), then
+## each wave's boss (a story general enters mid-fight: loaded now, not
+## then); empty outside co-op.
 static func horde_ids(cfg: MatchConfig) -> Array[StringName]:
 	var out: Array[StringName] = []
 	if cfg.mode != MatchConfig.Mode.COOP or cfg.coop == null:
 		return out
 	var picks: Array[StringName] = [cfg.coop.enemy_character]
+	var bosses: Array[StringName] = []
 	for w in cfg.coop.waves:
 		if w != null and w.character != &"":
 			picks.append(w.character)
+		if w != null and w.boss != &"":
+			bosses.append(w.boss)
 	if picks.has(&""):
-		return CharacterRegistry.ids()
-	for id in picks:
+		out = CharacterRegistry.ids()
+	else:
+		for id in picks:
+			if not out.has(id):
+				out.append(id)
+	for id in bosses:
 		if not out.has(id):
 			out.append(id)
 	return out

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_v8tni"]
+
+[resource]
+script = ExtResource("1_v8tni")
+id = &"dragon_grappler_kick"
+button = 1
+pose = &"kick"
+startup = 15
+active = 4
+recovery = 10
+damage = 12.375000000000002
+hitstun = 26
+guard_ki_cost = 8.8
+hitbox_offset = Vector3(0.1, 1.1, 1.064)
+hitbox_radius = 0.56
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 22
+cancel_end = 27
+cancel_into = Array[StringName]([&"dragon_grappler_ender", &"dragon_grappler_finisher_4", &"dragon_grappler_upper_hook", &"dragon_grappler_sweep"])
+special_cancelable = true
+charge_move = &"dragon_grappler_charge_punch"

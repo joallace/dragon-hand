@@ -10,7 +10,9 @@ extends RefCounted
 ## releases gold_per_drop each time its health crosses the matching share
 ## (integer permille steps), and whatever is left on its KO; who hit it
 ## doesn't matter. Health drops (§5.3): story.health_drops minions, picked
-## from the stage seed at the start, drop a health orb on their KO.
+## from the stage seed at the start, drop a health orb on their KO; a dragon
+## general drops a big one when its health reaches general_health_drop_at
+## and another when beaten.
 ##
 ## Pickups (gameplay/story/Pickup) are collected through taker_for/collect:
 ## a coin adds to the taker's purse, an orb heals the taker. The collecting
@@ -28,7 +30,9 @@ var cfg: StoryStageConfig
 
 ## Team-0 slot -> gold picked up this stage.
 var _purse: Dictionary = {}
-## Enemy slot -> [gold carried at spawn, gold drops released, carries an orb (0/1), gold left]
+## Enemy slot -> [gold carried at spawn, gold drops released, KO orb heal
+## (permille, 0 = none), gold left, mid-fight orb heal (permille, 0 = none
+## or dropped)]
 var _carriers: Dictionary = {}
 ## Minions spawned so far this stage (index of the next one).
 var _minions_spawned: int = 0
@@ -98,17 +102,23 @@ func on_minion_queued(f: Fighter) -> void:
 	var i := _minions_spawned
 	_minions_spawned += 1
 	if f != null:
-		_carry(f, _shares[i] if i < _shares.size() else 0, _orb_minions.has(i))
+		_carry(f, _shares[i] if i < _shares.size() else 0,
+				Tuning.story.health_drop_permille if _orb_minions.has(i) else 0, 0)
 
 
-## CoopRun spawned the wave's boss (the general): story.general_gold.
+## CoopRun spawned the wave's boss: story.general_gold. A dragon general
+## (CharacterRegistry.GENERAL_IDS) also carries two big health orbs (§5.3):
+## one at general_health_drop_at, one when beaten. The final boss drops its
+## orbs at its phase changes instead (build step 7).
 func on_boss_spawned(f: Fighter) -> void:
-	_carry(f, cfg.general_gold, false)
+	var orb := Tuning.story.boss_health_drop_permille \
+			if f.def != null and CharacterRegistry.is_general(f.def.id) else 0
+	_carry(f, cfg.general_gold, orb, orb)
 
 
-func _carry(f: Fighter, gold: int, orb: bool) -> void:
-	if gold > 0 or orb:
-		_carriers[f.slot] = [gold, 0, 1 if orb else 0, gold]
+func _carry(f: Fighter, gold: int, orb: int, mid_orb: int) -> void:
+	if gold > 0 or orb > 0 or mid_orb > 0:
+		_carriers[f.slot] = [gold, 0, orb, gold, mid_orb]
 
 
 ## Once per tick after combat (MatchDirector.step): carriers release what
@@ -125,10 +135,13 @@ func sim_tick(_tick: int) -> void:
 		if f.is_ko():
 			release_all(f)
 			continue
+		var left := clampi(ceili(f.health_ratio() * StoryStageConfig.FULL_PERMILLE), 0, StoryStageConfig.FULL_PERMILLE)
+		if int(c[4]) > 0 and left <= Tuning.story.general_health_drop_at:
+			_spawn(Pickup.Kind.HEALTH, int(c[4]), _drop_point(f))
+			c[4] = 0
 		if total <= 0:
 			continue
-		var lost := StoryStageConfig.FULL_PERMILLE - clampi(ceili(f.health_ratio() * StoryStageConfig.FULL_PERMILLE),
-				0, StoryStageConfig.FULL_PERMILLE)
+		var lost := StoryStageConfig.FULL_PERMILLE - left
 		var due := mini(lost * total / (per * StoryStageConfig.FULL_PERMILLE), total / per)
 		if due > int(c[1]):
 			# Capped by what it still carries (Perfect payout may have shaken some loose).
@@ -140,7 +153,8 @@ func sim_tick(_tick: int) -> void:
 
 
 ## Carrier `f` is down (or leaving the field): drop all the gold it still
-## carries and its health orb.
+## carries and its health orbs (a general beaten in one blow still drops
+## its mid-fight orb too).
 func release_all(f: Fighter) -> void:
 	if not _carriers.has(f.slot):
 		return
@@ -149,8 +163,10 @@ func release_all(f: Fighter) -> void:
 	var at := _drop_point(f)
 	if int(c[3]) > 0:
 		_release_gold(int(c[3]), at)
-	if int(c[2]) == 1:
-		_spawn(Pickup.Kind.HEALTH, Tuning.story.health_drop_permille, at)
+	if int(c[4]) > 0:
+		_spawn(Pickup.Kind.HEALTH, int(c[4]), at)
+	if int(c[2]) > 0:
+		_spawn(Pickup.Kind.HEALTH, int(c[2]), at)
 
 
 ## Perfect payout (story passive): carrier `f` drops up to `amount` of the
@@ -360,9 +376,15 @@ func carried_gold() -> int:
 	return n
 
 
-## True if enemy `slot` carries a health orb.
+## True if enemy `slot` carries a health orb it drops when beaten.
 func carries_orb(slot: int) -> bool:
-	return _carriers.has(slot) and int(_carriers[slot][2]) == 1
+	return _carriers.has(slot) and int(_carriers[slot][2]) > 0
+
+
+## True if enemy `slot` still carries a mid-fight orb (a general above
+## general_health_drop_at).
+func carries_mid_orb(slot: int) -> bool:
+	return _carriers.has(slot) and int(_carriers[slot][4]) > 0
 
 
 func save_state() -> Dictionary:

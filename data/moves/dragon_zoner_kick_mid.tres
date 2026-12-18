@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_1b4wk"]
+
+[resource]
+script = ExtResource("1_1b4wk")
+id = &"dragon_zoner_kick_mid"
+button = 2
+pose = &"kick_mid"
+startup = 14
+active = 4
+recovery = 34
+damage = 17.8125
+hitstun = 30
+guard_stun = 20
+knockback = Vector3(0, 0, 2.5)
+stagger_frames = 36
+loop_group = &"body_blow"
+guard_ki_cost = 45.0
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.2075, 0.9975)
+hitbox_radius = 0.5775000000000001
+lunge_speed = 4.0
+lunge_frames = 12
+armor_hits = 1
+cancel_start = 16
+cancel_end = 34
+cancel_into = Array[StringName]([&"dragon_zoner_jab1", &"dragon_zoner_upper_hook", &"dragon_zoner_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_move = &"dragon_zoner_charge_kick"
+hold_gate = true

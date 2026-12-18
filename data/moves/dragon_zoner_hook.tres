@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_mcqph"]
+
+[resource]
+script = ExtResource("1_mcqph")
+id = &"dragon_zoner_hook"
+button = 1
+pose = &"hook"
+startup = 8
+recovery = 13
+damage = 9.5
+hitstun = 22
+knockback = Vector3(-0.3, 0, 1.2)
+guard_ki_cost = 4.0
+hitbox_offset = Vector3(0.1, 1.47, 0.89250004)
+hitbox_radius = 0.525
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 11
+cancel_end = 23
+cancel_into = Array[StringName]([&"dragon_zoner_kick", &"dragon_zoner_finisher_3", &"dragon_zoner_upper_hook", &"dragon_zoner_sweep"])
+special_cancelable = true
+charge_move = &"dragon_zoner_charge_punch"

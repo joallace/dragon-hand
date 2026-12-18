@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_dp5vi"]
+
+[resource]
+script = ExtResource("1_dp5vi")
+id = &"dragon_grappler_upper_hook_charged"
+button = 2
+pose = &"uppercut"
+height = 1
+startup = 18
+active = 4
+recovery = 42
+damage = 17.875
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, 10.5, 0.6)
+knockdown = true
+loop_group = &"launch"
+loop_group_weak = &"launch"
+guard_ki_cost = 49.50000000000001
+guard_results = Array[int]([1, 1, 4])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.8149999, 0.952)
+hitbox_radius = 0.5040000000000001
+lunge_speed = 6.0
+lunge_start = 4
+lunge_frames = 10
+armor_hits = 1
+cancel_start = 20
+cancel_end = 39
+cancel_into = Array[StringName]([&"dragon_grappler_jab1"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_frame = 4
+charge_max_frames = 45
+charge_damage_mult = 1.8
+charge_guard_mult = 1.4

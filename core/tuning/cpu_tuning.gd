@@ -298,6 +298,64 @@ extends Resource
 @export_range(0.0, 100.0) var ally_beam_clear_range: float = 30.0
 
 
+@export_group("Boss profiles")
+## Play style of each story boss (SPEC_story §10.1): character id ->
+## {CpuTuning property: value} laid over this tuning for a CPU driving that
+## character (`for_character`), so a general plays its style at every
+## level. Chances stay (weakest, strongest) Vector2s. Starting picks for
+## `coop_sim story=` to tune.
+@export var boss_profiles: Dictionary = {
+	&"dragon_grappler": {
+		"throw_chance": Vector2(0.3, 0.8), "back_throw_share": 0.5, "approach_strafe": 0.2,
+	},
+	&"dragon_zoner": {
+		"blast_chance": Vector2(0.4, 0.7), "beam_weight": 2.0, "special_chance": Vector2(0.3, 0.85),
+		"charge_chance": Vector2(0.5, 0.8), "contest_blast_share": 0.8,
+		"tokenless_min_distance": 5.0, "tokenless_max_distance": 8.0,
+	},
+	&"dragon_clawer": {
+		"mixup_chance": Vector2(0.3, 0.8), "punish_chance": Vector2(0.3, 0.98), "rush_weight": 1.0,
+		"close_rush_share": 0.5, "close_guard_share": 0.25,
+	},
+	&"dragon_warden": {
+		"counter_guard_chance": Vector2(0.2, 0.55), "defend_chance": Vector2(0.3, 0.95),
+		"close_guard_share": 0.75, "habit_counter_guard_weight": 2.0,
+	},
+	&"dragon_phantom": {
+		"teleport_chase_chance": Vector2(0.4, 0.95), "vanish_escape_chance": Vector2(0.2, 0.7),
+		"vanish_respond_chance": Vector2(0.3, 0.95), "guard_vanish_chance": Vector2(0.15, 0.5),
+		"teleport_flank_share": 0.6,
+	},
+	&"dragon_bulwark": {
+		"charge_strike_share": 0.6, "guard_crush_charge_share": 0.8, "close_guard_share": 0.25,
+		"wary_chance": Vector2(0.0, 0.5),
+	},
+}
+
+## Profiles built so far (character id -> CpuTuning copy); not exported.
+var _profiled: Dictionary = {}
+
+
+## This tuning, or (a character with a boss profile) a cached private copy
+## with its overrides laid over. Unknown property names are reported and
+## skipped.
+func for_character(id: StringName) -> CpuTuning:
+	if not boss_profiles.has(id):
+		return self
+	if _profiled.has(id):
+		return _profiled[id]
+	var t: CpuTuning = duplicate()
+	t.boss_profiles = {}
+	var over: Dictionary = boss_profiles[id]
+	for key: Variant in over:
+		if not StringName(key) in t:
+			push_error("CpuTuning.boss_profiles[%s]: %s is no CpuTuning property" % [id, key])
+			continue
+		t.set(StringName(key), over[key])
+	_profiled[id] = t
+	return t
+
+
 func level_count() -> int:
 	return maxi(level_names.size(), 1)
 

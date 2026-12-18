@@ -122,7 +122,7 @@ func _test_every_move_on_every_character() -> void:
 func _test_linked_moves() -> void:
 	var titan := CharacterRegistry.load_def(&"titan")
 	var rush := StoryBuild.move_ref(&"titan", titan.super1)
-	var def := CharacterRegistry.load_def(&"brawler").with_loadout({"super1": rush})
+	var def := StoryBuild.loadout_def(CharacterRegistry.load_def(&"brawler"), {"super1": rush})
 	var chain_ok := true
 	var m := def.move(titan.super1)
 	while m != null and m.auto_next_on_hit != &"":
@@ -130,12 +130,12 @@ func _test_linked_moves() -> void:
 		m = def.move(m.auto_next_on_hit)
 	_check(def.super1 == titan.super1 and chain_ok, "a borrowed rush brings its follow-ups")
 	var heavy := StoryBuild.move_ref(&"titan", titan.heavy_high)
-	var hd := CharacterRegistry.load_def(&"brawler").with_loadout({"heavy_high": heavy})
+	var hd := StoryBuild.loadout_def(CharacterRegistry.load_def(&"brawler"), {"heavy_high": heavy})
 	var charged := titan.move(titan.heavy_high).charge_move
 	_check(charged == &"" or hd.move(charged) != null, "a borrowed heavy brings its charged version")
 	_check(hd.move(&"titan_jab1") == null and hd.light_string[0] == &"brawler_jab1",
 			"a borrowed heavy doesn't bring the other character's LIGHT string")
-	_check(CharacterRegistry.load_def(&"brawler").with_loadout({}) == CharacterRegistry.load_def(&"brawler"),
+	_check(StoryBuild.loadout_def(CharacterRegistry.load_def(&"brawler"), {}) == CharacterRegistry.load_def(&"brawler"),
 			"an empty loadout keeps the shared def")
 	_pass("linked moves")
 

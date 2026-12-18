@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_eupjy"]
+
+[resource]
+script = ExtResource("1_eupjy")
+id = &"dragon_bulwark_kick_mid"
+button = 2
+pose = &"kick_mid"
+startup = 17
+active = 4
+recovery = 38
+damage = 24.375
+hitstun = 30
+guard_stun = 20
+knockback = Vector3(0, 0, 2.5)
+stagger_frames = 36
+loop_group = &"body_blow"
+guard_ki_cost = 54.0
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.288, 1.0925)
+hitbox_radius = 0.6325
+lunge_speed = 4.0
+lunge_frames = 12
+armor_hits = 2
+cancel_start = 19
+cancel_end = 39
+cancel_into = Array[StringName]([&"dragon_bulwark_jab1", &"dragon_bulwark_upper_hook", &"dragon_bulwark_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_move = &"dragon_bulwark_charge_kick"
+hold_gate = true

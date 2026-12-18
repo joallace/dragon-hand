@@ -476,7 +476,7 @@ func _brawler() -> Resource:
 ## `moves` overrides single moves after scaling, keyed by the id without
 ## "brawler_". Balance: tools/matchup_sim.tscn.
 func _profiles() -> Array[Dictionary]:
-	return [
+	var roster: Array[Dictionary] = [
 		{  # Tall striker (Sagat, God Hand's big enemies): out-ranges and hits
 			# hardest, but every swing and step is slow and it's a big target.
 			"id": &"titan", "name": "Titan", "color": Color(0.55, 0.3, 0.75),
@@ -566,6 +566,116 @@ func _profiles() -> Array[Dictionary]:
 			"moves": {},
 		},
 	]
+	roster.append_array(_generals())
+	return roster
+
+
+## Story mode's dragon generals (docs/SPEC_story.md §10.2): CPU-only bosses
+## on the dragon-folk body (build_fighter.py char=dragon), one clear play
+## style each, ids by style (saves and shop refs use them; display names are
+## placeholders until the story names them). Not in the lobby roster:
+## CharacterRegistry.GENERAL_IDS. Their CPU side is Tuning.cpu.boss_profiles.
+## Every general: 5 HUD bars, super armour on its heavies (armor_heavies >= 1),
+## a big hurtbox and short knockback. Numbers are starting picks for
+## `coop_sim story=` to tune.
+func _generals() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p: Dictionary in [
+		{  # Grappler: long grabs that hurt, slow strikes, hard to move.
+			"id": &"dragon_grappler", "name": "Grip General", "color": Color(0.7, 0.45, 0.2),
+			"tagline": "Grappler", "traits": ["Long, painful throws", "Slow strikes"],
+			"scale": 1.25, "damage": 1.1, "frames": 1.12, "reach": 1.12, "height": 1.1, "guard_ki": 1.1,
+			"stats": {"max_health": 1500.0, "walk_speed": 5.0, "dash_speed": 13.5, "knockback_taken_mult": 0.7},
+			"moves": {
+				"throw": {"damage": 150.0 * DAMAGE_SCALE, "startup": 4, "hitbox_radius": 0.7,
+					"hitbox_offset": Vector3(0, 1.2, 1.0)},
+			},
+		},
+		{  # Zoner: fire breath (a short, wide, fast beam) and cheap ki blasts;
+			# keeps you at mid range.
+			"id": &"dragon_zoner", "name": "Flame General", "color": Color(0.85, 0.2, 0.1),
+			"tagline": "Fire-breathing zoner", "traits": ["Fire breath at mid range", "Cheap, quick ki blasts"],
+			"scale": 1.18, "damage": 0.95, "frames": 1.0, "reach": 1.05, "height": 1.05, "guard_ki": 1.0,
+			"stats": {"max_health": 1300.0, "walk_speed": 5.6, "dash_speed": 15.0, "knockback_taken_mult": 0.8,
+				"ki_charge_per_frame": 100.0 / 50.0, "ki_blast_cost": 7.0},
+			"moves": {
+				# Fire breath: reaches ~7 m, wide, out fast, homes hard.
+				"beam_shot": {"hitbox_length": 7.0, "hitbox_radius": 1.1, "travel_speed": 30.0,
+					"beam_homing_deg": 3.0, "beam_homing_stop_distance": 2.0, "active": 50,
+					"damage": 20.0 * DAMAGE_SCALE},
+				"beam": {"startup": 12, "spawn_frame": 12, "recovery": 52},
+				"ki_blast": {"startup": 6, "spawn_frame": 6, "recovery": 12},
+			},
+		},
+		{  # Rushdown clawer: fast feet and hands, short reach, always on you.
+			"id": &"dragon_clawer", "name": "Claw General", "color": Color(0.2, 0.55, 0.3),
+			"tagline": "Rushdown clawer", "traits": ["Fast strings and dashes", "Short reach"],
+			"scale": 1.1, "damage": 0.95, "frames": 0.85, "reach": 0.98, "height": 1.0, "guard_ki": 0.95,
+			"stats": {"max_health": 1300.0, "walk_speed": 6.8, "dash_speed": 18.0, "jump_velocity": 8.0,
+				"knockback_taken_mult": 0.85},
+			"moves": {},
+		},
+		{  # Counter-guard specialist: waits, catches your string, punishes hard.
+			"id": &"dragon_warden", "name": "Ward General", "color": Color(0.25, 0.4, 0.8),
+			"tagline": "Counter-guard specialist", "traits": ["Catches strings with counter guards",
+				"Hard-hitting counters"],
+			"scale": 1.2, "damage": 1.05, "frames": 1.05, "reach": 1.08, "height": 1.05, "guard_ki": 1.15,
+			"stats": {"max_health": 1450.0, "walk_speed": 5.2, "dash_speed": 14.0, "knockback_taken_mult": 0.75,
+				"counter_guard_window_frames": 4},
+			"moves": {
+				"counter": {"damage": 100.0 * DAMAGE_SCALE, "startup": 2},
+			},
+		},
+		{  # Teleporter: cheap teleports and vanishes, chases every launch.
+			"id": &"dragon_phantom", "name": "Phantom General", "color": Color(0.5, 0.25, 0.65),
+			"tagline": "Teleporter", "traits": ["Cheap teleports and vanishes", "Light on its feet"],
+			"scale": 1.12, "damage": 0.95, "frames": 0.92, "reach": 1.0, "height": 1.0, "guard_ki": 0.95,
+			"stats": {"max_health": 1300.0, "walk_speed": 6.2, "dash_speed": 17.0, "knockback_taken_mult": 0.9,
+				"teleport_cost_bars": 0.5, "teleport_max_per_combo": 4, "vanish_escape_cost_bars": 1.25},
+			"moves": {},
+		},
+		{  # Armoured heavy: every heavy takes two hits and keeps going.
+			"id": &"dragon_bulwark", "name": "Bulwark General", "color": Color(0.55, 0.55, 0.6),
+			"tagline": "Armoured heavy", "traits": ["Heavies shrug off two hits", "Slowest of the clan"],
+			"scale": 1.32, "damage": 1.3, "frames": 1.22, "reach": 1.15, "height": 1.12, "guard_ki": 1.2,
+			"armor_heavies": 2,
+			"stats": {"max_health": 1700.0, "walk_speed": 4.4, "dash_speed": 12.5, "jump_velocity": 6.4,
+				"knockback_taken_mult": 0.55},
+			"moves": {},
+		},
+	]:
+		out.append(_general(p))
+	return out
+
+
+## A general's profile: `p` plus what every general shares (the dragon body
+## at a uniform `scale`, hurtbox and dodge distances to match, 5 bars,
+## armour on heavies, hard to pick up).
+func _general(p: Dictionary) -> Dictionary:
+	var s: float = p["scale"]
+	var g := p.duplicate(true)
+	g.erase("scale")
+	g["body_scale"] = Vector3(s, s, s)
+	g["model"] = "res://assets/models/fighter_dragon.glb"
+	g["health_bars"] = 5
+	g["difficulty"] = 3
+	g["armor_heavies"] = maxi(int(p.get("armor_heavies", 1)), 1)
+	# A heavy, knees-bent prowl: shorter steps than the Brawler's stride,
+	# which overreaches the dragon body's legs at a general's walk speed
+	# (tests/walk_gait_test: ankles on their footfalls).
+	var gait := {
+		"step_legs": 0.8, "side_step_legs": 0.75, "duty": 0.5, "lift": 0.13, "crouch": 0.1, "side_crouch": 0.1,
+		"bounce": 0.03, "lean_deg": 7.0, "arm_swing_deg": 12.0, "stance_width": 0.34,
+	}
+	gait.merge(p.get("gait", {}), true)
+	g["gait"] = gait
+	var stats := {
+		"body_height": 1.8 * s, "body_radius": 0.45 * s * 1.1, "duck_height": 0.9 * s, "lying_height": 0.45 * s,
+		"sway_distance": 1.6 / s * 1.1, "backflip_distance": 2.8 / s * 1.1,
+	}
+	stats.merge(p["stats"], true)
+	g["stats"] = stats
+	return g
 
 
 ## A character built from `base`'s moves scaled by profile `p`.

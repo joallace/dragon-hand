@@ -249,7 +249,7 @@ Every item gets a balance pass with `coop_sim` before it ships (plan
 - In the sim: the director hands each team-0 config player its build
   (`MatchConfig.story.builds`, `StoryBuild` dict) as `Fighter.story_build`
   in `_apply_mode_flags`, like `health_scale`; the fighter applies it in
-  `_ready`. `CharacterDef.with_loadout(loadout)` returns a private copy
+  `_ready`. `StoryBuild.loadout_def(def, loadout)` returns a private copy
   (like `build_tuning`) whose `moves` gets the bought `MoveData` appended
   (with the moves it runs into by itself: rush follow-ups, charged
   version, smash variants; not its cancel list) and whose role fields
@@ -345,6 +345,17 @@ from the start, so tuning or changing the rule only touches one function.
   transition, so the player can grab it while the boss can't act).
 - Each boss gets a `CpuBrain` profile (`data/tuning/cpu.tres` gains boss
   profiles), not character-specific code.
+- As built (step 5): `Fighter.boss` = `CoopRun.is_boss_slot` in
+  `_apply_mode_flags` (also on a rollback rebuild); a boss wears its
+  def's colour, not the shared enemy colour. The token rule is
+  `EncounterDirector._grant_boss`: the token comes at once (no queue, cap
+  or breather), the one it held goes back, and none is handed over while
+  its attack is under way or its shot still flies; its token counts toward
+  the player's attackers, so minions wait. Profiles are
+  `CpuTuning.boss_profiles` (character id -> CpuTuning overrides), a
+  private copy from `for_character` that the brain takes when it binds its
+  fighter. Armour: `armor_heavies` >= 1 on every general (the bulwark 2).
+  No regeneration needed new code: nothing heals team 1.
 
 ### 10.2 Dragon generals
 
@@ -355,6 +366,24 @@ draw changes the run (names and look later): a grappler, a
 zoner with fire breath, a rushdown clawer, a counter-guard specialist, a
 teleporter, an armoured heavy. Their role moves join the shop's
 candidates (§7.1) once the player has beaten them in some run.
+
+As built (step 5): all six on the one dragonkin body
+(`fighter_dragon.glb`), apart by colour, uniform `body_scale` (1.1-1.32,
+hurtbox scaled to match) and their profile: ids by style
+(`CharacterRegistry.GENERAL_IDS`: `dragon_grappler`, `dragon_zoner`,
+`dragon_clawer`, `dragon_warden`, `dragon_phantom`, `dragon_bulwark`;
+saves and move refs use them, so a later name changes only
+`display_name`). Styles come from scaling + move overrides + stats (the
+grappler's long, painful throw; the zoner's fire breath = its beam made
+short (7 m), wide and quick; the warden's wider counter guard window and
+harder counter; the phantom's half-price teleports; the bulwark's double
+armour) and their CPU profile. Generals stay out of the lobby
+(`CharacterRegistry.ids()`); configs accept them only in boss fields.
+Beaten generals: `StoryUnlocks.generals()` (written when a stage with a
+general is cleared, `Game.fold_story_result`), passed to
+`StoryRun.shop_moves` / `can_buy` / `buy` as `generals`. Health orbs:
+`general_health_drop_at` is integer permille, a general beaten in one blow
+drops both orbs; the HQ boss (not a general) drops none until step 7.
 
 ### 10.3 Final boss
 
@@ -507,8 +536,8 @@ step 8), the generals' names and looks, stills for story text.
 |---|---|---|
 | 2 Ladder run (done 2026-12-18: `core/story/`, the general as `WaveConfig.boss`, `StoryScreen` ladder list, `tests/story_run_test`; continues and the HQ's distinct look come with the shop / final boss) | `StoryRun`, `StoryStageConfig`, stage configs from tuning, map as a plain list first, suspend file | §2-§4, §6, §11 |
 | 3 Gold and health drops (done 2026-12-18: `core/story/story_stage.gd`, `gameplay/story/pickup.gd`, `PickupVisual`, HUD gold counter + heal callout, `coin` / `heal_orb` sounds; tests `story_gold_test`, `story_health_drop_test`, `pickup_rollback_test`; boss health drops come with step 5) | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
-| 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout`, `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
-| 5 Generals | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
+| 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout` (moved to `StoryBuild.loadout_def` in step 5: `CharacterDef` stays plain data the move generator loads without autoloads), `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
+| 5 Generals (done 2026-12-18: the dragonkin body (`build_fighter.py char=dragon`, from the unmerged `worktree-dragon-boss` commit) under all six generals at once, `generate_moves.gd` `_generals()` (ids by style `dragon_grappler` / `_zoner` / `_clawer` / `_warden` / `_phantom` / `_bulwark`, placeholder display names), `CharacterRegistry.GENERAL_IDS` (out of the lobby; `MatchConfig.dict_character(.., generals = true)` for boss fields), `Fighter.boss` + its own colour, the boss token rule (`EncounterDirector._grant_boss`), `CpuTuning.boss_profiles` (`for_character`), general orbs in `StoryStage`, beaten generals in `StoryUnlocks` feeding the shop; test `story_general_test`. Not yet: a model pass on the dragon body (its tail rides the pelvis rigidly and goes through the floor lying down and dips into it walking; its antlers top a crouch past the bound; so `character_model_test` floor checks, `fighter_feet_test` and `strike_gait_test` skip the generals, `walk_gait_test` covers them with a shorter-stepping shared gait), per-general looks (one body, colour and scale apart), claw / fire-breath effects (the zoner's breath is a short wide beam that still draws as a beam), the `coop_sim` tuning pass, story pieces) | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map | `StoryMap`, map screen, forks, give nodes | §8 |
 | 7 Final boss 1-2 | phase state, def swap, HQ arena | §10.3 |
 | 8 Final boss 3 | gold dragon (its own spec section) | — |

@@ -114,8 +114,12 @@ func finish_match(winner_slot: int, wins: PackedInt32Array, extra: Dictionary = 
 ## deletes the suspend file).
 func fold_story_result(extra: Dictionary) -> void:
 	if story_run != null and current_config != null and current_config.story != null and extra.has("story"):
-		story_run.apply_result(extra["story"])
+		var res: Dictionary = extra["story"]
+		story_run.apply_result(res)
 		StorySave.save(story_run)
+		# A beaten dragon general's moves join later shops (SPEC_story §10.2).
+		if bool(res.get("cleared", false)) and CharacterRegistry.is_general(current_config.story.general):
+			StoryUnlocks.beat_general(current_config.story.general)
 
 
 func goto(path: String) -> void:

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_j1wed"]
+
+[resource]
+script = ExtResource("1_j1wed")
+id = &"dragon_warden_jab1"
+button = 1
+pose = &"jab"
+startup = 7
+damage = 7.875
+hitstun = 20
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 4.6
+hitbox_offset = Vector3(-0.15, 1.5225, 0.91800004)
+hitbox_radius = 0.48600000000000004
+lunge_speed = 9.5
+lunge_frames = 6
+cancel_start = 11
+cancel_end = 21
+cancel_into = Array[StringName]([&"dragon_warden_jab2", &"dragon_warden_finisher_1", &"dragon_warden_upper_hook", &"dragon_warden_sweep"])
+special_cancelable = true
+charge_move = &"dragon_warden_charge_punch"

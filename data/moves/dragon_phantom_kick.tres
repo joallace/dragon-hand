@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_nawqd"]
+
+[resource]
+script = ExtResource("1_nawqd")
+id = &"dragon_phantom_kick"
+button = 1
+pose = &"kick"
+startup = 12
+active = 4
+recovery = 9
+damage = 10.6875
+hitstun = 26
+guard_ki_cost = 7.6
+hitbox_offset = Vector3(0.1, 1, 0.95)
+hitbox_radius = 0.5
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 19
+cancel_end = 24
+cancel_into = Array[StringName]([&"dragon_phantom_ender", &"dragon_phantom_finisher_4", &"dragon_phantom_upper_hook", &"dragon_phantom_sweep"])
+special_cancelable = true
+charge_move = &"dragon_phantom_charge_punch"

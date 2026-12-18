@@ -57,7 +57,7 @@ func _play_out(d: MatchDirector) -> Dictionary:
 		Util.shield_team(d)
 		for f in Util.enemies(d):
 			if not f.is_ko() and not f.is_entering():
-				if d.story.carries_orb(f.slot) and not f.slot in carriers:
+				if d.story.carries_orb(f.slot) and not f.slot in carriers and not f.boss:
 					carriers.append(f.slot)
 				f.health = 0.0
 		d.step()
@@ -71,8 +71,9 @@ func _play_out(d: MatchDirector) -> Dictionary:
 func _test_orb_count() -> void:
 	var a := _play_out(_director())
 	var want := StoryTuning.pick(Tuning.story.stage_health_drops, 0)
-	_check(int(a["orbs"]) == want and (a["carriers"] as Array).size() == want,
-			"a stage drops exactly its health drops (%d orbs, %d carriers, want %d)"
+	# + the general's two big orbs (mid-fight and beaten; one blow drops both).
+	_check(int(a["orbs"]) == want + 2 and (a["carriers"] as Array).size() == want,
+			"a stage drops exactly its health drops + the general's two (%d orbs, %d minion carriers, want %d)"
 			% [a["orbs"], (a["carriers"] as Array).size(), want])
 	var b := _play_out(_director())
 	_check(a["carriers"] == b["carriers"], "the same seed picks the same minions")

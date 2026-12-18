@@ -321,6 +321,12 @@ var health_scale: float = 1.0
 ## the MatchDirector before the fighter enters the tree (applied in _ready:
 ## private tuning and def copies), not saved. Empty outside story mode.
 var story_build: Dictionary = {}
+## Co-op wave boss (a story general or the final boss, SPEC_story §10.1):
+## always holds one attack token (EncounterDirector), its health isn't
+## scaled by the run's enemy health. Set by the MatchDirector from
+## CoopRun.is_boss_slot before the fighter enters the tree, not saved (a
+## rollback rebuild sets it again).
+var boss: bool = false
 ## Damage taken multiplier (story armour), derived from story_build.
 var damage_taken_mult: float = 1.0
 var health: float
@@ -487,7 +493,7 @@ func _ready() -> void:
 
 ## Story shop build (SPEC_story §7.4): max health x (1 + steps x step), ki
 ## bars + steps (capped), armour as a damage taken multiplier, bought moves
-## into their roles (CharacterDef.with_loadout). Integer steps and tuning,
+## into their roles (StoryBuild.loadout_def). Integer steps and tuning,
 ## so the same numbers on every peer.
 func _apply_story_build() -> void:
 	var st := Tuning.story
@@ -498,7 +504,7 @@ func _apply_story_build() -> void:
 	damage_taken_mult = StoryBuild.armor_percent(int(b.get("armor_steps", 0))) / 100.0
 	var lo: Dictionary = b.get("loadout", {})
 	if not lo.is_empty():
-		def = def.with_loadout(lo)
+		def = StoryBuild.loadout_def(def, lo)
 
 
 func has_passive(id: StringName) -> bool:

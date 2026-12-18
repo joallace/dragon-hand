@@ -565,10 +565,10 @@ def build_titan():
 
 # --- the Dragon (boss) ---------------------------------------------------------------
 # A hulking dragonkin (raw monster x D&D dragonborn x Chinese dragon), drawn at
-# rig size; the game makes it large (not giant) with a uniform
-# CharacterDef.body_scale, mirrored here for previews only. Keep DRAGON_SCALE
-# equal to that body_scale once the character exists. The rig has no tail
-# bone, so the tail rides the pelvis rigidly.
+# rig size: the story's dragon generals (tools/generate_moves.gd _generals),
+# each made large (not giant) by its own uniform CharacterDef.body_scale
+# (1.1-1.32); DRAGON_SCALE only frames previews. The rig has no tail bone,
+# so the tail rides the pelvis rigidly.
 DRAGON_SCALE = (1.3, 1.3, 1.3)
 DRAGON_HEAD_GROW = 1.35
 DRAGON_HEAD_LIFT = 0.04

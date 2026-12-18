@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_pympw"]
+
+[resource]
+script = ExtResource("1_pympw")
+id = &"dragon_grappler_hook"
+button = 1
+pose = &"hook"
+startup = 9
+recovery = 14
+damage = 11.0
+hitstun = 22
+knockback = Vector3(-0.3, 0, 1.2)
+guard_ki_cost = 4.4
+hitbox_offset = Vector3(0.1, 1.54, 0.952)
+hitbox_radius = 0.56
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 12
+cancel_end = 25
+cancel_into = Array[StringName]([&"dragon_grappler_kick", &"dragon_grappler_finisher_3", &"dragon_grappler_upper_hook", &"dragon_grappler_sweep"])
+special_cancelable = true
+charge_move = &"dragon_grappler_charge_punch"

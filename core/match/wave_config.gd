@@ -33,7 +33,7 @@ static func from_dict(d: Variant) -> WaveConfig:
 	var count_v: Variant = MatchConfig.dict_int(d, "count", 0, 0, Tuning.coop.max_enemy_count)
 	var level_v: Variant = MatchConfig.dict_int(d, "level", -1, -1, Tuning.cpu.level_count() - 1)
 	var ch: Variant = MatchConfig.dict_character(d, "character")
-	var boss_v: Variant = MatchConfig.dict_character(d, "boss")
+	var boss_v: Variant = MatchConfig.dict_character(d, "boss", true)
 	var boss_level_v: Variant = MatchConfig.dict_int(d, "boss_level", -1, -1, Tuning.cpu.level_count() - 1)
 	if count_v == null or level_v == null or ch == null or boss_v == null or boss_level_v == null:
 		return null

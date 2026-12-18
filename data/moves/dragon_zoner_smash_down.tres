@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_8i741"]
+
+[resource]
+script = ExtResource("1_8i741")
+id = &"dragon_zoner_smash_down"
+pose = &"hammer"
+height = 2
+startup = 18
+active = 4
+recovery = 44
+damage = 13.0625
+hitstun = 26
+guard_stun = 16
+knockback = Vector3(0, -4, 3)
+knockdown = true
+loop_group = &"bounce"
+guard_ki_cost = 40.0
+guard_results = Array[int]([1, 4, 1])
+ground_bounce = true
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 0.9975, 0.945)
+hitbox_radius = 0.63
+lunge_speed = 6.5
+lunge_start = 10
+lunge_frames = 8
+armor_hits = 4
+cancel_start = 22
+cancel_end = 40
+cancel_requires_hit = true
+special_cancelable = true
+charge_frame = 10
+charge_max_frames = 45
+charge_damage_mult = 2.2
+charge_guard_mult = 1.4
+charge_knockdown_ratio = 0.3

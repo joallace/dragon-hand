@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_w07wo"]
+
+[resource]
+script = ExtResource("1_w07wo")
+id = &"dragon_clawer_charge_kick"
+pose = &"charge_kick"
+startup = 17
+active = 4
+recovery = 43
+damage = 16.625
+hitstun = 28
+guard_stun = 20
+knockback = Vector3(0, 0, 6)
+stagger_frames = 36
+loop_group = &"body_blow"
+guard_ki_cost = 38.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.15, 0.931)
+hitbox_radius = 0.539
+lunge_speed = 7.0
+lunge_start = 10
+lunge_frames = 8
+armor_hits = 4
+cancel_start = 21
+cancel_end = 40
+cancel_into = Array[StringName]([&"dragon_clawer_jab1", &"dragon_clawer_upper_hook", &"dragon_clawer_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_frame = 10
+charge_max_frames = 60
+charge_damage_mult = 2.0
+charge_guard_mult = 1.4
+charge_knockdown_ratio = 0.3

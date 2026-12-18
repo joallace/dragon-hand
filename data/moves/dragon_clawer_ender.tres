@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_frolx"]
+
+[resource]
+script = ExtResource("1_frolx")
+id = &"dragon_clawer_ender"
+button = 1
+pose = &"finisher"
+startup = 10
+active = 4
+recovery = 65
+damage = 13.0625
+hitstun = 28
+guard_stun = 14
+knockback = Vector3(0, 0, 7)
+stagger_frames = 34
+loop_group = &"ender"
+guard_ki_cost = 9.5
+is_heavy = true
+hitstop = 0
+shake = 0.32
+hitbox_offset = Vector3(0, 1.3, 0.88199997)
+hitbox_radius = 0.539
+lunge_speed = 5.5
+lunge_frames = 8
+armor_hits = 1
+cancel_start = 11
+cancel_end = 36
+cancel_into = Array[StringName]([&"dragon_clawer_finisher", &"dragon_clawer_upper_hook", &"dragon_clawer_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_move = &"dragon_clawer_charge_punch"

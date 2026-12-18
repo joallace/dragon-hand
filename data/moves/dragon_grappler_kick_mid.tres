@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_mhl2g"]
+
+[resource]
+script = ExtResource("1_mhl2g")
+id = &"dragon_grappler_kick_mid"
+button = 2
+pose = &"kick_mid"
+startup = 16
+active = 4
+recovery = 36
+damage = 20.625
+hitstun = 30
+guard_stun = 20
+knockback = Vector3(0, 0, 2.5)
+stagger_frames = 36
+loop_group = &"body_blow"
+guard_ki_cost = 49.50000000000001
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.265, 1.064)
+hitbox_radius = 0.6160000000000001
+lunge_speed = 4.0
+lunge_frames = 12
+armor_hits = 1
+cancel_start = 18
+cancel_end = 37
+cancel_into = Array[StringName]([&"dragon_grappler_jab1", &"dragon_grappler_upper_hook", &"dragon_grappler_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_move = &"dragon_grappler_charge_kick"
+hold_gate = true

@@ -817,9 +817,10 @@ func _config_team(p: PlayerSlotConfig) -> int:
 ## Mode-derived fighter flags (not saved; reapplied to rebuilt fighters).
 func _apply_mode_flags(f: Fighter) -> void:
 	f.downable = coop != null and f.team == CoopRun.HUMAN_TEAM
-	f.body_color = config.color_of(f.slot)
-	f.health_scale = config.coop.enemy_health_scale() \
-			if _is_coop_enemy(f) and not coop.is_boss_slot(f.slot) else 1.0
+	f.boss = _is_coop_enemy(f) and coop.is_boss_slot(f.slot)
+	# A boss wears its own colours, not the shared enemy colour.
+	f.body_color = f.def.color if f.boss and f.def != null else config.color_of(f.slot)
+	f.health_scale = config.coop.enemy_health_scale() if _is_coop_enemy(f) and not f.boss else 1.0
 	# Story shop build (config players only; applied in the fighter's _ready).
 	f.story_build = config.story.build_for(f.slot) \
 			if config.story != null and f.team == CoopRun.HUMAN_TEAM and config_index(f.slot) >= 0 else {}

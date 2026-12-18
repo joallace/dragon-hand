@@ -50,6 +50,8 @@ func _check(cond: bool, what: String) -> void:
 
 func _ready() -> void:
 	_test_overlay_math()
+	# Roster only: the story generals' dragon body has a rigid tail that dips
+	# into the floor with the pelvis (SPEC_story §17 step 5: a model pass).
 	for id in CharacterRegistry.ids():
 		var v := FighterVisual.new()
 		v.preview_def = CharacterRegistry.load_def(id)

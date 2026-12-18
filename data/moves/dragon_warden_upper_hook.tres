@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_qxk8w"]
+
+[resource]
+script = ExtResource("1_qxk8w")
+id = &"dragon_warden_upper_hook"
+button = 2
+pose = &"uppercut"
+height = 1
+startup = 13
+active = 4
+recovery = 41
+damage = 17.0625
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, 8.5, 0.6)
+knockdown = true
+loop_group = &"launch"
+guard_ki_cost = 51.74999999999999
+guard_results = Array[int]([1, 2, 4])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.7325, 0.91800004)
+hitbox_radius = 0.48600000000000004
+lunge_speed = 6.0
+lunge_frames = 10
+armor_hits = 1
+cancel_start = 14
+cancel_end = 38
+cancel_into = Array[StringName]([&"dragon_warden_jab1"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_move = &"dragon_warden_upper_hook_charged"
+hold_gate = true

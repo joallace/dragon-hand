@@ -26,7 +26,9 @@ func _ready() -> void:
 	_check(HudHealthBar.bar_count(1.0) == 1, "at least one bar")
 	_check(HudHealthBar.bar_count(per * 1000.0) == t.health_max_bars, "bar count capped")
 	var want := {&"brawler": 3, &"titan": 3, &"bulk": 4, &"sprite": 2}
-	for id in CharacterRegistry.ids():
+	for g in CharacterRegistry.GENERAL_IDS:
+		want[g] = 5  # bosses (SPEC_story §10.1)
+	for id in CharacterRegistry.all_ids():
 		var d := CharacterRegistry.load_def(id)
 		var n := HudHealthBar.bars_for(d, d.build_tuning(Tuning.fighter).max_health)
 		_check(n == want.get(id, -1), "%s has %d health bars (got %d)" % [id, want.get(id, -1), n])

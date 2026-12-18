@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_wbug0"]
+
+[resource]
+script = ExtResource("1_wbug0")
+id = &"dragon_clawer_jump_kick"
+button = 1
+pose = &"jump_kick"
+active = 8
+recovery = 9
+damage = 11.875
+hitstun = 24
+guard_stun = 12
+knockback = Vector3(0, 0, 3)
+guard_ki_cost = 9.5
+guard_results = Array[int]([0, 0, 4])
+hitbox_offset = Vector3(0.1, 0.7, 0.78400004)
+hitbox_radius = 0.539
+land_cancel = true

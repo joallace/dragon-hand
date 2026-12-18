@@ -75,7 +75,7 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 		return null
 	var s := StoryStageConfig.new()
 	var stage_v: Variant = MatchConfig.dict_int(d, "stage_index", 0, 0, MAX_STAGE)
-	var general_v: Variant = MatchConfig.dict_character(d, "general")
+	var general_v: Variant = MatchConfig.dict_character(d, "general", true)
 	var gold_v: Variant = MatchConfig.dict_int(d, "gold_budget", 0, 0, 1 << 30)
 	var drops_v: Variant = MatchConfig.dict_int(d, "health_drops", 0, 0, 1 << 10)
 	var general_gold_v: Variant = MatchConfig.dict_int(d, "general_gold", 0, 0, 1 << 30)

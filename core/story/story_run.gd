@@ -302,7 +302,8 @@ func price(slot: int, item: StoryItem) -> int:
 ## Why player `slot` can't buy item `id` (with `arg`: the move ref for MOVE,
 ## the character for ALLY) right now, or "" if they can. `unlocked`: the
 ## player's unlocked move refs (StoryUnlocks), which the shop also offers.
-func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = []) -> String:
+func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = [],
+		generals: Array[StringName] = []) -> String:
 	var item := StoryItems.get_item(id)
 	var p := player(slot)
 	if item == null or p.is_empty():
@@ -330,7 +331,7 @@ func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String
 			if StoryBuild.has_passive(b, id):
 				return "owned"
 		StoryItem.Kind.MOVE:
-			if not shop_moves(slot, unlocked).has(arg):
+			if not shop_moves(slot, unlocked, generals).has(arg):
 				return "not offered"
 		StoryItem.Kind.ALLY:
 			if not ally.is_empty():
@@ -352,8 +353,9 @@ func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String
 ## Buy item `id` for player `slot` (see can_buy). True when bought: the
 ## gold is paid and the effect applied (a MOVE also needs unlocking on this
 ## machine: the caller writes StoryUnlocks).
-func buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = []) -> bool:
-	if can_buy(slot, id, arg, unlocked) != "":
+func buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = [],
+		generals: Array[StringName] = []) -> bool:
+	if can_buy(slot, id, arg, unlocked, generals) != "":
 		return false
 	var item := StoryItems.get_item(id)
 	var p := player(slot)
@@ -402,8 +404,10 @@ func _shop_rng(salt: int) -> RandomNumberGenerator:
 ## Moves player `slot` can buy at this stop (§7.1): Tuning.story.
 ## shop_move_offers drawn from every role move of every character, plus
 ## every move in `unlocked`; leaving out the ones that are already that
-## player's move in their role.
-func shop_moves(slot: int, unlocked: Array[String] = []) -> Array[String]:
+## player's move in their role. `generals`: the dragon generals that player
+## has beaten in some run (StoryUnlocks.generals): their role moves join
+## the draw (§10.2).
+func shop_moves(slot: int, unlocked: Array[String] = [], generals: Array[StringName] = []) -> Array[String]:
 	var p := player(slot)
 	var out: Array[String] = []
 	if p.is_empty():
@@ -417,7 +421,7 @@ func shop_moves(slot: int, unlocked: Array[String] = []) -> Array[String]:
 		var m := StoryBuild.resolve_move(ref)
 		return m != null and m.id != StoryBuild.role_move_id(def, lo, role)
 	var bag: Array[String] = []
-	for ref in StoryBuild.all_role_moves():
+	for ref in StoryBuild.all_role_moves(generals):
 		if fits.call(ref):
 			bag.append(ref)
 	var rng := _shop_rng(0x0FFE45)
@@ -494,7 +498,7 @@ static func from_dict(d: Variant) -> StoryRun:
 		return null
 	var r := StoryRun.new()
 	for g: Variant in gs:
-		var id: Variant = MatchConfig.dict_character({"c": g}, "c")
+		var id: Variant = MatchConfig.dict_character({"c": g}, "c", true)
 		if id == null or id == &"":
 			return null
 		r.generals.append(id)

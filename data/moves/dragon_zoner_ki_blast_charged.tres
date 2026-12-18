@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_8mety"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ki_blast_charged_shot.tres" id="2_dofkx"]
+
+[resource]
+script = ExtResource("1_8mety")
+id = &"dragon_zoner_ki_blast_charged"
+button = 4
+pose = &"ki_blast"
+startup = 10
+active = 0
+recovery = 20
+damage = 0.0
+hitbox_offset = Vector3(0, 1.47, 0.945)
+hitbox_radius = 0.47250000000000003
+air_hang_frames = 20
+charge_frame = 3
+charge_max_frames = 30
+spawn_kind = &"ki_blast"
+spawn_frame = 10
+spawn_move = ExtResource("2_dofkx")

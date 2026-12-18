@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_03f3q"]
+
+[resource]
+script = ExtResource("1_03f3q")
+id = &"dragon_grappler_charge_punch"
+pose = &"heavy"
+startup = 20
+active = 4
+recovery = 47
+damage = 15.125000000000002
+hitstun = 26
+guard_stun = 16
+knockback = Vector3(0, 4, 13)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 44.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.54, 1.008)
+hitbox_radius = 0.6160000000000001
+lunge_speed = 6.5
+lunge_start = 11
+lunge_frames = 8
+armor_hits = 4
+cancel_start = 24
+cancel_end = 43
+cancel_requires_hit = true
+special_cancelable = true
+smash_variants = Array[StringName]([&"dragon_grappler_smash_up", &"dragon_grappler_smash_down", &"dragon_grappler_smash_left", &"dragon_grappler_smash_right"])
+charge_frame = 11
+charge_max_frames = 45
+charge_damage_mult = 2.2
+charge_guard_mult = 1.4
+charge_knockdown_ratio = 0.3

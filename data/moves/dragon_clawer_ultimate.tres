@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_30ll1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_clawer_ultimate_shot.tres" id="2_11xdp"]
+
+[resource]
+script = ExtResource("1_30ll1")
+id = &"dragon_clawer_ultimate"
+pose = &"beam"
+startup = 26
+active = 0
+recovery = 111
+damage = 0.0
+guard_ki_cost = 4.75
+hitbox_offset = Vector3(0, 1.4, 0.88199997)
+hitbox_radius = 0.441
+air_hang_frames = -1
+spawn_kind = &"beam"
+spawn_frame = 26
+spawn_move = ExtResource("2_11xdp")

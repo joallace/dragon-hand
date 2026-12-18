@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_h1pum"]
+
+[resource]
+script = ExtResource("1_h1pum")
+id = &"dragon_grappler_jab1"
+button = 1
+pose = &"jab"
+startup = 8
+recovery = 13
+damage = 8.25
+hitstun = 20
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 4.4
+hitbox_offset = Vector3(-0.15, 1.595, 0.952)
+hitbox_radius = 0.5040000000000001
+lunge_speed = 9.5
+lunge_frames = 6
+cancel_start = 12
+cancel_end = 23
+cancel_into = Array[StringName]([&"dragon_grappler_jab2", &"dragon_grappler_finisher_1", &"dragon_grappler_upper_hook", &"dragon_grappler_sweep"])
+special_cancelable = true
+charge_move = &"dragon_grappler_charge_punch"

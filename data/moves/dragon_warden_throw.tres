@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_fl0od"]
+
+[resource]
+script = ExtResource("1_fl0od")
+id = &"dragon_warden_throw"
+button = 1024
+pose = &"throw"
+recovery = 29
+damage = 23.625
+hitstun = 30
+knockback = Vector3(0, 5, 5.5)
+knockdown = true
+guard_ki_cost = 5.75
+is_throw = true
+is_heavy = true
+hitbox_offset = Vector3(0, 1.155, 0.756)
+hitbox_radius = 0.48600000000000004
+track_frames = 3

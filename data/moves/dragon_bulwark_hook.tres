@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_n48dy"]
+
+[resource]
+script = ExtResource("1_n48dy")
+id = &"dragon_bulwark_hook"
+button = 1
+pose = &"hook"
+startup = 10
+recovery = 14
+damage = 13.0
+hitstun = 22
+knockback = Vector3(-0.3, 0, 1.2)
+guard_ki_cost = 4.8
+hitbox_offset = Vector3(0.1, 1.568, 0.9775)
+hitbox_radius = 0.575
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 13
+cancel_end = 26
+cancel_into = Array[StringName]([&"dragon_bulwark_kick", &"dragon_bulwark_finisher_3", &"dragon_bulwark_upper_hook", &"dragon_bulwark_sweep"])
+special_cancelable = true
+charge_move = &"dragon_bulwark_charge_punch"

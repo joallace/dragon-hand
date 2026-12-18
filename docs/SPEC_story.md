@@ -372,6 +372,11 @@ zoner with fire breath, a rushdown clawer, a counter-guard specialist, a
 teleporter, an armoured heavy. Their role moves join the shop's
 candidates (§7.1) once the player has beaten them in some run.
 
+Kits (proposal, 2026-12-18, not built): `docs/story_generals_kits.md`
+gives each general an exclusive skill, its own specials, a turn at the
+mid-fight orb and a CPU personality, with the shared building blocks and
+a build order; its §7 lists the decisions still open.
+
 Looks (after step 5): each general has its own body on the shared
 dragonkin one (`build_fighter.py char=dragon_<style>`,
 `fighter_dragon_<style>.glb`: the grappler's bull horns, lion mane and

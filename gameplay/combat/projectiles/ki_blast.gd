@@ -14,10 +14,20 @@ func launch(p_caster: Fighter, p_move: MoveData, from: Vector3, toward: Vector3)
 	caster = p_caster
 	move = p_move
 	global_position = from
-	var dir := toward - from
-	if dir.length_squared() < 0.0001:
-		dir = -p_caster.global_basis.z
-	_vel = dir.normalized() * move.travel_speed
+	if move.projectile_gravity > 0.0:
+		var flat := Vector3(toward.x - from.x, 0.0, toward.z - from.z)
+		var dist := flat.length()
+		var rate := float(Tuning.match_rules.tick_rate)
+		var min_t := Tuning.boss.lob_min_flight_frames / rate
+		var max_t := Tuning.boss.lob_max_flight_frames / rate
+		var t := clampf(dist / maxf(move.travel_speed, 1.0), min_t, max_t)
+		var vy := (0.0 - from.y + 0.5 * move.projectile_gravity * t * t) / t
+		_vel = Vector3(flat.x / t, vy, flat.z / t)
+	else:
+		var dir := toward - from
+		if dir.length_squared() < 0.0001:
+			dir = -p_caster.global_basis.z
+		_vel = dir.normalized() * move.travel_speed
 	clear_contacts()
 	spawn_init = {"caster": p_caster.sim_id, "move": EntityFactory.move_ref(p_move)}
 	_build_visual()
@@ -42,11 +52,29 @@ func resolve_links(p_director: MatchDirector) -> void:
 
 func sim_tick(_tick: int) -> void:
 	_frame += 1
-	global_position += _vel / Tuning.match_rules.tick_rate
+	var rate := float(Tuning.match_rules.tick_rate)
+	if move.projectile_gravity > 0.0:
+		_vel.y -= move.projectile_gravity / rate
+	global_position += _vel / rate
 	var limit := director.arena_radius * 1.5
-	if _frame >= move.lifetime_frames or Vector2(global_position.x, global_position.z).length() > limit \
-			or global_position.y < 0.0:
+	var flat_len := Vector2(global_position.x, global_position.z).length()
+	if global_position.y <= 0.0:
+		global_position.y = 0.0
+		_maybe_spawn_hazard(global_position)
 		sim_dead = true
+	elif _frame >= move.lifetime_frames or flat_len > limit:
+		if _frame >= move.lifetime_frames and flat_len <= director.arena_radius:
+			_maybe_spawn_hazard(global_position)
+		sim_dead = true
+
+
+func _maybe_spawn_hazard(at: Vector3) -> void:
+	if director == null or move == null or move.spawn_move == null:
+		return
+	if move.spawns_hazard:
+		Hazard.spawn_fire_patch(director, caster, move.spawn_move, at, false)
+	elif caster != null and caster.has_skill(&"furnace") and caster.boss_phase >= 1:
+		Hazard.spawn_fire_patch(director, caster, move.spawn_move, at, true)
 
 
 func get_active_hitboxes() -> Array[Hitbox]:
@@ -62,7 +90,11 @@ func get_active_hitboxes() -> Array[Hitbox]:
 	hb.b = global_position
 	hb.radius = move.hitbox_radius
 	hb.origin = global_position
-	hb.forward = _vel.normalized()
+	var flat := Vector3(_vel.x, 0.0, _vel.z)
+	if flat.length_squared() < 0.0001:
+		flat = -caster.global_basis.z if caster != null else Vector3.FORWARD
+		flat.y = 0.0
+	hb.forward = flat.normalized() if flat.length_squared() > 0.0001 else Vector3.FORWARD
 	hb.right = Vector3.UP.cross(hb.forward).normalized() * -1.0
 	hb.is_melee = false
 	hb.single_target = true
@@ -73,6 +105,7 @@ func get_active_hitboxes() -> Array[Hitbox]:
 func on_hitbox_contact(hb: Hitbox, victim: Fighter, outcome: Contact) -> void:
 	super.on_hitbox_contact(hb, victim, outcome)
 	if outcome == Contact.HIT or outcome == Contact.BLOCKED:
+		_maybe_spawn_hazard(victim.global_position)
 		sim_dead = true
 
 

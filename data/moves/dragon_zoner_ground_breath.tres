@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ydmdu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_fire_patch.tres" id="2_yxegb"]
+
+[resource]
+script = ExtResource("1_ydmdu")
+id = &"dragon_zoner_ground_breath"
+button = 2
+pose = &"ground_breath"
+height = 2
+startup = 14
+active = 0
+recovery = 24
+damage = 0.0
+is_heavy = true
+armor_hits = 1
+spawn_kind = &"hazard_line"
+spawn_frame = 14
+spawn_move = ExtResource("2_yxegb")
+heat_gain = 18

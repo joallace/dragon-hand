@@ -35,6 +35,7 @@ const INTERRUPTED: Array[int] = [
 	Fighter.State.HITSTUN, Fighter.State.KNOCKDOWN, Fighter.State.GUARD_BREAK, Fighter.State.KO,
 	Fighter.State.THROWN, Fighter.State.WAKEUP, Fighter.State.VANISH_WAIT, Fighter.State.RECOIL,
 	Fighter.State.DOWNED, Fighter.State.OUT, Fighter.State.ENTERING,
+	Fighter.State.PHASE_TURN, Fighter.State.VENT,
 ]
 ## States in which the holder is carrying out the attack it was granted.
 const ATTACKING: Array[int] = [Fighter.State.ATTACK, Fighter.State.THROW, Fighter.State.TELEPORT]
@@ -270,10 +271,11 @@ func _remove_token(i: int) -> void:
 	_breathers.append(PackedInt32Array([t[T_VICTIM], ready]))
 
 
-## Whether `h` has a projectile (ki blast, beam) still alive.
+## Whether `h` has a projectile (ki blast, beam) still alive. Lingering ground
+## hazards (Hazard) do not hold the attacker's ranged token.
 func _projectile_alive(h: Fighter) -> bool:
 	for e in director.entities:
-		if not e.sim_dead and e.get(&"caster") == h:
+		if not e.sim_dead and (e is KiBlast or e is Beam) and e.get(&"caster") == h:
 			return true
 	return false
 

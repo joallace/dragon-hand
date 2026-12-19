@@ -51,10 +51,22 @@ func resolve(_tick: int) -> void:
 			for victim in director.fighters:
 				if victim == hb.attacker or _is_friendly(hb, victim) or src.has_contacted(hb, victim):
 					continue
+				if director.story != null and hb.attacker != null and hb.attacker.team == CoopRun.ENEMY_TEAM \
+						and hb.attacker.is_ko():
+					continue
 				var hurt := victim.get_hurtbox()
 				if hurt.is_empty():
 					continue
-				if capsules_overlap(hb.a, hb.b, hb.radius, hurt[0], hurt[1], hurt[2]):
+				if hb.max_y < INF and victim.global_position.y > hb.max_y:
+					continue
+				var overlaps := false
+				if hb.flat_radius > 0.0:
+					var flat := Vector2(victim.global_position.x - hb.a.x, victim.global_position.z - hb.a.z).length()
+					var vr: float = hurt[2]
+					overlaps = flat <= hb.flat_radius + vr and (hb.ring_inner_radius <= 0.0 or flat >= hb.ring_inner_radius - vr)
+				else:
+					overlaps = capsules_overlap(hb.a, hb.b, hb.radius, hurt[0], hurt[1], hurt[2])
+				if overlaps:
 					contacts.append([hb, victim])
 
 	for c: Array in contacts:
@@ -94,11 +106,18 @@ func _clash_ki() -> void:
 			var pa := _ki_power(a)
 			var pb := _ki_power(b)
 			if pa == pb:
-				if a is Beam or b is Beam:
+				if a is Beam and b is Beam:
 					continue
-				a.sim_dead = true
-				b.sim_dead = true
-				_emit_ki(a, &"ki_clash", at, pa)
+				if a is Beam:
+					b.sim_dead = true
+					_emit_ki(a, &"ki_swallow", at, pb)
+				elif b is Beam:
+					a.sim_dead = true
+					_emit_ki(b, &"ki_swallow", at, pa)
+				else:
+					a.sim_dead = true
+					b.sim_dead = true
+					_emit_ki(a, &"ki_clash", at, pa)
 			elif pa > pb:
 				b.sim_dead = true
 				_emit_ki(a, &"ki_swallow", at, pb)

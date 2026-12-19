@@ -1,0 +1,179 @@
+class_name Hazard
+extends CombatEntity
+## Ground hazard entity (docs/story_generals_kits.md §5): one shared spawnable
+## for lingering fire patches (Zoner's burning ground) and expanding floor
+## rings (Bulwark's shockwaves). Hits fighters whose feet sit within `height`
+## of the floor on its horizontal footprint every `hit_interval_frames` ticks,
+## so jumping clears it cleanly.
+##
+## spawn_init: {"caster": int, "move": String, "shape": int, "radius": float,
+##   "growth": float, "ring_width": float, "height": float, "lifetime": int,
+##   "interval": int}
+
+enum Shape { PATCH, RING }
+
+var caster: Fighter
+var move: MoveData
+var shape: Shape = Shape.PATCH
+var radius: float = 1.0
+var growth_rate: float = 0.0
+var ring_width: float = 0.5
+var height: float = 0.55
+var lifetime_frames: int = 240
+var hit_interval_frames: int = 24
+var _age: int = 0
+var _visual: HazardVisual
+
+
+## Spawn a hazard at world ground position `at`.
+func place(p_caster: Fighter, p_move: MoveData, at: Vector3, p_shape: Shape, p_radius: float,
+		p_lifetime: int, p_height: float, p_interval: int, p_growth: float = 0.0,
+		p_ring_width: float = 0.5) -> void:
+	caster = p_caster
+	move = p_move
+	shape = p_shape
+	radius = p_radius
+	growth_rate = p_growth
+	ring_width = p_ring_width
+	height = p_height
+	lifetime_frames = maxi(p_lifetime, 1)
+	hit_interval_frames = maxi(p_interval, 1)
+	_age = 0
+	var p := Vector3(at.x, 0.0, at.z)
+	if director != null:
+		var margin := Tuning.boss.hazard_arena_margin
+		var max_r := maxf(director.arena_radius - margin, margin)
+		var flat := Vector2(p.x, p.z)
+		if flat.length() > max_r:
+			flat = flat.normalized() * max_r
+			p = Vector3(flat.x, 0.0, flat.y)
+	global_position = p
+	clear_contacts()
+	spawn_init = {
+		"caster": p_caster.sim_id if p_caster != null else -1,
+		"move": EntityFactory.move_ref(p_move),
+		"shape": int(shape),
+		"radius": radius,
+		"growth": growth_rate,
+		"ring_width": ring_width,
+		"height": height,
+		"lifetime": lifetime_frames,
+		"interval": hit_interval_frames,
+	}
+	_build_visual()
+
+
+## Spawn a burning ground fire patch for `caster`, respecting `fire_patch_max_alive`
+## (the oldest live fire patch expires when the cap is reached) and scaling
+## lifetime when the caster is Stoked (boss_phase >= 1).
+static func spawn_fire_patch(p_director: MatchDirector, p_caster: Fighter, p_move: MoveData,
+		at: Vector3, small: bool = false) -> Hazard:
+	if p_director == null or p_move == null:
+		return null
+	var bt := Tuning.boss
+	# Enforce deterministic cap: expire oldest live fire patch first.
+	var live: Array[Hazard] = []
+	for e in p_director.entities:
+		if e is Hazard and not e.sim_dead and (e as Hazard).shape == Shape.PATCH:
+			live.append(e as Hazard)
+	var overflow := live.size() - bt.fire_patch_max_alive + 1
+	for i in maxi(overflow, 0):
+		live[i].sim_dead = true
+	var r := bt.fire_patch_small_radius if small else bt.fire_patch_radius
+	var life := bt.fire_patch_small_lifetime_frames if small else bt.fire_patch_lifetime_frames
+	if p_caster != null and p_caster.has_skill(&"furnace") and p_caster.boss_phase >= 1:
+		life = roundi(life * bt.stoked_hazard_lifetime_mult)
+	var h := Hazard.new()
+	p_director.spawn_entity(h)
+	h.place(p_caster, p_move, at, Shape.PATCH, r, life, bt.fire_patch_height, bt.fire_patch_hit_interval_frames)
+	return h
+
+
+func spawn_type() -> StringName:
+	return EntityFactory.HAZARD
+
+
+func resolve_links(p_director: MatchDirector) -> void:
+	var cid := int(spawn_init.get("caster", -1))
+	caster = p_director.entity_by_id(cid) as Fighter if cid >= 0 else null
+	move = EntityFactory.load_move(String(spawn_init.get("move", "")))
+	shape = int(spawn_init.get("shape", 0)) as Shape
+	radius = float(spawn_init.get("radius", 1.0))
+	growth_rate = float(spawn_init.get("growth", 0.0))
+	ring_width = float(spawn_init.get("ring_width", 0.5))
+	height = float(spawn_init.get("height", 0.55))
+	lifetime_frames = maxi(int(spawn_init.get("lifetime", 240)), 1)
+	hit_interval_frames = maxi(int(spawn_init.get("interval", 24)), 1)
+	if _visual == null:
+		_build_visual()
+
+
+func age() -> int:
+	return _age
+
+
+func life_ratio() -> float:
+	return clampf(float(_age) / float(maxi(lifetime_frames, 1)), 0.0, 1.0)
+
+
+func sim_tick(_tick: int) -> void:
+	if caster != null and caster.is_ko():
+		sim_dead = true
+		return
+	_age += 1
+	if growth_rate > 0.0:
+		radius += growth_rate / Tuning.match_rules.tick_rate
+	if _age >= lifetime_frames:
+		sim_dead = true
+
+
+func get_active_hitboxes() -> Array[Hitbox]:
+	var out: Array[Hitbox] = []
+	if sim_dead or move == null:
+		return out
+	var hb := Hitbox.new()
+	hb.source = self
+	hb.attacker = caster
+	hb.move = move
+	hb.hit_id = (_age - 1) / hit_interval_frames + 1
+	hb.a = global_position
+	hb.b = global_position + Vector3.UP * height
+	hb.radius = radius
+	hb.flat_radius = radius
+	hb.ring_inner_radius = maxf(radius - ring_width, 0.0) if shape == Shape.RING else 0.0
+	hb.max_y = height
+	hb.origin = global_position
+	hb.forward = Vector3.FORWARD
+	hb.right = Vector3.RIGHT
+	hb.is_melee = false
+	hb.opens_string = false
+	hb.radial = true
+	hb.single_target = false
+	out.append(hb)
+	return out
+
+
+func save_state() -> Dictionary:
+	var s := super.save_state()
+	s.merge({"age": _age, "radius": radius, "dead": sim_dead})
+	save_contacts(s)
+	return s
+
+
+func load_state(s: Dictionary) -> void:
+	super.load_state(s)
+	_age = s["age"]
+	radius = s["radius"]
+	sim_dead = s["dead"]
+	load_contacts(s)
+
+
+func _build_visual() -> void:
+	var smoothed := SmoothedVisual.new()
+	smoothed.name = "Visual"
+	add_child(smoothed)
+	var look := HazardVisual.new()
+	smoothed.add_child(look)
+	var tint := (caster.tint() if caster != null else Color(1.0, 0.45, 0.1)).lightened(Tuning.vfx.energy_lighten)
+	look.setup(self, tint)
+	_visual = look

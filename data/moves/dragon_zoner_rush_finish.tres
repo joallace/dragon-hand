@@ -21,3 +21,4 @@ grants_hit_ki = false
 single_target = true
 hitbox_offset = Vector3(0, 1.365, 0.89250004)
 hitbox_radius = 0.5775000000000001
+exclusive = true

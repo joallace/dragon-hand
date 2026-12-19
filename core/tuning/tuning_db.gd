@@ -36,6 +36,7 @@ const REGISTRY := {
 	"loading": preload("res://core/tuning/loading_tuning.gd"),
 	"touch": preload("res://core/tuning/touch_tuning.gd"),
 	"story": preload("res://core/tuning/story_tuning.gd"),
+	"boss": preload("res://core/tuning/boss_tuning.gd"),
 }
 
 var input: InputTuning
@@ -65,6 +66,7 @@ var anim: AnimTuning
 var loading: LoadingTuning
 var touch: TouchTuning
 var story: StoryTuning
+var boss: BossTuning
 
 
 func _init() -> void:

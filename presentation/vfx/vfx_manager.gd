@@ -237,6 +237,22 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			ring(p, v.ultimate_color, v.ultimate_size, v.ultimate_duration)
 			flash(p, v.ultimate_color, v.ultimate_size * 0.5, v.ultimate_duration * 0.6)
 			ground_ring(f.global_position, v.ultimate_color, v.ultimate_size * 1.2, v.ultimate_duration)
+		&"flame_burst":
+			var p := hub.event_position(f, data, 0.0)
+			var r := float(data.get("radius", 2.3)) * 2.0
+			var c := FxMaterials.fire_color(f.tint())
+			ground_ring(p, c, r, 0.35)
+			ring(p + up, v.fire_hot, r * 0.85, 0.3)
+			flash(p + up, v.fire_hot, r * 0.45, 0.2)
+		&"vent_start":
+			var p := hub.event_position(f, data, 0.0) + Vector3.UP * 1.3
+			dust(p, 8, 0.45, 0.9)
+		&"boss_phase_changed":
+			var p := hub.event_position(f, data, 0.0)
+			var c := FxMaterials.fire_color(f.tint()) if FxMaterials.is_fire(f.def) else v.ultimate_color
+			ring(p + up, c, v.ultimate_size, v.ultimate_duration)
+			ground_ring(p, c, v.ultimate_size * 1.15, v.ultimate_duration)
+			flash(p + up, v.fire_hot, v.ultimate_size * 0.45, v.ultimate_duration * 0.5)
 		&"ki_blast":
 			var p := hub.event_position(f, data, v.fallback_hit_height)
 			glint(p, ki_color(f), v.muzzle_size, v.muzzle_duration)

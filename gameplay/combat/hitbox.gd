@@ -48,6 +48,13 @@ var charge: float = 0.0
 var is_throw: bool = false
 ## Hits all around (MoveData.radial): each victim is pushed away from `origin`.
 var radial: bool = false
+## >0: flat ground disc/ring overlap on the XZ plane (hazards: fire patches,
+## shockwave rings) instead of a 3D capsule.
+var flat_radius: float = 0.0
+## >0 with flat_radius: inner radius of a hollow ring (only the edge hits).
+var ring_inner_radius: float = 0.0
+## <INF: victims whose feet sit above this height (m) clear the hitbox (jumps).
+var max_y: float = INF
 
 
 ## Attack direction as seen by a victim at `at` (ground plane): `forward`,

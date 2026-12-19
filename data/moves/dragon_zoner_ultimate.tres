@@ -17,3 +17,4 @@ air_hang_frames = -1
 spawn_kind = &"beam"
 spawn_frame = 30
 spawn_move = ExtResource("2_3480k")
+exclusive = true

@@ -1,0 +1,76 @@
+class_name BossTuning
+extends Resource
+## Story generals' exclusive skills and phase rules (docs/story_generals_kits.md
+## §5). Edit data/tuning/boss.tres. Shared across every boss kit; each general
+## switches pieces on via CharacterDef.skills.
+
+@export_group("Phases")
+## Fixed transition frames when a general hits its mid-fight turn (50 % HP):
+## unhittable and unable to act while the mid-fight orb pops and the second
+## half kicks in (SPEC_story §10.1, story_generals_kits.md §2).
+@export_range(1, 300) var boss_phase_transition_frames: int = 54
+
+@export_group("Furnace (Zoner)")
+## Heat cap in phase 0 (before the turn). Reaching it forces a vent once the
+## current move ends.
+@export_range(10, 500) var heat_max: int = 100
+## Heat cap in phase 1 (Stoked): more breaths before overheating, paid for by
+## a longer vent.
+@export_range(10, 500) var stoked_heat_max: int = 140
+## Ticks after the last heat gain before heat starts cooling.
+@export_range(0, 300) var heat_cool_delay_frames: int = 36
+## Cool 1 point of heat every N ticks while idle/moving.
+@export_range(1, 60) var heat_cool_per_frames: int = 6
+## Vent duration in phase 0 (frames, ~1.5 s): coughing smoke, open to anything.
+@export_range(10, 300) var vent_frames: int = 90
+## Vent duration in phase 1 (Stoked, ~2.0 s).
+@export_range(10, 300) var stoked_vent_frames: int = 120
+## Extra damage multiplier while venting (open punish window).
+@export_range(1.0, 3.0) var vent_damage_mult: float = 1.35
+
+@export_group("Burning Ground (Hazard)")
+## Lifetime of a full fire patch (lobbed fireball, ground breath, low furnace),
+## in frames (~4 s).
+@export_range(15, 1200) var fire_patch_lifetime_frames: int = 240
+## Lifetime of a small fire patch (Stoked ember), in frames (~2.25 s).
+@export_range(15, 1200) var fire_patch_small_lifetime_frames: int = 135
+## Multiplier on fire patch lifetimes in phase 1 (Stoked).
+@export_range(1.0, 3.0) var stoked_hazard_lifetime_mult: float = 1.45
+## Horizontal radius of a full / small fire patch (m).
+@export_range(0.2, 5.0) var fire_patch_radius: float = 1.1
+@export_range(0.2, 5.0) var fire_patch_small_radius: float = 0.7
+## Vertical height band of a fire patch (m): jumping clears it cleanly.
+@export_range(0.1, 2.0) var fire_patch_height: float = 0.55
+## Ticks between burn ticks for a fighter standing inside a fire patch.
+@export_range(1, 120) var fire_patch_hit_interval_frames: int = 24
+## Maximum live fire patches in the arena at once; the oldest expires first.
+@export_range(1, 60) var fire_patch_max_alive: int = 14
+## Inset (m) from the arena edge when clamping a spawned hazard's center.
+@export_range(0.0, 5.0) var hazard_arena_margin: float = 0.5
+## Ground breath: number of fire patches laid in a line, start distance and
+## spacing (m).
+@export_range(1, 12) var ground_breath_patch_count: int = 4
+@export_range(0.3, 5.0) var ground_breath_patch_start: float = 1.1
+@export_range(0.5, 5.0) var ground_breath_patch_step: float = 1.35
+
+@export_group("Zoner Moves")
+## Ballistic arc limits (frames) and default range (m, no aim target) for a
+## lobbed fireball (MoveData.projectile_gravity > 0).
+@export_range(5, 120) var lob_min_flight_frames: int = 22
+@export_range(5, 180) var lob_max_flight_frames: int = 44
+@export_range(1.0, 20.0) var lob_default_range: float = 7.0
+## Earliest backflip frame where a fighter with `&"retreating_breath"` can
+## cancel into super2 (Fire breath).
+@export_range(1, 40) var retreat_breath_from_frame: int = 14
+## Dragon's furnace (ultimate) sweep heights (m): HIGH clears even Bulk's 1.20 m
+## duck while still hitting standing Sprite (1.45 m); LOW hits grounded and is
+## jumpable.
+@export_range(0.5, 2.5) var furnace_high_y: float = 1.72
+@export_range(0.1, 1.0) var furnace_low_y: float = 0.35
+## Max victim feet Y (m) that the low furnace sweep hits (jumper clears above).
+@export_range(0.2, 1.5) var furnace_low_max_y: float = 0.75
+## Ticks between fire patches laid by the low Dragon's furnace sweep, minimum
+## grown length (m) before patches drop, and distance along the beam (m).
+@export_range(1, 60) var furnace_patch_interval_frames: int = 10
+@export_range(0.5, 5.0) var furnace_patch_min_travel: float = 1.5
+@export_range(1.0, 15.0) var furnace_patch_distance: float = 4.5

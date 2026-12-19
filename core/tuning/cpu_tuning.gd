@@ -298,6 +298,43 @@ extends Resource
 @export_range(0.0, 100.0) var ally_beam_clear_range: float = 30.0
 
 
+@export_group("Boss verbs")
+## Generic CPU behaviours boss profiles switch on (docs/story_generals_kits.md
+## §5: no character-id branches in CpuBrain). Zero = off for roster fighters.
+## Preferred minimum range (m): when closer than this, back off & strafe
+## instead of walking into melee (zoner's range band).
+@export_range(0.0, 20.0) var keep_range_min: float = 0.0
+## Extra band above keep_range_min (m) where approach weight is reduced.
+@export_range(0.0, 10.0) var keep_range_buffer: float = 2.5
+## Approach weight multiplier inside the preferred range band.
+@export_range(0.0, 1.0) var keep_range_approach_scale: float = 0.2
+## Share of close-range retreats that backflip (when retreating_breath is set)
+## vs back-strafing, and back-strafe chance inside keep_range_min.
+@export_range(0.0, 1.0) var keep_range_backflip_share: float = 0.5
+@export_range(0.0, 1.0) var keep_range_back_chance: float = 0.65
+@export_range(0.0, 1.0) var keep_range_strafe: float = 0.65
+## Furnace cooling threshold (weakest..strongest): pause heat moves once
+## heat_ratio reaches this (>1.0 = never pauses, overheats freely; lower at
+## high levels so sharp zoners cool before venting).
+@export var cool_off_heat_ratio: Vector2 = Vector2(0.0, 0.0)
+## Chance to answer a close opponent with neutral HEAVY (radial push-off).
+@export var close_burst_chance: Vector2 = Vector2(0.0, 0.0)
+## Chance to hold BLAST for a charged/lobbed projectile against a stationary
+## (idle / guarding / charging) target at range, and extra hold frames past
+## FighterTuning.charge_hold_frames.
+@export var lob_stationary_chance: Vector2 = Vector2(0.0, 0.0)
+@export_range(1, 30) var lob_hold_extra_frames: int = 8
+## Chance to cancel a backflip into super2 (Retreating breath) when dodging.
+@export var retreat_breath_chance: Vector2 = Vector2(0.0, 0.0)
+## Neutral weight and max range (m) for `heavy_low` when it spawns a ground
+## hazard line.
+@export_range(0.0, 5.0) var ground_hazard_weight: float = 0.0
+@export_range(1.0, 20.0) var ground_hazard_max_range: float = 7.0
+## Horizontal stick magnitude used to pick HIGH (+x) vs LOW (-x) on sweeping
+## beam ultimates.
+@export_range(0.3, 1.0) var sweep_aim_stick: float = 0.8
+
+
 @export_group("Boss profiles")
 ## Play style of each story boss (SPEC_story §10.1): character id ->
 ## {CpuTuning property: value} laid over this tuning for a CPU driving that
@@ -309,9 +346,13 @@ extends Resource
 		"throw_chance": Vector2(0.3, 0.8), "back_throw_share": 0.5, "approach_strafe": 0.2,
 	},
 	&"dragon_zoner": {
-		"blast_chance": Vector2(0.4, 0.7), "beam_weight": 2.0, "special_chance": Vector2(0.3, 0.85),
-		"charge_chance": Vector2(0.5, 0.8), "contest_blast_share": 0.8,
+		"blast_chance": Vector2(0.45, 0.75), "beam_weight": 2.2, "rush_weight": 1.3,
+		"special_chance": Vector2(0.35, 0.85), "charge_chance": Vector2(0.5, 0.8),
+		"contest_blast_share": 0.85, "aggression": Vector2(0.2, 0.4),
 		"tokenless_min_distance": 5.0, "tokenless_max_distance": 8.0,
+		"keep_range_min": 5.0, "cool_off_heat_ratio": Vector2(1.05, 0.72),
+		"close_burst_chance": Vector2(0.35, 0.8), "lob_stationary_chance": Vector2(0.3, 0.75),
+		"retreat_breath_chance": Vector2(0.25, 0.75), "ground_hazard_weight": 0.75,
 	},
 	&"dragon_clawer": {
 		"mixup_chance": Vector2(0.3, 0.8), "punish_chance": Vector2(0.3, 0.98), "rush_weight": 1.0,

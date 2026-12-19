@@ -38,6 +38,7 @@ const G_FIN_LOW := [KI, UNBL, STOP]
 const G_KI := [KI, KI, KI]
 const G_KI_HIGH := [KI, KI, UNBL]
 const G_KI_LOW := [KI, UNBL, KI]
+const G_PUSH := [PUSH, PUSH, PUSH]
 # Jump attacks are overheads: a low guard doesn't stop them.
 const G_OVERHEAD := [PLAIN, PLAIN, UNBL]
 # Ki clash weight (MoveData.ki_power): a bigger ki move swallows a smaller one.
@@ -604,25 +605,32 @@ func _generals() -> Array[Dictionary]:
 					"hitbox_offset": Vector3(0, 1.2, 1.0)},
 			},
 		},
-		{  # Zoner: fire breath (a short, wide, fast beam) and cheap ki blasts;
-			# keeps you at mid range.
+		{  # Zoner ("the furnace", docs/story_generals_kits.md §4.2): heat + vent,
+			# burning ground patches, fireballs that eat ki, fire breath, sweeping furnace.
 			"id": &"dragon_zoner", "name": "Flame General", "color": Color(0.85, 0.2, 0.1),
 			# Breathes its beams (the breath and the super) from the mouth.
 			"ki_fx": &"fire_breath",
+			"skills": [&"furnace", &"retreating_breath"],
 			# Red scales, ember-orange plates, a charcoal coat.
 			"palette": {"skin": Color(1.0, 0.66, 0.22), "cloth": Color(0.13, 0.1, 0.1),
 				"trim": Color(0.96, 0.9, 0.78), "hair": Color(0.17, 0.05, 0.04)},
-			"tagline": "Fire-breathing zoner", "traits": ["Fire breath at mid range", "Cheap, quick ki blasts"],
+			"tagline": "Fire-breathing zoner", "traits": ["Furnace heat & burning ground", "Fire breath & firestorm"],
 			"scale": 1.18, "damage": 0.95, "frames": 1.0, "reach": 1.05, "height": 1.05, "guard_ki": 1.0,
 			"stats": {"max_health": 1300.0, "walk_speed": 5.6, "dash_speed": 15.0, "knockback_taken_mult": 0.8,
 				"ki_charge_per_frame": 100.0 / 50.0, "ki_blast_cost": 7.0},
 			"moves": {
-				# Fire breath: reaches ~7 m, wide, out fast, homes hard.
+				# Fire breath (super2): 7 m cone, wide, fast, homes hard, ki guard drains ki.
 				"beam_shot": {"hitbox_length": 7.0, "hitbox_radius": 1.1, "travel_speed": 30.0,
 					"beam_homing_deg": 3.0, "beam_homing_stop_distance": 2.0, "active": 50,
-					"damage": 20.0 * DAMAGE_SCALE},
-				"beam": {"startup": 12, "spawn_frame": 12, "recovery": 52},
-				"ki_blast": {"startup": 6, "spawn_frame": 6, "recovery": 12},
+					"damage": 20.0 * DAMAGE_SCALE, "guard_results": G_KI, "guard_ki_cost": 10.0},
+				"beam": {"startup": 12, "spawn_frame": 12, "recovery": 52, "heat_gain": 26, "exclusive": true},
+				# Ember (ki_blast): quick, cheap fireball that swallows ki blasts; held = Lobbed fireball.
+				"ki_blast_shot": {"ki_power": KI_POWER_BEAM, "hitbox_radius": 0.32, "travel_speed": 24.0,
+					"damage": 24.0 * DAMAGE_SCALE},
+				"ki_blast": {"startup": 6, "spawn_frame": 6, "recovery": 12, "heat_gain": 10,
+					"charge_move": &"dragon_zoner_lobbed_fireball", "exclusive": true},
+				# Short 2-hit light string up close (jab1 -> jab2, no further chain).
+				"jab2": {"cancel_into": []},
 			},
 		},
 		{  # Rushdown clawer: fast feet and hands, short reach, always on you.
@@ -737,12 +745,129 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.gait = p.get("gait", {}).duplicate()
 	d.palette = p.get("palette", {}).duplicate()
 	d.ki_fx = p.get("ki_fx", &"")
+	var skill_list: Array[StringName] = []
+	for sk: StringName in p.get("skills", []):
+		skill_list.append(sk)
+	d.skills = skill_list
 	d.moves = moves
+	if d.id == &"dragon_zoner":
+		_apply_zoner_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
 	d.stat_overrides["getup_attack_invuln_frames"] = getup.startup + getup.active
 	return d
+
+
+## Zoner kit ("the furnace", docs/story_generals_kits.md §4.2):
+## - Shop teaches ONLY Flame burst (heavy) and Ground breath (heavy_low).
+## - Short 2-hit light string, no counter; signature Firestorm, Fire breath,
+##   Lobbed fireball, Dragon's furnace (180 deg high/low sweeping breath).
+func _apply_zoner_kit(d: Resource) -> void:
+	# Mark every inherited role move exclusive; only Flame burst and Ground breath
+	# join the shop once the Zoner is beaten.
+	for m: Resource in d.moves:
+		m.exclusive = true
+		_save_move(m)
+	# Short 2-hit close string, no counter stance.
+	d.light_string = [&"dragon_zoner_jab1", &"dragon_zoner_jab2"] as Array[StringName]
+	d.counter = &""
+	# Shared burning ground hazard payload (used by Lobbed fireball, Ground breath,
+	# low Dragon's furnace sweep, and Stoked Embers).
+	var fire_patch := _mk({}, {
+		"id": &"dragon_zoner_fire_patch", "pose": &"", "height": LOW,
+		"active": 1, "damage": 22.0, "hitstun": 10, "hitstop": 0,
+		"knockback": Vector3(0, 0, 1.0), "guard_results": G_KI_LOW, "guard_stun": 6,
+		"guard_ki_cost": 6.0, "grants_hit_ki": false, "shake": 0.08, "exclusive": true,
+	})
+	_save_move(fire_patch)
+	var fire_patch_res: Resource = load(fire_patch.resource_path)
+	# Wire Ember's shot to fire_patch so phase 1 (Stoked) Embers leave small patches.
+	var ember: Resource = d.move(&"dragon_zoner_ki_blast")
+	if ember != null and ember.spawn_move != null:
+		ember.spawn_move.spawn_move = fire_patch_res
+		_save_move(ember.spawn_move)
+	# Lobbed fireball (held ki_blast): ballistic arc to target's spot + fire patch.
+	var lob_shot := _mk({}, {
+		"id": &"dragon_zoner_lobbed_fireball_shot", "pose": &"", "active": 1,
+		"damage": 48.0, "hitstun": 22, "knockback": Vector3(0, 3.5, 4.5), "knockdown": true,
+		"is_heavy": true, "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 28.0,
+		"hitbox_offset": Vector3(0.15, 1.5, 0.7), "hitbox_radius": 0.45,
+		"travel_speed": 14.0, "lifetime_frames": 90, "ki_gain": -2.0,
+		"ki_power": KI_POWER_BEAM, "projectile_gravity": 22.0, "spawns_hazard": true,
+		"spawn_move": fire_patch_res, "exclusive": true,
+	})
+	_save_move(lob_shot)
+	var lob := _mk({}, {
+		"id": &"dragon_zoner_lobbed_fireball", "button": BLAST, "pose": &"lobbed_fireball",
+		"startup": 12, "active": 0, "recovery": 22, "damage": 0.0,
+		"charge_frame": 4, "charge_max_frames": 24,
+		"spawn_kind": &"ki_blast", "spawn_frame": 12, "spawn_move": load(lob_shot.resource_path),
+		"air_hang_frames": 18, "heat_gain": 16, "exclusive": true,
+	})
+	_save_move(lob)
+	# Flame burst (heavy, shop-taught): radial fire ring, push-off on guard, long recovery.
+	var flame_burst := _mk({}, {
+		"id": &"dragon_zoner_flame_burst", "button": HEAVY, "pose": &"flame_burst",
+		"guard_results": G_PUSH, "radial": true, "is_heavy": true, "armor_hits": 1,
+		"startup": 13, "active": 6, "recovery": 34, "damage": 65.0, "hitstun": 28,
+		"knockback": Vector3(0, 3.0, 10.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_stun": 16, "guard_ki_cost": 20.0, "hitbox_offset": Vector3(0, 1.0, 0),
+		"hitbox_radius": 2.3, "shake": 0.4, "heat_gain": 16, "exclusive": false,
+	})
+	_save_move(flame_burst)
+	# Ground breath (heavy_low, shop-taught): floor breath laying a strip of fire patches.
+	var ground_breath := _mk({}, {
+		"id": &"dragon_zoner_ground_breath", "button": HEAVY, "pose": &"ground_breath",
+		"height": LOW, "is_heavy": true, "armor_hits": 1,
+		"startup": 14, "active": 0, "recovery": 24, "damage": 0.0,
+		"spawn_kind": &"hazard_line", "spawn_frame": 14, "spawn_move": fire_patch_res,
+		"heat_gain": 18, "exclusive": false,
+	})
+	_save_move(ground_breath)
+	# Super 1: Firestorm — three fanned fireballs, each swallowing player ki blasts.
+	var storm_shot := _mk({}, {
+		"id": &"dragon_zoner_firestorm_shot", "pose": &"", "active": 1,
+		"damage": 40.0, "hitstun": 20, "knockback": Vector3(0, 2.0, 4.0),
+		"is_heavy": true, "guard_results": G_KI, "guard_stun": 12, "guard_ki_cost": 18.0,
+		"hitbox_offset": Vector3(0.0, 1.4, 0.8), "hitbox_radius": 0.42,
+		"travel_speed": 21.0, "lifetime_frames": 75, "grants_hit_ki": false,
+		"ki_power": KI_POWER_BEAM, "exclusive": true,
+	})
+	_save_move(storm_shot)
+	var firestorm := _mk({}, {
+		"id": &"dragon_zoner_firestorm", "pose": &"firestorm",
+		"startup": 12, "active": 0, "recovery": 26, "damage": 0.0,
+		"spawn_kind": &"ki_blast", "spawn_frame": 12, "spawn_count": 3, "spawn_spread_deg": 16.0,
+		"spawn_move": load(storm_shot.resource_path), "grants_hit_ki": false,
+		"air_hang_frames": 20, "heat_gain": 24, "exclusive": true,
+	})
+	_save_move(firestorm)
+	# Ultimate: Dragon's furnace — 180-deg sweeping breath at HIGH (duck) or LOW (jump + fire).
+	var furnace_shot := _mk({}, {
+		"id": &"dragon_zoner_furnace_shot", "pose": &"", "active": 66,
+		"damage": 45.0, "hitstun": 24, "knockback": Vector3(0, 4.0, 7.0), "knockdown": true,
+		"is_heavy": true, "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 18.0,
+		"hitbox_offset": Vector3(0, 1.72, 0.8), "hitbox_radius": 0.45, "hitbox_length": 9.0,
+		"travel_speed": 50.0, "multi_hit_interval": 10, "hitstop": 2, "shake": 0.35,
+		"grants_hit_ki": false, "ki_power": KI_POWER_ULTIMATE,
+		"beam_sweep_deg": 180.0, "spawns_hazard": true, "spawn_move": fire_patch_res,
+		"exclusive": true,
+	})
+	_save_move(furnace_shot)
+	var furnace := _mk({}, {
+		"id": &"dragon_zoner_furnace", "pose": &"furnace",
+		"startup": 32, "active": 0, "recovery": 74, "damage": 0.0,
+		"spawn_kind": &"beam", "spawn_frame": 32, "spawn_move": load(furnace_shot.resource_path),
+		"grants_hit_ki": false, "air_hang_frames": -1, "heat_gain": 35, "exclusive": true,
+	})
+	_save_move(furnace)
+	for extra: Resource in [lob, flame_burst, ground_breath, firestorm, furnace]:
+		d.moves.append(load(extra.resource_path))
+	d.heavy = &"dragon_zoner_flame_burst"
+	d.heavy_low = &"dragon_zoner_ground_breath"
+	d.super1 = &"dragon_zoner_firestorm"
+	d.ultimate = &"dragon_zoner_furnace"
 
 
 ## `payload` = a projectile / beam hit: only its damage and hitbox scale.
@@ -774,7 +899,17 @@ func _variant_move(src: Resource, p: Dictionary, prefix: String, overrides: Dict
 		m.pose = StringName(CLAW_PREFIX + String(m.pose))
 	if overrides.has(key):
 		for prop: String in overrides[key]:
-			m.set(prop, overrides[key][prop])
+			var v: Variant = overrides[key][prop]
+			if prop == "cancel_into" or prop == "smash_variants":
+				var arr: Array[StringName] = []
+				for x: StringName in v:
+					arr.append(x)
+				v = arr
+			elif prop == "guard_results":
+				var res: Array[int] = []
+				res.assign(v)
+				v = res
+			m.set(prop, v)
 		overrides.erase(key)
 	return m
 

@@ -198,6 +198,25 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## every N frames; the beam (hitbox and mesh) is the polyline hands -> trail
 ## points -> head.
 @export var beam_trail_sample_frames: int = 4
+## Projectiles: downward gravity (m/s^2); >0 arcs ballistically onto the
+## target's ground spot (lobbed fireball).
+@export var projectile_gravity: float = 0.0
+## Projectiles / beams: leaves a burning ground Hazard where it impacts or
+## sweeps (MoveData.spawn_move on the projectile, or hazard payload).
+@export var spawns_hazard: bool = false
+## Number of projectiles spawned in one cast (>1 fans them out horizontally
+## around the aim direction by `spawn_spread_deg` between neighbours).
+@export var spawn_count: int = 1
+@export var spawn_spread_deg: float = 0.0
+## Beams: total horizontal sweep angle (deg) from -half to +half across
+## `active` frames (0 = normal non-sweeping beam).
+@export var beam_sweep_deg: float = 0.0
+
+@export_group("Boss Kit")
+## Signature moves kept out of the story shop (docs/story_generals_kits.md §2).
+@export var exclusive: bool = false
+## Furnace skill: heat added when this move fires / starts.
+@export var heat_gain: int = 0
 
 
 func total() -> int:

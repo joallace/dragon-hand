@@ -275,6 +275,18 @@ const POSES := {
 		&"sh_r": Vector3(-10, 0, 50), &"el_r": Vector3(40, 0, 0),
 		&"hip_l": Vector3(25, 0, 0), &"kn_l": Vector3(-30, 0, 0), &"hip_r": Vector3(-25, 0, 0),
 		&"root": Vector3(0, -0.073, 0)},
+	# Boss phase turn: reared back roaring, arms flung wide.
+	&"phase_turn": {&"torso": Vector3(22, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(20, 0, -72), &"el_l": Vector3(45, 0, 0),
+		&"sh_r": Vector3(20, 0, 72), &"el_r": Vector3(45, 0, 0),
+		&"hip_l": Vector3(5, 0, -18), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 18), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.07, 0)},
+	# Furnace vent: hunched over coughing smoke, open to anything.
+	&"vent": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(-16, 0, 0),
+		&"sh_l": Vector3(40, 0, 10), &"el_l": Vector3(70, 0, 0),
+		&"sh_r": Vector3(40, 0, -10), &"el_r": Vector3(70, 0, 0),
+		&"hip_l": Vector3(24, 0, -8), &"kn_l": Vector3(-36, 0, 0),
+		&"hip_r": Vector3(18, 0, 8), &"kn_r": Vector3(-32, 0, 0), &"root": Vector3(0, -0.085, 0)},
 	# --- throws ----------------------------------------------------------------
 	# THROW state: holding the victim (break window), then the toss.
 	&"throw_hold": {&"torso": Vector3(-10, 0, 0), &"sh_l": Vector3(80, 0, 12), &"el_l": Vector3(50, 0, 0),
@@ -590,6 +602,7 @@ var _shadow_mat: ShaderMaterial
 var _shadow_fade := -1.0
 static var _shadow_mesh: PlaneMesh
 var _aura: KiAura
+var _heat_glow: MeshInstance3D
 var _flash_left: float = 0.0
 var _time: float = 0.0
 ## Seconds this fighter has been KO'd (co-op enemy fade-out).
@@ -712,10 +725,11 @@ func _process(delta: float) -> void:
 func _target_pose() -> Dictionary:
 	var f := _fighter
 	var m0 := f.current_move()
-	_tracked = m0 != null and MoveTracks.has_track(m0.pose)
+	var pose_key := f.current_pose() if m0 != null else &""
+	_tracked = m0 != null and MoveTracks.has_track(pose_key)
 	if _tracked:
 		_state_key = &""
-		return _track_pose(m0)
+		return _track_pose(m0, pose_key)
 	_anim_serial = -1
 	var id := f.current_pose()
 	var skey := StateTracks.key_for(f.current_state_name(), id, f.dodge_kind(),
@@ -764,7 +778,7 @@ func _state_track_pose(key: StringName) -> Dictionary:
 
 
 ## Target of a tracked move: its track sampled at the smoothed frame.
-func _track_pose(m: MoveData) -> Dictionary:
+func _track_pose(m: MoveData, pose_key: StringName = &"") -> Dictionary:
 	var f := float(_fighter.state_frame())
 	var at := f - 1.0 + Engine.get_physics_interpolation_fraction() if SmoothedVisual.enabled else f
 	var serial := _fighter.current_move_serial()
@@ -775,7 +789,8 @@ func _track_pose(m: MoveData) -> Dictionary:
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
 	# Off the floor, a move with an air variant plays that (checked per frame:
 	# landing during recovery blends into the grounded track through the springs).
-	_move_track = MoveTracks.track_for(m.pose, _fighter.is_airborne())
+	var key := pose_key if pose_key != &"" else m.pose
+	_move_track = MoveTracks.track_for(key, _fighter.is_airborne())
 	return MoveTracks.sample(_move_track, MoveTracks.timeline_u(m, _anim_frame), POSES[&"idle"])
 
 
@@ -1612,7 +1627,32 @@ func _update_flash(delta: float) -> void:
 		_set_glow(CHARGE_GLOW_COLOR.lerp(CHARGE_GLOW_FULL_COLOR, r), CHARGE_GLOW_ENERGY * r)
 	else:
 		var invuln := _fighter.is_invulnerable() and _fighter.current_state_name() != &"ko"
-		_set_glow(Color(0.6, 0.8, 1.0), 0.4 if invuln else 0.0)
+		if invuln:
+			_set_glow(Color(0.6, 0.8, 1.0), 0.4)
+		elif _fighter.has_skill(&"furnace") and _fighter.heat_ratio() > 0.45:
+			var hr := clampf((_fighter.heat_ratio() - 0.45) / 0.55, 0.0, 1.0)
+			_set_glow(Tuning.vfx.fire_color.lerp(Tuning.vfx.fire_hot, hr), hr * 0.85)
+		else:
+			_set_glow(Color(0.6, 0.8, 1.0), 0.0)
+	_update_heat_glow()
+
+
+## Throat / gorget glow tell for the Furnace skill: grows brighter and larger
+## with heat so the player sees the vent coming (read-only).
+func _update_heat_glow() -> void:
+	if _heat_glow == null or _fighter == null:
+		return
+	var r := _fighter.heat_ratio()
+	var active := _body.visible and r > 0.02 and not _fighter.is_ko()
+	_heat_glow.visible = active
+	if not active:
+		return
+	var pulse := 1.0 + 0.14 * sin(_time * (8.0 + 10.0 * r))
+	var s := lerpf(0.18, 0.62, r) * pulse
+	_heat_glow.scale = Vector3(s, s, 1.0)
+	var col := Tuning.vfx.fire_color.lerp(Tuning.vfx.fire_hot, r)
+	col.a = clampf(r * 1.15, 0.0, 0.95)
+	FxMaterials.param(_heat_glow, &"fx_color", col)
 
 
 func _set_glow(color: Color, energy: float) -> void:
@@ -1936,6 +1976,15 @@ func _build() -> void:
 	add_child(_aura)
 	_aura.setup(tint, _body.scale)
 	_aura.visible = false
+	if d != null and d.has_skill(&"furnace") and _joints.has(&"chest"):
+		_heat_glow = FxMaterials.sprite(FxMaterials.Shape.FLARE, Tuning.vfx.fire_color)
+		_heat_glow.name = "HeatGlow"
+		_heat_glow.position = Vector3(0.0, 0.31, -0.15)
+		_heat_glow.set_meta(NO_AFTERIMAGE, true)
+		_heat_glow.visible = false
+		FxMaterials.param(_heat_glow, &"fx_spin", 1.8)
+		FxMaterials.param(_heat_glow, &"fx_progress", 0.35)
+		(_joints[&"chest"] as Node3D).add_child(_heat_glow)
 
 	_rest = rest_pose()
 	var rest := _rest

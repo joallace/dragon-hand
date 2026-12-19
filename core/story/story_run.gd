@@ -419,7 +419,7 @@ func shop_moves(slot: int, unlocked: Array[String] = [], generals: Array[StringN
 		if role == &"" or def == null:
 			return false
 		var m := StoryBuild.resolve_move(ref)
-		return m != null and m.id != StoryBuild.role_move_id(def, lo, role)
+		return m != null and not m.exclusive and m.id != StoryBuild.role_move_id(def, lo, role)
 	var bag: Array[String] = []
 	for ref in StoryBuild.all_role_moves(generals):
 		if fits.call(ref):

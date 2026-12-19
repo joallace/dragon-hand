@@ -273,6 +273,7 @@ enum State {
 	CHARGE, HITSTUN, KNOCKDOWN, WAKEUP, TELEPORT, VANISH_WAIT, KO,
 	THROW, THROWN, TAUNT, COUNTER, RECOIL,
 	DOWNED, OUT, ENTERING, REVIVE, CHARGE_END,
+	PHASE_TURN, VENT,
 }
 ## AIR_SMASH: reappears on top of an airborne anchor into CharacterDef.air_smash.
 enum TeleportKind { OFFENSE, ESCAPE, AIR_SMASH }
@@ -285,6 +286,7 @@ const STATE_NAMES: Array[StringName] = [
 	&"wakeup", &"teleport", &"vanish_wait", &"ko",
 	&"throw", &"thrown", &"taunt", &"counter_guard", &"recoil",
 	&"downed", &"out", &"entering", &"revive", &"charge_end",
+	&"phase_turn", &"vent",
 ]
 const GUARD_POSE_NAMES: Array[StringName] = [&"guard", &"guard_high", &"guard_low"]
 const SMASH_DIR_NAMES: Array[StringName] = [&"forward", &"back", &"left", &"right"]
@@ -456,6 +458,15 @@ var _move_btn: int = 0
 var _charge_lag: int = 0
 ## Frames until DASH works again after a dash.
 var _dash_cooldown: int = 0
+## Boss kit state (docs/story_generals_kits.md §5): general phase (0 = opening,
+## 1 = mid-fight turn), fixed transition countdown, Furnace heat meter & cooling
+## timers, and latched Dragon's furnace sweep height (false = HIGH, true = LOW).
+var boss_phase: int = 0
+var _phase_frames: int = 0
+var _heat: int = 0
+var _heat_cool_delay: int = 0
+var _heat_cool_tick: int = 0
+var _furnace_low: bool = false
 ## Guard pose (MoveData.Height) and a pending stick pose with its hold time.
 var _guard_pose: int = MoveData.Height.MID
 var _guard_pose_want: int = MoveData.Height.MID
@@ -571,6 +582,8 @@ func sim_tick(_tick: int) -> void:
 	_floating = false
 	_tick_timers()
 	_tick_ki_regen()
+	_check_boss_phase()
+	_tick_heat()
 	_tick_targeting()
 	match state:
 		State.IDLE, State.WALK: _tick_neutral()
@@ -596,6 +609,8 @@ func sim_tick(_tick: int) -> void:
 		State.COUNTER: _tick_counter()
 		State.RECOIL: _tick_recoil()
 		State.ENTERING: _tick_entering()
+		State.PHASE_TURN: _tick_phase_turn()
+		State.VENT: _tick_vent()
 	_apply_motion()
 	_age_buffer()
 
@@ -623,6 +638,12 @@ func reset_for_round(xform: Transform3D) -> void:
 	_move_btn = 0
 	_charge_lag = 0
 	_dash_cooldown = 0
+	boss_phase = 0
+	_phase_frames = 0
+	_heat = 0
+	_heat_cool_delay = 0
+	_heat_cool_tick = 0
+	_furnace_low = false
 	_heavy_height = MoveData.Height.MID
 	_guard_pose = MoveData.Height.MID
 	_guard_pose_want = MoveData.Height.MID
@@ -720,7 +741,7 @@ func is_invulnerable() -> bool:
 	if _invuln_frames > 0:
 		return true
 	match state:
-		State.TELEPORT, State.KO, State.DOWNED, State.OUT, State.ENTERING:
+		State.TELEPORT, State.KO, State.DOWNED, State.OUT, State.ENTERING, State.PHASE_TURN:
 			return true
 		State.DODGE:
 			if _dodge_kind == DodgeKind.AIR_TECH:
@@ -840,6 +861,90 @@ func _tick_entering() -> void:
 		_enter(State.IDLE)
 
 
+## Mid-fight turn (SPEC_story §10.1, story_generals_kits.md §2): a general with
+## skills hits phase 1 once its health drops to Tuning.story.general_health_drop_at
+## (never on a KO, never on a timer). Enters State.PHASE_TURN: unhittable and
+## unable to act for Tuning.boss.boss_phase_transition_frames.
+func _check_boss_phase() -> void:
+	if boss_phase > 0 or not has_turn() or is_ko() or state == State.ENTERING:
+		return
+	var left := clampi(ceili(health_ratio() * StoryStageConfig.FULL_PERMILLE), 0, StoryStageConfig.FULL_PERMILLE)
+	if left > Tuning.story.general_health_drop_at:
+		return
+	boss_phase = 1
+	_phase_frames = Tuning.boss.boss_phase_transition_frames
+	hitstop = 0
+	if _vanish_battle != null:
+		_end_vanish_battle(-1)
+	if state == State.THROW:
+		_release_throw()
+	elif state == State.THROWN:
+		var thrower := _fighter(_grab_partner_slot)
+		if thrower != null and thrower.state == State.THROW:
+			thrower._release_throw()
+		_grab_partner_slot = -1
+	_end_attacker_combo()
+	_vel.x = 0.0
+	_vel.z = 0.0
+	_clear_buffer()
+	_enter(State.PHASE_TURN)
+	_state_len = _phase_frames
+	event.emit(&"boss_phase_changed", {"slot": slot, "phase": boss_phase, "position": global_position})
+
+
+func _tick_phase_turn() -> void:
+	_set_ground_velocity(Vector3.ZERO)
+	_face_target(_turn_step())
+	_phase_frames = maxi(_phase_frames - 1, 0)
+	if _phase_frames <= 0:
+		_clear_buffer()
+		_enter(State.IDLE)
+
+
+func _add_heat(amount: int) -> void:
+	if amount <= 0 or not has_skill(&"furnace"):
+		return
+	_heat = mini(_heat + amount, heat_max())
+	_heat_cool_delay = Tuning.boss.heat_cool_delay_frames
+	_heat_cool_tick = 0
+
+
+func _tick_heat() -> void:
+	if not has_skill(&"furnace") or _heat <= 0:
+		return
+	if state == State.VENT or state == State.PHASE_TURN:
+		return
+	if state == State.ATTACK and _move != null and _move.heat_gain > 0:
+		return
+	if _heat_cool_delay > 0:
+		_heat_cool_delay -= 1
+		return
+	_heat_cool_tick += 1
+	if _heat_cool_tick >= Tuning.boss.heat_cool_per_frames:
+		_heat_cool_tick = 0
+		_heat = maxi(_heat - 1, 0)
+
+
+func _enter_vent() -> void:
+	_clear_buffer()
+	_vel.x = 0.0
+	_vel.z = 0.0
+	_enter(State.VENT)
+	_state_len = Tuning.boss.stoked_vent_frames if boss_phase >= 1 else Tuning.boss.vent_frames
+	event.emit(&"vent_start", {"slot": slot, "position": global_position})
+
+
+func _tick_vent() -> void:
+	_set_ground_velocity(Vector3.ZERO)
+	var rem := maxi(_state_len - _state_frame, 0)
+	_heat = roundi(float(heat_max()) * float(rem) / float(maxi(_state_len, 1)))
+	if _state_frame >= _state_len:
+		_heat = 0
+		_heat_cool_delay = 0
+		_heat_cool_tick = 0
+		_enter(State.IDLE)
+
+
 ## True while a TARGET tap's manual lock holds the current target.
 func is_target_locked() -> bool:
 	return _target_locked
@@ -912,9 +1017,45 @@ func current_move() -> MoveData:
 
 ## Visual pose id: the move's pose in Attack, dodge kind in Dodge, else the
 ## state name.
+func has_skill(skill: StringName) -> bool:
+	return def != null and def.has_skill(skill)
+
+
+func has_turn() -> bool:
+	return def != null and not def.skills.is_empty()
+
+
+func boss_phase_index() -> int:
+	return boss_phase
+
+
+func heat() -> int:
+	return _heat
+
+
+func heat_max() -> int:
+	return Tuning.boss.stoked_heat_max if boss_phase >= 1 else Tuning.boss.heat_max
+
+
+func heat_ratio() -> float:
+	if not has_skill(&"furnace"):
+		return 0.0
+	return clampf(float(_heat) / float(maxi(heat_max(), 1)), 0.0, 1.0)
+
+
+func is_venting() -> bool:
+	return state == State.VENT
+
+
+func is_furnace_low() -> bool:
+	return _furnace_low
+
+
 func current_pose() -> StringName:
 	match state:
 		State.ATTACK:
+			if _move.pose == &"furnace":
+				return &"furnace_low" if _furnace_low else &"furnace_high"
 			return _move.pose
 		State.DODGE:
 			return DODGE_NAMES[_dodge_dir]
@@ -1167,7 +1308,7 @@ func on_hitbox_contact(hb: Hitbox, _victim: Fighter, outcome: Contact) -> void:
 ## fighter can't be touched at all. Invulnerability is checked later in
 ## receive_hit() so that perfect dodges can still be detected.
 func get_hurtbox() -> Array:
-	if state == State.TELEPORT or _is_down() or state == State.ENTERING:
+	if state == State.TELEPORT or _is_down() or state == State.ENTERING or state == State.PHASE_TURN:
 		return []
 	if state == State.KNOCKDOWN and _land_frame >= 0:
 		return []
@@ -1238,6 +1379,10 @@ func _enter(s: State) -> void:
 		_charge_lag = 0
 	if prev == State.DASH and s != State.DASH:
 		_dash_cooldown = tuning.dash_cooldown_frames
+	if prev == State.VENT and s != State.VENT:
+		_heat = 0
+		_heat_cool_delay = 0
+		_heat_cool_tick = 0
 	if _quick_turn_left > 0 and s != State.IDLE and s != State.WALK:
 		_set_yaw(_yaw - _quick_turn_step() * _quick_turn_left)
 		_quick_turn_left = 0
@@ -1246,6 +1391,9 @@ func _enter(s: State) -> void:
 
 
 func _tick_neutral() -> void:
+	if has_skill(&"furnace") and _heat >= heat_max():
+		_enter_vent()
+		return
 	_face_target(_turn_step())
 	if _free_roam and _quick_turn_buf > 0 and _quick_turn_left == 0:
 		_quick_turn_buf = 0
@@ -1316,9 +1464,12 @@ func _try_actions(allow_guard: bool) -> bool:
 	if _consume(InputFrame.Btn.HEAVY):
 		if _heavy_height == MoveData.Height.LOW and _try_air_smash():
 			return true
-		if not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
+		var h_id := _heavy_for_stick()
+		var h_move := def.move(h_id)
+		var ranged_heavy := h_move != null and h_move.spawn_kind != &""
+		if not ranged_heavy and not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
 			return true
-		return _start_move_id(_heavy_for_stick())
+		return _start_move_id(h_id)
 	if _consume(InputFrame.Btn.LIGHT):
 		return _start_move_id(def.light_string[0] if not def.light_string.is_empty() else &"")
 	if _consume(InputFrame.Btn.JUMP):
@@ -1420,6 +1571,8 @@ func _tick_attack() -> void:
 	if m.spawn_kind != &"" and not _spawned and f >= m.spawn_frame:
 		_spawned = true
 		_spawn_from(m)
+	if m.radial and m.heat_gain > 0 and f == m.startup:
+		event.emit(&"flame_burst", {"slot": slot, "position": global_position, "radius": m.hitbox_radius})
 	if _move_hit and m.auto_next_on_hit != &"" and f >= m.startup + m.active:
 		_start_move_id(m.auto_next_on_hit)
 		return
@@ -1437,7 +1590,10 @@ func _tick_attack() -> void:
 	if f >= m.total() - tuning.dodge_cancel_recovery_frames and _try_dodge():
 		return
 	if f >= m.total():
-		_enter(State.JUMP if is_airborne() else State.IDLE)
+		if has_skill(&"furnace") and _heat >= heat_max():
+			_enter_vent()
+		else:
+			_enter(State.JUMP if is_airborne() else State.IDLE)
 		_air_attack_used = true
 
 
@@ -1627,6 +1783,16 @@ func _start_move(m: MoveData) -> void:
 	_charge = 0.0
 	_move_btn = m.button
 	_armor_left = m.armor_hits
+	if m.spawn_kind == &"beam" and m.spawn_move != null and m.spawn_move.beam_sweep_deg > 0.0:
+		var sx := _input.move().x
+		if sx > tuning.strike_dir_threshold:
+			_furnace_low = false
+		elif sx < -tuning.strike_dir_threshold:
+			_furnace_low = true
+		else:
+			_furnace_low = ((director.tick if director else 0) + _move_serial) % 2 == 1
+	if m.spawn_kind == &"" and m.heat_gain > 0:
+		_add_heat(m.heat_gain)
 	_enter(State.ATTACK)
 	_damage_mult = mult
 	if _free_roam:
@@ -1688,6 +1854,14 @@ func _tick_dodge() -> void:
 				event.emit(&"dodge_land", {"slot": slot, "position": global_position})
 		_:
 			_set_ground_velocity(Vector3.ZERO)
+	if has_skill(&"retreating_breath") and _dodge_kind == DodgeKind.DODGE \
+			and _dodge_dir == InputFrame.Dodge.BACK and f >= Tuning.boss.retreat_breath_from_frame \
+			and not (has_skill(&"furnace") and _heat >= heat_max()) \
+			and def.super2 != &"" and def.move(def.super2) != null and _consume_special():
+		if _spend_ki(tuning.super2_cost_bars * tuning.ki_bar_size):
+			_start_move_id(def.super2)
+			event.emit(&"super_start", {"slot": slot, "kind": &"beam"})
+			return
 	if _try_dodge_attack(f):
 		return
 	if f >= _per_dodge(tuning.duck_total_frames, tuning.sway_total_frames, tuning.backflip_total_frames):
@@ -1780,7 +1954,7 @@ func _tick_guard() -> void:
 		_enter(State.CHARGE_END if _charge_lag > 0 else State.IDLE)
 		return
 	_update_guard_pose()
-	if _charge_lag == 0 and _input.move().y > tuning.strike_dir_threshold and _consume(InputFrame.Btn.LIGHT):
+	if _charge_lag == 0 and def.counter != &"" and _input.move().y > tuning.strike_dir_threshold and _consume(InputFrame.Btn.LIGHT):
 		_enter(State.COUNTER)
 		return
 	_try_actions(false)
@@ -2444,22 +2618,42 @@ func _try_ki_blast(btn: int = InputFrame.Btn.BLAST) -> bool:
 
 
 func _spawn_from(m: MoveData) -> void:
+	if m.heat_gain > 0:
+		_add_heat(m.heat_gain)
 	if director == null or m.spawn_move == null:
 		return
 	match m.spawn_kind:
 		&"ki_blast":
-			var blast := KiBlast.new()
-			director.spawn_entity(blast)
 			var from := global_position + _to_world3(m.spawn_move.hitbox_offset)
 			var at := aim_target()
-			# Nobody to aim at (free roam with no one in front): straight ahead.
-			var aim_at := at.global_position + Vector3.UP * m.spawn_move.hitbox_offset.y if at else from + _fwd()
-			blast.launch(self, m.spawn_move, from, aim_at)
-			event.emit(&"ki_blast", {"slot": slot, "position": blast.global_position})
+			var lob := m.spawn_move.projectile_gravity > 0.0
+			var aim_at: Vector3
+			if lob:
+				aim_at = Vector3(at.global_position.x, 0.0, at.global_position.z) if at \
+						else global_position + _fwd() * Tuning.boss.lob_default_range
+			else:
+				aim_at = at.global_position + Vector3.UP * m.spawn_move.hitbox_offset.y if at else from + _fwd()
+			var count := maxi(m.spawn_count, 1)
+			var base_vec := aim_at - from
+			for i in count:
+				var blast := KiBlast.new()
+				director.spawn_entity(blast)
+				var target_pt := aim_at
+				if count > 1 and m.spawn_spread_deg > 0.0:
+					var offset_deg := (float(i) - float(count - 1) * 0.5) * m.spawn_spread_deg
+					target_pt = from + DetMath.rotate_y(base_vec, DetMath.deg_to_rad(offset_deg))
+				blast.launch(self, m.spawn_move, from, target_pt)
+			event.emit(&"ki_blast", {"slot": slot, "position": from})
 		&"beam":
 			var beam := Beam.new()
 			director.spawn_entity(beam)
-			beam.fire(self, m.spawn_move, _move_serial, _beam_aim(m.spawn_move))
+			beam.fire(self, m.spawn_move, _move_serial, _beam_aim(m.spawn_move), _furnace_low)
+			event.emit(&"beam", {"slot": slot, "position": global_position})
+		&"hazard_line":
+			var bt := Tuning.boss
+			for i in bt.ground_breath_patch_count:
+				var pos := global_position + _fwd() * (bt.ground_breath_patch_start + float(i) * bt.ground_breath_patch_step)
+				Hazard.spawn_fire_patch(director, self, m.spawn_move, pos, false)
 			event.emit(&"beam", {"slot": slot, "position": global_position})
 
 
@@ -2588,6 +2782,8 @@ func _take_hit(hb: Hitbox) -> void:
 	var dmg := m.damage * hb.damage_mult * scale
 	if state == State.TAUNT:
 		dmg *= tuning.taunt_counter_damage_mult
+	elif state == State.VENT:
+		dmg *= Tuning.boss.vent_damage_mult
 	dmg *= damage_taken_mult
 	var second_wind := _try_second_wind(dmg)
 	if second_wind:
@@ -2631,6 +2827,8 @@ func _take_hit(hb: Hitbox) -> void:
 		_state_len = m.hitstun
 		_vel = Vector3(kb.x, kb.y if is_airborne() else 0.0, kb.z)
 	_emit_hit(hb, dmg, false)
+	if health > 0.0:
+		_check_boss_phase()
 
 
 ## Second wind (story passive): the first blow of a stage that would take
@@ -3261,6 +3459,9 @@ func save_state() -> Dictionary:
 		"revive_target": _revive_target_slot,
 		"target_request": _target_request,
 		"charge_lag": _charge_lag, "dash_cooldown": _dash_cooldown,
+		"boss_phase": boss_phase, "phase_frames": _phase_frames,
+		"heat": _heat, "heat_cool_delay": _heat_cool_delay,
+		"heat_cool_tick": _heat_cool_tick, "furnace_low": _furnace_low,
 	})
 	save_contacts(s)
 	return s
@@ -3362,6 +3563,12 @@ func load_state(s: Dictionary) -> void:
 	_revive_target_slot = s["revive_target"]
 	_charge_lag = s["charge_lag"]
 	_dash_cooldown = s["dash_cooldown"]
+	boss_phase = s["boss_phase"]
+	_phase_frames = s["phase_frames"]
+	_heat = s["heat"]
+	_heat_cool_delay = s["heat_cool_delay"]
+	_heat_cool_tick = s["heat_cool_tick"]
+	_furnace_low = s["furnace_low"]
 	health_changed.emit(health, tuning.max_health)
 	ki_changed.emit(ki, ki_max())
 	combo_changed.emit(combo_hits)

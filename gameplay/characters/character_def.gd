@@ -89,6 +89,14 @@ extends Resource
 @export_group("Stats")
 ## FighterTuning property name -> value, applied on a per-fighter copy.
 @export var stat_overrides: Dictionary = {}
+## BT3-style exclusive skill bits (docs/story_generals_kits.md §5): e.g.
+## &"furnace" (heat + vent + stoked turn), &"retreating_breath" (backflip
+## cancels into super2). Each bit is read at a single place in the sim.
+@export var skills: Array[StringName] = []
+
+
+func has_skill(skill: StringName) -> bool:
+	return skill in skills
 
 
 func move(move_id: StringName) -> MoveData:

@@ -27,3 +27,4 @@ hitbox_radius = 0.63
 armor_hits = 1
 air_hang_frames = 15
 land_cancel = true
+exclusive = true

@@ -314,6 +314,8 @@ func hold_clear() -> bool:
 	for e in director.entities:
 		if e is Pickup:
 			(e as Pickup).homing = true
+		elif e is CombatEntity:
+			e.sim_dead = true
 	return true
 
 

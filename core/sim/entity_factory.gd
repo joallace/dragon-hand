@@ -21,6 +21,7 @@ const FIGHTER := &"fighter"
 const KI_BLAST := &"ki_blast"
 const BEAM := &"beam"
 const PICKUP := &"pickup"
+const HAZARD := &"hazard"
 
 
 static func create(desc: Dictionary) -> SimEntity:
@@ -35,6 +36,8 @@ static func create(desc: Dictionary) -> SimEntity:
 			e = Beam.new()
 		PICKUP:
 			e = Pickup.new()
+		HAZARD:
+			e = Hazard.new()
 		_:
 			push_error("EntityFactory: unknown entity type %s" % desc["type"])
 			return null

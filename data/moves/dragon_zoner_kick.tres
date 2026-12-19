@@ -22,3 +22,4 @@ cancel_end = 25
 cancel_into = Array[StringName]([&"dragon_zoner_ender", &"dragon_zoner_finisher_4", &"dragon_zoner_upper_hook", &"dragon_zoner_sweep"])
 special_cancelable = true
 charge_move = &"dragon_zoner_charge_punch"
+exclusive = true

@@ -1,53 +1,58 @@
 [gd_resource type="Resource" script_class="CharacterDef" format=3]
 
-[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ct16k"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_jab1.tres" id="2_qpamd"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_jab2.tres" id="3_d8104"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_hook.tres" id="4_hilfl"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_kick.tres" id="5_220bw"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ender.tres" id="6_234it"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_1.tres" id="7_70ngs"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_1_charged.tres" id="8_0w8y3"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_2.tres" id="9_0rxyh"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_2_charged.tres" id="10_v2bu3"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_3.tres" id="11_kh1bf"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_3_charged.tres" id="12_ofsp4"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_4.tres" id="13_od4vx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_4_charged.tres" id="14_gt8lf"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher.tres" id="15_botjx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_charged.tres" id="16_xsfuh"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_upper_hook.tres" id="17_bohe4"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_upper_hook_charged.tres" id="18_71ofb"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_sweep.tres" id="19_ammsy"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_sweep_charged.tres" id="20_c6ykv"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_kick_mid.tres" id="21_yscek"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_charge_punch.tres" id="22_rfevn"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_up.tres" id="23_4s47q"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_down.tres" id="24_ck8ie"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_left.tres" id="25_f1h3a"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_right.tres" id="26_7n1ob"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_charge_kick.tres" id="27_k4jsp"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_jump_kick.tres" id="28_k8lw8"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_dive_kick.tres" id="29_ffgcs"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_air_smash.tres" id="30_72urk"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_duck_kick.tres" id="31_ow8gp"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_getup_kick.tres" id="32_ux43t"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_dash_punch.tres" id="33_qwexo"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_throw.tres" id="34_dbggo"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_counter.tres" id="35_ieag7"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ki_blast.tres" id="36_55oqv"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ki_blast_charged.tres" id="37_jamm8"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush.tres" id="38_e3yq7"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_2.tres" id="39_1kaap"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_3.tres" id="40_5p181"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_4.tres" id="41_2a7g1"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_finish.tres" id="42_4ecqv"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_beam.tres" id="43_rqlbu"]
-[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ultimate.tres" id="44_aq7gp"]
-[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_bisfm"]
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_234it"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_jab1.tres" id="2_70ngs"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_jab2.tres" id="3_0w8y3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_hook.tres" id="4_0rxyh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_kick.tres" id="5_v2bu3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ender.tres" id="6_kh1bf"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_1.tres" id="7_ofsp4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_1_charged.tres" id="8_od4vx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_2.tres" id="9_gt8lf"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_2_charged.tres" id="10_botjx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_3.tres" id="11_xsfuh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_3_charged.tres" id="12_bohe4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_4.tres" id="13_71ofb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_4_charged.tres" id="14_ammsy"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher.tres" id="15_c6ykv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_finisher_charged.tres" id="16_yscek"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_upper_hook.tres" id="17_rfevn"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_upper_hook_charged.tres" id="18_4s47q"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_sweep.tres" id="19_ck8ie"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_sweep_charged.tres" id="20_f1h3a"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_kick_mid.tres" id="21_7n1ob"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_charge_punch.tres" id="22_k4jsp"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_up.tres" id="23_k8lw8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_down.tres" id="24_ffgcs"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_left.tres" id="25_72urk"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_smash_right.tres" id="26_ow8gp"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_charge_kick.tres" id="27_ux43t"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_jump_kick.tres" id="28_qwexo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_dive_kick.tres" id="29_dbggo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_air_smash.tres" id="30_ieag7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_duck_kick.tres" id="31_55oqv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_getup_kick.tres" id="32_jamm8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_dash_punch.tres" id="33_e3yq7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_throw.tres" id="34_1kaap"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_counter.tres" id="35_5p181"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ki_blast.tres" id="36_2a7g1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ki_blast_charged.tres" id="37_4ecqv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush.tres" id="38_rqlbu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_2.tres" id="39_aq7gp"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_3.tres" id="40_bisfm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_4.tres" id="41_35jiq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_rush_finish.tres" id="42_fnxpu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_beam.tres" id="43_m7pkn"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ultimate.tres" id="44_lc8uc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_lobbed_fireball.tres" id="45_toh58"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_flame_burst.tres" id="46_4fwnu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_ground_breath.tres" id="47_ljpx2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_firestorm.tres" id="48_wc0if"]
+[ext_resource type="Resource" path="res://data/moves/dragon_zoner_furnace.tres" id="49_44740"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="50_k1il4"]
 
 [resource]
-script = ExtResource("45_bisfm")
+script = ExtResource("50_k1il4")
 id = &"dragon_zoner"
 display_name = "Flame General"
 color = Color(0.85, 0.2, 0.1, 1)
@@ -75,12 +80,12 @@ palette = {
 ki_fx = &"fire_breath"
 tagline = "Fire-breathing zoner"
 difficulty = 3
-traits = PackedStringArray("Fire breath at mid range", "Cheap, quick ki blasts")
-moves = Array[ExtResource("1_ct16k")]([ExtResource("2_qpamd"), ExtResource("3_d8104"), ExtResource("4_hilfl"), ExtResource("5_220bw"), ExtResource("6_234it"), ExtResource("7_70ngs"), ExtResource("8_0w8y3"), ExtResource("9_0rxyh"), ExtResource("10_v2bu3"), ExtResource("11_kh1bf"), ExtResource("12_ofsp4"), ExtResource("13_od4vx"), ExtResource("14_gt8lf"), ExtResource("15_botjx"), ExtResource("16_xsfuh"), ExtResource("17_bohe4"), ExtResource("18_71ofb"), ExtResource("19_ammsy"), ExtResource("20_c6ykv"), ExtResource("21_yscek"), ExtResource("22_rfevn"), ExtResource("23_4s47q"), ExtResource("24_ck8ie"), ExtResource("25_f1h3a"), ExtResource("26_7n1ob"), ExtResource("27_k4jsp"), ExtResource("28_k8lw8"), ExtResource("29_ffgcs"), ExtResource("30_72urk"), ExtResource("31_ow8gp"), ExtResource("32_ux43t"), ExtResource("33_qwexo"), ExtResource("34_dbggo"), ExtResource("35_ieag7"), ExtResource("36_55oqv"), ExtResource("37_jamm8"), ExtResource("38_e3yq7"), ExtResource("39_1kaap"), ExtResource("40_5p181"), ExtResource("41_2a7g1"), ExtResource("42_4ecqv"), ExtResource("43_rqlbu"), ExtResource("44_aq7gp")])
-light_string = Array[StringName]([&"dragon_zoner_jab1", &"dragon_zoner_jab2", &"dragon_zoner_hook", &"dragon_zoner_kick", &"dragon_zoner_ender"])
-heavy = &"dragon_zoner_kick_mid"
+traits = PackedStringArray("Furnace heat & burning ground", "Fire breath & firestorm")
+moves = Array[ExtResource("1_234it")]([ExtResource("2_70ngs"), ExtResource("3_0w8y3"), ExtResource("4_0rxyh"), ExtResource("5_v2bu3"), ExtResource("6_kh1bf"), ExtResource("7_ofsp4"), ExtResource("8_od4vx"), ExtResource("9_gt8lf"), ExtResource("10_botjx"), ExtResource("11_xsfuh"), ExtResource("12_bohe4"), ExtResource("13_71ofb"), ExtResource("14_ammsy"), ExtResource("15_c6ykv"), ExtResource("16_yscek"), ExtResource("17_rfevn"), ExtResource("18_4s47q"), ExtResource("19_ck8ie"), ExtResource("20_f1h3a"), ExtResource("21_7n1ob"), ExtResource("22_k4jsp"), ExtResource("23_k8lw8"), ExtResource("24_ffgcs"), ExtResource("25_72urk"), ExtResource("26_ow8gp"), ExtResource("27_ux43t"), ExtResource("28_qwexo"), ExtResource("29_dbggo"), ExtResource("30_ieag7"), ExtResource("31_55oqv"), ExtResource("32_jamm8"), ExtResource("33_e3yq7"), ExtResource("34_1kaap"), ExtResource("35_5p181"), ExtResource("36_2a7g1"), ExtResource("37_4ecqv"), ExtResource("38_rqlbu"), ExtResource("39_aq7gp"), ExtResource("40_bisfm"), ExtResource("41_35jiq"), ExtResource("42_fnxpu"), ExtResource("43_m7pkn"), ExtResource("44_lc8uc"), ExtResource("45_toh58"), ExtResource("46_4fwnu"), ExtResource("47_ljpx2"), ExtResource("48_wc0if"), ExtResource("49_44740")])
+light_string = Array[StringName]([&"dragon_zoner_jab1", &"dragon_zoner_jab2"])
+heavy = &"dragon_zoner_flame_burst"
 heavy_high = &"dragon_zoner_upper_hook"
-heavy_low = &"dragon_zoner_sweep"
+heavy_low = &"dragon_zoner_ground_breath"
 finisher = &"dragon_zoner_finisher"
 jump_attack = &"dragon_zoner_jump_kick"
 jump_heavy = &"dragon_zoner_dive_kick"
@@ -90,10 +95,9 @@ getup_attack = &"dragon_zoner_getup_kick"
 dash_attack = &"dragon_zoner_dash_punch"
 ki_blast = &"dragon_zoner_ki_blast"
 throw = &"dragon_zoner_throw"
-counter = &"dragon_zoner_counter"
-super1 = &"dragon_zoner_rush"
+super1 = &"dragon_zoner_firestorm"
 super2 = &"dragon_zoner_beam"
-ultimate = &"dragon_zoner_ultimate"
+ultimate = &"dragon_zoner_furnace"
 stat_overrides = {
 "backflip_distance": 2.610169491525424,
 "body_height": 2.124,
@@ -109,3 +113,4 @@ stat_overrides = {
 "sway_distance": 1.4915254237288138,
 "walk_speed": 5.6
 }
+skills = Array[StringName]([&"furnace", &"retreating_breath"])

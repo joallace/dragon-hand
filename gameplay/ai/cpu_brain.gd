@@ -92,6 +92,7 @@ const CAN_SMASH: Array[int] = [S.IDLE, S.WALK, S.GUARD]
 ## Entering these drops every plan: whatever was queued no longer applies.
 const INTERRUPTED: Array[int] = [
 	S.HITSTUN, S.KNOCKDOWN, S.GUARD_BREAK, S.KO, S.WAKEUP, S.VANISH_WAIT, S.THROWN, S.RECOIL,
+	S.PHASE_TURN, S.VENT,
 ]
 ## Opponent states that leave it open to a punish.
 const OPEN_STATES: Array[int] = [S.GUARD_BREAK, S.HITSTUN, S.RECOIL, S.TAUNT]
@@ -531,8 +532,20 @@ func _mash_reflex() -> void:
 
 
 ## After a perfect dodge: counter attack (heavy; a full string if they reel).
+## Fighters with `retreating_breath` may also cancel a backflip into super2.
 func _dodge_counter() -> void:
-	if _reflex_done or _clock >= _counter_until:
+	if _reflex_done:
+		return
+	if me.has_skill(&"retreating_breath") and me.dodge_direction() == InputFrame.Dodge.BACK \
+			and cfg.retreat_breath_chance.y > 0.0:
+		_reflex_done = true
+		if allow_specials and not _cooling_off_heat() \
+				and me.ki >= me.tuning.super2_cost_bars * me.tuning.ki_bar_size \
+				and _roll(cfg.retreat_breath_chance) and _may_attack(K.RANGED):
+			var at := _clock + maxi(Tuning.boss.retreat_breath_from_frame - me.state_frame(), 0)
+			_special(at, 0.0)
+		return
+	if _clock >= _counter_until:
 		return
 	_reflex_done = true
 	if not _may_attack(K.MELEE) or not _roll(cfg.punish_chance):
@@ -618,7 +631,7 @@ func _defend_melee(m: MoveData, a: Fighter, side: bool = false) -> void:
 		if me.frames_since_guard_press() + (at - _clock) >= t.guard_vanish_rearm_frames:
 			_hold(B.GUARD, at, hit_in + m.active + t.teleport_frames, stick)
 			return
-	if not dodge and can_guard and opener and me.state == S.GUARD and hit_in >= 1 \
+	if not dodge and can_guard and opener and me.def.counter != &"" and me.state == S.GUARD and hit_in >= 1 \
 			and _roll(cfg.counter_guard_chance):
 		# Stick forward + LIGHT from the held guard, timed so the hit lands
 		# in the counter stance's opening frames.
@@ -781,8 +794,8 @@ func _follow_up() -> void:
 		_string_left = 0
 		return
 	var super_cost := t.super1_cost_bars * t.ki_bar_size
-	if landed and allow_specials and m.special_cancelable and me.ki >= super_cost and _roll(cfg.special_chance) \
-			and rng.randf() < cfg.super_cancel_share:
+	if landed and allow_specials and not _cooling_off_heat() and m.special_cancelable and me.ki >= super_cost \
+			and _roll(cfg.special_chance) and rng.randf() < cfg.super_cancel_share:
 		_link_special(m, 1.0 if rng.randf() < cfg.super_cancel_rush_share else 0.0)
 		return
 	if _string_left > 0 and _cancels_with(m, B.LIGHT):
@@ -949,6 +962,16 @@ func _neutral() -> void:
 	if _floored_neutral(d) or _contest_charge(d):
 		return
 	if d <= _reach(_jab()):
+		if cfg.close_burst_chance.y > 0.0 and not _cooling_off_heat() and _may_attack(K.MELEE) \
+				and _roll(cfg.close_burst_chance):
+			_tap(B.HEAVY, _clock, 0.0)
+			return
+		if cfg.keep_range_min > 0.0 and not _near_wall():
+			if me.has_skill(&"retreating_breath") and rng.randf() < cfg.keep_range_backflip_share:
+				_dodge(InputFrame.Dodge.BACK, _clock)
+			else:
+				_walk_for(Vector2(_strafe_sign() * cfg.keep_range_strafe, -1.0))
+			return
 		# A known habit (they keep hitting first up close) makes it swing less.
 		if rng.randf() < _p(cfg.aggression) * (1.0 - _habit_bias()):
 			_close_attack()
@@ -957,12 +980,30 @@ func _neutral() -> void:
 		else:
 			_walk_for(Vector2(_strafe_sign(), -1.0 if not _near_wall() else 0.0))
 		return
+	if cfg.keep_range_min > 0.0 and d < cfg.keep_range_min:
+		var h_move := me.def.move(me.def.heavy)
+		if h_move != null and h_move.radial and d <= h_move.hitbox_radius + opp.tuning.body_radius \
+				and cfg.close_burst_chance.y > 0.0 and not _cooling_off_heat() and _may_attack(K.MELEE) \
+				and _roll(cfg.close_burst_chance):
+			_tap(B.HEAVY, _clock, 0.0)
+			return
+		if not _near_wall() and rng.randf() < cfg.keep_range_back_chance:
+			_walk_for(Vector2(_strafe_sign() * cfg.keep_range_strafe, -1.0))
+			return
 	var pick := _pick(_neutral_options(d))
 	var kind := _option_token(pick)
 	if kind >= 0 and not _may_attack(kind):
 		_tokenless(d)
 		return
 	_do_option(pick, d)
+
+
+## Boss verb: pause heat-generating moves when heat is near cap (scaled by level).
+func _cooling_off_heat() -> bool:
+	if not me.has_skill(&"furnace"):
+		return false
+	var thresh := _p(cfg.cool_off_heat_ratio)
+	return thresh > 0.0 and thresh <= 1.0 and me.heat_ratio() >= thresh
 
 
 ## Target lying on the floor or getting up: it has no hurtbox, then rises
@@ -1014,7 +1055,7 @@ func _contest_charge(d: float) -> bool:
 	var t := me.tuning
 	var pick := &"approach"
 	if d > _dash_attack_range() and d > t.close_combat_range and me.ki >= t.ki_blast_cost \
-			and rng.randf() < cfg.contest_blast_share:
+			and not _cooling_off_heat() and rng.randf() < cfg.contest_blast_share:
 		pick = &"blast"
 	if not _may_attack(_option_token(pick)):
 		# No attack token (co-op): leave this charge to the usual hovering.
@@ -1034,23 +1075,35 @@ func _contest_charge(d: float) -> bool:
 func _neutral_options(d: float) -> Dictionary:
 	var t := me.tuning
 	var bar := t.ki_bar_size
+	var cool := _cooling_off_heat()
 	var options := {
-		&"approach": _p(cfg.aggression),
+		&"approach": _p(cfg.aggression) * (cfg.keep_range_approach_scale if cfg.keep_range_min > 0.0
+				and d <= cfg.keep_range_min + cfg.keep_range_buffer else 1.0),
 		&"wait": 1.0 - _p(cfg.aggression),
 	}
-	if d > t.close_combat_range and me.ki >= t.ki_blast_cost:
+	var blast_m := me.def.move(me.def.ki_blast)
+	if d > t.close_combat_range and me.ki >= t.ki_blast_cost and not (cool and blast_m != null and blast_m.heat_gain > 0):
 		options[&"blast"] = _p(cfg.blast_chance)
+	var low_m := me.def.move(me.def.heavy_low)
+	if cfg.ground_hazard_weight > 0.0 and low_m != null and low_m.spawn_kind == &"hazard_line" \
+			and d <= cfg.ground_hazard_max_range and not (cool and low_m.heat_gain > 0):
+		options[&"ground_hazard"] = _p(cfg.blast_chance) * cfg.ground_hazard_weight
 	if d >= cfg.safe_charge_distance and me.ki_bars_full() < roundi(_p(cfg.charge_target_bars)) \
 			and me.ki < me.ki_max():
 		options[&"charge"] = _p(cfg.charge_chance) * cfg.charge_weight
 	if not allow_specials:
 		return options
-	if me.ki >= t.super2_cost_bars * bar and d > t.close_combat_range:
+	var s2 := me.def.move(me.def.super2)
+	if me.ki >= t.super2_cost_bars * bar and d > t.close_combat_range and not (cool and s2 != null and s2.heat_gain > 0):
 		options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
-	if me.ki >= t.ultimate_cost_bars * bar:
+	var ult := me.def.move(me.def.ultimate)
+	if me.ki >= t.ultimate_cost_bars * bar and not (cool and ult != null and ult.heat_gain > 0):
 		options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
-	if me.ki >= t.super1_cost_bars * bar and d <= _reach(me.def.move(me.def.super1)):
-		options[&"rush"] = _p(cfg.special_chance) * cfg.rush_weight
+	var s1 := me.def.move(me.def.super1)
+	if me.ki >= t.super1_cost_bars * bar and s1 != null and not (cool and s1.heat_gain > 0):
+		var s1_ranged := s1.spawn_kind != &""
+		if (s1_ranged and d > t.close_combat_range) or (not s1_ranged and d <= _reach(s1)):
+			options[&"rush"] = _p(cfg.special_chance) * cfg.rush_weight
 	return options
 
 
@@ -1059,7 +1112,7 @@ func _option_token(option: StringName) -> int:
 	match option:
 		&"approach":
 			return K.MELEE
-		&"blast", &"beam", &"ultimate", &"rush":
+		&"blast", &"beam", &"ultimate", &"rush", &"ground_hazard":
 			return K.RANGED
 	return -1
 
@@ -1076,7 +1129,16 @@ func _do_option(option: StringName, d: float) -> void:
 			else:
 				_walk_for(Vector2(_strafe_sign() * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
 		&"blast":
-			_tap(B.BLAST, _clock)
+			var opp_still := _seen() and _opp_seen_state in [S.IDLE, S.GUARD, S.CHARGE, S.TAUNT]
+			var blast_m := me.def.move(me.def.ki_blast)
+			var can_lob := blast_m != null and blast_m.charge_move != &"" \
+					and me.ki >= t.ki_blast_cost + t.ki_blast_charge_extra_cost
+			if can_lob and opp_still and cfg.lob_stationary_chance.y > 0.0 and _roll(cfg.lob_stationary_chance):
+				_hold(B.BLAST, _clock, t.charge_hold_frames + cfg.lob_hold_extra_frames)
+			else:
+				_tap(B.BLAST, _clock)
+		&"ground_hazard":
+			_tap(B.HEAVY, _clock, -1.0)
 		&"charge":
 			_floor_charge = false
 			var need := (roundi(_p(cfg.charge_target_bars)) * bar - me.ki) / t.ki_charge_per_frame
@@ -1084,7 +1146,10 @@ func _do_option(option: StringName, d: float) -> void:
 		&"beam":
 			_special(_clock, 0.0)
 		&"ultimate":
-			_special(_clock, -1.0)
+			var ult := me.def.move(me.def.ultimate)
+			var sx := (cfg.sweep_aim_stick if rng.randf() < 0.5 else -cfg.sweep_aim_stick) \
+					if ult != null and ult.spawn_move != null and ult.spawn_move.beam_sweep_deg > 0.0 else 0.0
+			_hold(B.SPECIAL, _clock, 1, -1.0, sx)
 		&"rush":
 			_special(_clock, 1.0)
 		_:
@@ -1113,8 +1178,8 @@ func _close_attack() -> void:
 			_charge_strike(B.LIGHT)
 		else:
 			_tap(B.HEAVY, _clock, _rand_height_stick())
-	elif allow_specials and me.ki >= t.super1_cost_bars * t.ki_bar_size and _roll(cfg.special_chance) \
-			and rng.randf() < cfg.close_rush_share:
+	elif allow_specials and not _cooling_off_heat() and me.ki >= t.super1_cost_bars * t.ki_bar_size \
+			and _roll(cfg.special_chance) and rng.randf() < cfg.close_rush_share:
 		_special(_clock, 1.0)
 	else:
 		_start_string(_clock)

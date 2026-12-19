@@ -469,6 +469,67 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(45, 0, -10), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(45, 0, 10),
 		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(75, 0, -5), &"kn_l": Vector3(-105, 0, 0),
 		&"hip_r": Vector3(35, 0, 5), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, 0.05, 0.1)},
+	# --- flame_burst (Zoner heavy): coils inward, then throws arms wide -------
+	&"flame_burst_load": {&"torso": Vector3(-22, 0, 0), &"head": Vector3(-10, 0, 0),
+		&"sh_l": Vector3(50, 0, 22), &"el_l": Vector3(130, 0, 0), &"sh_r": Vector3(50, 0, -22),
+		&"el_r": Vector3(130, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"flame_burst_hit": {&"torso": Vector3(14, 0, 0), &"head": Vector3(16, 0, 0),
+		&"sh_l": Vector3(30, 0, -82), &"el_l": Vector3(15, 0, 0), &"sh_r": Vector3(30, 0, 82),
+		&"el_r": Vector3(15, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- ground_breath (Zoner heavy_low): rears back, breathes down at floor --
+	&"ground_breath_load": {&"torso": Vector3(16, 0, 0), &"head": Vector3(22, 0, 0),
+		&"sh_l": Vector3(-15, 0, -35), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(-15, 0, 35),
+		&"el_r": Vector3(60, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"ground_breath_shot": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(-20, 0, 0),
+		&"sh_l": Vector3(-25, 0, -45), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-25, 0, 45),
+		&"el_r": Vector3(30, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- lobbed_fireball (Zoner charged blast): low windup, high arc hurl -----
+	&"lobbed_fireball_load": {&"torso": Vector3(-14, -40, 0), &"head": Vector3(8, 34, 0),
+		&"sh_l": Vector3(65, 0, -15), &"el_l": Vector3(90, 0, 0), &"sh_r": Vector3(-45, 0, 25),
+		&"el_r": Vector3(95, 0, 0), &"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(-10, 0, 5), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.057, 0.02)},
+	&"lobbed_fireball_shot": {&"torso": Vector3(10, 34, 0), &"head": Vector3(-6, -28, 0),
+		&"sh_l": Vector3(25, 0, -30), &"el_l": Vector3(110, 0, 0), &"sh_r": Vector3(135, 0, 22),
+		&"el_r": Vector3(10, 0, 0), &"hip_l": Vector3(25, 0, -5), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(-20, 10, 5), &"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.068, -0.04)},
+	# --- firestorm (Zoner super1): gathers palms, fans three fireballs wide ---
+	&"firestorm_load": {&"torso": Vector3(-10, 0, 0), &"head": Vector3(6, 0, 0),
+		&"sh_l": Vector3(55, 0, 24), &"el_l": Vector3(115, 0, 0), &"sh_r": Vector3(55, 0, -24),
+		&"el_r": Vector3(115, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"firestorm_shot": {&"torso": Vector3(-6, 0, 0), &"head": Vector3(6, 0, 0),
+		&"sh_l": Vector3(88, 0, -48), &"el_l": Vector3(8, 0, 0), &"sh_r": Vector3(88, 0, 48),
+		&"el_r": Vector3(8, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- Dragon's furnace (Zoner ultimate): HIGH (head raised) vs LOW (crouch) -
+	&"furnace_high_load": {&"torso": Vector3(24, -45, 0), &"head": Vector3(28, 15, 0),
+		&"sh_l": Vector3(-15, 0, -55), &"el_l": Vector3(50, 0, 0), &"sh_r": Vector3(-15, 0, 55),
+		&"el_r": Vector3(50, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"furnace_high_left": {&"torso": Vector3(8, -58, 0), &"head": Vector3(14, -22, 0),
+		&"sh_l": Vector3(20, 0, -68), &"el_l": Vector3(25, 0, 0), &"sh_r": Vector3(20, 0, 68),
+		&"el_r": Vector3(25, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"furnace_high_right": {&"torso": Vector3(8, 58, 0), &"head": Vector3(14, 22, 0),
+		&"sh_l": Vector3(20, 0, -68), &"el_l": Vector3(25, 0, 0), &"sh_r": Vector3(20, 0, 68),
+		&"el_r": Vector3(25, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"furnace_low_load": {&"torso": Vector3(-36, -40, 0), &"head": Vector3(-22, 12, 0),
+		&"sh_l": Vector3(-25, 0, -45), &"el_l": Vector3(45, 0, 0), &"sh_r": Vector3(-25, 0, 45),
+		&"el_r": Vector3(45, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"furnace_low_left": {&"torso": Vector3(-34, -58, 0), &"head": Vector3(-18, -22, 0),
+		&"sh_l": Vector3(-20, 0, -60), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-20, 0, 60),
+		&"el_r": Vector3(30, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"furnace_low_right": {&"torso": Vector3(-34, 58, 0), &"head": Vector3(-18, 22, 0),
+		&"sh_l": Vector3(-20, 0, -60), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-20, 0, 60),
+		&"el_r": Vector3(30, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -622,6 +683,41 @@ const BASE_TRACKS := {
 		[1.0, &"air_beam_shot", EASE_IN], [2.0, &"air_beam_shot", LINEAR], [2.8, &"air_beam_shot", LINEAR],
 		[2.92, &"air_beam_back", EASE_OUT], [3.0, &"jump", EASE_IN_OUT],
 	],
+	&"flame_burst": [
+		[0.0, &"flame_burst_load", EASE_OUT], [0.7, &"flame_burst_load", LINEAR],
+		[1.0, &"flame_burst_hit", EASE_IN], [2.0, &"flame_burst_hit", LINEAR],
+		[2.45, &"flame_burst_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"ground_breath": [
+		[0.0, &"ground_breath_load", EASE_OUT], [0.65, &"ground_breath_load", LINEAR],
+		[1.0, &"ground_breath_shot", EASE_IN], [2.0, &"ground_breath_shot", LINEAR],
+		[2.55, &"ground_breath_shot", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"lobbed_fireball": [
+		[0.0, &"lobbed_fireball_load", EASE_OUT], [0.7, &"lobbed_fireball_load", LINEAR],
+		[1.0, &"lobbed_fireball_shot", EASE_IN], [2.0, &"lobbed_fireball_shot", LINEAR],
+		[2.5, &"ki_blast_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"firestorm": [
+		[0.0, &"firestorm_load", EASE_OUT], [0.65, &"firestorm_load", LINEAR],
+		[1.0, &"firestorm_shot", EASE_IN], [2.0, &"firestorm_shot", LINEAR],
+		[2.5, &"firestorm_shot", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"furnace": [
+		[0.0, &"furnace_high_load", EASE_OUT], [0.75, &"furnace_high_load", LINEAR],
+		[1.0, &"furnace_high_left", EASE_IN], [2.0, &"furnace_high_left", LINEAR],
+		[2.85, &"furnace_high_right", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"furnace_high": [
+		[0.0, &"furnace_high_load", EASE_OUT], [0.75, &"furnace_high_load", LINEAR],
+		[1.0, &"furnace_high_left", EASE_IN], [2.0, &"furnace_high_left", LINEAR],
+		[2.85, &"furnace_high_right", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"furnace_low": [
+		[0.0, &"furnace_low_load", EASE_OUT], [0.75, &"furnace_low_load", LINEAR],
+		[1.0, &"furnace_low_left", EASE_IN], [2.0, &"furnace_low_left", LINEAR],
+		[2.85, &"furnace_low_right", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -656,9 +752,12 @@ const BASE_CONTACTS := {
 	# The rush is the only move that dives from the air with this pose.
 	&"air_dash_punch_hit": [&"el_r", &"brawler_rush"],
 }
-## Tracks with no limb contact (the belly hits; the get-up kick's hitbox is a
-## ring around the body).
-const NO_CONTACT: Array[StringName] = [&"belly_bump", &"getup_kick"]
+## Tracks with no single limb contact (the belly hits; radial bursts, breaths,
+## fanned blasts and sweeping furnace beams).
+const NO_CONTACT: Array[StringName] = [
+	&"belly_bump", &"getup_kick", &"flame_burst", &"ground_breath",
+	&"lobbed_fireball", &"firestorm", &"furnace", &"furnace_high", &"furnace_low",
+]
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
 	&"air_dash_punch"]

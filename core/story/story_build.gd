@@ -85,8 +85,10 @@ static func from_dict(d: Variant) -> Variant:
 	for role: Variant in lo:
 		var ref: Variant = lo[role]
 		if not (role is String or role is StringName) or not StringName(role) in ROLES \
-				or not (ref is String or ref is StringName) or resolve_move(String(ref)) == null \
-				or role_of(String(ref)) != StringName(role):
+				or not (ref is String or ref is StringName):
+			return null
+		var m := resolve_move(String(ref))
+		if m == null or m.exclusive or role_of(String(ref)) != StringName(role):
 			return null
 		(out["loadout"] as Dictionary)[String(role)] = String(ref)
 	return normalized(out)
@@ -189,7 +191,8 @@ static func all_role_moves(generals: Array[StringName] = []) -> Array[String]:
 			continue
 		for role in ROLES:
 			var id := def.get(role) as StringName
-			if id != &"" and def.move(id) != null:
+			var m := def.move(id) if id != &"" else null
+			if m != null and not m.exclusive:
 				out.append(move_ref(c, id))
 	return out
 

@@ -30,31 +30,50 @@ var _bent: bool = false
 ## Bend points between the hands and the head (world space, oldest first).
 ## Bounded: one per `beam_trail_sample_frames` frames of travel at most.
 var _trail: PackedVector3Array = PackedVector3Array()
+## Sweeping beams (Dragon's furnace): vertical height override, whether it's a
+## low ground-burning sweep, and ticks since the last fire patch dropped.
+var _y_off: float = 0.0
+var _low_sweep: bool = false
+var _patch_cd: int = 0
 var _visual: BeamVisual
 
 
 ## `aim`: firing direction (ZERO = flat along the caster's facing).
-func fire(p_caster: Fighter, p_move: MoveData, caster_move_serial: int, aim: Vector3 = Vector3.ZERO) -> void:
+## `low_sweep`: for sweeping beams (move.beam_sweep_deg > 0), true = low
+## ground-burning sweep (jumpable), false = high sweep (duckable).
+func fire(p_caster: Fighter, p_move: MoveData, caster_move_serial: int, aim: Vector3 = Vector3.ZERO,
+		low_sweep: bool = false) -> void:
 	caster = p_caster
 	move = p_move
 	_caster_move_serial = caster_move_serial
+	_low_sweep = low_sweep
+	_patch_cd = 0
 	_dir = aim
+	if move.beam_sweep_deg > 0.0:
+		_dir.y = 0.0
 	if _dir.is_zero_approx():
 		_dir = -p_caster.global_basis.z
 		_dir.y = 0.0
 	_dir = _dir.normalized()
-	_head_dir = _dir
+	if move.beam_sweep_deg > 0.0:
+		_y_off = Tuning.boss.furnace_low_y if _low_sweep else Tuning.boss.furnace_high_y
+		_head_dir = DetMath.rotate_y(_dir, DetMath.deg_to_rad(-move.beam_sweep_deg * 0.5))
+		_homing = false
+	else:
+		_y_off = move.hitbox_offset.y
+		_head_dir = _dir
+		_homing = move.beam_homing_deg > 0.0
 	_head = _start()
 	_travel = 0.0
 	_trail = PackedVector3Array()
 	_bent = false
-	_homing = move.beam_homing_deg > 0.0
 	if move.travel_speed <= 0.0:  # instant beam: full length at once
 		_travel = move.hitbox_length
-		_head = _start() + _dir * move.hitbox_length
+		_head = _start() + _head_dir * move.hitbox_length
 		_homing = false
 	clear_contacts()
-	spawn_init = {"caster": p_caster.sim_id, "move": EntityFactory.move_ref(p_move)}
+	spawn_init = {"caster": p_caster.sim_id, "move": EntityFactory.move_ref(p_move),
+		"low_sweep": _low_sweep, "y_off": _y_off}
 	_place()
 	_build_visual()
 
@@ -67,6 +86,8 @@ func spawn_type() -> StringName:
 func resolve_links(p_director: MatchDirector) -> void:
 	caster = p_director.entity_by_id(spawn_init["caster"]) as Fighter
 	move = EntityFactory.load_move(spawn_init["move"])
+	_low_sweep = bool(spawn_init.get("low_sweep", false))
+	_y_off = float(spawn_init.get("y_off", move.hitbox_offset.y if move else 0.0))
 	if _visual == null:
 		_build_visual()
 
@@ -77,8 +98,32 @@ func sim_tick(_tick: int) -> void:
 			or caster.current_move() == null:
 		sim_dead = true
 		return
+	if move.beam_sweep_deg > 0.0:
+		_tick_sweep()
+		_place()
+		return
 	_place()
 	_grow()
+
+
+## Sweeping beam (Dragon's furnace): rotates smoothly from -half to +half across
+## `active` frames; a low sweep lays fire patches along its path.
+func _tick_sweep() -> void:
+	var frac := clampf(float(_frame) / float(maxi(move.active, 1)), 0.0, 1.0)
+	var angle := DetMath.deg_to_rad(move.beam_sweep_deg * (frac - 0.5))
+	_head_dir = DetMath.rotate_y(_dir, angle)
+	if move.travel_speed > 0.0:
+		_travel = minf(_travel + move.travel_speed / Tuning.match_rules.tick_rate, move.hitbox_length)
+	else:
+		_travel = move.hitbox_length
+	_trail.clear()
+	_head = _start() + _head_dir * _travel
+	if _low_sweep and move.spawns_hazard and move.spawn_move != null:
+		_patch_cd += 1
+		if _patch_cd >= Tuning.boss.furnace_patch_interval_frames and _travel >= Tuning.boss.furnace_patch_min_travel:
+			_patch_cd = 0
+			var dist := minf(_travel, Tuning.boss.furnace_patch_distance)
+			Hazard.spawn_fire_patch(director, caster, move.spawn_move, _start() + _head_dir * dist, false)
 
 
 ## Advance the head one frame (steer, then move), clamped to the max length.
@@ -123,14 +168,16 @@ func _steer() -> void:
 
 
 func _start() -> Vector3:
-	var right := Vector3.UP.cross(-_dir).normalized()
+	var d := _head_dir if move.beam_sweep_deg > 0.0 else _dir
+	var right := Vector3.UP.cross(-d).normalized()
 	var o := move.hitbox_offset
-	return caster.global_position + right * o.x + Vector3.UP * o.y + _dir * o.z
+	var y := _y_off if move.beam_sweep_deg > 0.0 else o.y
+	return caster.global_position + right * o.x + Vector3.UP * y + d * o.z
 
 
 func _place() -> void:
 	global_position = _start()
-	global_basis = DetMath.looking_at(_dir)
+	global_basis = DetMath.looking_at(_head_dir if move.beam_sweep_deg > 0.0 else _dir)
 
 
 ## The beam's polyline in world space: hands, bend points, head.
@@ -177,6 +224,8 @@ func get_active_hitboxes() -> Array[Hitbox]:
 		hb.right = Vector3.UP.cross(-flat).normalized()
 		hb.is_melee = false
 		hb.single_target = move.single_target
+		if move.beam_sweep_deg > 0.0 and _low_sweep:
+			hb.max_y = Tuning.boss.furnace_low_max_y
 		out.append(hb)
 	return out
 
@@ -185,7 +234,7 @@ func save_state() -> Dictionary:
 	var s := super.save_state()
 	s.merge({"frame": _frame, "dir": _dir, "caster_serial": _caster_move_serial, "dead": sim_dead,
 		"head": _head, "head_dir": _head_dir, "travel": _travel, "homing": _homing, "bent": _bent,
-		"trail": _trail.duplicate()})
+		"trail": _trail.duplicate(), "y_off": _y_off, "low_sweep": _low_sweep, "patch_cd": _patch_cd})
 	save_contacts(s)
 	return s
 
@@ -203,6 +252,9 @@ func load_state(s: Dictionary) -> void:
 	_homing = s["homing"]
 	_bent = s["bent"]
 	_trail = (s["trail"] as PackedVector3Array).duplicate()
+	_y_off = s["y_off"]
+	_low_sweep = s["low_sweep"]
+	_patch_cd = s["patch_cd"]
 
 
 func _build_visual() -> void:

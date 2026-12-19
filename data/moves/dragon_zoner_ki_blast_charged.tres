@@ -20,3 +20,4 @@ charge_max_frames = 30
 spawn_kind = &"ki_blast"
 spawn_frame = 10
 spawn_move = ExtResource("2_dofkx")
+exclusive = true

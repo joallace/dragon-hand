@@ -343,6 +343,43 @@ extends Resource
 ## A stage without a thumbnail yet (tools/stage_thumbnails): its card's fill.
 @export var stage_missing_color: Color = Color("14231f")
 
+@export_group("Story fighter select")
+## Story mode's new-run screen (StoryFighterSelect): outer margin (x, y),
+## the gap between the title, body, strip and prompt, and between the
+## body's three columns (menu, big preview, info card).
+@export var story_select_margin: Vector2 = Vector2(36, 14)
+@export var story_select_separation: int = 4
+@export var story_select_body_separation: int = 20
+## Width of the side columns (menu on the left, info card on the right).
+@export var story_select_side_width: float = 300.0
+## The big preview: never shorter than this; framing (world height the
+## camera shows, m, and the height it looks at) for one fighter.
+@export var story_select_preview_min_height: float = 200.0
+@export var story_select_view_height: float = 2.15
+@export var story_select_look_y: float = 1.0
+## Info card: name, tagline and strength / weakness font sizes, the stat
+## bars' label size and pip scale (over lobby_pip_size), and the gap
+## between its lines.
+@export var story_select_name_font: int = 40
+@export var story_select_tagline_font: int = 19
+@export var story_select_trait_font: int = 17
+@export var story_select_stat_font: int = 17
+@export var story_select_pip_scale: float = 1.4
+@export var story_select_info_separation: int = 8
+## The portrait strip: card picture size, gap between cards, name font,
+## and how opaque the cards not picked are drawn.
+@export var story_select_portrait_size: Vector2 = Vector2(104, 88)
+@export var story_select_card_separation: int = 10
+@export var story_select_card_font: int = 16
+@export var story_select_card_dim_alpha: float = 0.55
+## A fighter without a portrait yet shows its initial, this share of the
+## picture's height.
+@export var story_select_initial_ratio: float = 0.5
+## The difficulty button's choices and the one picked at first (the
+## difficulty system itself is not in yet: the pick is not used).
+@export var story_difficulties: PackedStringArray = ["Easy", "Normal", "Hard"]
+@export var story_difficulty_default: int = 1
+
 @export_group("Results screen")
 ## Vertical gap between the headline, tally and button list (versus).
 @export var results_separation: int = 30

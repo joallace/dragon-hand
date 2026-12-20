@@ -56,7 +56,8 @@ var in_stage := false
 ## retry (cleared by the next stage result).
 var retrying := false
 ## Playable dragon generals' stat mode for this run (false = Balanced default
-## in story mode, true = full Boss stats).
+## in story mode, true = full Boss stats). The story screen no longer offers
+## Boss: new runs are Balanced; kept so saved runs still load.
 var boss_stats := false
 
 

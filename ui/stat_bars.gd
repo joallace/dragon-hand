@@ -17,6 +17,20 @@ var compact := false:
 		compact = v
 		_resize()
 		queue_redraw()
+## Bigger bars (story fighter select): label font size (0: the lobby's) and
+## a scale on the pips; most columns (0: Tuning.ui.lobby_stat_columns).
+var font_size := 0:
+	set(v):
+		font_size = v
+		_resize()
+var pip_scale := 1.0:
+	set(v):
+		pip_scale = v
+		_resize()
+var max_columns := 0:
+	set(v):
+		max_columns = v
+		_resize()
 
 
 func _ready() -> void:
@@ -27,7 +41,7 @@ func _ready() -> void:
 ## Columns that fit the current width.
 func columns() -> int:
 	var u := UiTheme.tuning()
-	var cols := maxi(u.lobby_stat_columns, 1)
+	var cols := maxi(max_columns if max_columns > 0 else u.lobby_stat_columns, 1)
 	while cols > 1 and _block_width(cols) > size.x:
 		cols -= 1
 	return cols
@@ -35,7 +49,7 @@ func columns() -> int:
 
 func _pip() -> Vector2:
 	var u := UiTheme.tuning()
-	return u.lobby_pip_size * (u.lobby_compact_pip_scale if compact else 1.0)
+	return u.lobby_pip_size * (u.lobby_compact_pip_scale if compact else 1.0) * pip_scale
 
 
 ## Unspaced, trimmed bold: two columns fit a compact card.
@@ -45,6 +59,8 @@ static func _font() -> Font:
 
 func _font_size() -> int:
 	var u := UiTheme.tuning()
+	if font_size > 0:
+		return font_size
 	return u.lobby_compact_info_font if compact else u.lobby_info_font
 
 

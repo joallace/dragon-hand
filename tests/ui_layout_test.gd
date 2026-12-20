@@ -156,7 +156,18 @@ func _check_story(tag: String) -> void:
 	Game.story_run = StoryRun.create(1, chars)
 	Game.story_run.stage = 2
 	await _check_scene(Game.SCENE_STORY, "story ladder " + tag)
+	# No run: the fighter select (big preview, card, strip, menu).
 	Game.story_run = null
+	var n := (load(Game.SCENE_STORY) as PackedScene).instantiate() as StoryScreen
+	_vp.add_child(n)
+	await _assert_fits(n, "story fighter select " + tag)
+	var sel := n._select
+	check(sel != null, "story fighter select is up " + tag)
+	if sel != null:
+		check(sel.lineup().size.y >= UiTheme.tuning().story_select_preview_min_height - TOLERANCE,
+				"story fighter preview keeps its height (%.0f) %s" % [sel.lineup().size.y, tag])
+	n.queue_free()
+	await frames(1)
 
 
 func _check_how_to_play(tag: String) -> void:

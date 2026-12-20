@@ -359,11 +359,11 @@ func _test_screen() -> void:
 	Game.story_run = null
 	var s := _spawn_screen()
 	_check(s.find_child("Fighter", true, false) != null, "no run: the fighter picker")
-	s._fighter.index = 1
-	s._on_start_run()
+	_test_fighter_select(s)
 	var run := Game.story_run
 	_check(run != null and StringName(run.players[0]["character"]) == MenuHelpers.character_ids()[1] \
 			and StorySave.exists(), "Start Run makes and saves a run with the picked fighter")
+	_check(run != null and not run.boss_stats, "a run starts with balanced stats (no Boss stats option)")
 	_check(s.find_child("Stages", true, false) != null, "a run: the ladder")
 	var started: Array = []
 	s.start_stage = func(devices: Array) -> void: started.append(devices)
@@ -385,6 +385,44 @@ func _test_screen() -> void:
 	_check(Game.story_run == null and not StorySave.exists(), "Abandon Run ends it and deletes the file")
 	var line := StoryScreen.stage_line(r, 2)
 	_check(line.contains("NEXT") and StoryScreen.stage_line(r, 0).contains("CLEARED"), "ladder marks")
+
+
+static func _action(n: StringName) -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = n
+	e.pressed = true
+	return e
+
+
+## The new-run fighter select: the preview, card and strip follow the pick,
+## left / right on the strip step it, Difficulty is a plain button (no Boss
+## stats row), accept on the strip starts the run with fighter 1.
+func _test_fighter_select(s: StoryScreen) -> void:
+	var sel := s._select
+	var ids := MenuHelpers.character_ids()
+	if not _check(sel != null and ids.size() >= 2, "no run: the StoryFighterSelect"):
+		return
+	_check(s.find_child("BossStats", true, false) == null, "no Boss stats row")
+	var diff := s.find_child("Difficulty", true, false) as OptionSelector
+	_check(diff != null and diff.options == UiTheme.tuning().story_difficulties \
+			and diff.index == UiTheme.tuning().story_difficulty_default, "a Difficulty button (default pick)")
+	_check(sel.pick == 0 and sel.lineup().visual_of(0) != null \
+			and sel.lineup().visual_of(0).preview_def.id == ids[0], "the big preview shows the first fighter")
+	sel._on_roster_input(_action(&"ui_right"))
+	var name_l := s.find_child("FighterName", true, false) as Label
+	_check(sel.pick == 1 and sel.lineup().visual_of(0).preview_def.id == ids[1] \
+			and name_l.text == MenuHelpers.character_name(ids[1]).to_upper(),
+			"right on the strip picks the next fighter: preview and card follow")
+	sel._on_roster_input(_action(&"ui_left"))
+	sel._on_roster_input(_action(&"ui_left"))
+	_check(sel.pick == ids.size() - 1, "left wraps to the last fighter")
+	sel.set_pick(1)
+	diff.cycle(1)
+	# A rebuild (rotation) keeps both picks.
+	s._build()
+	_check(s._select.pick == 1 and s._select.difficulty_index() == diff.index,
+			"a rebuild keeps the fighter and difficulty picks")
+	s._select._on_roster_input(_action(&"ui_accept"))
 
 
 ## A story stage's pause menu: no restart, no Change Setup; Abandon Run asks

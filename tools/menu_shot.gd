@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1). The pad_setup_* shots are the web
@@ -14,6 +14,8 @@ const SCREENS := {
 	"settings": Game.SCENE_SETTINGS,
 	"controls": Game.SCENE_CONTROLS,
 	"join_online": Game.SCENE_JOIN_ONLINE,
+	# No run: the new-run fighter select (StoryFighterSelect).
+	"story_select": Game.SCENE_STORY,
 	# A run at stage 3 (Game.story_run, never the suspend file).
 	"story": Game.SCENE_STORY,
 	# The same run with the shop open (StoryShopPanel), some gold to spend.
@@ -85,7 +87,13 @@ func _ready() -> void:
 			picker.show_choice(stage)
 			screen = root
 		else:
-			if key.begins_with("story"):
+			StorySave.path = StorySave.DEFAULT_PATH
+			if key == "story_select":
+				# No run: never the shared suspend file (a saved run would
+				# show the ladder).
+				Game.story_run = null
+				StorySave.path = "user://story/menu_shot_none.dat"
+			elif key.begins_with("story"):
 				var chars: Array[StringName] = [&"brawler"]
 				Game.story_run = StoryRun.create(1, chars)
 				Game.story_run.stage = 2

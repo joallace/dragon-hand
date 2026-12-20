@@ -2000,7 +2000,7 @@ func _build() -> void:
 	var d: CharacterDef = _fighter.def if _fighter else preview_def
 	var path := model_path_for(d)
 	if FighterModel.available(path):
-		_mat = FighterModel.make_material(tint, d.palette if d != null else {})
+		_mat = FighterModel.make_material(tint, d.palette if d != null else {}, d != null and d.metallic_gold)
 		var extra := {}
 		if d != null and d.belly_radius > 0.0:
 			extra[&"belly"] = _belly_transform(d.belly_radius)

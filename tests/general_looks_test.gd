@@ -27,6 +27,7 @@ func _check(cond: bool, what: String) -> void:
 
 func _ready() -> void:
 	_test_bodies()
+	_test_gold_material()
 	_test_claw_poses()
 	await _test_fire_blast()
 	await _test_beams()
@@ -57,10 +58,62 @@ func _test_bodies() -> void:
 		"six bodies, six palettes")
 	for id in CharacterRegistry.ids():
 		var d := CharacterRegistry.load_def(id)
-		_check(d.palette.is_empty() and d.ki_fx == &"", "roster %s keeps the shared palette and ki" % id)
+		_check(d.palette.is_empty() and d.ki_fx == &"" and not d.metallic_gold,
+			"roster %s keeps the shared palette, ki and matte gold" % id)
 	# The shared palette is untouched by an empty override.
 	var plain := FighterModel.palette_for(Color.RED)
 	_check(plain[FighterModel.Slot.SKIN] == Tuning.vfx.skin_color, "no override = the shared skin colour")
+
+
+## Metallic Gold material: SLOT_GOLD matches toon.gdshader, every general turns
+## it on (base roster stays matte), and story gold coins draw with Fx.GOLD on
+## the cached beveled coin mesh.
+func _test_gold_material() -> void:
+	var toon_code := FileAccess.get_file_as_string("res://presentation/fighter/toon.gdshader")
+	_check(toon_code.contains("const int SLOT_GOLD = %d;" % FighterModel.Slot.GOLD),
+		"toon.gdshader SLOT_GOLD matches FighterModel.Slot.GOLD")
+	for id in CharacterRegistry.GENERAL_IDS:
+		var d := CharacterRegistry.load_def(id)
+		var v := FighterVisual.new()
+		v.preview_def = d
+		add_child(v)
+		var m := v._mat as ShaderMaterial
+		_check(d.metallic_gold and m != null and is_equal_approx(float(m.get_shader_parameter(&"gold_metallic")), 1.0),
+			"%s enables metallic gold on its toon material" % id)
+		v.free()
+	for id in CharacterRegistry.ids():
+		var d := CharacterRegistry.load_def(id)
+		var v := FighterVisual.new()
+		v.preview_def = d
+		add_child(v)
+		var m := v._mat as ShaderMaterial
+		_check(not d.metallic_gold and m != null and is_zero_approx(float(m.get_shader_parameter(&"gold_metallic"))),
+			"roster %s keeps matte toon gold" % id)
+		v.free()
+	var gold_shader := FxMaterials.shared(FxMaterials.Fx.GOLD).shader
+	var coin_p := Pickup.new()
+	coin_p.kind = Pickup.Kind.GOLD
+	coin_p.value = 5
+	var coin_v := PickupVisual.new()
+	add_child(coin_v)
+	coin_v.setup(coin_p)
+	var cm := coin_v._mesh.material_override as ShaderMaterial
+	_check(cm != null and cm.shader == gold_shader and cm != FxMaterials.shared(FxMaterials.Fx.GOLD),
+		"gold coin draws with its own ShaderMaterial on FxMaterials.Fx.GOLD")
+	var cmesh := coin_v._mesh.mesh as ArrayMesh
+	_check(cmesh != null and cmesh.get_surface_count() == 1 and cmesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() > 60,
+		"gold coin uses the beveled procedural ArrayMesh")
+	var coin_p2 := Pickup.new()
+	coin_p2.kind = Pickup.Kind.GOLD
+	coin_p2.value = 1
+	var coin_v2 := PickupVisual.new()
+	add_child(coin_v2)
+	coin_v2.setup(coin_p2)
+	_check(coin_v2._mesh.mesh == cmesh, "gold coins share the cached beveled mesh")
+	coin_v.free()
+	coin_v2.free()
+	coin_p.free()
+	coin_p2.free()
 
 
 func _test_claw_poses() -> void:

@@ -697,6 +697,7 @@ func _general(p: Dictionary) -> Dictionary:
 	# by style) and flames for ki.
 	g["model"] = "res://assets/models/fighter_%s.glb" % p["id"]
 	g["ki_fx"] = p.get("ki_fx", &"fire")
+	g["metallic_gold"] = true
 	g["claws"] = true
 	g["health_bars"] = 5
 	g["difficulty"] = 3
@@ -744,6 +745,7 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.gait = p.get("gait", {}).duplicate()
 	d.palette = p.get("palette", {}).duplicate()
 	d.ki_fx = p.get("ki_fx", &"")
+	d.metallic_gold = bool(p.get("metallic_gold", false))
 	var skill_list: Array[StringName] = []
 	for sk: StringName in p.get("skills", []):
 		skill_list.append(sk)

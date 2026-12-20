@@ -98,7 +98,10 @@ static func sync_pose(skel: Skeleton3D, bones: Array[Node3D]) -> void:
 
 
 ## A toon material for one fighter (its own palette and glow), outlined.
-static func make_material(primary: Color, overrides: Dictionary = {}) -> ShaderMaterial:
+## `metallic_gold` turns Slot.GOLD from flat yellow to the metallic Gold look
+## (gold_common.gdshaderinc; the story's dragon generals).
+static func make_material(primary: Color, overrides: Dictionary = {},
+		metallic_gold: bool = false) -> ShaderMaterial:
 	var v := Tuning.vfx
 	var m := ShaderMaterial.new()
 	m.shader = TOON_SHADER
@@ -108,6 +111,9 @@ static func make_material(primary: Color, overrides: Dictionary = {}) -> ShaderM
 	m.set_shader_parameter(&"shade_floor", v.toon_shade_floor)
 	m.set_shader_parameter(&"rim_strength", v.toon_rim_strength)
 	m.set_shader_parameter(&"rim_power", v.toon_rim_power)
+	m.set_shader_parameter(&"gold_metallic", 1.0 if metallic_gold else 0.0)
+	if metallic_gold:
+		FxMaterials.apply_gold_params(m)
 	if v.outline_width > 0.0:
 		m.next_pass = outline_material()
 	return m

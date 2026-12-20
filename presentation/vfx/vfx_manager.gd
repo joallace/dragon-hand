@@ -236,6 +236,36 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			var p := hub.event_position(f, data, 0.0) + up
 			ring(p, v.heavy_hit_color, v.muzzle_size * 1.6, v.muzzle_duration * 1.5)
 			dust(Vector3(p.x, 0.1, p.z), 5, 0.4, 0.6)
+		&"plate_hit":  # Bulwark: a plate takes the hit (metal on metal)
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			hit_spark(p, v.push_off_color, v.push_off_size * 0.4, v.push_off_duration, v.spark_count_light)
+			sparks(p, v.gold_color, v.spark_count_light, v.push_off_duration)
+		&"plate_broken":
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			hit_spark(p, v.guard_break_color, v.guard_break_size * 0.5, v.guard_break_duration, v.spark_count_heavy, true)
+			ring(p, v.guard_break_color, v.guard_break_size, v.guard_break_duration)
+			sparks(p, v.trim_color, v.spark_count_heavy, v.guard_break_duration * 1.5)
+			dust(Vector3(p.x, 0.1, p.z), 5, 0.35, 0.6)
+		&"plates_shed":
+			var p := hub.event_position(f, data, 0.0)
+			ground_ring(p, v.guard_break_color, v.ultimate_size, v.ultimate_duration)
+			dust(p, 10, 0.5, 1.0, 0.9)
+		&"grab_slip":
+			var p := hub.event_position(f, data, 0.0) + up
+			hit_spark(p, v.push_off_color, v.push_off_size * 0.35, v.push_off_duration, v.spark_count_light)
+		&"shrug_cancel":
+			glint(f.global_position + up, v.counter_color, v.counter_size, v.counter_duration)
+		&"stomp":  # Bulwark's stomps and floor slams
+			var p := hub.event_position(f, data, 0.0)
+			p.y = 0.0
+			var big := bool(data.get("big", false))
+			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * (1.6 if big else 1.1), v.ground_bounce_duration)
+			dust(p, 8 if big else 5, 0.4, 0.8, 0.7)
+		&"leap_target":  # Fortress fall: its shadow grows where it will land
+			var p := hub.event_position(f, data, 0.0)
+			p.y = 0.0
+			var secs := float(data.get("frames", 40)) / Tuning.match_rules.tick_rate
+			ground_ring(p, v.ultimate_color, v.ultimate_size, secs)
 		&"ground_bounce":
 			var p := hub.event_position(f, data, 0.0)
 			p.y = 0.0

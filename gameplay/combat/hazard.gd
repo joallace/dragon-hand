@@ -8,9 +8,12 @@ extends CombatEntity
 ##
 ## spawn_init: {"caster": int, "move": String, "shape": int, "radius": float,
 ##   "growth": float, "ring_width": float, "height": float, "lifetime": int,
-##   "interval": int}
+##   "interval": int, "velocity": Vector3}
 
-enum Shape { PATCH, RING }
+## PATCH: a lingering disc (fire). RING: an expanding ring, only its edge
+## hits. CRACK: a small disc running along the floor at `velocity` (Bulwark's
+## Fault line), gone at the arena's edge.
+enum Shape { PATCH, RING, CRACK }
 
 var caster: Fighter
 var move: MoveData
@@ -21,6 +24,8 @@ var ring_width: float = 0.5
 var height: float = 0.55
 var lifetime_frames: int = 240
 var hit_interval_frames: int = 24
+## Ground velocity (m/s) of a CRACK; zero for the others.
+var velocity: Vector3 = Vector3.ZERO
 var _age: int = 0
 var _visual: HazardVisual
 
@@ -28,8 +33,9 @@ var _visual: HazardVisual
 ## Spawn a hazard at world ground position `at`.
 func place(p_caster: Fighter, p_move: MoveData, at: Vector3, p_shape: Shape, p_radius: float,
 		p_lifetime: int, p_height: float, p_interval: int, p_growth: float = 0.0,
-		p_ring_width: float = 0.5) -> void:
+		p_ring_width: float = 0.5, p_velocity: Vector3 = Vector3.ZERO) -> void:
 	caster = p_caster
+	velocity = Vector3(p_velocity.x, 0.0, p_velocity.z)
 	move = p_move
 	shape = p_shape
 	radius = p_radius
@@ -59,8 +65,40 @@ func place(p_caster: Fighter, p_move: MoveData, at: Vector3, p_shape: Shape, p_r
 		"height": height,
 		"lifetime": lifetime_frames,
 		"interval": hit_interval_frames,
+		"velocity": velocity,
 	}
 	_build_visual()
+
+
+## Spawn an expanding shockwave ring at `at` (Bulwark's stomps). `scale`
+## stretches its lifetime (how far it travels). One hit per victim.
+static func spawn_ring(p_director: MatchDirector, p_caster: Fighter, p_move: MoveData,
+		at: Vector3, scale: float = 1.0) -> Hazard:
+	if p_director == null or p_move == null:
+		return null
+	var bt := Tuning.boss
+	var life := maxi(roundi(bt.ring_lifetime_frames * scale), 1)
+	var h := Hazard.new()
+	p_director.spawn_entity(h)
+	h.place(p_caster, p_move, at, Shape.RING, bt.ring_start_radius, life, bt.ring_height, life,
+			bt.ring_growth, bt.ring_width)
+	return h
+
+
+## Spawn a floor crack at `at` running along `dir` (Bulwark's Fault line).
+static func spawn_crack(p_director: MatchDirector, p_caster: Fighter, p_move: MoveData,
+		at: Vector3, dir: Vector3) -> Hazard:
+	if p_director == null or p_move == null:
+		return null
+	var bt := Tuning.boss
+	var flat := Vector3(dir.x, 0.0, dir.z)
+	flat = flat.normalized() if flat.length_squared() > 0.0001 else Vector3.FORWARD
+	var life := maxi(ceili(bt.crack_range / bt.crack_speed * Tuning.match_rules.tick_rate), 1)
+	var h := Hazard.new()
+	p_director.spawn_entity(h)
+	h.place(p_caster, p_move, at, Shape.CRACK, bt.crack_radius, life, bt.ring_height, life,
+			0.0, 0.5, flat * bt.crack_speed)
+	return h
 
 
 ## Spawn a burning ground fire patch for `caster`, respecting `fire_patch_max_alive`
@@ -105,6 +143,7 @@ func resolve_links(p_director: MatchDirector) -> void:
 	height = float(spawn_init.get("height", 0.55))
 	lifetime_frames = maxi(int(spawn_init.get("lifetime", 240)), 1)
 	hit_interval_frames = maxi(int(spawn_init.get("interval", 24)), 1)
+	velocity = spawn_init.get("velocity", Vector3.ZERO)
 	if _visual == null:
 		_build_visual()
 
@@ -124,6 +163,10 @@ func sim_tick(_tick: int) -> void:
 	_age += 1
 	if growth_rate > 0.0:
 		radius += growth_rate / Tuning.match_rules.tick_rate
+	if velocity != Vector3.ZERO:
+		global_position += velocity / Tuning.match_rules.tick_rate
+		if director != null and Vector2(global_position.x, global_position.z).length() > director.arena_radius:
+			sim_dead = true
 	if _age >= lifetime_frames:
 		sim_dead = true
 

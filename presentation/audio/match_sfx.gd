@@ -241,6 +241,18 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"beam_fire", 1.15)
 		&"vent_start":
 			Sfx.play_varied(&"guard_break", 0.75)
+		&"grab_slip":  # (a plate_hit sounds as its blocked hit)
+			Sfx.play_varied(&"hit_block", 0.8)
+		&"plate_broken":
+			Sfx.play_varied(&"guard_break", 0.85)
+		&"plates_shed":
+			Sfx.play_varied(&"guard_break", 0.65)
+		&"shrug_cancel":
+			Sfx.play_varied(&"counter_guard", 0.8)
+		&"stomp":
+			Sfx.play_varied(&"ground_bounce", 0.7 if data.get("big", false) else 0.85)
+		&"leap_target":
+			Sfx.play_varied(&"jump", 0.7)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":

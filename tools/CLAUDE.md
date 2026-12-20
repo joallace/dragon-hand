@@ -30,7 +30,8 @@ coop.melee_tokens_per_player=1` (any `coop.<prop>=<n>` overrides tuning).
 `story=<stage> level=<n> seconds=420` plays that story stage
 (`StoryRun.stage_config`: its waves, general, levels) with one CPU stand-in
 for the player: clear rate, stage length, when the general came in, health
-left. The stand-in plays crowds worse than a person (bounds, not targets).
+left; `general=<id>` (e.g. `dragon_bulwark`) swaps in that general for the
+drawn one. The stand-in plays crowds worse than a person (bounds, not targets).
 
 `tools/net_bench.tscn`: headless rollback cost bench (SPEC_ONLINE.md §12).
 CPU-only match, then mean/p50/p95/max of `step`, `save_state`, `load_state`,

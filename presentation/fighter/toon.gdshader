@@ -14,12 +14,19 @@ uniform float rim_strength = 0.35;
 uniform float rim_power = 3.0;
 uniform vec3 glow_color : source_color = vec3(1.0);
 uniform float glow_energy = 0.0;
+// Armour pieces not drawn (bit p-1 = piece p, tagged in |UV.y - 0.5| / 0.1 by
+// build_fighter.py: the Bulwark's broken plates; FighterModel.set_hidden_pieces).
+uniform int hidden_pieces = 0;
 // Sun on fighters = the stage's built sun: undoes Arena.set_light_factors'
 // sun factor (a Compatibility fix for sun + sky ambient, which this shader
 // doesn't take).
 global uniform float toon_sun_scale;
 
 void fragment() {
+	int piece = int(round(abs(UV.y - 0.5) * 10.0));
+	if (piece > 0 && ((hidden_pieces >> (piece - 1)) & 1) != 0) {
+		discard;
+	}
 	int slot = clamp(int(UV.x * float(PALETTE_SIZE)), 0, PALETTE_SIZE - 1);
 	ALBEDO = palette[slot].rgb;
 	ROUGHNESS = 1.0;

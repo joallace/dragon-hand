@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_kbkxr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_shockwave.tres" id="2_d1v5l"]
+
+[resource]
+script = ExtResource("1_kbkxr")
+id = &"dragon_bulwark_quake_rise"
+button = 1
+pose = &"quake_rise"
+height = 2
+startup = 12
+active = 4
+recovery = 24
+damage = 11.25
+hitstun = 20
+guard_stun = 12
+knockback = Vector3(0, 3, 5)
+knockdown = true
+loop_group = &"trip"
+guard_ki_cost = 14.0
+guard_results = Array[int]([4, 4, 1])
+shake = 0.4
+hitbox_offset = Vector3(0, 0.3, 0)
+hitbox_radius = 1.5
+radial = true
+track_frames = 0
+spawn_kind = &"hazard_ring"
+spawn_frame = 12
+spawn_move = ExtResource("2_d1v5l")
+exclusive = true

@@ -20,6 +20,8 @@ func setup(hazard: Hazard, tint: Color) -> void:
 	var v := Tuning.vfx
 	var fire_col := FxMaterials.fire_color(tint)
 	_ring_color = Color(fire_col.r, fire_col.g * 0.8, fire_col.b * 0.5, 0.9)
+	if hazard.shape != Hazard.Shape.PATCH:  # shockwave rings, floor cracks: dust, not fire
+		_ring_color = Color(v.ground_bounce_color, 0.9)
 	if _dome == null:
 		_dome = SphereMesh.new()
 		_dome.radius = 0.5

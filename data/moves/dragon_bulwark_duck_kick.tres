@@ -29,3 +29,4 @@ cancel_start = 9
 cancel_end = 29
 cancel_requires_hit = true
 special_cancelable = true
+exclusive = true

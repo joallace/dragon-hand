@@ -589,6 +589,17 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(95, 0, 32), &"el_l": Vector3(22, 0, 0), &"sh_r": Vector3(95, 0, -32),
 		&"el_r": Vector3(22, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
 		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- Bulwark ("the fortress") stomps: the rear knee lifted high on the
+	# idle stance's lead leg (the tell), then driven down into a wide, sunk
+	# stance (the hammer's legs), fists clenched low at the sides.
+	&"stomp_lift": {&"torso": Vector3(8, -8, 0), &"head": Vector3(-4, 8, 0),
+		&"sh_l": Vector3(30, 0, -35), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(25, 0, 35),
+		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(80, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"stomp_hit": {&"torso": Vector3(-22, 0, 0), &"head": Vector3(14, 0, 0),
+		&"sh_l": Vector3(15, 0, -30), &"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(15, 0, 30),
+		&"el_r": Vector3(40, 0, 0), &"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -823,6 +834,56 @@ const BASE_TRACKS := {
 		[1.0, &"title_match_hit", EASE_IN], [2.0, &"title_match_hit", LINEAR],
 		[2.55, &"title_match_beat", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# --- Bulwark: slow, huge blows on the hammer, spear and sweep keys ---
+	&"hammer_fist": [
+		[0.0, &"hammer_load", EASE_OUT], [0.85, &"hammer_load", LINEAR],
+		[1.0, &"hammer_hit", EASE_IN], [1.3, &"hammer_over", EASE_OUT], [2.0, &"hammer_over", LINEAR],
+		[2.4, &"hammer_over", LINEAR], [2.7, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"helm_butt": [
+		[0.0, &"bull_catch_load", EASE_OUT], [0.7, &"bull_catch_load", LINEAR],
+		[1.0, &"spear_hit", EASE_IN], [2.0, &"spear_hit", LINEAR],
+		[2.5, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"club_tail": [
+		[0.0, &"kick_low_load", EASE_OUT], [0.7, &"kick_low_load", LINEAR],
+		[1.0, &"kick_low_hit", EASE_IN], [1.4, &"kick_low_over", EASE_OUT], [2.0, &"kick_low_over", LINEAR],
+		[2.4, &"kick_low_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Two floor scrapes (the tell), then the shoulder charge.
+	&"siege_ram": [
+		[0.0, &"stomp_lift", EASE_OUT], [0.22, &"stomp_hit", EASE_IN], [0.44, &"stomp_lift", EASE_OUT],
+		[0.66, &"stomp_hit", EASE_IN], [0.85, &"spear_load", EASE_OUT],
+		[1.0, &"spear_hit", EASE_IN], [2.0, &"spear_hit", LINEAR],
+		[2.5, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"quake_rise": [
+		[0.0, &"stomp_lift", EASE_OUT], [0.7, &"stomp_lift", LINEAR],
+		[1.0, &"stomp_hit", EASE_IN], [2.0, &"stomp_hit", LINEAR],
+		[2.5, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Three stomps: at the spawn (u 1) and every spawn_interval through the
+	# recovery (Avalanche: 26 of 82 frames, u 2.32 and 2.63).
+	&"avalanche": [
+		[0.0, &"stomp_lift", EASE_OUT], [0.8, &"stomp_lift", LINEAR],
+		[1.0, &"stomp_hit", EASE_IN], [2.0, &"stomp_hit", LINEAR],
+		[2.18, &"stomp_lift", EASE_OUT], [2.32, &"stomp_hit", EASE_IN],
+		[2.49, &"stomp_lift", EASE_OUT], [2.63, &"stomp_hit", EASE_IN],
+		[2.82, &"stomp_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"fault_line": [
+		[0.0, &"hammer_load", EASE_OUT], [0.8, &"hammer_load", LINEAR],
+		[1.0, &"hammer_hit", EASE_IN], [1.3, &"hammer_over", EASE_OUT], [2.0, &"hammer_over", LINEAR],
+		[2.5, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Crouch, spring up with the fists raised through the leap, come down on
+	# them, stuck there (the long recovery).
+	&"fortress_fall": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.22, &"stomp_hit", LINEAR],
+		[0.32, &"hammer_load", EASE_IN], [0.9, &"hammer_load", LINEAR],
+		[1.0, &"hammer_hit", EASE_IN], [1.3, &"hammer_over", EASE_OUT], [2.0, &"hammer_over", LINEAR],
+		[2.6, &"hammer_over", LINEAR], [2.85, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -864,6 +925,7 @@ const NO_CONTACT: Array[StringName] = [
 	&"lobbed_fireball", &"firestorm", &"furnace", &"furnace_high", &"furnace_low",
 	&"clinch", &"leg_pick", &"bull_catch", &"spear", &"armlock",
 	&"lackey_toss", &"mountain_carry", &"giant_swing", &"title_match",
+	&"helm_butt", &"siege_ram", &"quake_rise", &"avalanche",
 ]
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",

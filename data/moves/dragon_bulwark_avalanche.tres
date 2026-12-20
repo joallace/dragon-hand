@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_lkest"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_shockwave.tres" id="2_x04h8"]
+
+[resource]
+script = ExtResource("1_lkest")
+id = &"dragon_bulwark_avalanche"
+pose = &"avalanche"
+startup = 20
+active = 0
+recovery = 82
+damage = 0.0
+grants_hit_ki = false
+lunge_speed = 2.5
+lunge_frames = 72
+track_frames = 70
+armor_hits = 2
+air_hang_frames = -1
+spawn_kind = &"hazard_ring"
+spawn_frame = 20
+spawn_move = ExtResource("2_x04h8")
+spawn_count = 3
+exclusive = true
+spawn_interval = 26

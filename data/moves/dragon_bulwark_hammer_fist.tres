@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_iqgea"]
+
+[resource]
+script = ExtResource("1_iqgea")
+id = &"dragon_bulwark_hammer_fist"
+button = 2
+pose = &"hammer_fist"
+startup = 28
+active = 5
+recovery = 36
+damage = 37.5
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, -4, 3)
+knockdown = true
+loop_group = &"bounce"
+guard_ki_cost = 30.0
+guard_results = Array[int]([3, 1, 1])
+ground_bounce = true
+is_heavy = true
+shake = 0.6
+hitbox_offset = Vector3(0, 1.1, 1.3)
+hitbox_radius = 0.8
+armor_hits = 2
+exclusive = true

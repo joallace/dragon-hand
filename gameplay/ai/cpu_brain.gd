@@ -392,6 +392,10 @@ func _on_my_event(kind: StringName, data: Dictionary) -> void:
 	elif kind == &"big_throw_landed" and data.get("slot", -1) == slot:
 		if cfg.taunt_after_throw_chance.y > 0.0:
 			_want_taunt = true
+	elif kind == &"plate_hit" and data.get("slot", -1) == slot:
+		# Answer through the armour (Shrug cancel into the heavy).
+		if cfg.shrug_answer_chance.y > 0.0 and me.shrug_window() > 0 and _roll(cfg.shrug_answer_chance):
+			_tap(B.HEAVY, _clock + mini(_reaction(), maxi(me.shrug_window() - 2, 0)), 0.0)
 	elif kind == &"hit" and data.get("slot", -1) == slot:
 		_last_hit_by = data.get("attacker_slot", -1)
 		if not data.get("blocked", false) and data.get("combo", 0) == 1:
@@ -638,7 +642,7 @@ func _defend_melee(m: MoveData, a: Fighter, side: bool = false) -> void:
 	# Only a smash / finisher (MoveData.z_counterable) can be vanished, and
 	# only with a clean (unmashed) press; string hits are guarded.
 	var can_vanish := m.z_counterable and me.ki >= VanishBattle.cost_from(t, t.guard_vanish_cost_bars, 0)
-	var dodge := can_dodge and (not can_guard or crashes or _roll(cfg.dodge_preference))
+	var dodge := can_dodge and not cfg.walk_through and (not can_guard or crashes or _roll(cfg.dodge_preference))
 	_clear_plan()
 	if not dodge and can_guard and me.state != S.GUARD_STUN and can_vanish \
 			and hit_in > 1 and _roll(cfg.guard_vanish_chance):
@@ -659,7 +663,7 @@ func _defend_melee(m: MoveData, a: Fighter, side: bool = false) -> void:
 	var fresh_guard := me.state != S.GUARD and me.state != S.GUARD_STUN
 	var clean_press := me.frames_since_guard_press() >= t.guard_vanish_rearm_frames
 	if not dodge and fresh_guard and can_vanish and clean_press and hit_in < window:
-		dodge = can_dodge
+		dodge = can_dodge and not cfg.walk_through
 	if dodge:
 		_dodge(_dodge_for(m), _clock + hit_in)
 	elif can_guard:
@@ -692,7 +696,7 @@ func _defend_throw(m: MoveData, a: Fighter) -> void:
 
 
 func _defend_blast(m: MoveData, a: Fighter) -> void:
-	if m.spawn_move == null or not _roll(cfg.projectile_defend_chance):
+	if cfg.walk_through or m.spawn_move == null or not _roll(cfg.projectile_defend_chance):
 		return
 	var speed := maxf(m.spawn_move.travel_speed / Tuning.match_rules.tick_rate, 0.01)
 	var hit_in := m.spawn_frame - a.state_frame() - 1 + ceili(maxf(_dist_to(a) - m.spawn_move.hitbox_offset.z, 0.0) / speed)
@@ -710,7 +714,7 @@ func _defend_blast(m: MoveData, a: Fighter) -> void:
 ## out at travel_speed and homes, so an early sway gets tracked) and keep
 ## strafing.
 func _defend_beam(m: MoveData, a: Fighter) -> void:
-	if not _roll(cfg.projectile_defend_chance):
+	if cfg.walk_through or not _roll(cfg.projectile_defend_chance):
 		return
 	var fire_in := m.spawn_frame - a.state_frame() - 1
 	var shot := m.spawn_move
@@ -1003,6 +1007,10 @@ func _neutral() -> void:
 		if cfg.close_burst_chance.y > 0.0 and not _cooling_off_heat() and _may_attack(K.MELEE) \
 				and _roll(cfg.close_burst_chance):
 			_tap(B.HEAVY, _clock, 0.0)
+			return
+		if cfg.close_sweep_chance.y > 0.0 and not opp.is_airborne() and me.def.heavy_low != &"" \
+				and _may_attack(K.MELEE) and _roll(cfg.close_sweep_chance):
+			_tap(B.HEAVY, _clock, -1.0)
 			return
 		if cfg.keep_range_min > 0.0 and not _near_wall():
 			if me.has_skill(&"retreating_breath") and rng.randf() < cfg.keep_range_backflip_share:

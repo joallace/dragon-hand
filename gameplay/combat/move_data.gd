@@ -265,3 +265,12 @@ func hitstop_frames(t: FighterTuning) -> int:
 	if hitstop >= 0:
 		return hitstop
 	return t.hitstop_heavy if is_heavy else t.hitstop_light
+## Moves spawning several hazards (Avalanche: one ring per stomp): frames
+## between spawns after `spawn_frame` (`spawn_count` spawns in all).
+@export var spawn_interval: int = 0
+## Guarded at all, it crashes the guard (Bulwark's Helm butt).
+@export var crushes_guard: bool = false
+## Leap moves (Fortress fall): apex height (m) of a jump through the lunge
+## frames (`lunge_start`, `lunge_frames`) onto the spot the target stood on
+## at take-off; 0 = not a leap.
+@export var leap_height: float = 0.0

@@ -33,3 +33,4 @@ cancel_requires_hit = true
 special_cancelable = true
 charge_move = &"dragon_bulwark_sweep_charged"
 hold_gate = true
+exclusive = true

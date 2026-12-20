@@ -23,3 +23,4 @@ hitbox_radius = 0.6325
 lunge_speed = 2.0
 lunge_frames = 4
 auto_next_on_hit = &"dragon_bulwark_rush_3"
+exclusive = true

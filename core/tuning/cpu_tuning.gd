@@ -350,6 +350,15 @@ extends Resource
 @export var taunt_after_throw_chance: Vector2 = Vector2(0.0, 0.0)
 ## Chance to grab and hurl a live friendly minion when `can_lackey_toss()` is true.
 @export var lackey_toss_chance: Vector2 = Vector2(0.0, 0.0)
+## Walk-through (Bulwark): never dodges, and doesn't stop to guard or dodge
+## projectiles (its plates take them).
+@export var walk_through: bool = false
+## Chance to answer through the armour: HEAVY as soon as a plate absorbs a
+## hit (the Shrug cancel into its heavy).
+@export var shrug_answer_chance: Vector2 = Vector2(0.0, 0.0)
+## Chance to answer a close, grounded opponent with `heavy_low` (a sweep /
+## tail spin round it).
+@export var close_sweep_chance: Vector2 = Vector2(0.0, 0.0)
 
 
 @export_group("Boss profiles")
@@ -395,8 +404,13 @@ extends Resource
 		"teleport_flank_share": 0.6,
 	},
 	&"dragon_bulwark": {
-		"charge_strike_share": 0.6, "guard_crush_charge_share": 0.8, "close_guard_share": 0.25,
-		"wary_chance": Vector2(0.0, 0.5),
+		"charge_strike_share": 0.6, "guard_crush_charge_share": 0.8, "close_guard_share": 0.05,
+		"wary_chance": Vector2(0.0, 0.3), "aggression": Vector2(0.65, 0.9),
+		"dodge_preference": Vector2(0.0, 0.0), "smart_dodge_chance": Vector2(0.0, 0.0),
+		"defend_chance": Vector2(0.1, 0.4), "approach_strafe": 0.1, "blast_chance": Vector2(0.0, 0.05),
+		"special_chance": Vector2(0.35, 0.8), "rush_weight": 1.4, "beam_weight": 1.2,
+		"walk_down": true, "walk_through": true,
+		"shrug_answer_chance": Vector2(0.35, 0.9), "close_sweep_chance": Vector2(0.15, 0.4),
 	},
 }
 

@@ -614,6 +614,8 @@ var _hurt_mix := 0.0
 var _body: Node3D
 ## Glowing material: the model's toon material or the primitives' body colour.
 var _mat: Material
+## Armour pieces currently hidden on the model (FighterModel.set_hidden_pieces).
+var _plate_mask: int = 0
 ## Rig nodes in creation order (parents first): the model's bones.
 var _rig: Array[Node3D] = []
 var _skeleton: Skeleton3D
@@ -1673,9 +1675,28 @@ func _update_flash(delta: float) -> void:
 			_set_glow(Color(1.0, 0.78, 0.25), 0.9 * pulse)
 		elif _fighter.has_skill(&"iron_grip") and _fighter.boss_phase_index() >= 1:
 			_set_glow(Color(0.95, 0.45, 0.15), 0.22)
+		elif _fighter.has_skill(&"plates") and _fighter.shrug_window() > 0:
+			# Shrug: a plate just took the hit, the answer is coming.
+			_set_glow(Color(1.0, 0.85, 0.55), 0.55)
+		elif _fighter.is_stripped():
+			_set_glow(Color(0.9, 0.25, 0.15), 0.2)
 		else:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.0)
 	_update_heat_glow()
+	_update_plates()
+
+
+## Plate (Bulwark): broken pieces are hidden on the model (sim state read).
+func _update_plates() -> void:
+	if _fighter == null or not _fighter.has_skill(&"plates") or not (_mat is ShaderMaterial):
+		return
+	var mask := 0
+	for piece in 3:
+		if _fighter.plate_points(piece) <= 0:
+			mask |= 1 << piece
+	if mask != _plate_mask:
+		_plate_mask = mask
+		FighterModel.set_hidden_pieces(_mat, mask)
 
 
 ## Throat / gorget glow tell for the Furnace skill: grows brighter and larger

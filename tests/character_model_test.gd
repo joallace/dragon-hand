@@ -34,6 +34,9 @@ func _ready() -> void:
 	var shared_bones := _bones_with_parts(shared)
 	shared.queue_free()
 	_check(not shared_bones.is_empty(), "shared model has parts")
+	var dragon_bones := shared_bones.duplicate()
+	dragon_bones.append_array(FighterVisual.TAIL_JOINTS)
+	dragon_bones.sort()
 	var own := 0
 	for id in CharacterRegistry.all_ids():  # the story's generals too
 		var d := CharacterRegistry.load_def(id)
@@ -47,11 +50,13 @@ func _ready() -> void:
 		if v._skeleton == null:
 			v.queue_free()
 			continue
-		_check(_bones_with_parts(v) == shared_bones, "%s model covers the same joints as the shared one" % id)
-		# Not yet the story generals: the dragon body's tail rides the pelvis
-		# rigidly (through the floor lying down) and its antlers top a crouch
-		# (SPEC_story §17 step 5: a model pass to come).
-		if not CharacterRegistry.is_general(id):
+		var is_gen := CharacterRegistry.is_general(id)
+		var want_bones := dragon_bones if is_gen else shared_bones
+		_check(_bones_with_parts(v) == want_bones, "%s model covers the expected joints (%s)" % [id, want_bones])
+		_check(v.has_tail() == is_gen, "%s has_tail == %s" % [id, is_gen])
+		# Antlers on some generals still top DUCK_MAX_TOP (SPEC_story §17 step 5);
+		# dragon tail floor clearance is verified in tests/dragon_tail_test.
+		if not is_gen:
 			_test_floor(id, d, v)
 		v.queue_free()
 	_check(own > 0, "at least one character has its own model")

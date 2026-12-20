@@ -31,8 +31,9 @@ static var _parts_cache: Dictionary = {}
 ## cache key -> ArrayMesh
 static var _mesh_cache: Dictionary = {}
 static var _outline_mat: ShaderMaterial
-## "mesh id|bone" -> PackedVector3Array (support_points).
+## "mesh id|bone" -> PackedVector3Array (support_points / hull_points).
 static var _support_cache: Dictionary = {}
+static var _hull_cache: Dictionary = {}
 ## Directions support_points samples: straight down, and rings at 45 and
 ## 80 degrees from it (a boot tipped onto its toe, heel or edge).
 const SUPPORT_DIRS: Array[Vector3] = [
@@ -47,6 +48,11 @@ const SUPPORT_DIRS: Array[Vector3] = [
 ## True when the model at `path` exists and has parts.
 static func available(path: String) -> bool:
 	return not path.is_empty() and not _parts(path).is_empty()
+
+
+## True when the model at `path` includes a mesh part named `part`.
+static func has_part(path: String, part: StringName) -> bool:
+	return not path.is_empty() and _parts(path).has(part)
 
 
 ## A Skeleton3D mirroring `bones` (ordered parents first; each one's parent
@@ -301,4 +307,40 @@ static func support_points(skel: Skeleton3D, bone: int) -> PackedVector3Array:
 			if not out.has(best):
 				out.append(best)
 	_support_cache[key] = out
+	return out
+
+
+## Full 3D extreme vertices of `bone`'s part in its rest space (all 26 cube
+## directions): covers arbitrary rotations (tail bones crouching, whipping,
+## or lying flat in knockdown). Cached per mesh and bone.
+static func hull_points(skel: Skeleton3D, bone: int) -> PackedVector3Array:
+	var mi := skel.get_node_or_null(^"Body") as MeshInstance3D
+	if mi == null or mi.mesh == null or bone < 0:
+		return PackedVector3Array()
+	var key := "%d|%d" % [mi.mesh.get_instance_id(), bone]
+	if _hull_cache.has(key):
+		return _hull_cache[key]
+	var arrays := mi.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var to_bone := skel.get_bone_global_rest(bone).affine_inverse()
+	var own := PackedVector3Array()
+	for k in verts.size():
+		if ids[k * 4] == bone:
+			own.append(to_bone * verts[k])
+	var out := PackedVector3Array()
+	if not own.is_empty():
+		for dx in [-1.0, 0.0, 1.0]:
+			for dy in [-1.0, 0.0, 1.0]:
+				for dz in [-1.0, 0.0, 1.0]:
+					if dx == 0.0 and dy == 0.0 and dz == 0.0:
+						continue
+					var dir := Vector3(dx, dy, dz).normalized()
+					var best := own[0]
+					for p in own:
+						if p.dot(dir) > best.dot(dir):
+							best = p
+					if not out.has(best):
+						out.append(best)
+	_hull_cache[key] = out
 	return out

@@ -1,11 +1,17 @@
 shader_type spatial;
 // Fighter body: flat palette colours (slot = UV.x * PALETTE_SIZE, see
 // FighterModel), 2-tone light step, rim on silhouettes, glow via emission.
-// Works on every renderer (Compatibility included). Uniforms set by
+// When gold_metallic > 0.5 (the story dragon generals), Slot.GOLD renders with
+// the shared metallic Gold shading (gold_common.gdshaderinc) instead of matte
+// yellow. Works on every renderer (Compatibility included). Uniforms set by
 // FighterModel / FighterVisual from Tuning.vfx.
-render_mode specular_disabled, ambient_light_disabled;
+render_mode ambient_light_disabled;
+
+#include "res://presentation/vfx/shaders/gold_common.gdshaderinc"
 
 const int PALETTE_SIZE = 8;
+const int SLOT_GOLD = 6;
+
 uniform vec4 palette[PALETTE_SIZE] : source_color;
 uniform float threshold = 0.15;
 uniform float softness = 0.03;
@@ -14,27 +20,69 @@ uniform float rim_strength = 0.35;
 uniform float rim_power = 3.0;
 uniform vec3 glow_color : source_color = vec3(1.0);
 uniform float glow_energy = 0.0;
+// Metallic Gold slot toggle (0.0 = matte toon, 1.0 = metallic gold on SLOT_GOLD).
+uniform float gold_metallic = 0.0;
+uniform vec4 gold_shadow : source_color = vec4(0.36, 0.19, 0.03, 1.0);
+uniform vec4 gold_highlight : source_color = vec4(1.0, 0.96, 0.76, 1.0);
+uniform float gold_env_strength = 0.52;
+uniform float gold_fresnel_strength = 0.42;
+uniform float gold_fresnel_power = 3.0;
+uniform float gold_direct_strength = 0.42;
+uniform float gold_shade_floor = 0.22;
+uniform float gold_sheen_strength = 0.48;
+uniform float gold_sheen_power = 16.0;
+uniform float gold_spec_strength = 1.15;
+uniform float gold_spec_power = 64.0;
+uniform float gold_sheen_band_strength = 0.34;
 // Sun on fighters = the stage's built sun: undoes Arena.set_light_factors'
 // sun factor (a Compatibility fix for sun + sky ambient, which this shader
 // doesn't take).
 global uniform float toon_sun_scale;
 
+varying vec3 v_gold_pos;
+
+void vertex() {
+	v_gold_pos = VERTEX;
+}
+
 void fragment() {
 	int slot = clamp(int(UV.x * float(PALETTE_SIZE)), 0, PALETTE_SIZE - 1);
-	ALBEDO = palette[slot].rgb;
-	ROUGHNESS = 1.0;
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power) * rim_strength;
-	EMISSION = ALBEDO * rim + glow_color * glow_energy;
+	vec3 col = palette[slot].rgb;
+	ALBEDO = col;
+	if (slot == SLOT_GOLD && gold_metallic > 0.5) {
+		METALLIC = 1.0;
+		ROUGHNESS = 0.2;
+		vec3 env = gold_env(
+				col, gold_shadow.rgb, gold_highlight.rgb,
+				normalize(NORMAL), normalize(VIEW), INV_VIEW_MATRIX, v_gold_pos,
+				gold_fresnel_strength, gold_fresnel_power, gold_sheen_band_strength);
+		EMISSION = env * gold_env_strength + glow_color * glow_energy;
+	} else {
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
+		float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power) * rim_strength;
+		EMISSION = col * rim + glow_color * glow_energy;
+	}
 }
 
 void light() {
-	float ndl = dot(NORMAL, LIGHT);
-	float lit = smoothstep(threshold - softness, threshold + softness, ndl);
-	if (LIGHT_IS_DIRECTIONAL) {
-		// ATTENUATION is the shadow term here: shadowed = shade.
-		lit *= step(0.5, ATTENUATION);
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(shade_floor, 1.0, lit) * toon_sun_scale;
+	if (METALLIC > 0.5) {
+		SPECULAR_LIGHT += gold_light(
+				ALBEDO, gold_shadow.rgb, gold_highlight.rgb,
+				normalize(NORMAL), normalize(VIEW), LIGHT, LIGHT_COLOR,
+				ATTENUATION, LIGHT_IS_DIRECTIONAL, toon_sun_scale,
+				threshold, softness, gold_shade_floor,
+				gold_direct_strength, gold_sheen_strength, gold_sheen_power,
+				gold_spec_strength, gold_spec_power);
 	} else {
-		DIFFUSE_LIGHT += LIGHT_COLOR / PI * lit * ATTENUATION;
+		float ndl = dot(NORMAL, LIGHT);
+		float lit = smoothstep(threshold - softness, threshold + softness, ndl);
+		if (LIGHT_IS_DIRECTIONAL) {
+			// ATTENUATION is the shadow term here: shadowed = shade.
+			lit *= step(0.5, ATTENUATION);
+			DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(shade_floor, 1.0, lit) * toon_sun_scale;
+		} else {
+			DIFFUSE_LIGHT += LIGHT_COLOR / PI * lit * ATTENUATION;
+		}
 	}
 }

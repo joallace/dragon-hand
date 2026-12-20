@@ -82,6 +82,7 @@ palette = {
 "trim": Color(0.93, 0.88, 0.74, 1)
 }
 ki_fx = &"fire"
+metallic_gold = true
 tagline = "Iron-grip grappler"
 difficulty = 3
 traits = PackedStringArray("High/low grabs & holds", "Can\'t be thrown; Heel turn chains")

@@ -73,6 +73,7 @@ palette = {
 "trim": Color(0.95, 0.95, 0.98, 1)
 }
 ki_fx = &"fire"
+metallic_gold = true
 tagline = "Counter-guard specialist"
 difficulty = 3
 traits = PackedStringArray("Catches strings with counter guards", "Hard-hitting counters")

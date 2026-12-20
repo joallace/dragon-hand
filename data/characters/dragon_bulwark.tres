@@ -73,6 +73,7 @@ palette = {
 "trim": Color(0.3, 0.31, 0.36, 1)
 }
 ki_fx = &"fire"
+metallic_gold = true
 tagline = "Armoured heavy"
 difficulty = 3
 traits = PackedStringArray("Heavies shrug off two hits", "Slowest of the clan")

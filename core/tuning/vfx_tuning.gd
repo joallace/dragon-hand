@@ -265,9 +265,11 @@ extends Resource
 ## Coin size per gold above one: scale = 1 + (value - 1) * this, capped.
 @export var pickup_coin_value_scale: float = 0.04
 @export var pickup_coin_max_scale: float = 1.8
-## Spin speed (turns per second) and glow (emission energy).
+## Spin speed (turns per second) and glow (emission energy for orbs;
+## coins use gold_coin_glow on top of the metallic Gold material).
 @export var pickup_spin_turns: float = 1.2
 @export var pickup_glow: float = 0.6
+@export var pickup_coin_glow: float = 0.06
 @export var pickup_orb_color: Color = Color(0.35, 1.0, 0.55)
 @export var pickup_orb_radius: float = 0.24
 ## Orb pulse: scale amplitude and speed (Hz).
@@ -303,6 +305,32 @@ extends Resource
 @export var hair_color: Color = Color(0.09, 0.07, 0.1)
 @export var gold_color: Color = Color(0.95, 0.72, 0.2)
 @export var sole_color: Color = Color(0.22, 0.2, 0.2)
+
+@export_group("Gold material")
+## Metallic Gold material (story coins and the dragon generals' gold regalia;
+## gold_common.gdshaderinc): deep bronze shadows, lustrous gold midtones,
+## champagne highlights and crisp specular glints.
+@export var gold_shadow_color: Color = Color(0.36, 0.19, 0.03)
+@export var gold_highlight_color: Color = Color(1.0, 0.96, 0.76)
+## Synthetic metallic environment reflection intensity (keeps gold gleaming
+## even in night stages or portraits while preserving dark bronze troughs).
+@export var gold_env_strength: float = 0.52
+## Grazing-angle champagne-gold Fresnel reflection strength and sharpness.
+@export var gold_fresnel_strength: float = 0.42
+@export var gold_fresnel_power: float = 3.0
+## Direct light metallic base ramp weight and deep bronze shadow floor.
+@export var gold_direct_strength: float = 0.42
+@export var gold_shade_floor: float = 0.22
+## Broad metallic luster sheen lobe (strength and exponent).
+@export var gold_sheen_strength: float = 0.48
+@export var gold_sheen_power: float = 16.0
+## Crisp stylized white-gold specular glint (strength and exponent).
+@export var gold_spec_strength: float = 1.15
+@export var gold_spec_power: float = 64.0
+## Subtle local diagonal brushed-metal sheen across flat low-poly plates.
+@export var gold_sheen_band_strength: float = 0.34
+
+@export_group("Fighter look")
 ## Toon light: N.L above threshold = lit, below = shade_floor of the light;
 ## softness = half width of the step.
 @export var toon_threshold: float = 0.15

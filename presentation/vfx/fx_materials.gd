@@ -44,6 +44,7 @@ enum Fx {
 	ENERGY_SHELL,   ## translucent ragged flame around a core
 	AURA,           ## ki charge flame shell (KiAura's lathe mesh)
 	MOTES,          ## rising ki streaks (MultiMesh of quads, animated in the shader)
+	GOLD,           ## metallic Gold material (story coins and gold objects)
 }
 
 ## Sprite shapes: SHAPE_* in shaders/fx_sprite.gdshaderinc.
@@ -58,6 +59,7 @@ const SHADER_PATHS := {
 	Fx.ENERGY_SHELL: "res://presentation/vfx/shaders/ki_energy_shell.gdshader",
 	Fx.AURA: "res://presentation/vfx/shaders/ki_aura.gdshader",
 	Fx.MOTES: "res://presentation/vfx/shaders/ki_motes.gdshader",
+	Fx.GOLD: "res://presentation/vfx/shaders/gold.gdshader",
 }
 
 static var _templates: Dictionary = {}  # Kind -> StandardMaterial3D
@@ -105,6 +107,36 @@ static func material(fx: Fx) -> ShaderMaterial:
 ## Set uniform `name` of effect mesh `gi`'s own material (material()).
 static func param(gi: GeometryInstance3D, name: StringName, value: Variant) -> void:
 	(gi.material_override as ShaderMaterial).set_shader_parameter(name, value)
+
+
+## Apply the shared Tuning.vfx metallic Gold parameters to `m` (either
+## gold.gdshader or toon.gdshader's gold slot).
+static func apply_gold_params(m: ShaderMaterial) -> void:
+	var v := Tuning.vfx
+	m.set_shader_parameter(&"gold_shadow", v.gold_shadow_color)
+	m.set_shader_parameter(&"gold_highlight", v.gold_highlight_color)
+	m.set_shader_parameter(&"gold_env_strength", v.gold_env_strength)
+	m.set_shader_parameter(&"gold_fresnel_strength", v.gold_fresnel_strength)
+	m.set_shader_parameter(&"gold_fresnel_power", v.gold_fresnel_power)
+	m.set_shader_parameter(&"gold_direct_strength", v.gold_direct_strength)
+	m.set_shader_parameter(&"gold_shade_floor", v.gold_shade_floor)
+	m.set_shader_parameter(&"gold_sheen_strength", v.gold_sheen_strength)
+	m.set_shader_parameter(&"gold_sheen_power", v.gold_sheen_power)
+	m.set_shader_parameter(&"gold_spec_strength", v.gold_spec_strength)
+	m.set_shader_parameter(&"gold_spec_power", v.gold_spec_power)
+	m.set_shader_parameter(&"gold_sheen_band_strength", v.gold_sheen_band_strength)
+
+
+## A metallic Gold material on the shared Fx.GOLD shader (story coins, etc.).
+static func make_gold(base_color: Color = Color(-1, -1, -1), glow_boost: float = 0.0) -> ShaderMaterial:
+	var v := Tuning.vfx
+	var m := material(Fx.GOLD)
+	m.set_shader_parameter(&"gold_base", v.gold_color if base_color.r < 0.0 else base_color)
+	m.set_shader_parameter(&"threshold", v.toon_threshold)
+	m.set_shader_parameter(&"softness", v.toon_softness)
+	m.set_shader_parameter(&"gold_glow_boost", glow_boost)
+	apply_gold_params(m)
+	return m
 
 
 ## Turn ki energy mesh `gi` (ENERGY_CORE / ENERGY_SHELL) to fire

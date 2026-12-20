@@ -73,6 +73,7 @@ palette = {
 "trim": Color(0.96, 0.95, 0.86, 1)
 }
 ki_fx = &"fire"
+metallic_gold = true
 tagline = "Rushdown clawer"
 difficulty = 3
 traits = PackedStringArray("Fast strings and dashes", "Short reach")

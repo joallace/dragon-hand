@@ -78,6 +78,7 @@ palette = {
 "trim": Color(0.96, 0.9, 0.78, 1)
 }
 ki_fx = &"fire_breath"
+metallic_gold = true
 tagline = "Fire-breathing zoner"
 difficulty = 3
 traits = PackedStringArray("Furnace heat & burning ground", "Fire breath & firestorm")

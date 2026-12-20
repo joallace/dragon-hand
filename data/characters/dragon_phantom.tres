@@ -73,6 +73,7 @@ palette = {
 "trim": Color(0.86, 0.83, 0.96, 1)
 }
 ki_fx = &"fire"
+metallic_gold = true
 tagline = "Teleporter"
 difficulty = 3
 traits = PackedStringArray("Cheap teleports and vanishes", "Light on its feet")

@@ -32,6 +32,9 @@ extends Resource
 ## (blasts, beams and the beam supers: FxMaterials fx_fire, from the mouth
 ## for a beam; the dragon generals).
 @export var ki_fx: StringName = &""
+## Render Slot.GOLD with the metallic Gold material (presentation only; the
+## story's dragon generals).
+@export var metallic_gold: bool = false
 @export_group("Lobby info")
 ## Presentation only (the lobby's character preview): one line on how the
 ## character plays, how hard it is to pick up (1 = start here, see

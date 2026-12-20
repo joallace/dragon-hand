@@ -2,20 +2,23 @@ class_name FighterCamera
 extends Camera3D
 ## Lock-on camera for one fighter (Budokai Tenkaichi / God Hand style).
 ##
-## Sits behind its fighter on the target->fighter line, raised and offset to
-## the right shoulder, looking at a point between the fighters biased toward
-## the target (fighter.target; none = a point ahead). Distance grows with
-## separation. Yaw is smoothed and speed limited so cross-ups swing around
-## instead of popping. Visual only: reads the fighters' drawn (motion-
-## smoothed) transforms, never writes gameplay state.
+## Sits behind and to the right side of its fighter off the target->fighter
+## line (wider in close melee so both fighters and their strikes read clearly
+## side by side, easing toward over-the-shoulder at long range), looking at a
+## point between the fighters biased toward the target (fighter.target; none
+## = a point ahead). Distance grows with separation. Yaw is smoothed and
+## speed limited so cross-ups swing around instead of popping. Visual only:
+## reads the fighters' drawn (motion-smoothed) transforms, never writes
+## gameplay state.
 ##
 ## InputFrame.move is in fighter space (+Y = toward target), so keeping the
-## camera behind the fighter makes "stick up" = "screen forward".
+## camera behind the fighter (at a side angle well under 90 deg) makes
+## "stick up" = "forward toward the opponent" while keeping combat clear.
 ##
 ## Free roam (Fighter.is_free_roaming, toggled by holding TARGET): God Hand
-## follow camera, low and close behind the fighter's own facing, looking at
-## the chest just ahead of it, whatever the target; leaning a little toward
-## the soft target (Fighter.soft_target) when there is one.
+## follow camera, swung to the right behind the fighter's own facing, looking
+## just ahead of it, whatever the target; leaning a little toward the soft
+## target (Fighter.soft_target) when there is one.
 ## The same yaw smoothing blends between the two framings.
 ##
 ## Effects API: add_trauma(), fov_punch(), play_ultimate_cinematic().
@@ -149,6 +152,16 @@ func _orient() -> void:
 		look_at(_look, Vector3.UP)
 
 
+## Horizontal orbit angle (degrees to the fighter's right) for a given
+## separation and camera mode.
+static func side_angle_deg(sep: float, free: bool) -> float:
+	var t := Tuning.camera
+	if free:
+		return t.free_roam_side_angle_deg
+	var w := smoothstep(t.side_angle_close_sep, t.side_angle_far_sep, sep)
+	return lerpf(t.side_angle_close_deg, t.side_angle_far_deg, w)
+
+
 ## Returns [camera_position, look_point]. Updates the smoothed yaw.
 func _desired(delta: float) -> Array:
 	var t := Tuning.camera
@@ -190,17 +203,17 @@ func _desired(delta: float) -> Array:
 
 	var dist := clampf(t.base_distance + sep * t.distance_per_meter, t.min_distance, t.max_distance)
 	var height := minf(t.base_height + sep * t.height_per_meter, t.max_height)
-	var shoulder := t.shoulder_offset
+	var side_rad := deg_to_rad(side_angle_deg(sep, free))
 	var look_h := t.look_height
 	if free:
 		dist = t.free_roam_distance
 		height = t.free_roam_height
-		shoulder = t.free_roam_shoulder_offset
 		look_h = t.free_roam_look_height
 	var yaw := _yaw
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var right := Vector3.UP.cross(back)  # screen-right when looking along -back
-	var pos := me + back * dist + Vector3.UP * height + right * shoulder
+	var orbit := back * cos(side_rad) + right * sin(side_rad)
+	var pos := me + orbit * dist + Vector3.UP * height
 
 	# Keep inside a reasonable radius around the arena.
 	var max_r := fighter.director.arena_radius + t.radius_margin

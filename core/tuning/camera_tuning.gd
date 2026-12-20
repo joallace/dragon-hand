@@ -11,38 +11,44 @@ extends Resource
 @export var far: float = 500.0
 
 @export_group("Framing")
-## Distance behind the fighter = base + separation * per_meter, clamped.
-@export var base_distance: float = 4.4
-@export var distance_per_meter: float = 0.15
-@export var min_distance: float = 4.0
+## Distance from the fighter = base + separation * per_meter, clamped.
+@export var base_distance: float = 4.0
+@export var distance_per_meter: float = 0.16
+@export var min_distance: float = 3.8
 @export var max_distance: float = 9.0
-@export var base_height: float = 2.2
-@export var height_per_meter: float = 0.05
+@export var base_height: float = 1.9
+@export var height_per_meter: float = 0.06
 @export var max_height: float = 3.4
-## Sideways (right) offset for the over-the-shoulder look.
-@export var shoulder_offset: float = 0.75
+## Horizontal orbit angle (degrees to the fighter's right) off the
+## opponent->fighter line: wider in close melee (BT3 / God Hand style) so
+## both fighters and their strikes read cleanly side by side, easing toward
+## over-the-shoulder at long range.
+@export_range(0.0, 80.0) var side_angle_close_deg: float = 50.0
+@export_range(0.0, 80.0) var side_angle_far_deg: float = 22.0
+## Separations (m) where side_angle blends from close to far.
+@export var side_angle_close_sep: float = 1.5
+@export var side_angle_far_sep: float = 8.0
 ## Height of the look-at point above the ground.
-@export var look_height: float = 1.0
+@export var look_height: float = 1.05
 ## Where the camera looks between fighter (0) and opponent (1).
-@export_range(0.0, 1.0) var look_bias: float = 0.45
+@export_range(0.0, 1.0) var look_bias: float = 0.48
 ## Look point never further than this from the fighter.
 @export var max_look_ahead: float = 7.0
 
 @export_group("Free roam")
 ## Free roam (Fighter.is_free_roaming, toggled by holding TARGET): God Hand
 ## follow camera (docs/god_hand_reference.md "Camera": ~4 m behind, looking
-## just ahead of the fighter, who sits off-centre). Higher than God Hand's
-## and further to the side, so an enemy as tall as the fighter, standing
-## right in front, shows over and beside them instead of behind them. Behind the facing; position/look smoothing are
-## shared with the lock-on framing.
+## just ahead of the fighter, who sits off-centre). Swung out to the fighter's
+## right so an enemy standing right in front shows beside them instead of
+## behind their back. Behind the facing; position/look smoothing are shared
+## with the lock-on framing.
 @export var free_roam_distance: float = 4.0
-@export var free_roam_height: float = 2.8
+@export var free_roam_height: float = 2.2
 ## Look point: this far ahead of the fighter, at this height.
-@export var free_roam_look_ahead: float = 2.5
-@export var free_roam_look_height: float = 1.2
-## Sideways (right) offset: over the shoulder, a little less than the
-## lock-on shoulder_offset.
-@export var free_roam_shoulder_offset: float = 1.0
+@export var free_roam_look_ahead: float = 2.0
+@export var free_roam_look_height: float = 1.15
+## Horizontal orbit angle (degrees to the fighter's right) behind the facing.
+@export_range(0.0, 70.0) var free_roam_side_angle_deg: float = 35.0
 ## Yaw damping while free roaming: the view swings round after a turning
 ## fighter (steady lag = turn speed / this; GH's camera trails the turn).
 @export var free_roam_yaw_damping: float = 9.0

@@ -8,7 +8,9 @@ Room for the room actions; a new rule row goes in a page list); rules/data in
 `core/match/LobbyModel`: `rows_for` / `rule_rows` / `seat_rows`; one top
 bar = room status + rules summary + Options / room buttons; character
 preview: `LobbyLineup` strip of FighterVisuals in preview mode over the
-cards, a `CharacterStrip` of roster portraits on each card (baked by
+cards, a `CharacterStrip` of roster portraits on each card (one row
+scrolling to keep the pick centred, the stage picker's chevrons and
+fades; baked by
 `tools/character_portraits.tscn`), card stat pips from `CharacterSheet` (derived, roster-relative) +
 CharacterDef tagline/difficulty/traits written by `generate_moves.gd`;
 by touch: tap a free card joins `Kind.TOUCH`, card rows step by their

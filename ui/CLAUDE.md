@@ -8,7 +8,8 @@ rows), `FullscreenButton` (web page fullscreen, corner marks),
 `ConfirmPrompt`, `ResultsPlate`
 (versus results: a fighter's tag, character and win pips), `ScrollArrow` +
 `PagePips` ("more this way" chevron and position pips of a scrolling strip,
-the stage picker's; pixel-grid aware). Screens live in
+the stage picker's; the chevron also on the lobby's `CharacterStrip`;
+pixel-grid aware). Screens live in
 `scenes/menus/` (`scenes/menus/CLAUDE.md`).
 
 Upright screens: a window taller than wide gets a 648-wide canvas

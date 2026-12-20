@@ -285,6 +285,37 @@ func _test_character_picker() -> void:
 	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
 	check(j.slots[0].char_index == posmod(at + 1, ids.size()) and picked.call(j.slots[0].char_index),
 			"right: the next character's frame is picked")
+	# One row of readable portraits, scrolled to keep the pick in view.
+	var u := UiTheme.tuning()
+	var side := u.lobby_compact_portrait_size if j._ui[0]["compact"] else u.lobby_portrait_size
+	check(picker.frame(0).size.x >= side - 0.5
+			and is_equal_approx(picker.frame(0).global_position.y, picker.frame(ids.size() - 1).global_position.y),
+			"portraits %d px, all on one row" % int(side))
+	var in_view := func() -> bool:
+		var view := Rect2(picker._scroll.global_position, picker._scroll.size)
+		return view.grow(1.0).encloses(picker.frame(j.slots[0].char_index).get_global_rect())
+	var overflows := picker._center.size.x > picker._scroll.size.x + 1.0
+	check(overflows, "the roster outgrows the card: the strip scrolls")
+	for step in ids.size():
+		await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
+		# The ease runs on real time (headless frames are faster).
+		await get_tree().create_timer(u.stage_scroll_seconds + 0.05).timeout
+		await frames(2)
+		var k := j.slots[0].char_index
+		if not (in_view.call() and picker._scroll.scroll_horizontal == picker.scroll_target(k)):
+			check(false, "pick %d: the strip settles with it in view (scroll %d, target %d, view %s, frame %s)" % [
+					k, picker._scroll.scroll_horizontal, picker.scroll_target(k),
+					Rect2(picker._scroll.global_position, picker._scroll.size), picker.frame(k).get_global_rect()])
+			break
+		# The ends: nothing more past their own edge, more past the other.
+		var ends_wrong := (k == 0 and (picker.more_left() or not picker.more_right())) \
+				or (k == ids.size() - 1 and (picker.more_right() or not picker.more_left()))
+		if ends_wrong \
+				or picker._arrows[0].modulate.a > 0.5 != picker.more_left() \
+				or picker._fades[1].visible != picker.more_right():
+			check(false, "pick %d: chevrons / fades only on sides with more portraits" % k)
+			break
+	check(in_view.call(), "every pick scrolls into view, chevrons and fades follow")
 	j.queue_free()
 	await frames(2)
 

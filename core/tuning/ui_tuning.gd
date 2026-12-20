@@ -226,8 +226,8 @@ extends Resource
 ## tallest body + room for the aura), the camera's tilt down, the height
 ## it looks at (the strip's middle; the floor sits half a view below) and
 ## how far back it stands.
-@export var lineup_height_ratio: float = 0.15
-@export var lineup_min_height: float = 90.0
+@export var lineup_height_ratio: float = 0.115
+@export var lineup_min_height: float = 72.0
 @export var lineup_view_height: float = 3.15
 @export var lineup_camera_pitch_deg: float = 6.0
 @export var lineup_look_y: float = 1.45
@@ -260,6 +260,12 @@ extends Resource
 @export var lobby_portrait_size: float = 48.0
 @export var lobby_compact_portrait_size: float = 44.0
 @export var lobby_portrait_gap: int = 4
+## Past this many characters the strip wraps onto a second row with smaller
+## portraits and a tighter gap so 4-card lobbies still fit at 648 px tall.
+@export var lobby_portrait_row_cap: int = 5
+@export var lobby_multi_portrait_size: float = 32.0
+@export var lobby_compact_multi_portrait_size: float = 24.0
+@export var lobby_multi_portrait_gap: int = 2
 @export var lobby_portrait_border: int = 2
 @export var lobby_portrait_dim_alpha: float = 0.4
 ## Stat bars side by side (POWER | SPEED, ...): fewer rows on the card.

@@ -319,9 +319,11 @@ static func _registry_has(s: Script, method: String) -> bool:
 static func character_ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	var s := _registry()
-	if s != null and _registry_has(s, "ids"):
-		for id in s.call("ids"):
-			out.append(StringName(id))
+	if s != null:
+		var method := "playable_ids" if _registry_has(s, "playable_ids") else ("ids" if _registry_has(s, "ids") else "")
+		if method != "":
+			for id in s.call(method):
+				out.append(StringName(id))
 	if out.is_empty():
 		out.append(FALLBACK_CHARACTER)
 	return out

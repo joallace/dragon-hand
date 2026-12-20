@@ -8,9 +8,11 @@ extends RefCounted
 
 const DIR := "res://data/characters/"
 const IDS: Array[StringName] = [&"brawler", &"titan", &"bulk", &"sprite"]
-## Story mode's dragon generals (docs/SPEC_story.md §10.2): CPU-only bosses,
-## never in the lobby roster (`ids()`); a config takes them only where a
-## boss goes (WaveConfig.boss, StoryStageConfig.general, StoryRun.generals).
+## Story mode's dragon generals (docs/SPEC_story.md §10.2). Playable through
+## `playable_ids()` (always available while Tuning.story.generals_always_playable
+## is true, else unlocked as each general is beaten in StoryUnlocks.generals()).
+## Base roster (`ids()`) stays separate for random co-op minions, story allies
+## and stat-sheet normalisation.
 const GENERAL_IDS: Array[StringName] = [
 	&"dragon_grappler", &"dragon_zoner", &"dragon_clawer", &"dragon_warden", &"dragon_phantom", &"dragon_bulwark",
 ]
@@ -24,8 +26,39 @@ const PORTRAIT_DIR := "res://assets/ui/portraits"
 static var _defs: Dictionary = {}
 
 
+## Base roster ids (never includes generals).
 static func ids() -> Array[StringName]:
 	return IDS.duplicate()
+
+
+## Generals unlocked for player selection on this machine, in GENERAL_IDS
+## order. Controlled by Tuning.story.generals_always_playable (flip to false
+## to require beating each general in story mode, StoryUnlocks.generals()).
+static func unlocked_generals() -> Array[StringName]:
+	if Tuning.story.generals_always_playable:
+		return GENERAL_IDS.duplicate()
+	var beaten := StoryUnlocks.generals()
+	var out: Array[StringName] = []
+	for id in GENERAL_IDS:
+		if id in beaten:
+			out.append(id)
+	return out
+
+
+## Characters selectable by players (base roster + unlocked generals). Pass
+## `generals` to override the unlocked general list (tests / synced lobby).
+static func playable_ids(generals: Variant = null) -> Array[StringName]:
+	var out := IDS.duplicate()
+	var gs: Array = unlocked_generals() if generals == null else generals
+	for g: Variant in gs:
+		var id := StringName(g)
+		if id in GENERAL_IDS and not id in out:
+			out.append(id)
+	return out
+
+
+static func is_playable(id: StringName) -> bool:
+	return id in playable_ids()
 
 
 ## The roster and the generals: every character with a def (body, move and

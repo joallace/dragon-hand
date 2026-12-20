@@ -22,6 +22,9 @@ extends Resource
 @export var center_gap: float = 110.0
 @export var health_bar_height: float = 24.0
 @export var ki_bar_height: float = 12.0
+## Furnace skill heat bar height under the ki gauge (regular / compact panels).
+@export var heat_bar_height: float = 7.0
+@export var stack_heat_bar_height: float = 5.0
 ## Ki gauge width as a fraction of the health bar width.
 @export_range(0.2, 1.0) var ki_width_ratio: float = 0.62
 @export var ki_segment_gap: float = 4.0
@@ -60,6 +63,10 @@ extends Resource
 @export var ki_partial_color: Color = Color(0.54, 0.416, 0.133)
 @export var ki_empty_color: Color = Color(0.043, 0.078, 0.071, 0.85)
 @export var ki_denied_color: Color = Color(0.878, 0.392, 0.294)
+## Furnace skill heat bar colours: warm ember -> white-hot -> vent flash.
+@export var heat_low_color: Color = Color(0.95, 0.48, 0.14)
+@export var heat_high_color: Color = Color(1.0, 0.88, 0.42)
+@export var heat_vent_color: Color = Color(0.85, 0.92, 1.0)
 @export var pip_empty_color: Color = Color(0.043, 0.078, 0.071, 0.85)
 @export var pip_won_color: Color = Color(0.914, 0.725, 0.286)
 @export var text_color: Color = Color(0.929, 0.902, 0.839)

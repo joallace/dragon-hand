@@ -235,7 +235,7 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 		tag = director.config.player_tag(f.slot)
 		for pc in director.config.players:
 			if pc.slot == f.slot:
-				char_name = String(pc.character_id).to_upper()
+				char_name = CharacterRegistry.display_name(pc.character_id).to_upper()
 	tag = slot_tag(director, f.slot)
 	p["char_name"] = char_name
 	p["tag"] = tag
@@ -269,6 +269,14 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 	ki_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(ki_count)
 	p["ki_count"] = ki_count
+
+	if f.has_skill(&"furnace"):
+		var heat := HudHeatBar.new()
+		heat.name = "Heat%d" % (f.slot + 1)
+		heat.mirrored = right_side
+		heat.set_heat(f.heat_ratio(), f.is_venting(), f.boss_phase_index() >= 1)
+		root.add_child(heat)
+		p["heat"] = heat
 
 	var pips := HBoxContainer.new()
 	pips.name = "Pips%d" % (f.slot + 1)
@@ -425,6 +433,13 @@ func _layout() -> void:
 		kc.size = Vector2(40, ki_h + 20)
 		var kc_x := kg.position.x - 46.0 if right else kg.position.x + ki_w + 6.0
 		kc.position = Vector2(kc_x, ki_y - 12.0)
+		var extra_h := 0.0
+		if p.has("heat"):
+			var heat: HudHeatBar = p["heat"]
+			var heat_h := t.stack_heat_bar_height if compact else t.heat_bar_height
+			heat.size = Vector2(ki_w, heat_h)
+			heat.position = Vector2(kg.position.x, ki_y + ki_h + 4.0)
+			extra_h = heat_h + 6.0
 		var combo: Label = p["combo"]
 		var callout: Label = p["callout"]
 		var pause_tag: Label = p["pause_tag"]
@@ -432,12 +447,12 @@ func _layout() -> void:
 		var combo_fs := t.stack_combo_font_size if compact else t.combo_font_size
 		var callout_fs := t.stack_callout_font_size if compact else t.callout_font_size
 		combo.size = Vector2(bar_w, combo_fs + 20.0)
-		combo.position = Vector2(x0, ki_y + ki_h + 24.0)
+		combo.position = Vector2(x0, ki_y + ki_h + 24.0 + extra_h)
 		callout.size = Vector2(bar_w, callout_fs + 16.0)
 		callout.position = Vector2(x0, combo.position.y + combo.size.y)
 		callout.pivot_offset = Vector2(callout.size.x if right else 0.0, callout.size.y * 0.5)
 		pause_tag.size = Vector2(bar_w, t.pause_tag_font_size + 8.0)
-		pause_tag.position = Vector2(x0, ki_y + ki_h + 2.0)
+		pause_tag.position = Vector2(x0, ki_y + ki_h + 2.0 + extra_h)
 		combo.pivot_offset = Vector2(combo.size.x if right else 0.0, combo.size.y * 0.5)
 
 
@@ -566,6 +581,13 @@ func _sync_state() -> void:
 			_on_enemies_left_changed(left)
 	if director.story != null:
 		_sync_gold()
+	for slot: int in panels:
+		var p: Dictionary = panels[slot]
+		if not p.has("heat"):
+			continue
+		var f: Fighter = p["fighter"]
+		if is_instance_valid(f):
+			(p["heat"] as HudHeatBar).set_heat(f.heat_ratio(), f.is_venting(), f.boss_phase_index() >= 1)
 
 
 ## Story gold counters follow the purses (StoryStage state, right after any

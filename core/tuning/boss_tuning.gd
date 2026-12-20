@@ -10,6 +10,25 @@ extends Resource
 ## half kicks in (SPEC_story §10.1, story_generals_kits.md §2).
 @export_range(1, 300) var boss_phase_transition_frames: int = 54
 
+@export_group("Playable (Balanced)")
+## Max health multiplier applied to playable generals when Boss stats is set
+## to Balanced (MatchConfig.boss_stats = false); actual story/co-op wave
+## bosses (Fighter.boss) always keep their full boss stats.
+@export_range(0.25, 1.0) var balanced_health_scale: float = 0.72
+## Outgoing damage multiplier for playable generals in Balanced mode (melee,
+## throws, projectiles, beams and hazards).
+@export_range(0.25, 1.0) var balanced_damage_scale: float = 0.88
+## Armor hits removed from a playable general's own boss-armored moves in
+## Balanced mode (floored at 0: 1-hit blanket boss armour drops off; Bulwark
+## keeps 1 hit like Bulk). Only applies to moves up to
+## `balanced_armor_apply_max` hits so universal charged smashes keep full armour.
+@export_range(0, 4) var balanced_armor_reduction: int = 1
+@export_range(0, 4) var balanced_armor_apply_max: int = 2
+## Added to knockback_taken_mult (capped at 1.0) for playable generals in
+## Balanced mode, bringing their knockback resistance into the main roster's
+## band.
+@export_range(0.0, 0.5) var balanced_knockback_bonus: float = 0.12
+
 @export_group("Furnace (Zoner)")
 ## Heat cap in phase 0 (before the turn). Reaching it forces a vent once the
 ## current move ends.

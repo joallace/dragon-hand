@@ -193,7 +193,7 @@ static func warm_up(parent: Node) -> LobbyLineup:
 	# Drawn even though its (transparent) picture is never shown.
 	l._viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	parent.add_child(l)
-	var ids := CharacterRegistry.ids()
+	var ids := CharacterRegistry.playable_ids()
 	l.set_slot_count(ids.size())
 	for i in ids.size():
 		l.show_slot(i, ids[i], Color.WHITE, true, false)

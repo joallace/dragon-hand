@@ -26,6 +26,10 @@ const MAX_ROLLBACK_FRAMES := 30
 @export var rng_seed: int = 0
 ## Whether hitboxes hurt fighters of the attacker's own team.
 @export var friendly_fire: bool = false
+## Playable dragon generals' stat mode: true = full story-boss stats (Boss),
+## false = scaled to the main roster (Balanced; default in story and online).
+## Actual co-op/story wave bosses (Fighter.boss) always keep full boss stats.
+@export var boss_stats: bool = false
 ## Co-op run setup (Mode.COOP only, else null).
 @export var coop: CoopConfig
 ## Story mode stage (a Mode.COOP Waves match that is a stage of a StoryRun;
@@ -158,7 +162,7 @@ func to_dict() -> Dictionary:
 	return {
 		"mode": mode, "players": ps, "rounds_to_win": rounds_to_win,
 		"round_time_seconds": round_time_seconds, "arena_id": String(arena_id),
-		"rng_seed": rng_seed, "friendly_fire": friendly_fire,
+		"rng_seed": rng_seed, "friendly_fire": friendly_fire, "boss_stats": boss_stats,
 		"coop": coop.to_dict() if coop != null else null,
 		"story": story.to_dict() if story != null else null,
 		"online_field_cap": online_field_cap, "max_rollback_frames": max_rollback_frames,
@@ -179,13 +183,14 @@ static func from_dict(d: Variant) -> MatchConfig:
 	var seed_v: Variant = d.get("rng_seed", 0)
 	var arena_v: Variant = d.get("arena_id", String(c.arena_id))
 	var ff_v: Variant = d.get("friendly_fire", false)
+	var bs_v: Variant = d.get("boss_stats", false)
 	var ps: Variant = d.get("players", [])
 	var coop_v: Variant = d.get("coop", null)
 	var story_v: Variant = d.get("story", null)
 	var cap_v: Variant = dict_int(d, "online_field_cap", 0, 0, MAX_FIELD_CAP)
 	var rb_v: Variant = dict_int(d, "max_rollback_frames", 0, 0, MAX_ROLLBACK_FRAMES)
 	if mode_v == null or rounds_v == null or time_v == null or cap_v == null or rb_v == null \
-			or not seed_v is int or not ff_v is bool \
+			or not seed_v is int or not ff_v is bool or not bs_v is bool \
 			or not (arena_v is String or arena_v is StringName) or String(arena_v).length() > MAX_ID_LENGTH \
 			or not ps is Array or (ps as Array).size() > MAX_PLAYERS:
 		return null
@@ -214,6 +219,7 @@ static func from_dict(d: Variant) -> MatchConfig:
 	c.rng_seed = seed_v
 	c.arena_id = StringName(arena_v)
 	c.friendly_fire = ff_v
+	c.boss_stats = bs_v
 	c.online_field_cap = cap_v
 	c.max_rollback_frames = rb_v
 	return c

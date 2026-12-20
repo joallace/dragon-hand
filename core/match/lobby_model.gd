@@ -67,7 +67,7 @@ enum Row {
 	COOP_STRUCTURE, ENEMY_COUNT, WAVES, ENEMY_LEVEL, ENEMY_ROSTER,
 	ALLY, ALLY_LEVEL, ALLY_CHARACTER, FRIENDLY_FIRE, MODE,
 	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE, CPU_LEVEL_ALL,
-	ENEMY_SPECIALS, ENEMY_HEALTH,
+	ENEMY_SPECIALS, ENEMY_HEALTH, BOSS_STATS,
 }  # SEAT and STAGE are unused (they keep the other rows' wire values; the
    # stage is picked on the stage picker, `set_stage`)
 
@@ -156,6 +156,12 @@ var coop_enemy_health: int = Tuning.coop.default_enemy_health_percent
 var lock_teams: bool = false
 ## Level of every CPU left on LEVEL_ALL (the CPU_LEVEL_ALL rule).
 var cpu_level_all: int = Tuning.cpu.clamp_level(-1)
+## Playable dragon generals' stat mode: true = Boss (full story-boss stats),
+## false = Balanced (scaled to the main roster). Defaults to true offline,
+## false online.
+var boss_stats: bool = true
+## Roster synced from the host online (empty offline -> MenuHelpers.character_ids()).
+var _roster: Array[StringName] = []
 
 var _join_counter := 0
 
@@ -168,7 +174,14 @@ func _init(p_mode: MatchConfig.Mode = MatchConfig.Mode.LOCAL_VERSUS, p_online :=
 	rounds_to_win = clampi(rules.rounds_to_win, MIN_ROUNDS, MAX_ROUNDS)
 	time_index = maxi(time_options.find(rules.round_time_seconds), 0)
 	online = p_online
+	boss_stats = not online
 	set_mode(p_mode if p_mode in modes() else modes()[0])
+
+
+## Selectable character ids in this lobby: the host's synced list online
+## (when set), else this machine's playable roster.
+func roster() -> Array[StringName]:
+	return _roster if not _roster.is_empty() else MenuHelpers.character_ids()
 
 
 ## Switch mode: rebuild the slot layout, keeping joined humans (and their
@@ -428,7 +441,7 @@ func rule_rows() -> Array[int]:
 		r.append_array([Row.COOP_STRUCTURE, Row.ENEMY_COUNT])
 		if coop_structure == CoopConfig.Structure.WAVES:
 			r.append(Row.WAVES)
-		r.append_array([Row.TIMER, Row.FRIENDLY_FIRE])
+		r.append_array([Row.TIMER, Row.FRIENDLY_FIRE, Row.BOSS_STATS])
 		r.append_array([Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH])
 		r.append(Row.ALLY)
 		if coop_ally:
@@ -436,7 +449,7 @@ func rule_rows() -> Array[int]:
 		return r
 	if team_mode() and online:
 		r.append(Row.LOCK_TEAMS)
-	r.append_array([Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER])  # RULE_ROWS order (Lobby)
+	r.append_array([Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER, Row.BOSS_STATS])  # RULE_ROWS order (Lobby)
 	return r
 
 
@@ -501,7 +514,7 @@ func _change_row(idx: int, dir: int) -> void:
 		s.cursor = Row.CHARACTER
 	match s.cursor:
 		Row.CHARACTER:
-			s.char_index = posmod(s.char_index + dir, maxi(MenuHelpers.character_ids().size(), 1))
+			s.char_index = posmod(s.char_index + dir, maxi(roster().size(), 1))
 		Row.COLOR:
 			_step_color(idx, dir)
 		Row.TEAM:
@@ -530,7 +543,7 @@ func change_rule(row: int, dir: int) -> bool:
 	if not row in rule_rows():
 		return false
 	dir = signi(dir)
-	var n := MenuHelpers.character_ids().size()
+	var n := roster().size()
 	match row:
 		Row.LOCK_TEAMS:
 			lock_teams = not lock_teams
@@ -564,6 +577,8 @@ func change_rule(row: int, dir: int) -> bool:
 					CoopConfig.FULL_HEALTH_PERCENT)
 		Row.CPU_LEVEL_ALL:
 			cpu_level_all = clampi(cpu_level_all + dir, 0, Tuning.cpu.level_count() - 1)
+		Row.BOSS_STATS:
+			boss_stats = not boss_stats
 	unready_all()
 	fix_cursors()
 	return true
@@ -593,7 +608,7 @@ func change_seat(idx: int, row: int, dir: int) -> bool:
 		return false
 	dir = signi(dir)
 	var s := slots[idx]
-	var n := maxi(MenuHelpers.character_ids().size(), 1)
+	var n := maxi(roster().size(), 1)
 	match row:
 		Row.SEAT_TYPE:
 			_toggle_cpu_seat(idx)
@@ -835,8 +850,9 @@ func build_config(seed_value: int) -> MatchConfig:
 	cfg.rounds_to_win = rounds_to_win
 	cfg.round_time_seconds = time_options[time_index]
 	cfg.rng_seed = seed_value
+	cfg.boss_stats = boss_stats
 	cfg.arena_id = ArenaCatalog.resolve(stage_index, seed_value)
-	var ids := MenuHelpers.character_ids()
+	var ids := roster()
 	var teams := config_teams()
 	var colors := resolved_colors()
 	for i in slots.size():
@@ -869,8 +885,9 @@ func build_coop_config(seed_value: int) -> MatchConfig:
 	cfg.round_time_seconds = time_options[time_index]
 	cfg.rng_seed = seed_value
 	cfg.friendly_fire = friendly_fire
+	cfg.boss_stats = boss_stats
 	cfg.arena_id = ArenaCatalog.resolve(stage_index, seed_value)
-	var ids := MenuHelpers.character_ids()
+	var ids := roster()
 	var colors := resolved_colors()
 	for i in slots.size():
 		var s := slots[i]
@@ -931,6 +948,10 @@ func carry_rules_from(local: LobbyModel) -> void:
 	friendly_fire = local.friendly_fire
 	coop_enemy_specials = local.coop_enemy_specials
 	coop_enemy_health = local.coop_enemy_health
+	# Online rooms always start balanced by default even when opened from a
+	# local lobby; offline copies keep the source's pick.
+	if not online:
+		boss_stats = local.boss_stats
 	set_mode(MatchConfig.Mode.COOP if local.is_coop() and MatchConfig.Mode.COOP in modes() else MatchConfig.Mode.ONLINE)
 	time_index = local.time_index
 
@@ -945,6 +966,9 @@ func to_dict() -> Dictionary:
 		ss.append({"type": s.type, "state": s.state, "char": s.char_index, "cursor": s.cursor,
 			"owner": s.owner_peer, "name": s.display_name, "order": s.join_order, "cpu_level": s.cpu_level,
 			"team": s.team, "color": s.color_index})
+	var rs: Array = []
+	for id in roster():
+		rs.append(String(id))
 	return {
 		"mode": mode, "online": online, "slots": ss, "rounds": rounds_to_win, "time": time_index, "stage": stage_index,
 		"pick": picking_stage,
@@ -952,6 +976,7 @@ func to_dict() -> Dictionary:
 			coop_ally, coop_ally_level, coop_ally_char],
 		"ff": friendly_fire, "lock": lock_teams, "cpu_all": cpu_level_all,
 		"especials": coop_enemy_specials, "ehealth": coop_enemy_health,
+		"boss_stats": boss_stats, "roster": rs,
 	}
 
 
@@ -965,7 +990,18 @@ func apply_dict(d: Dictionary) -> bool:
 		return false
 	mode = m
 	online = d.get("online", online) == true
-	var n := maxi(MenuHelpers.character_ids().size(), 1)
+	var rs: Variant = d.get("roster")
+	var max_roster := CharacterRegistry.all_ids().size()
+	if rs is Array and not (rs as Array).is_empty() and (rs as Array).size() <= max_roster:
+		var parsed: Array[StringName] = []
+		for entry: Variant in rs:
+			if (entry is String or entry is StringName) and String(entry).length() <= MatchConfig.MAX_ID_LENGTH:
+				var cid := StringName(entry)
+				if CharacterRegistry.is_known(cid) and not cid in parsed:
+					parsed.append(cid)
+		if not parsed.is_empty():
+			_roster = parsed
+	var n := maxi(roster().size(), 1)
 	slots.clear()
 	for sd: Variant in ss:
 		var s := Slot.new()
@@ -1002,6 +1038,7 @@ func apply_dict(d: Dictionary) -> bool:
 	cpu_level_all = Tuning.cpu.clamp_level(_int(d, "cpu_all", cpu_level_all))
 	coop_enemy_specials = d.get("especials", coop_enemy_specials) == true
 	coop_enemy_health = clampi(_int(d, "ehealth", coop_enemy_health), 0, CoopConfig.FULL_HEALTH_PERCENT)
+	boss_stats = d.get("boss_stats", boss_stats) == true
 	return true
 
 
@@ -1036,10 +1073,11 @@ func remember() -> void:
 			"roster": coop_roster, "ally": coop_ally, "ally_level": coop_ally_level,
 			"ally_char": coop_ally_char, "friendly_fire": friendly_fire, "stage": stage_index,
 			"seats": seats, "enemy_specials": coop_enemy_specials, "enemy_health": coop_enemy_health,
+			"boss_stats": boss_stats,
 		}
 		return
 	_memory = {"rounds": rounds_to_win, "time": time_options[time_index], "chars": chars, "colors": colors,
-		"teams": teams, "stage": stage_index, "seats": seats}
+		"teams": teams, "stage": stage_index, "seats": seats, "boss_stats": boss_stats}
 
 
 ## Bring back the last visit's setup (see the header). `with_players`: seat
@@ -1056,13 +1094,15 @@ func restore(with_players := false, pads: PackedInt32Array = PackedInt32Array())
 	if t >= 0:
 		time_index = t
 	stage_index = clampi(int(m.get("stage", stage_index)), 0, ArenaCatalog.choice_count() - 1)
-	var n := MenuHelpers.character_ids().size()
+	var n := roster().size()
 	var chars: Array = m.get("chars", [])
 	for i in mini(chars.size(), slots.size()):
 		slots[i].char_index = clampi(int(chars[i]), 0, n - 1)
 	var colors: Array = m.get("colors", [])
 	for i in mini(colors.size(), slots.size()):
 		slots[i].color_index = clampi(int(colors[i]), -1, Tuning.colors.count() - 1)
+	if m.has("boss_stats"):
+		boss_stats = bool(m["boss_stats"])
 	if not is_coop():
 		var teams: Array = m.get("teams", [])
 		for i in mini(teams.size(), slots.size()):

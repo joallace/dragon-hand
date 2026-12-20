@@ -818,6 +818,10 @@ func _config_team(p: PlayerSlotConfig) -> int:
 func _apply_mode_flags(f: Fighter) -> void:
 	f.downable = coop != null and f.team == CoopRun.HUMAN_TEAM
 	f.boss = _is_coop_enemy(f) and coop.is_boss_slot(f.slot)
+	# Playable generals in Balanced mode (MatchConfig.boss_stats = false);
+	# actual co-op/story wave bosses always keep full boss stats.
+	f.balanced_general = not config.boss_stats and not f.boss and f.def != null \
+			and CharacterRegistry.is_general(f.def.id)
 	# A boss wears its own colours, not the shared enemy colour.
 	f.body_color = f.def.color if f.boss and f.def != null else config.color_of(f.slot)
 	f.health_scale = config.coop.enemy_health_scale() if _is_coop_enemy(f) and not f.boss else 1.0

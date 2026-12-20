@@ -60,7 +60,7 @@ func _ready() -> void:
 	vp.add_child(cam)
 	cam.current = true
 	var failed := 0
-	for id in CharacterRegistry.ids():
+	for id in CharacterRegistry.all_ids():
 		if not only.is_empty() and not String(id) in only:
 			continue
 		var anchor := Node3D.new()

@@ -100,17 +100,17 @@ const CMD_MODE_NEXT := 103
 const RULE_ROWS: Array[int] = [
 	Row.LOCK_TEAMS, Row.ROUNDS, Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL,
 	Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER,
-	Row.FRIENDLY_FIRE, Row.TIMER]
+	Row.FRIENDLY_FIRE, Row.TIMER, Row.BOSS_STATS]
 ## The options screen's pages (tabs, LB / RB while it is open): a name and
 ## the rule rows it may hold. A mode's page with none of its rows is left
 ## out; the room actions get a page of their own (ROOM_PAGE).
 const COOP_PAGES: Array = [
-	["Run", [Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.TIMER, Row.FRIENDLY_FIRE]],
+	["Run", [Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.TIMER, Row.FRIENDLY_FIRE, Row.BOSS_STATS]],
 	["Enemies", [Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL, Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH]],
 	["Ally", [Row.ALLY, Row.ALLY_CHARACTER, Row.ALLY_LEVEL]],
 ]
 const VERSUS_PAGES: Array = [
-	["Match", [Row.LOCK_TEAMS, Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER]],
+	["Match", [Row.LOCK_TEAMS, Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER, Row.BOSS_STATS]],
 ]
 const ROOM_PAGE := "Room"
 ## Action items of the options screen (after the rule rows; negative, so an
@@ -1841,7 +1841,7 @@ func _size_lineup() -> void:
 ## The lineup: every seated slot's fighter in the card's colour; a ready
 ## player powers up (CPUs and the ally are always "ready": they idle).
 func _refresh_lineup() -> void:
-	var ids := MenuHelpers.character_ids()
+	var ids := model.roster()
 	var ally := ally_slots()
 	_lineup.set_slot_count(lineup_columns())
 	for c in lineup_columns():
@@ -1902,7 +1902,7 @@ func _refresh_info(ui: Dictionary, id: StringName, shown: bool) -> void:
 	if d == null:
 		return
 	tagline.text = d.tagline.to_upper()
-	var pips := CharacterSheet.pips(id)
+	var pips := CharacterSheet.pips(id, model.boss_stats)
 	var rows: Array[Dictionary] = []
 	for st in CharacterSheet.Stat.size():
 		rows.append({"name": CharacterSheet.NAMES[st], "value": pips[st], "max": u.lobby_stat_pips,
@@ -1917,7 +1917,7 @@ func _refresh_card(i: int) -> void:
 	var u := UiTheme.tuning()
 	var s := slots[i]
 	var ui := _ui[i]
-	var ids := MenuHelpers.character_ids()
+	var ids := model.roster()
 	var mine := i in local_slots()
 	var is_ally := i in ally_slots()
 	var is_cpu := s.type == SlotType.CPU
@@ -2125,6 +2125,8 @@ func _refresh_rules() -> void:
 			parts.append("No enemy specials")
 		if model.friendly_fire:
 			parts.append("Friendly fire")
+		if model.boss_stats != (not model.online):
+			parts.append("Full boss stats" if model.boss_stats else "Balanced bosses")
 		if time > 0:
 			parts.append("%d s" % time)
 		if model.coop_ally and model.ally_place() < 0:
@@ -2134,6 +2136,8 @@ func _refresh_rules() -> void:
 		parts.append("Timer %s" % MenuHelpers.round_time_label(time))
 		if cpu_slot() >= 0:
 			parts.append("CPUs %s" % Tuning.cpu.level_name(model.cpu_level_all))
+		if model.boss_stats != (not model.online):
+			parts.append("Full boss stats" if model.boss_stats else "Balanced bosses")
 	_rules_label.text = "  -  ".join(parts)
 	_balance_bar()
 
@@ -2147,7 +2151,7 @@ func level_text(level: int) -> String:
 
 ## Name and value of a rule row.
 func _rule_text(r: int) -> Array:
-	var ids := MenuHelpers.character_ids()
+	var ids := model.roster()
 	var waves := model.coop_structure == CoopConfig.Structure.WAVES
 	match r:
 		Row.LOCK_TEAMS:
@@ -2182,6 +2186,8 @@ func _rule_text(r: int) -> Array:
 			return ["Enemy specials", "On" if model.coop_enemy_specials else "Off"]
 		Row.ENEMY_HEALTH:
 			return ["Enemy health", "%d%%" % model.coop_enemy_health + (" (one hit)" if model.coop_enemy_health == 0 else "")]
+		Row.BOSS_STATS:
+			return ["Boss stats", "Boss" if model.boss_stats else "Balanced"]
 	return ["", ""]
 
 
@@ -2194,6 +2200,8 @@ func _rule_blurb(item: int) -> String:
 			return "Off: enemies never use rushes, beams or ultimates (ki blasts stay)"
 		Row.ENEMY_HEALTH:
 			return "Enemy max health, from a full bar down to one hit"
+		Row.BOSS_STATS:
+			return "Boss: full story-boss stats for playable generals; Balanced: scaled to the main roster"
 	return ""
 
 

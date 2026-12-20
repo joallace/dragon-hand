@@ -34,8 +34,11 @@ func _init() -> void:
 
 
 ## Layers for fighter `f`: its character's CharacterDef.health_bars, else
-## from its max health (bar_count()).
+## from its max health (bar_count()). A playable general in Balanced mode
+## derives its bars from its balanced max health instead of the 5-bar boss count.
 static func bars_of(f: Fighter) -> int:
+	if f.balanced_general:
+		return bar_count(f.tuning.max_health)
 	return bars_for(f.def, f.tuning.max_health)
 
 

@@ -329,8 +329,17 @@ var story_build: Dictionary = {}
 ## CoopRun.is_boss_slot before the fighter enters the tree, not saved (a
 ## rollback rebuild sets it again).
 var boss: bool = false
+## Playable dragon general in Balanced mode (MatchConfig.boss_stats = false,
+## not a wave boss): scales health, outgoing damage, heavy armour and
+## knockback resistance from Tuning.boss in _ready(). Set by MatchDirector
+## before entering the tree, not saved (a rollback rebuild sets it again).
+var balanced_general: bool = false
 ## Damage taken multiplier (story armour), derived from story_build.
 var damage_taken_mult: float = 1.0
+## Outgoing damage multiplier (derived from balanced_general in _ready).
+var damage_dealt_mult: float = 1.0
+## Armor hits removed from move.armor_hits (derived from balanced_general).
+var armor_reduction: int = 0
 var health: float
 var ki: float
 var combo_hits: int = 0
@@ -493,6 +502,13 @@ func _ready() -> void:
 	if def == null:
 		def = CharacterRegistry.load_def(&"brawler")
 	tuning = def.build_tuning(Tuning.fighter)
+	if balanced_general:
+		var bt := Tuning.boss
+		tuning = tuning.duplicate()  # build_tuning may hand back the shared base
+		tuning.max_health = roundf(tuning.max_health * bt.balanced_health_scale)
+		tuning.knockback_taken_mult = minf(tuning.knockback_taken_mult + bt.balanced_knockback_bonus, 1.0)
+		damage_dealt_mult = bt.balanced_damage_scale
+		armor_reduction = bt.balanced_armor_reduction
 	if health_scale != 1.0:
 		tuning = tuning.duplicate()  # build_tuning may hand back the shared base
 		tuning.max_health = maxf(tuning.max_health * health_scale, Tuning.coop.min_enemy_health)
@@ -1272,7 +1288,7 @@ func get_active_hitboxes() -> Array[Hitbox]:
 	hb.b = hb.a + hb.forward * m.hitbox_length
 	hb.radius = m.hitbox_radius
 	hb.origin = global_position
-	hb.damage_mult = _damage_mult
+	hb.damage_mult = _damage_mult * damage_dealt_mult
 	hb.is_throw = m.is_throw
 	hb.is_melee = not m.is_throw
 	hb.single_target = m.is_throw or m.single_target
@@ -1782,7 +1798,10 @@ func _start_move(m: MoveData) -> void:
 	_charging = false
 	_charge = 0.0
 	_move_btn = m.button
-	_armor_left = m.armor_hits
+	var own_boss_armor := armor_reduction > 0 and def != null \
+			and m.armor_hits <= Tuning.boss.balanced_armor_apply_max \
+			and String(m.id).begins_with(String(def.id) + "_")
+	_armor_left = maxi(m.armor_hits - armor_reduction, 0) if own_boss_armor else m.armor_hits
 	if m.spawn_kind == &"beam" and m.spawn_move != null and m.spawn_move.beam_sweep_deg > 0.0:
 		var sx := _input.move().x
 		if sx > tuning.strike_dir_threshold:
@@ -2155,6 +2174,7 @@ func _execute_throw() -> void:
 	hb.b = hb.a
 	hb.is_melee = false
 	hb.opens_string = false
+	hb.damage_mult = damage_dealt_mult
 	victim._take_hit(hb)
 	on_hitbox_contact(hb, victim, Contact.HIT)
 

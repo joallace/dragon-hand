@@ -209,6 +209,16 @@ func _test_join_screen() -> void:
 		await key_tap(KEY_RIGHT)
 		guard += 1
 	check(j.model.time_index == inf_idx, "timer can be set to infinite (keyboard arrows work too)")
+	await pad_tap(0, JOY_BUTTON_DPAD_DOWN)
+	check(j._options_item == Lobby.Row.BOSS_STATS
+			and (j._row_labels[Lobby.Row.BOSS_STATS] as Label).text.contains("Boss"),
+			"down: the Boss stats row (offline default: Boss)")
+	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
+	check(not j.model.boss_stats and (j._row_labels[Lobby.Row.BOSS_STATS] as Label).text.contains("Balanced"),
+			"right toggles Boss stats to Balanced")
+	await pad_tap(0, JOY_BUTTON_DPAD_RIGHT)
+	check(j.model.boss_stats, "and back to Boss")
+	await pad_tap(0, JOY_BUTTON_DPAD_UP)
 	await pad_tap(0, JOY_BUTTON_DPAD_UP)
 	await pad_tap(0, JOY_BUTTON_DPAD_UP)
 	await pad_tap(0, JOY_BUTTON_DPAD_UP)

@@ -44,9 +44,12 @@ func _build(ids: Array[StringName], compact: bool) -> void:
 	_ids = ids.duplicate()
 	_compact = compact
 	var u := UiTheme.tuning()
-	add_theme_constant_override("h_separation", u.lobby_portrait_gap)
-	add_theme_constant_override("v_separation", u.lobby_portrait_gap)
-	var side := u.lobby_compact_portrait_size if compact else u.lobby_portrait_size
+	var multi := ids.size() > u.lobby_portrait_row_cap
+	var gap := u.lobby_multi_portrait_gap if multi else u.lobby_portrait_gap
+	add_theme_constant_override("h_separation", gap)
+	add_theme_constant_override("v_separation", gap)
+	var side := (u.lobby_compact_multi_portrait_size if compact else u.lobby_multi_portrait_size) if multi \
+			else (u.lobby_compact_portrait_size if compact else u.lobby_portrait_size)
 	for id in _ids:
 		var f := PanelContainer.new()
 		f.custom_minimum_size = Vector2(side, side)

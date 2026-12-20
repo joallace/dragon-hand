@@ -30,6 +30,7 @@ var went_to: String = ""
 var _col: VBoxContainer
 var _list: VBoxContainer
 var _fighter: OptionSelector
+var _boss_stats: OptionSelector
 var _ids: Array[StringName] = []
 ## Shown once: an ended run's outcome or a dropped save.
 var _notice: String = ""
@@ -133,8 +134,11 @@ func _build_setup() -> void:
 		names.append(MenuHelpers.character_name(id))
 	_fighter = MenuHelpers.selector("Fighter", names)
 	_fighter.name = "Fighter"
+	_boss_stats = MenuHelpers.selector("Boss stats", PackedStringArray(["Balanced", "Boss"]), 0)
+	_boss_stats.name = "BossStats"
 	_list = MenuHelpers.vlist([
 		_fighter,
+		_boss_stats,
 		MenuHelpers.button("Start Run", _on_start_run),
 		MenuHelpers.button("Main Menu", _on_main_menu),
 	])
@@ -211,7 +215,8 @@ static func local_device() -> Dictionary:
 func _on_start_run() -> void:
 	var id: StringName = _ids[clampi(_fighter.index, 0, _ids.size() - 1)]
 	var characters: Array[StringName] = [id]
-	Game.story_run = StoryRun.create(randi() & 0x7FFFFFFF, characters)
+	var boss_stats := _boss_stats != null and _boss_stats.index == 1
+	Game.story_run = StoryRun.create(randi() & 0x7FFFFFFF, characters, boss_stats)
 	StorySave.save(Game.story_run)
 	_notice = ""
 	_build()

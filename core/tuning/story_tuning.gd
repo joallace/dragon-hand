@@ -43,6 +43,9 @@ extends Resource
 @export var general_level: PackedInt32Array = PackedInt32Array([3, 4, 5, 6, 7])
 
 @export_group("Generals")
+## True: every dragon general is playable from the start. False: a general
+## joins the playable roster once beaten in story mode (StoryUnlocks.generals).
+@export var generals_always_playable: bool = true
 ## The general enters once this share of the last wave's minions is down
 ## (or at once when that wave has none left standing).
 @export_range(0.0, 1.0) var general_entry_ratio: float = 0.5

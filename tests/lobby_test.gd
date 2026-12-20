@@ -200,8 +200,9 @@ func _test_model_modes() -> void:
 	var g := o.join(Bindings.Kind.PAD, -1, 2, "Guest")
 	check(o.rows_for(g) == ([LobbyModel.Row.CHARACTER, LobbyModel.Row.COLOR, LobbyModel.Row.TEAM] as Array[int])
 			and o.rows_for(h) == o.rows_for(g), "every player picks their fighter, colour and team")
-	check(o.rule_rows() == ([LobbyModel.Row.LOCK_TEAMS, LobbyModel.Row.ROUNDS, LobbyModel.Row.CPU_LEVEL_ALL, LobbyModel.Row.TIMER] as Array[int]),
-			"online versus rules: lock teams, rounds, CPU level, timer (drawn order)")
+	check(o.rule_rows() == ([LobbyModel.Row.LOCK_TEAMS, LobbyModel.Row.ROUNDS, LobbyModel.Row.CPU_LEVEL_ALL,
+			LobbyModel.Row.TIMER, LobbyModel.Row.BOSS_STATS] as Array[int]),
+			"online versus rules: lock teams, rounds, CPU level, timer, boss stats (drawn order)")
 	o.command(g, LobbyModel.Cmd.CONFIRM)
 	o.command(h, LobbyModel.Cmd.CONFIRM)
 	o.change_rule(LobbyModel.Row.ROUNDS, 1)

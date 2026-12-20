@@ -224,6 +224,8 @@ func get_active_hitboxes() -> Array[Hitbox]:
 		hb.right = Vector3.UP.cross(-flat).normalized()
 		hb.is_melee = false
 		hb.single_target = move.single_target
+		if caster != null:
+			hb.damage_mult = caster.damage_dealt_mult
 		if move.beam_sweep_deg > 0.0 and _low_sweep:
 			hb.max_y = Tuning.boss.furnace_low_max_y
 		out.append(hb)

@@ -71,10 +71,11 @@ static func spawn_fire_patch(p_director: MatchDirector, p_caster: Fighter, p_mov
 	if p_director == null or p_move == null:
 		return null
 	var bt := Tuning.boss
-	# Enforce deterministic cap: expire oldest live fire patch first.
+	# Enforce deterministic cap per caster (mirror matches don't erase each other's fire).
 	var live: Array[Hazard] = []
 	for e in p_director.entities:
-		if e is Hazard and not e.sim_dead and (e as Hazard).shape == Shape.PATCH:
+		if e is Hazard and not e.sim_dead and (e as Hazard).shape == Shape.PATCH \
+				and (p_caster == null or (e as Hazard).caster == p_caster):
 			live.append(e as Hazard)
 	var overflow := live.size() - bt.fire_patch_max_alive + 1
 	for i in maxi(overflow, 0):
@@ -149,6 +150,8 @@ func get_active_hitboxes() -> Array[Hitbox]:
 	hb.opens_string = false
 	hb.radial = true
 	hb.single_target = false
+	if caster != null:
+		hb.damage_mult = caster.damage_dealt_mult
 	out.append(hb)
 	return out
 

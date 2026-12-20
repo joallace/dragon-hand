@@ -55,13 +55,17 @@ var in_stage := false
 ## The last stage was lost and a continue spent on it: the ladder offers the
 ## retry (cleared by the next stage result).
 var retrying := false
+## Playable dragon generals' stat mode for this run (false = Balanced default
+## in story mode, true = full Boss stats).
+var boss_stats := false
 
 
 ## A new run for `characters` (one per human, slots 0..n-1), generals drawn
 ## from `run_seed` without repeats while the pool lasts.
-static func create(run_seed: int, characters: Array[StringName]) -> StoryRun:
+static func create(run_seed: int, characters: Array[StringName], p_boss_stats := false) -> StoryRun:
 	var r := StoryRun.new()
 	r.seed_value = run_seed
+	r.boss_stats = p_boss_stats
 	r.generals = draw_generals(run_seed, Tuning.story.general_pool, Tuning.story.generals_per_run)
 	for i in mini(characters.size(), MAX_PLAYERS):
 		r.players.append({
@@ -147,6 +151,7 @@ func stage_config(devices: Array = []) -> MatchConfig:
 	c.rng_seed = stage_seed(i)
 	c.arena_id = t.arena_for(i)
 	c.round_time_seconds = t.stage_time_seconds
+	c.boss_stats = boss_stats
 	c.coop = CoopConfig.new()
 	c.coop.structure = CoopConfig.Structure.WAVES
 	c.coop.enemy_count = maxi(StoryTuning.pick(t.stage_enemies_per_wave, i), 1)
@@ -463,7 +468,7 @@ func to_dict() -> Dictionary:
 	return {
 		"format": FORMAT_VERSION, "seed": seed_value, "stage": stage, "generals": gs,
 		"players": ps, "result": String(result), "in_stage": in_stage,
-		"ally": al, "continues": continues, "retrying": retrying,
+		"ally": al, "continues": continues, "retrying": retrying, "boss_stats": boss_stats,
 		"picked_gold": picked_gold, "given_gold": given_gold,
 	}
 
@@ -488,9 +493,10 @@ static func from_dict(d: Variant) -> StoryRun:
 	var result_v: Variant = d.get("result")
 	var in_stage_v: Variant = d.get("in_stage")
 	var retrying_v: Variant = d.get("retrying", false)
+	var boss_stats_v: Variant = d.get("boss_stats", false)
 	var al: Variant = d.get("ally", {})
 	if not seed_v is int or not gs is Array or not ps is Array or not (result_v is String) \
-			or not in_stage_v is bool or not retrying_v is bool or not al is Dictionary \
+			or not in_stage_v is bool or not retrying_v is bool or not boss_stats_v is bool or not al is Dictionary \
 			or (ps as Array).is_empty() or (ps as Array).size() > MAX_PLAYERS \
 			or (gs as Array).size() > StoryStageConfig.MAX_STAGE:
 		return null
@@ -515,7 +521,7 @@ static func from_dict(d: Variant) -> StoryRun:
 		if not pd is Dictionary:
 			return null
 		var slot_v: Variant = MatchConfig.dict_int(pd, "slot", -1, 0, MAX_PLAYERS - 1, false)
-		var ch: Variant = MatchConfig.dict_character(pd, "character")
+		var ch: Variant = MatchConfig.dict_character(pd, "character", true)
 		var hp_v: Variant = MatchConfig.dict_int(pd, "health_permille", FULL_PERMILLE, 1, FULL_PERMILLE)
 		var gold_v: Variant = MatchConfig.dict_int(pd, "gold", 0, 0, MAX_GOLD)
 		var revived_v: Variant = (pd as Dictionary).get("revived", false)
@@ -532,7 +538,7 @@ static func from_dict(d: Variant) -> StoryRun:
 			"build": build_v, "bought": bought_v,
 		})
 	if not (al as Dictionary).is_empty():
-		var ch: Variant = MatchConfig.dict_character(al, "character")
+		var ch: Variant = MatchConfig.dict_character(al, "character", true)
 		var owner_v: Variant = MatchConfig.dict_int(al, "owner", -1, 0, MAX_PLAYERS - 1, false)
 		var hp_v: Variant = MatchConfig.dict_int(al, "health_permille", FULL_PERMILLE, 1, FULL_PERMILLE)
 		var revived_v: Variant = (al as Dictionary).get("revived", false)
@@ -545,6 +551,7 @@ static func from_dict(d: Variant) -> StoryRun:
 	r.result = StringName(result_v)
 	r.in_stage = in_stage_v
 	r.retrying = retrying_v
+	r.boss_stats = boss_stats_v
 	r.continues = cont_v
 	r.picked_gold = picked_v
 	r.given_gold = given_v

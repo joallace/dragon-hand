@@ -98,6 +98,8 @@ func get_active_hitboxes() -> Array[Hitbox]:
 	hb.right = Vector3.UP.cross(hb.forward).normalized() * -1.0
 	hb.is_melee = false
 	hb.single_target = true
+	if caster != null:
+		hb.damage_mult = caster.damage_dealt_mult
 	out.append(hb)
 	return out
 

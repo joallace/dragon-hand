@@ -80,7 +80,7 @@ static func from_dict(d: Variant) -> PlayerSlotConfig:
 	if slot_v == null or team_v == null or kind_v == null or dev_kind_v == null or dev_id_v == null \
 			or lvl_v == null or peer_v == null or color_v == null or not (ch is String or ch is StringName) or not nm is String:
 		return null
-	if not StringName(ch) in CharacterRegistry.ids():
+	if String(ch).length() > MatchConfig.MAX_ID_LENGTH or not CharacterRegistry.is_known(StringName(ch)):
 		return null
 	p.slot = slot_v
 	p.team = team_v

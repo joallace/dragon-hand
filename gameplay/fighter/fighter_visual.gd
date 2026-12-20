@@ -34,9 +34,22 @@ extends SmoothedVisual
 ## (WalkGait.foot_down; MatchSfx plays the stage's footstep).
 signal footstep(foot: int)
 
+## Dragon tail bones (pelvis -> tail_1 -> ... -> tail_5; keep in sync with
+## tools/blender/build_fighter.py TAIL_JOINTS / TAIL_POINTS). Non-dragon
+## models simply carry no vertices on these bones.
+const TAIL_JOINTS: Array[StringName] = [&"tail_1", &"tail_2", &"tail_3", &"tail_4", &"tail_5"]
+const TAIL_PIVOTS: Array[Vector3] = [
+	Vector3(0.0, -0.02, 0.12),
+	Vector3(0.0, -0.14, 0.24),
+	Vector3(0.0, -0.22, 0.20),
+	Vector3(0.0, -0.24, 0.14),
+	Vector3(0.0, -0.18, 0.16),
+]
+
 const JOINTS: Array[StringName] = [
 	&"torso", &"chest", &"head", &"sh_l", &"el_l", &"wr_l", &"sh_r", &"el_r", &"wr_r",
 	&"hip_l", &"kn_l", &"an_l", &"hip_r", &"kn_r", &"an_r", &"spin",
+	&"tail_1", &"tail_2", &"tail_3", &"tail_4", &"tail_5",
 ]
 ## Rig layout (m): the chest pivots CHEST_AT above the waist (torso joint),
 ## the head and shoulders hang off the chest, wrists WRIST_AT below the
@@ -111,6 +124,8 @@ const POSES := {
 		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0),
 		&"wr_l": Vector3.ZERO, &"wr_r": Vector3.ZERO,
 		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.04, 0),
+		&"tail_1": Vector3.ZERO, &"tail_2": Vector3.ZERO, &"tail_3": Vector3.ZERO,
+		&"tail_4": Vector3.ZERO, &"tail_5": Vector3.ZERO,
 	},
 	# Hurt idle (last health bar): slumped forward over bent knees, leaning
 	# onto the lead leg, the lead fist dropped to a tired low guard, the rear
@@ -144,19 +159,25 @@ const POSES := {
 		&"sh_l": Vector3(110, 0, -15), &"el_l": Vector3(120, 0, 0),
 		&"sh_r": Vector3(100, 0, 15), &"el_r": Vector3(125, 0, 0),
 		&"hip_l": Vector3(110, 0, 0), &"kn_l": Vector3(-140, 0, 0),
-		&"hip_r": Vector3(100, 0, 0), &"kn_r": Vector3(-140, 0, 0), &"root": Vector3(0, -0.666, 0)},
+		&"hip_r": Vector3(100, 0, 0), &"kn_r": Vector3(-140, 0, 0), &"root": Vector3(0, -0.666, 0),
+		&"tail_1": Vector3(-38, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(32, 0, 0)},
 	# ...a deep curl dropping the head and shoulders off to the left...
 	&"duck_curl": {&"torso": Vector3(-55, 15, 25), &"head": Vector3(25, 0, 15),
 		&"sh_l": Vector3(35, 0, -10), &"el_l": Vector3(135, 0, 0),
 		&"sh_r": Vector3(95, 0, 25), &"el_r": Vector3(130, 0, 0),
 		&"hip_l": Vector3(100, 0, -15), &"kn_l": Vector3(-145, 0, 0),
-		&"hip_r": Vector3(115, 0, 10), &"kn_r": Vector3(-150, 0, 0), &"root": Vector3(0, -0.667, 0)},
+		&"hip_r": Vector3(115, 0, 10), &"kn_r": Vector3(-150, 0, 0), &"root": Vector3(0, -0.667, 0),
+		&"tail_1": Vector3(-38, -22, 0), &"tail_2": Vector3(-18, -16, 0), &"tail_3": Vector3(-12, -12, 0),
+		&"tail_4": Vector3(10, -8, 0), &"tail_5": Vector3(32, -6, 0)},
 	# ...and a drop onto wide-spread knees.
 	&"duck_wide": {&"torso": Vector3(-45, 0, 0), &"head": Vector3(28, 0, 0),
 		&"sh_l": Vector3(40, 0, -30), &"el_l": Vector3(100, 0, 0),
 		&"sh_r": Vector3(40, 0, 30), &"el_r": Vector3(100, 0, 0),
 		&"hip_l": Vector3(85, 0, -35), &"kn_l": Vector3(-150, 0, 0),
-		&"hip_r": Vector3(85, 0, 35), &"kn_r": Vector3(-150, 0, 0), &"root": Vector3(0, -0.608, 0)},
+		&"hip_r": Vector3(85, 0, 35), &"kn_r": Vector3(-150, 0, 0), &"root": Vector3(0, -0.608, 0),
+		&"tail_1": Vector3(-38, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(32, 0, 0)},
 	&"sway_l": {&"torso": Vector3(-5, 0, 30), &"head": Vector3(0, 0, 15), &"root": Vector3(0, -0.04, 0)},
 	&"sway_r": {&"torso": Vector3(-5, 0, -30), &"head": Vector3(0, 0, -15), &"root": Vector3(0, -0.04, 0)},
 	# Sway start (StateTracks): a low lunge off the line, the head ducked
@@ -178,29 +199,39 @@ const POSES := {
 	&"backflip_load": {&"torso": Vector3(-26, 0, 0), &"head": Vector3(18, 0, 0),
 		&"sh_l": Vector3(-65, 0, -12), &"el_l": Vector3(12, 0, 0), &"sh_r": Vector3(-65, 0, 12), &"el_r": Vector3(12, 0, 0),
 		&"hip_l": Vector3(62, 0, -6), &"kn_l": Vector3(-98, 0, 0), &"hip_r": Vector3(58, 0, 6), &"kn_r": Vector3(-94, 0, 0),
-		&"root": Vector3(0, -0.32, 0)},
+		&"root": Vector3(0, -0.32, 0),
+		&"tail_1": Vector3(-28, 0, 0), &"tail_2": Vector3(-16, 0, 0), &"tail_3": Vector3(-10, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(28, 0, 0)},
 	# ...springs up off the toes, the arms thrown overhead, the chest and
 	# head arching back into the turn...
 	&"backflip_launch": {&"torso": Vector3(18, 0, 0), &"head": Vector3(22, 0, 0),
 		&"sh_l": Vector3(165, 0, -12), &"el_l": Vector3(12, 0, 0), &"sh_r": Vector3(165, 0, 12), &"el_r": Vector3(12, 0, 0),
 		&"hip_l": Vector3(-6, 0, -4), &"kn_l": Vector3(-10, 0, 0), &"hip_r": Vector3(-10, 0, 4), &"kn_r": Vector3(-8, 0, 0),
-		&"an_l": Vector3(-20, 0, 0), &"an_r": Vector3(-20, 0, 0), &"root": Vector3(0, 0.067, 0)},
+		&"an_l": Vector3(-20, 0, 0), &"an_r": Vector3(-20, 0, 0), &"root": Vector3(0, 0.067, 0),
+		&"tail_1": Vector3(12, 0, 0), &"tail_2": Vector3(8, 0, 0), &"tail_3": Vector3(6, 0, 0),
+		&"tail_4": Vector3(4, 0, 0), &"tail_5": Vector3(0, 0, 0)},
 	# ...tucks tight, the knees pulled to the chest, the hands on the shins...
 	&"backflip": {&"torso": Vector3(-28, 0, 0), &"head": Vector3(-6, 0, 0),
 		&"sh_l": Vector3(40, 0, -18), &"el_l": Vector3(75, 0, 0), &"sh_r": Vector3(40, 0, 18), &"el_r": Vector3(75, 0, 0),
 		&"hip_l": Vector3(128, 0, -10), &"kn_l": Vector3(-138, 0, 0), &"hip_r": Vector3(128, 0, 10),
-		&"kn_r": Vector3(-138, 0, 0), &"an_l": Vector3(-18, 0, 0), &"an_r": Vector3(-18, 0, 0)},
+		&"kn_r": Vector3(-138, 0, 0), &"an_l": Vector3(-18, 0, 0), &"an_r": Vector3(-18, 0, 0),
+		&"tail_1": Vector3(-35, 0, 0), &"tail_2": Vector3(-28, 0, 0), &"tail_3": Vector3(-22, 0, 0),
+		&"tail_4": Vector3(-12, 0, 0), &"tail_5": Vector3(0, 0, 0)},
 	# ...opens out, the legs reaching for the floor (the boots on it at
 	# touchdown), the arms out for balance...
 	&"backflip_open": {&"torso": Vector3(-12, 0, 0), &"head": Vector3(12, 0, 0),
 		&"sh_l": Vector3(85, 0, -40), &"el_l": Vector3(35, 0, 0), &"sh_r": Vector3(85, 0, 40), &"el_r": Vector3(35, 0, 0),
 		&"hip_l": Vector3(45, 0, -7), &"kn_l": Vector3(-55, 0, 0), &"hip_r": Vector3(40, 0, 7), &"kn_r": Vector3(-50, 0, 0),
-		&"root": Vector3(0, -0.137, 0)},
+		&"root": Vector3(0, -0.137, 0),
+		&"tail_1": Vector3(-22, 0, 0), &"tail_2": Vector3(-14, 0, 0), &"tail_3": Vector3(-10, 0, 0),
+		&"tail_4": Vector3(8, 0, 0), &"tail_5": Vector3(24, 0, 0)},
 	# ...and lands deep, folded over the knees, the arms out in front.
 	&"backflip_land": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(24, 0, 0),
 		&"sh_l": Vector3(62, 0, -38), &"el_l": Vector3(55, 0, 0), &"sh_r": Vector3(62, 0, 38), &"el_r": Vector3(55, 0, 0),
 		&"hip_l": Vector3(72, 0, -8), &"kn_l": Vector3(-112, 0, 0), &"hip_r": Vector3(66, 0, 8), &"kn_r": Vector3(-106, 0, 0),
-		&"root": Vector3(0, -0.395, 0)},
+		&"root": Vector3(0, -0.395, 0),
+		&"tail_1": Vector3(-32, 0, 0), &"tail_2": Vector3(-16, 0, 0), &"tail_3": Vector3(-10, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(30, 0, 0)},
 	&"guard": {&"torso": Vector3(-12, 0, 0), &"sh_l": Vector3(80, 0, -30), &"el_l": Vector3(115, 0, 0),
 		&"sh_r": Vector3(80, 0, 30), &"el_r": Vector3(115, 0, 0), &"head": Vector3(4, 0, 0)},
 	&"guard_stun": {&"torso": Vector3(10, 0, 0), &"sh_l": Vector3(80, 0, -30), &"el_l": Vector3(115, 0, 0),
@@ -233,9 +264,13 @@ const POSES := {
 	&"knockdown": {&"spin": Vector3(88, 0, 0), &"root": Vector3(0, -0.715, 0), &"torso": Vector3.ZERO,
 		&"head": Vector3.ZERO, &"sh_l": Vector3(196, 0, -20),
 		&"sh_r": Vector3(196, 0, 20), &"el_l": Vector3(0, 0, 0), &"el_r": Vector3(0, 0, 0),
-		&"hip_l": Vector3(-7, 0, -10), &"hip_r": Vector3(-7, 0, 10), &"kn_l": Vector3(0, 0, 0), &"kn_r": Vector3(0, 0, 0)},
+		&"hip_l": Vector3(-7, 0, -10), &"hip_r": Vector3(-7, 0, 10), &"kn_l": Vector3(0, 0, 0), &"kn_r": Vector3(0, 0, 0),
+		&"tail_1": Vector3(-78, 42, 0), &"tail_2": Vector3(-12, 26, 0), &"tail_3": Vector3(-8, 20, 0),
+		&"tail_4": Vector3(8, 16, 0), &"tail_5": Vector3(26, 12, 0)},
 	&"wakeup": {&"torso": Vector3(-30, 0, 0), &"hip_l": Vector3(90, 0, 0), &"kn_l": Vector3(-90, 0, 0),
-		&"hip_r": Vector3(-45, 0, 0), &"kn_r": Vector3(-45, 0, 0), &"root": Vector3(0, -0.435, 0)},
+		&"hip_r": Vector3(-45, 0, 0), &"kn_r": Vector3(-45, 0, 0), &"root": Vector3(0, -0.435, 0),
+		&"tail_1": Vector3(-34, 24, 0), &"tail_2": Vector3(-16, 18, 0), &"tail_3": Vector3(-10, 14, 0),
+		&"tail_4": Vector3(10, 10, 0), &"tail_5": Vector3(28, 8, 0)},
 	&"dash": {&"head": Vector3(20, 0, 0), &"torso": Vector3(-30, 0, 0), &"sh_l": Vector3(-45, 0, -10), &"sh_r": Vector3(-45, 0, 10),
 		&"el_l": Vector3(30, 0, 0), &"el_r": Vector3(30, 0, 0)},
 	# Dash startup (crouched push-off) and end lag (braking, leaning back).
@@ -262,7 +297,9 @@ const POSES := {
 		&"sh_l": Vector3(35, 0, 12), &"el_l": Vector3(45, 0, 0),
 		&"sh_r": Vector3(35, 0, -12), &"el_r": Vector3(45, 0, 0),
 		&"hip_l": Vector3(75, 0, -8), &"kn_l": Vector3(-105, 0, 0),
-		&"hip_r": Vector3(40, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.257, 0)},
+		&"hip_r": Vector3(40, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.257, 0),
+		&"tail_1": Vector3(-24, 0, 0), &"tail_2": Vector3(-14, 0, 0), &"tail_3": Vector3(-10, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(28, 0, 0)},
 	# Counter stance: leaning in, lead palm out to catch the hit.
 	&"counter_guard": {&"torso": Vector3(-15, -20, 0), &"head": Vector3(10, 15, 0),
 		&"sh_l": Vector3(95, 0, -10), &"el_l": Vector3(30, 0, 0),
@@ -280,13 +317,17 @@ const POSES := {
 		&"sh_l": Vector3(20, 0, -72), &"el_l": Vector3(45, 0, 0),
 		&"sh_r": Vector3(20, 0, 72), &"el_r": Vector3(45, 0, 0),
 		&"hip_l": Vector3(5, 0, -18), &"kn_l": Vector3(-25, 0, 0),
-		&"hip_r": Vector3(5, 0, 18), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.07, 0)},
+		&"hip_r": Vector3(5, 0, 18), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.07, 0),
+		&"tail_1": Vector3(-44, -16, 0), &"tail_2": Vector3(-20, 16, 0), &"tail_3": Vector3(-14, 18, 0),
+		&"tail_4": Vector3(8, -14, 0), &"tail_5": Vector3(26, -18, 0)},
 	# Furnace vent: hunched over coughing smoke, open to anything.
 	&"vent": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(-16, 0, 0),
 		&"sh_l": Vector3(40, 0, 10), &"el_l": Vector3(70, 0, 0),
 		&"sh_r": Vector3(40, 0, -10), &"el_r": Vector3(70, 0, 0),
 		&"hip_l": Vector3(24, 0, -8), &"kn_l": Vector3(-36, 0, 0),
-		&"hip_r": Vector3(18, 0, 8), &"kn_r": Vector3(-32, 0, 0), &"root": Vector3(0, -0.085, 0)},
+		&"hip_r": Vector3(18, 0, 8), &"kn_r": Vector3(-32, 0, 0), &"root": Vector3(0, -0.085, 0),
+		&"tail_1": Vector3(-6, 12, 0), &"tail_2": Vector3(-10, 10, 0), &"tail_3": Vector3(-10, 12, 0),
+		&"tail_4": Vector3(8, 10, 0), &"tail_5": Vector3(24, 8, 0)},
 	# --- throws ----------------------------------------------------------------
 	# THROW state: holding the victim (break window), then the toss.
 	&"throw_hold": {&"torso": Vector3(-10, 0, 0), &"sh_l": Vector3(80, 0, 12), &"el_l": Vector3(50, 0, 0),
@@ -511,13 +552,17 @@ const POSES := {
 		&"sh_r": Vector3(8, 0, 8), &"el_r": Vector3(12, 0, 0),
 		&"hip_l": Vector3(12, 0, -6), &"kn_l": Vector3(-102, 0, 0), &"an_l": Vector3(-80, 0, 0),
 		&"hip_r": Vector3(12, 0, 6), &"kn_r": Vector3(-102, 0, 0), &"an_r": Vector3(-80, 0, 0),
-		&"root": Vector3(0, -0.381, 0)},
+		&"root": Vector3(0, -0.381, 0),
+		&"tail_1": Vector3(-30, 20, 0), &"tail_2": Vector3(-16, 18, 0), &"tail_3": Vector3(-12, 16, 0),
+		&"tail_4": Vector3(10, 14, 0), &"tail_5": Vector3(32, 10, 0)},
 	&"defeat_orz": {&"torso": Vector3(-72, 0, 0), &"head": Vector3(-42, 0, 0),
 		&"sh_l": Vector3(72, 0, -8), &"el_l": Vector3(10, 0, 0),
 		&"sh_r": Vector3(72, 0, 8), &"el_r": Vector3(10, 0, 0),
 		&"hip_l": Vector3(10, 0, -6), &"kn_l": Vector3(-100, 0, 0), &"an_l": Vector3(-80, 0, 0),
 		&"hip_r": Vector3(10, 0, 6), &"kn_r": Vector3(-100, 0, 0), &"an_r": Vector3(-80, 0, 0),
-		&"root": Vector3(0, -0.378, 0)},
+		&"root": Vector3(0, -0.378, 0),
+		&"tail_1": Vector3(-30, 24, 0), &"tail_2": Vector3(-16, 20, 0), &"tail_3": Vector3(-12, 18, 0),
+		&"tail_4": Vector3(10, 14, 0), &"tail_5": Vector3(32, 10, 0)},
 	# The fist goes up over the head (shoulder past 180: the slam back to
 	# defeat_orz arcs forward, not back through the body).
 	&"defeat_pound_load": {&"torso": Vector3(-70, -10, 0), &"head": Vector3(-30, 0, 0),
@@ -525,7 +570,9 @@ const POSES := {
 		&"sh_r": Vector3(205, 0, 25), &"el_r": Vector3(60, 0, 0),
 		&"hip_l": Vector3(10, 0, -6), &"kn_l": Vector3(-100, 0, 0), &"an_l": Vector3(-80, 0, 0),
 		&"hip_r": Vector3(10, 0, 6), &"kn_r": Vector3(-100, 0, 0), &"an_r": Vector3(-80, 0, 0),
-		&"root": Vector3(0, -0.378, 0)},
+		&"root": Vector3(0, -0.378, 0),
+		&"tail_1": Vector3(-34, 18, 0), &"tail_2": Vector3(-16, 16, 0), &"tail_3": Vector3(-12, 14, 0),
+		&"tail_4": Vector3(10, 12, 0), &"tail_5": Vector3(32, 10, 0)},
 }
 ## Taunt key poses off the floor (floor tests skip them).
 const TAUNT_AIRBORNE: Array[StringName] = [&"taunt_sprite_hop"]
@@ -683,6 +730,21 @@ var _flight_from := Vector3.ZERO
 ## _state_track_pose started its track over this frame (a new dodge, or the
 ## same one again).
 var _state_track_restarted := false
+## True when the loaded body model has tail geometry (dragon generals).
+var _has_tail := false
+## Tail travelling S-wave clock (cycles, wraps at 1), smoothed frequency (Hz),
+## wiggle blend weight (0 during authored tail attacks / grounded, 1 free),
+## smoothed state pitch lift (deg) and inertial yaw lag (deg).
+var _tail_phase := 0.0
+var _tail_hz := -1.0
+var _tail_wiggle_weight := 1.0
+var _tail_lift := 0.0
+var _tail_inertia := 0.0
+## Support points per tail bone (FighterModel.hull_points), in each tail
+## bone's rest space, and each bone's near-pivot radius (m) so its parent
+## keeps the child's pivot that far above the floor.
+var _tail_points: Array[PackedVector3Array] = []
+var _tail_pivot_radii: PackedFloat32Array = PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -736,6 +798,13 @@ func _process(delta: float) -> void:
 	_walk_legs()
 	if st not in GROUNDED_STATES:
 		ground_feet(st in PLANTED_STATES and _gait.weight <= 0.0 and _turn_amount <= 0.0)
+	var tail_authored := (st == &"attack" and ((_tracked and MoveTracks.uses_tail(_move_track)) \
+			or (not _tracked and pose_uses_tail(pose)))) or st in GROUNDED_STATES
+	var dash_p := _fighter.dash_phase()
+	_update_tail(delta, tail_authored, st == &"attack",
+			st == &"charge" or _fighter.is_gaining_ki(), dash_p == 0 or dash_p == 1,
+			_gait.weight * (1.0 - _gait.turn_share), _turn_rate, st in GROUNDED_STATES)
+	_ground_tail()
 	_update_hitstop_shake()
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
@@ -969,6 +1038,9 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true, flight := Vecto
 	_apply_wrist_lag()
 	_set_flight(flight)
 	ground_feet(false)  # no Fighter: it may be an air pose, only lift
+	var tail_authored := pose_uses_tail(pose)
+	_update_tail(delta, tail_authored, tracked, false, false, 0.0, 0.0, false)
+	_ground_tail()
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 
@@ -997,8 +1069,189 @@ func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0, dash_phase :=
 		velocity != Vector2.ZERO and dash_phase != 2, dash_phase < 0, dash_phase == 2, dash_phase >= 0)
 	_walk_legs()
 	ground_feet(false)
+	var walk_share := _gait.weight * (1.0 - _gait.turn_share)
+	_update_tail(delta, false, false, false, dash_phase == 0 or dash_phase == 1, walk_share, turn_rate, false)
+	_ground_tail()
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
+
+
+## True when this visual's model has dragon tail geometry.
+func has_tail() -> bool:
+	return _has_tail
+
+
+## Current procedural tail wiggle weight (0 = authored tail / grounded, 1 = free).
+func tail_wiggle_weight() -> float:
+	return _tail_wiggle_weight
+
+
+## True when `pose` explicitly poses any tail bone (non-zero rotation).
+static func pose_uses_tail(pose: Dictionary) -> bool:
+	for j in TAIL_JOINTS:
+		if pose.has(j) and not (pose[j] as Vector3).is_zero_approx():
+			return true
+	return false
+
+
+## Dragon tail procedural motion (Tuning.anim "Tail"): travelling S-wave
+## wiggle, state lift/droop, inertial yaw follow-through from turns and torso
+## twists, and child-segment whip lag. Smoothly fades wiggle to 0 during
+## authored tail attacks (`tail_authored`) and grounded states so authored
+## keyframes stay exact while transitions never pop.
+func _update_tail(delta: float, tail_authored: bool, attacking: bool, charging: bool,
+		dashing: bool, walk_amount: float, turn_rate: float, grounded: bool) -> void:
+	if not _has_tail:
+		return
+	var a := Tuning.anim
+	var blend := 1.0 - exp(-a.tail_wiggle_blend_rate * maxf(delta, 0.0))
+	var want_w := 0.0 if (tail_authored or grounded) else (a.tail_attack_wiggle_scale if attacking else 1.0)
+	_tail_wiggle_weight = lerpf(_tail_wiggle_weight, want_w, blend)
+	var move_mix := clampf(walk_amount + (1.0 if dashing else 0.0), 0.0, 1.0)
+	var charge_mix := 1.0 if charging else _charge_mix
+	var want_hz := lerpf(a.tail_wiggle_hz, a.tail_hurt_wiggle_hz, _hurt_mix)
+	want_hz = lerpf(want_hz, a.tail_walk_wiggle_hz, move_mix)
+	want_hz = lerpf(want_hz, a.tail_charge_wiggle_hz, charge_mix)
+	_tail_hz = want_hz if _tail_hz < 0.0 else lerpf(_tail_hz, want_hz, blend)
+	_tail_phase = fmod(_tail_phase + _tail_hz * maxf(delta, 0.0), 1.0)
+	var amp := lerpf(1.0, a.tail_hurt_amp_scale, _hurt_mix)
+	amp = lerpf(amp, a.tail_walk_amp_scale, move_mix)
+	amp = lerpf(amp, a.tail_charge_amp_scale, charge_mix)
+	var want_lift := 0.0
+	if not tail_authored and not grounded:
+		if dashing:
+			want_lift += a.tail_dash_lift_deg
+		want_lift += a.tail_charge_lift_deg * charge_mix
+		want_lift += a.tail_hurt_droop_deg * _hurt_mix
+	_tail_lift = lerpf(_tail_lift, want_lift, blend)
+	var full_turn := maxf(deg_to_rad(a.turn_full_rate_deg), 0.01)
+	var turn_lag := clampf(-turn_rate / full_turn, -1.5, 1.5) * a.tail_turn_lag_deg
+	var twist_vel := _springs.velocity(&"torso").y + _springs.velocity(&"spin").y
+	var twist_lag := clampf(-twist_vel * a.tail_torso_lag, -a.tail_whip_lag_max_deg, a.tail_whip_lag_max_deg)
+	var want_inertia := 0.0 if (tail_authored or grounded) else (turn_lag + twist_lag)
+	_tail_inertia = lerpf(_tail_inertia, want_inertia, blend)
+	var count := TAIL_JOINTS.size()
+	var denom := float(maxi(count - 1, 1))
+	for i in count:
+		var frac := float(i) / denom
+		var gain := lerpf(a.tail_base_gain, 1.0, frac)
+		var phase := _tail_phase * TAU - float(i) * a.tail_wave_lag_rad
+		var wiggle := Vector3(
+			sin(phase * 2.0 + PI * 0.5) * a.tail_wiggle_pitch_deg,
+			sin(phase) * a.tail_wiggle_yaw_deg,
+			cos(phase) * a.tail_wiggle_roll_deg,
+		) * (amp * gain * _tail_wiggle_weight)
+		var lift_share := 1.0 - 0.65 * frac
+		var inertia_share := 0.25 + 0.15 * frac
+		var n: Node3D = _joints[TAIL_JOINTS[i]]
+		n.rotation_degrees += wiggle + Vector3(_tail_lift * lift_share, _tail_inertia * inertia_share, 0.0)
+	_apply_tail_lag(tail_authored)
+
+
+## Each distal tail bone trails its parent bone's angular velocity (like
+## _apply_wrist_lag), adding whip follow-through to strikes and reactions.
+func _apply_tail_lag(tail_authored: bool) -> void:
+	var a := Tuning.anim
+	var scale := a.tail_attack_whip_scale if tail_authored else 1.0
+	var m := a.tail_whip_lag_max_deg
+	for i in range(1, TAIL_JOINTS.size()):
+		var lag := _springs.velocity(TAIL_JOINTS[i - 1]) * a.tail_whip_lag * scale
+		var n: Node3D = _joints[TAIL_JOINTS[i]]
+		n.rotation_degrees -= Vector3(clampf(lag.x, -m, m), clampf(lag.y, -m, m), clampf(lag.z, -m, m))
+
+
+## Tail floor clearance: lifts any tail segment that dips below world y = 0
+## (plus tail_floor_clearance) around the shortest axis toward UP, so dynamic
+## crouches, walk bobs, wiggles and knockdowns drape cleanly over the floor
+## instead of clipping through it.
+func _ground_tail() -> void:
+	if not _has_tail or _skeleton == null:
+		return
+	_ensure_tail_points()
+	var g := _body.global_transform
+	var floor_y := (g.affine_inverse() * Vector3(g.origin.x, 0.0, g.origin.z)).y + Tuning.anim.tail_floor_clearance
+	var parent_xf := _pelvis()
+	for i in TAIL_JOINTS.size():
+		var bone: Node3D = _joints[TAIL_JOINTS[i]]
+		var pts := _tail_points[i]
+		if pts.is_empty():
+			parent_xf = parent_xf * bone.transform
+			continue
+		# Skip vertices on the pivot's own joint-seal sphere (r_len too small:
+		# rotating about the pivot can't lift a sphere centered on it).
+		var min_lever := 0.08
+		var child_pad := _tail_pivot_radii[i + 1] if i + 1 < TAIL_JOINTS.size() else 0.0
+		var child_pivot := TAIL_PIVOTS[i + 1] if i + 1 < TAIL_JOINTS.size() else Vector3.ZERO
+		for pass_i in 3:
+			var tb := parent_xf * bone.transform
+			var low_y := INF
+			var low_p := Vector3.ZERO
+			var pad := 0.0
+			for p in pts:
+				if p.length() < min_lever:
+					continue
+				var wp := tb * p
+				if wp.y < low_y:
+					low_y = wp.y
+					low_p = wp
+					pad = 0.0
+			if child_pad > 0.0:
+				var cp := tb * child_pivot
+				if cp.y - child_pad < low_y:
+					low_y = cp.y - child_pad
+					low_p = cp
+					pad = child_pad
+			if low_y >= floor_y - GROUND_EPSILON:
+				break
+			var r := low_p - tb.origin
+			var r_len := r.length()
+			if r_len < min_lever:
+				break
+			var axis := r.cross(Vector3.UP)
+			if axis.length_squared() < 1e-6:
+				axis = parent_xf.basis * Vector3.LEFT
+			axis = axis.normalized()
+			var want_y := clampf((floor_y + pad) - tb.origin.y, -r_len, r_len * 0.95)
+			var a0 := asin(clampf(r.y / r_len, -1.0, 1.0))
+			var a1 := asin(clampf(want_y / r_len, -1.0, 1.0))
+			var theta := clampf(a1 - a0, 0.0, PI * 0.65)
+			if theta <= 1e-5:
+				break
+			var local_axis := (parent_xf.basis.inverse() * axis).normalized()
+			bone.basis = (Basis(local_axis, theta) * bone.basis).orthonormalized()
+		parent_xf = parent_xf * bone.transform
+
+
+## Extreme points per tail bone, looked up once (needs the model).
+func _ensure_tail_points() -> void:
+	if not _tail_points.is_empty() or _skeleton == null:
+		return
+	_tail_pivot_radii.clear()
+	for j in TAIL_JOINTS:
+		var pts := FighterModel.hull_points(_skeleton, _skeleton.find_bone(j))
+		_tail_points.append(pts)
+		var rad := 0.0
+		var has_far := false
+		for p in pts:
+			var d := p.length()
+			if d >= 0.12:
+				has_far = true
+			else:
+				rad = maxf(rad, d)
+		if not has_far:
+			for p in pts:
+				rad = maxf(rad, p.length())
+		_tail_pivot_radii.append(rad)
+
+
+## Kicks a spring impulse down the tail chain (base gentler, tip livelier).
+func _kick_tail(dv: Vector3) -> void:
+	if not _has_tail:
+		return
+	var denom := float(maxi(TAIL_JOINTS.size() - 1, 1))
+	for i in TAIL_JOINTS.size():
+		var w := lerpf(0.6, 1.0, float(i) / denom)
+		_springs.kick(TAIL_JOINTS[i], dv * w)
 
 
 ## Wrists trail the forearm's swing, then catch up (a snap at the end).
@@ -1826,6 +2079,7 @@ func _land_kick(fall_speed: float) -> void:
 	_springs.kick(&"head", Vector3(a.land_head_impulse, 0, 0) * k)
 	_springs.kick(&"sh_l", Vector3(-a.land_arm_impulse, 0, -a.land_arm_impulse * 0.5) * k)
 	_springs.kick(&"sh_r", Vector3(-a.land_arm_impulse, 0, a.land_arm_impulse * 0.5) * k)
+	_kick_tail(Vector3(a.tail_land_impulse, 0, 0) * k)
 
 
 ## Where a hit came from: the attacker (a hit point can sit past the
@@ -1884,6 +2138,7 @@ func _hit_reaction(at: Vector3, heavy: bool, blocked: bool) -> void:
 	_springs.kick(&"head", Vector3(a.hit_head_impulse, 0, 0) * k)
 	_springs.kick(&"sh_l", Vector3(-a.hit_arm_impulse, 0, -a.hit_arm_impulse) * k)
 	_springs.kick(&"sh_r", Vector3(-a.hit_arm_impulse, 0, a.hit_arm_impulse) * k)
+	_kick_tail(Vector3(-a.tail_hit_impulse * 0.5, -side * a.tail_hit_impulse, 0) * k)
 
 
 ## Knocked down and bouncing off the floor: the body and limbs flop.
@@ -1897,6 +2152,7 @@ func _bounce_reaction() -> void:
 		_springs.kick(j, Vector3(a.bounce_limb_impulse, 0, 0))
 	for j in [&"kn_l", &"kn_r"]:
 		_springs.kick(j, Vector3(-a.bounce_limb_impulse, 0, 0))
+	_kick_tail(Vector3(-a.tail_bounce_impulse, a.tail_bounce_impulse * 0.4, 0))
 
 
 # --- preview (no Fighter) -----------------------------------------------------
@@ -1997,6 +2253,10 @@ func _preview_process(delta: float) -> void:
 		# A track sinks to its knees (the defeat): boots stay out of the floor
 		# on the way down, as in a match (only lifted: a hop leaves them).
 		ground_feet(false)
+	var preview_tail_authored := (m != null and _tracked and MoveTracks.uses_tail(m.pose)) or pose_uses_tail(pose)
+	var preview_charging := _preview_charging and m == null and _preview_track == &""
+	_update_tail(delta, preview_tail_authored, m != null, preview_charging, false, 0.0, 0.0, false)
+	_ground_tail()
 	if _skeleton != null:
 		FighterModel.sync_pose(_skeleton, _rig)
 	_update_shadow()
@@ -2026,6 +2286,7 @@ func _build() -> void:
 		if d != null and d.belly_radius > 0.0:
 			extra[&"belly"] = _belly_transform(d.belly_radius)
 		_skeleton = FighterModel.create(path, _rig, extra, _mat)
+		_has_tail = FighterModel.has_part(path, TAIL_JOINTS[0])
 	if _skeleton != null:
 		_body.add_child(_skeleton)
 	else:
@@ -2055,6 +2316,7 @@ func _build() -> void:
 	_springs.reset(ROOT, rest[ROOT])
 	_idle_phase = randf() / maxf(Tuning.anim.breath_hz, 0.01)
 	_breath_phase = randf()
+	_tail_phase = randf()
 
 
 ## The walk for this character: its GaitStyle, walk speed (a Fighter's is
@@ -2103,6 +2365,9 @@ func _build_rig() -> void:
 		var hip := _joint(StringName("hip" + sfx), pelvis, Vector3(HIP_AT.x * side, 0, 0))
 		var kn := _joint(StringName("kn" + sfx), hip, Vector3(0, -THIGH, 0))
 		_joint(StringName("an" + sfx), kn, ANKLE_AT)
+	var tail_parent: Node3D = pelvis
+	for i in TAIL_JOINTS.size():
+		tail_parent = _joint(TAIL_JOINTS[i], tail_parent, TAIL_PIVOTS[i])
 
 
 func _belly_transform(radius: float) -> Transform3D:

@@ -387,3 +387,49 @@ extends Resource
 ## A knocked-down fighter bouncing off the floor: the body and limbs flop.
 @export var bounce_torso_impulse: float = 600.0
 @export var bounce_limb_impulse: float = 700.0
+
+@export_group("Tail")
+## Dragon generals' 5-bone tail (FighterVisual.TAIL_JOINTS): a travelling
+## S-wave wiggle (phase-lagged from base to tip) plus inertial follow-through
+## from turns, torso twists and hits. Authored tail attacks (MoveTracks.uses_tail)
+## fade the wiggle out so keyframes hit their exact targets.
+@export var tail_wiggle_hz: float = 0.55
+@export var tail_walk_wiggle_hz: float = 1.35
+@export var tail_charge_wiggle_hz: float = 1.75
+@export var tail_hurt_wiggle_hz: float = 0.32
+## Peak wiggle angles (deg) at the tip; scaled from tail_base_gain at tail_1
+## up to 1.0 at tail_5, with tail_wave_lag_rad phase delay per segment.
+@export var tail_wiggle_yaw_deg: float = 14.0
+@export var tail_wiggle_pitch_deg: float = 4.0
+@export var tail_wiggle_roll_deg: float = 5.0
+@export var tail_wave_lag_rad: float = 0.9
+@export_range(0.0, 1.0) var tail_base_gain: float = 0.45
+## Amplitude multipliers by state.
+@export var tail_walk_amp_scale: float = 1.25
+@export var tail_charge_amp_scale: float = 1.3
+@export var tail_hurt_amp_scale: float = 0.55
+## Residual wiggle during attacks that do NOT author tail keyframes (authored
+## tail attacks fade wiggle to 0).
+@export_range(0.0, 1.0) var tail_attack_wiggle_scale: float = 0.3
+## Pitch adjustments (deg, -X lifts the tail) for dashing, charging and hurt.
+@export var tail_dash_lift_deg: float = -12.0
+@export var tail_charge_lift_deg: float = -8.0
+@export var tail_hurt_droop_deg: float = 5.0
+## Blend rate (1/s) for tail wiggle weight, frequency and state lift.
+@export var tail_wiggle_blend_rate: float = 14.0
+## Inertial follow-through: yaw lag (deg, spread across the chain) at full
+## turn rate, torso twist lag (s of torso Y angular velocity), and child
+## whip lag (s of parent tail bone angular velocity, like wrist_lag).
+@export var tail_turn_lag_deg: float = 22.0
+@export var tail_torso_lag: float = 0.035
+@export var tail_whip_lag: float = 0.022
+@export var tail_whip_lag_max_deg: float = 22.0
+## Scale on child whip lag during authored tail attacks (adds tip snap while
+## keeping the contact frame accurate).
+@export_range(0.0, 1.0) var tail_attack_whip_scale: float = 0.45
+## Spring impulses (deg/s) kicked into the tail on hits, landings and bounces.
+@export var tail_hit_impulse: float = 480.0
+@export var tail_land_impulse: float = 360.0
+@export var tail_bounce_impulse: float = 540.0
+## Minimum height (m, body space) kept under tail vertices by _ground_tail.
+@export var tail_floor_clearance: float = 0.02

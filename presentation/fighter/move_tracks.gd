@@ -562,11 +562,15 @@ const BASE_KEY_POSES := {
 	&"spear_load": {&"torso": Vector3(-28, 0, 0), &"head": Vector3(-24, 0, 0),
 		&"sh_l": Vector3(-25, 0, -32), &"el_l": Vector3(80, 0, 0), &"sh_r": Vector3(-25, 0, 32),
 		&"el_r": Vector3(80, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
-		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0),
+		&"tail_1": Vector3(-34, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(34, 0, 0)},
 	&"spear_hit": {&"torso": Vector3(-42, 0, 0), &"head": Vector3(-22, 0, 0),
 		&"sh_l": Vector3(72, 0, 24), &"el_l": Vector3(45, 0, 0), &"sh_r": Vector3(72, 0, -24),
 		&"el_r": Vector3(45, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
-		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0),
+		&"tail_1": Vector3(-42, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(11, 0, 0), &"tail_5": Vector3(36, 0, 0)},
 	# Giant swing grab: low coil into wide two-handed reach.
 	&"giant_swing_load": {&"torso": Vector3(-18, -32, 0), &"head": Vector3(10, 24, 0),
 		&"sh_l": Vector3(45, 0, -52), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(45, 0, 52),
@@ -584,7 +588,9 @@ const BASE_KEY_POSES := {
 	&"title_match_roar": {&"torso": Vector3(22, 0, 0), &"head": Vector3(26, 0, 0),
 		&"sh_l": Vector3(36, 0, -76), &"el_l": Vector3(55, 0, 0), &"sh_r": Vector3(36, 0, 76),
 		&"el_r": Vector3(55, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
-		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0),
+		&"tail_1": Vector3(-44, -14, 0), &"tail_2": Vector3(-20, 14, 0), &"tail_3": Vector3(-12, 16, 0),
+		&"tail_4": Vector3(8, -12, 0), &"tail_5": Vector3(24, -14, 0)},
 	&"title_match_hit": {&"torso": Vector3(-24, 0, 0), &"head": Vector3(12, 0, 0),
 		&"sh_l": Vector3(95, 0, 32), &"el_l": Vector3(22, 0, 0), &"sh_r": Vector3(95, 0, -32),
 		&"el_r": Vector3(22, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
@@ -595,11 +601,107 @@ const BASE_KEY_POSES := {
 	&"stomp_lift": {&"torso": Vector3(8, -8, 0), &"head": Vector3(-4, 8, 0),
 		&"sh_l": Vector3(30, 0, -35), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(25, 0, 35),
 		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
-		&"hip_r": Vector3(80, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.04, 0)},
+		&"hip_r": Vector3(80, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.04, 0),
+		&"tail_1": Vector3(-36, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(30, 0, 0)},
 	&"stomp_hit": {&"torso": Vector3(-22, 0, 0), &"head": Vector3(14, 0, 0),
 		&"sh_l": Vector3(15, 0, -30), &"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(15, 0, 30),
 		&"el_r": Vector3(40, 0, 0), &"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
-		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06),
+		&"tail_1": Vector3(-18, 0, 0), &"tail_2": Vector3(-14, 0, 0), &"tail_3": Vector3(-10, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(28, 0, 0)},
+	# --- club_tail (Bulwark heavy_low): radial low spin with the heavy club
+	# tail extended flat at shin height. Coils back-left, whips through the
+	# front with the club trailing then snapping past, pivots back to stance.
+	&"club_tail_load": {&"spin": Vector3(0, -55, 0), &"torso": Vector3(-22, -25, 0),
+		&"head": Vector3(16, 48, 0), &"sh_l": Vector3(40, 0, -35), &"el_l": Vector3(80, 0, 0),
+		&"sh_r": Vector3(25, 0, 40), &"el_r": Vector3(90, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, 0.0),
+		&"tail_1": Vector3(-18, -26, 0), &"tail_2": Vector3(-16, -24, 0), &"tail_3": Vector3(-10, -20, 0),
+		&"tail_4": Vector3(10, -16, 0), &"tail_5": Vector3(32, -12, 0)},
+	&"club_tail_hit": {&"spin": Vector3(0, 165, 0), &"torso": Vector3(-28, 22, -8),
+		&"head": Vector3(20, -30, 6), &"sh_l": Vector3(25, 0, -65), &"el_l": Vector3(45, 0, 0),
+		&"sh_r": Vector3(35, 0, 55), &"el_r": Vector3(50, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, 0.0),
+		&"tail_1": Vector3(-15, -12, 0), &"tail_2": Vector3(-18, -10, 0), &"tail_3": Vector3(-12, -8, 0),
+		&"tail_4": Vector3(11, -5, 0), &"tail_5": Vector3(35, -4, 0)},
+	&"club_tail_over": {&"spin": Vector3(0, 205, 0), &"torso": Vector3(-24, 32, -6),
+		&"head": Vector3(18, -42, 4), &"sh_l": Vector3(15, 0, -70), &"el_l": Vector3(35, 0, 0),
+		&"sh_r": Vector3(45, 0, 45), &"el_r": Vector3(60, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, 0.0),
+		&"tail_1": Vector3(-18, 14, 0), &"tail_2": Vector3(-18, 18, 0), &"tail_3": Vector3(-12, 16, 0),
+		&"tail_4": Vector3(11, 14, 0), &"tail_5": Vector3(34, 10, 0)},
+	&"club_tail_back": {&"spin": Vector3(0, 85, 0), &"torso": Vector3(-12, 12, 0),
+		&"head": Vector3(8, -28, 0), &"sh_l": Vector3(35, 0, -25), &"el_l": Vector3(90, 0, 0),
+		&"sh_r": Vector3(35, 0, 25), &"el_r": Vector3(95, 0, 0),
+		&"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-35, 0, 0),
+		&"hip_r": Vector3(-15, 0, 5), &"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.086, 0.0),
+		&"tail_1": Vector3(-10, 10, 0), &"tail_2": Vector3(-8, 10, 0), &"tail_3": Vector3(-6, 8, 0),
+		&"tail_4": Vector3(6, 6, 0), &"tail_5": Vector3(16, 4, 0)},
+	# --- tail_reaper (Clawer heavy_low): feral low radial sweep with the
+	# bladed tail, spinning opposite club_tail with claws flared for balance.
+	&"tail_reaper_load": {&"spin": Vector3(0, 55, 0), &"torso": Vector3(-28, 28, 0),
+		&"head": Vector3(22, -48, 0), &"sh_l": Vector3(30, 0, -45), &"el_l": Vector3(70, 0, 0),
+		&"sh_r": Vector3(45, 0, 40), &"el_r": Vector3(75, 0, 0),
+		&"hip_l": Vector3(48, 0, -5), &"kn_l": Vector3(-55, 0, 0),
+		&"hip_r": Vector3(-35, 20, 5), &"kn_r": Vector3(-5, 0, 0), &"root": Vector3(0, -0.179, 0.0),
+		&"tail_1": Vector3(-16, 26, 0), &"tail_2": Vector3(-16, 24, 0), &"tail_3": Vector3(-10, 20, 0),
+		&"tail_4": Vector3(10, 16, 0), &"tail_5": Vector3(32, 12, 0)},
+	&"tail_reaper_hit": {&"spin": Vector3(0, -165, 0), &"torso": Vector3(-32, -24, 8),
+		&"head": Vector3(24, 34, -6), &"sh_l": Vector3(35, 0, -65), &"el_l": Vector3(35, 0, 0),
+		&"sh_r": Vector3(20, 0, 72), &"el_r": Vector3(30, 0, 0),
+		&"hip_l": Vector3(48, 0, -5), &"kn_l": Vector3(-55, 0, 0),
+		&"hip_r": Vector3(-35, 20, 5), &"kn_r": Vector3(-5, 0, 0), &"root": Vector3(0, -0.179, 0.0),
+		&"tail_1": Vector3(-15, 14, 0), &"tail_2": Vector3(-18, 12, 0), &"tail_3": Vector3(-12, 8, 0),
+		&"tail_4": Vector3(11, 6, 0), &"tail_5": Vector3(36, 4, 0)},
+	&"tail_reaper_over": {&"spin": Vector3(0, -205, 0), &"torso": Vector3(-28, -32, 6),
+		&"head": Vector3(20, 44, -4), &"sh_l": Vector3(45, 0, -50), &"el_l": Vector3(50, 0, 0),
+		&"sh_r": Vector3(10, 0, 75), &"el_r": Vector3(25, 0, 0),
+		&"hip_l": Vector3(48, 0, -5), &"kn_l": Vector3(-55, 0, 0),
+		&"hip_r": Vector3(-35, 20, 5), &"kn_r": Vector3(-5, 0, 0), &"root": Vector3(0, -0.179, 0.0),
+		&"tail_1": Vector3(-18, -14, 0), &"tail_2": Vector3(-18, -18, 0), &"tail_3": Vector3(-12, -16, 0),
+		&"tail_4": Vector3(11, -14, 0), &"tail_5": Vector3(36, -12, 0)},
+	&"tail_reaper_back": {&"spin": Vector3(0, -85, 0), &"torso": Vector3(-14, -12, 0),
+		&"head": Vector3(10, 28, 0), &"sh_l": Vector3(35, 0, -25), &"el_l": Vector3(90, 0, 0),
+		&"sh_r": Vector3(35, 0, 25), &"el_r": Vector3(95, 0, 0),
+		&"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-35, 0, 0),
+		&"hip_r": Vector3(-15, 0, 5), &"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.086, 0.0),
+		&"tail_1": Vector3(-10, -10, 0), &"tail_2": Vector3(-8, -10, 0), &"tail_3": Vector3(-6, -8, 0),
+		&"tail_4": Vector3(6, -6, 0), &"tail_5": Vector3(16, -4, 0)},
+	# --- whip_tail (Phantom heavy_high): forward high whip-tail lash over
+	# the right flank, no body spin: coils high behind like a scorpion, then
+	# cracks straight forward at head/chest height.
+	&"whip_tail_load": {&"torso": Vector3(12, -32, 8), &"head": Vector3(-8, 28, -6),
+		&"sh_l": Vector3(50, 0, -15), &"el_l": Vector3(110, 0, 0),
+		&"sh_r": Vector3(15, 0, 35), &"el_r": Vector3(90, 0, 0),
+		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-35, 0, 0),
+		&"hip_r": Vector3(-5, 0, 5), &"kn_r": Vector3(-40, 0, 0), &"root": Vector3(0, -0.062, 0.04),
+		&"tail_1": Vector3(-64, 34, 0), &"tail_2": Vector3(-34, 20, 0), &"tail_3": Vector3(-24, 10, 0),
+		&"tail_4": Vector3(-12, 0, 0), &"tail_5": Vector3(-6, 0, 0)},
+	&"whip_tail_hit": {&"torso": Vector3(-16, 32, -8), &"head": Vector3(12, -28, 6),
+		&"sh_l": Vector3(35, 0, -25), &"el_l": Vector3(115, 0, 0),
+		&"sh_r": Vector3(-10, 0, 45), &"el_r": Vector3(65, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06),
+		&"tail_1": Vector3(-48, 84, 0), &"tail_2": Vector3(-26, 52, 0), &"tail_3": Vector3(-16, 34, 0),
+		&"tail_4": Vector3(-4, 18, 0), &"tail_5": Vector3(0, 10, 0)},
+	&"whip_tail_over": {&"torso": Vector3(-20, 40, -10), &"head": Vector3(14, -34, 8),
+		&"sh_l": Vector3(30, 0, -30), &"el_l": Vector3(115, 0, 0),
+		&"sh_r": Vector3(-15, 0, 50), &"el_r": Vector3(55, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-25, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08),
+		&"tail_1": Vector3(-42, 96, 0), &"tail_2": Vector3(-22, 58, 0), &"tail_3": Vector3(-12, 38, 0),
+		&"tail_4": Vector3(2, 24, 0), &"tail_5": Vector3(6, 18, 0)},
+	&"whip_tail_back": {&"torso": Vector3(-10, 14, -4), &"head": Vector3(6, -12, 2),
+		&"sh_l": Vector3(45, 0, -15), &"el_l": Vector3(105, 0, 0),
+		&"sh_r": Vector3(30, 0, 20), &"el_r": Vector3(100, 0, 0),
+		&"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-35, 0, 0),
+		&"hip_r": Vector3(-15, 0, 5), &"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.086, -0.02),
+		&"tail_1": Vector3(-22, 40, 0), &"tail_2": Vector3(-12, 24, 0), &"tail_3": Vector3(-6, 14, 0),
+		&"tail_4": Vector3(6, 8, 0), &"tail_5": Vector3(16, 6, 0)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -846,9 +948,19 @@ const BASE_TRACKS := {
 		[2.5, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
 	&"club_tail": [
-		[0.0, &"kick_low_load", EASE_OUT], [0.7, &"kick_low_load", LINEAR],
-		[1.0, &"kick_low_hit", EASE_IN], [1.4, &"kick_low_over", EASE_OUT], [2.0, &"kick_low_over", LINEAR],
-		[2.4, &"kick_low_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+		[0.0, &"club_tail_load", EASE_OUT], [0.65, &"club_tail_load", LINEAR],
+		[1.0, &"club_tail_hit", EASE_IN], [1.45, &"club_tail_over", EASE_OUT], [2.0, &"club_tail_over", LINEAR],
+		[2.45, &"club_tail_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"tail_reaper": [
+		[0.0, &"tail_reaper_load", EASE_OUT], [0.6, &"tail_reaper_load", LINEAR],
+		[1.0, &"tail_reaper_hit", EASE_IN], [1.45, &"tail_reaper_over", EASE_OUT], [2.0, &"tail_reaper_over", LINEAR],
+		[2.45, &"tail_reaper_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"whip_tail": [
+		[0.0, &"whip_tail_load", EASE_OUT], [0.65, &"whip_tail_load", LINEAR],
+		[1.0, &"whip_tail_hit", EASE_IN], [1.4, &"whip_tail_over", EASE_OUT], [2.0, &"whip_tail_over", LINEAR],
+		[2.45, &"whip_tail_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
 	# Two floor scrapes (the tell), then the shoulder charge.
 	&"siege_ram": [
@@ -926,6 +1038,7 @@ const NO_CONTACT: Array[StringName] = [
 	&"clinch", &"leg_pick", &"bull_catch", &"spear", &"armlock",
 	&"lackey_toss", &"mountain_carry", &"giant_swing", &"title_match",
 	&"helm_butt", &"siege_ram", &"quake_rise", &"avalanche",
+	&"club_tail", &"tail_reaper", &"whip_tail",
 ]
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
@@ -1084,6 +1197,7 @@ static func has_track(pose: StringName) -> bool:
 ## Procedural spins on top of a track (FighterVisual._apply_procedural).
 const SPIN_PROCEDURAL: Array[StringName] = [&"getup_kick"]
 static var _spins := {}
+static var _uses_tail := {}
 
 
 ## The move with `pose` turns the whole body on the spin joint (a key of its
@@ -1101,6 +1215,23 @@ static func spins(pose: StringName) -> bool:
 				any = true
 		_spins[pose] = any
 	return _spins[pose]
+
+
+## True when any key of track `pose` explicitly poses a tail bone:
+## FighterVisual fades the procedural tail wiggle out so authored tail
+## attacks hit their exact keyframes.
+static func uses_tail(pose: StringName) -> bool:
+	if not TRACKS.has(pose):
+		return false
+	if not _uses_tail.has(pose):
+		var any := false
+		for k: Array in TRACKS[pose]:
+			var p := pose_of(k[1] as StringName) if k[1] is StringName else k[1] as Dictionary
+			if FighterVisual.pose_uses_tail(p):
+				any = true
+				break
+		_uses_tail[pose] = any
+	return _uses_tail[pose]
 
 
 ## Track played for a move with `pose`: its air variant while `airborne`

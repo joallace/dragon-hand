@@ -75,6 +75,24 @@ for _side, _sfx in ((-1.0, "_l"), (1.0, "_r")):
     JOINTS["kn" + _sfx] = ("hip" + _sfx, (0.0, -0.46, 0.0))
     JOINTS["an" + _sfx] = ("kn" + _sfx, ANKLE)
 
+# Dragon tail: 5 chained bones out the back of the pelvis (keep in sync with
+# FighterVisual.TAIL_JOINTS / TAIL_PIVOTS). Only dragon bodies carry these parts.
+TAIL_JOINTS = ("tail_1", "tail_2", "tail_3", "tail_4", "tail_5")
+TAIL_POINTS = (
+    (0.0, -0.02, 0.12),
+    (0.0, -0.16, 0.36),
+    (0.0, -0.38, 0.56),
+    (0.0, -0.62, 0.70),
+    (0.0, -0.80, 0.86),
+)
+TAIL_PARENTS = {TAIL_JOINTS[0]: ("pelvis", TAIL_POINTS[0])}
+for _i in range(1, len(TAIL_JOINTS)):
+    _prev, _cur = TAIL_POINTS[_i - 1], TAIL_POINTS[_i]
+    TAIL_PARENTS[TAIL_JOINTS[_i]] = (
+        TAIL_JOINTS[_i - 1],
+        (_cur[0] - _prev[0], _cur[1] - _prev[1], _cur[2] - _prev[2]),
+    )
+
 
 def gd(v):
     """Godot (x, y, z) -> Blender (x, -z, y)."""
@@ -594,8 +612,8 @@ def build_titan():
 # A hulking dragonkin (raw monster x D&D dragonborn x Chinese dragon), drawn at
 # rig size: the story's dragon generals (tools/generate_moves.gd _generals),
 # each made large (not giant) by its own uniform CharacterDef.body_scale
-# (1.1-1.32); DRAGON_SCALE only frames previews. The rig has no tail bone,
-# so the tail rides the pelvis rigidly.
+# (1.1-1.32); DRAGON_SCALE only frames previews. The tail is split across the
+# 5 chained TAIL_JOINTS bones (tail_1..tail_5) so it can wiggle and animate.
 #
 # char=dragon is the shared body; char=dragon_<style> (DRAGON_STYLES) is one
 # general's: the same body with its own horns, armour, clothes, claws and
@@ -613,10 +631,13 @@ def _chain(part, pts, rads, slot, sides=6):
         part.prism(pts[i], pts[i + 1], rads[i], rads[i + 1], slot, sides=sides)
 
 
-def _dragon_tail(p, style):
-    """Tail out the back and down, resting just above the floor; its end by style."""
-    pts = [(0.0, -0.02, 0.12), (0.0, -0.16, 0.36), (0.0, -0.38, 0.56), (0.0, -0.62, 0.70),
-           (0.0, -0.80, 0.86), (0.0, -0.84, 1.08)]
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _dragon_tail(parts, style):
+    """Tail out the back and down across tail_1..tail_5; its end by style."""
+    pts = list(TAIL_POINTS) + [(0.0, -0.84, 1.08)]
     rads = [0.15, 0.13, 0.105, 0.08, 0.055, 0.03]
     if style == "grappler":  # short and thick, a stub that ends in a tuft
         pts, rads = pts[:5], [0.17, 0.15, 0.125, 0.10, 0.07]
@@ -627,35 +648,48 @@ def _dragon_tail(p, style):
         pts = pts[:-1] + [(0.0, -0.86, 1.16), (0.0, -0.80, 1.40)]
         rads = rads + [0.012]
     for i in range(len(pts) - 1):
-        p.prism(pts[i], pts[i + 1], rads[i], rads[i + 1], PRIMARY, sides=7)
+        bone = min(i, len(TAIL_JOINTS) - 1)
+        org = TAIL_POINTS[bone]
+        tp = parts[TAIL_JOINTS[bone]]
+        if i == bone:  # smooth joint cap at each pivot so sharp bends don't gap
+            r = rads[i] * 0.96
+            tp.blob((0.0, 0.0, 0.0), (r, r, r), PRIMARY, subdiv=1, smooth=True)
+        tp.prism(_sub(pts[i], org), _sub(pts[i + 1], org), rads[i], rads[i + 1], PRIMARY, sides=7)
         if style == "phantom":
             continue  # smooth, no spines
         mid = [(pts[i][k] + pts[i + 1][k]) / 2 for k in range(3)]
         tall = 0.09 if style != "clawer" else 0.15
-        p.cone((0.0, mid[1] + rads[i] * 0.7, mid[2]), (0.0, mid[1] + rads[i] + tall, mid[2] + 0.06),
-               0.035, PRIMARY_DARK if style != "clawer" else TRIM)       # tail spines
+        tp.cone(_sub((0.0, mid[1] + rads[i] * 0.7, mid[2]), org),
+                _sub((0.0, mid[1] + rads[i] + tall, mid[2] + 0.06), org),
+                0.035, PRIMARY_DARK if style != "clawer" else TRIM)       # tail spines
+    tip_org = TAIL_POINTS[-1]
+    tip = parts[TAIL_JOINTS[-1]]
     end = pts[-1]
     if style == "grappler":
-        p.blob(end, (0.10, 0.09, 0.10), HAIR)                                # tail tuft
+        tip.blob(_sub(end, tip_org), (0.10, 0.09, 0.10), HAIR)             # tail tuft
     elif style == "bulwark":
-        p.blob((0.0, -0.84, 1.12), (0.17, 0.13, 0.17), TRIM, subdiv=1, smooth=False)  # tail club
+        club = (0.0, -0.84, 1.12)
+        tip.blob(_sub(club, tip_org), (0.17, 0.13, 0.17), TRIM, subdiv=1, smooth=False)  # tail club
         for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1)):
-            c = (0.0, -0.84, 1.12)
-            p.cone((c[0] + d[0] * 0.12, c[1] + d[1] * 0.09, c[2] + d[2] * 0.12),
-                   (c[0] + d[0] * 0.26, c[1] + d[1] * 0.20, c[2] + d[2] * 0.26), 0.04, GOLD)  # club studs
+            tip.cone(_sub((club[0] + d[0] * 0.12, club[1] + d[1] * 0.09, club[2] + d[2] * 0.12), tip_org),
+                     _sub((club[0] + d[0] * 0.26, club[1] + d[1] * 0.20, club[2] + d[2] * 0.26), tip_org),
+                     0.04, GOLD)                                           # club studs
     elif style == "clawer":
-        p.cone((0.0, -0.84, 1.06), (0.0, -0.78, 1.36), 0.08, TRIM)            # long tail blade
+        tip.cone(_sub((0.0, -0.84, 1.06), tip_org), _sub((0.0, -0.78, 1.36), tip_org), 0.08, TRIM)  # long blade
         for side in (-1.0, 1.0):
-            p.cone((0.0, -0.84, 1.02), (0.16 * side, -0.82, 1.20), 0.04, TRIM)  # side blades
+            tip.cone(_sub((0.0, -0.84, 1.02), tip_org), _sub((0.16 * side, -0.82, 1.20), tip_org),
+                     0.04, TRIM)                                           # side blades
     elif style == "phantom":
-        p.blob((0.0, -0.80, 1.40), (0.06, 0.02, 0.10), HAIR)                   # wisp
+        tip.blob(_sub((0.0, -0.80, 1.40), tip_org), (0.06, 0.02, 0.10), HAIR)  # wisp
     else:
-        p.cone((0.0, -0.84, 1.06), (0.0, -0.80, 1.26), 0.07, TRIM)             # tail blade
-        p.blob((0.0, -0.83, 1.10), (0.10, 0.03, 0.07), HAIR)                   # tail tuft
+        tip.cone(_sub((0.0, -0.84, 1.06), tip_org), _sub((0.0, -0.80, 1.26), tip_org), 0.07, TRIM)  # tail blade
+        tip.blob(_sub((0.0, -0.83, 1.10), tip_org), (0.10, 0.03, 0.07), HAIR)  # tail tuft
 
 
 def build_dragon(style=""):
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
+    for name in TAIL_JOINTS:
+        parts[name] = Part(name)
 
     p = parts["pelvis"]
     p.frustum(-0.16, 0.06, (0.38, 0.27), (0.40, 0.28), CLOTH)          # baggy war pants top
@@ -667,7 +701,7 @@ def build_dragon(style=""):
         p.frustum(0.04, 0.12, (0.41, 0.29), (0.40, 0.28), PRIMARY_DARK)     # sash
         p.frustum(-0.26, 0.06, (0.13, 0.02), (0.11, 0.02), PRIMARY_DARK, (0.08, 0.0, -0.145))  # sash tail
         p.box((0.0, 0.08, -0.15), (0.09, 0.07, 0.025), GOLD)                 # sash clasp
-    _dragon_tail(p, style)
+    _dragon_tail(parts, style)
 
     t = parts["torso"]
     t.prism((0, 0.04, 0), (0, 0.34, 0), 0.19, 0.23, PRIMARY, sides=8, squash=0.85)
@@ -917,9 +951,9 @@ def make_materials():
 
 def assemble(parts, mats):
     objs = {name: part.to_object(mats) for name, part in parts.items()}
-    for name, (parent, pivot) in JOINTS.items():
+    for name, (parent, pivot) in {**JOINTS, **TAIL_PARENTS}.items():
         ob = objs.get(name)
-        if ob is None:  # optional part this body doesn't have (belly)
+        if ob is None:  # optional part this body doesn't have (belly, tail_*)
             continue
         if parent is not None:
             ob.parent = objs[parent]

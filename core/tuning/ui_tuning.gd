@@ -253,21 +253,24 @@ extends Resource
 ## Card info under the fighter's name: tagline, traits and stat bar fonts.
 @export var lobby_info_font: int = 15
 @export var lobby_compact_info_font: int = 13
-## Character picker on a card: one portrait frame per character (px; the
-## art: CharacterRegistry.portrait), the gap between frames, the frame's
-## border (the picked one: in the card's colour, one px thicker while the
-## player's cursor is on it) and the opacity of the frames not picked.
-@export var lobby_portrait_size: float = 48.0
-@export var lobby_compact_portrait_size: float = 44.0
-@export var lobby_portrait_gap: int = 4
-## Past this many characters the strip wraps onto a second row with smaller
-## portraits and a tighter gap so 4-card lobbies still fit at 648 px tall.
-@export var lobby_portrait_row_cap: int = 5
-@export var lobby_multi_portrait_size: float = 32.0
-@export var lobby_compact_multi_portrait_size: float = 24.0
-@export var lobby_multi_portrait_gap: int = 2
+## Character picker on a card: one row of portrait frames, one per
+## character (px; the art: CharacterRegistry.portrait), scrolling sideways
+## to keep the pick centred (eased over stage_scroll_seconds, like the stage
+## picker); the gap between frames, the frame's border (the picked one: in
+## the card's colour, one px thicker while the player's cursor is on it) and
+## the opacity of the frames not picked. Compact (3-4 cards) keeps the
+## 4-card upright lobby inside 648x1152 (tests/ui_layout_test).
+@export var lobby_portrait_size: float = 64.0
+@export var lobby_compact_portrait_size: float = 50.0
+@export var lobby_portrait_gap: int = 6
 @export var lobby_portrait_border: int = 2
 @export var lobby_portrait_dim_alpha: float = 0.4
+## The strip's "more this way" cues: chevrons beside it (stage_arrow_*
+## look and bob, this size, this gap to the strip) and a lacquer fade this
+## wide over the portraits cut off at an edge (stage_edge_fade_alpha).
+@export var lobby_portrait_arrow_size: Vector2 = Vector2(12, 30)
+@export var lobby_portrait_arrow_gap: int = 2
+@export var lobby_portrait_fade_width: float = 28.0
 ## Stat bars side by side (POWER | SPEED, ...): fewer rows on the card.
 @export var lobby_stat_columns: int = 2
 ## Stat bars: pips per bar (the roster's best = all lit), the most

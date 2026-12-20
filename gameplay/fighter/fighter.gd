@@ -373,6 +373,15 @@ var _dodge_chain: int = 0
 var _duck_variant: int = 0
 ## LIGHT/HEAVY queued during a dodge (0 = none).
 var _dodge_queued_btn: int = 0
+## Frames since a dodge flick was last pressed, and whether that flick was
+## clean (perfect_dodge_rearm_frames after the previous one) so the dodge it
+## starts may trigger a perfect dodge.
+var _since_dodge_press: int = NEVER
+var _dodge_press_armed: bool = false
+## Whether the current dodge is armed for a perfect dodge, and whether it has
+## already triggered one (at most one perfect dodge per dodge).
+var _dodge_perfect_armed: bool = false
+var _perfect_dodged: bool = false
 var _counter_frames: int = 0
 var _invuln_frames: int = 0
 ## Frame (of the current knockdown/KO state) the fighter landed; -1 airborne.
@@ -574,8 +583,12 @@ func feed_input(frame: InputFrame) -> void:
 	else:
 		_since_guard_press = mini(_since_guard_press + 1, NEVER)
 	if frame.dodge != InputFrame.Dodge.NONE:
+		_dodge_press_armed = _since_dodge_press >= tuning.perfect_dodge_rearm_frames
+		_since_dodge_press = 0
 		_dodge_buf_dir = frame.dodge
 		_dodge_buf_frames = keep
+	else:
+		_since_dodge_press = mini(_since_dodge_press + 1, NEVER)
 	if frame.is_held(InputFrame.Btn.TARGET):
 		if frame.just_pressed(InputFrame.Btn.TARGET):
 			_target_press_dir = Targeting.cycle_dir(frame.move_x)
@@ -693,6 +706,10 @@ func reset_for_round(xform: Transform3D) -> void:
 	_dodge_chain = 0
 	_duck_variant = 0
 	_dodge_queued_btn = 0
+	_since_dodge_press = NEVER
+	_dodge_press_armed = false
+	_dodge_perfect_armed = false
+	_perfect_dodged = false
 	_counter_frames = 0
 	_invuln_frames = 0
 	_land_frame = -1
@@ -1433,9 +1450,9 @@ func get_hurtbox() -> Array:
 	if state == State.KNOCKDOWN and _land_frame >= 0:
 		return []
 	var h := tuning.body_height
-	if state == State.DODGE and _state_frame >= tuning.perfect_dodge_frames:
-		if _dodge_dir == InputFrame.Dodge.FORWARD:
-			h = tuning.duck_height
+	if state == State.DODGE and _dodge_dir == InputFrame.Dodge.FORWARD \
+			and (_state_frame >= tuning.perfect_dodge_frames or not _dodge_perfect_armed or _perfect_dodged):
+		h = tuning.duck_height
 	elif state == State.KNOCKDOWN:
 		h = tuning.lying_height
 	elif state == State.ATTACK and _move.low_profile:
@@ -1460,8 +1477,12 @@ func receive_hit(hb: Hitbox) -> Contact:
 			and _dodge_dir == InputFrame.Dodge.FORWARD
 	if not low_grab_beats_duck and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
 			and _state_frame < tuning.perfect_dodge_frames:
-		_on_perfect_dodge(hb)
-		return Contact.PERFECT_DODGE
+		if _perfect_dodged:
+			return Contact.NONE
+		if _dodge_perfect_armed:
+			_perfect_dodged = true
+			_on_perfect_dodge(hb)
+			return Contact.PERFECT_DODGE
 	if (not low_grab_beats_duck and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
 		return Contact.NONE
 	if hb.is_throw:
@@ -1502,6 +1523,9 @@ func _enter(s: State) -> void:
 		_bounce_pending = false
 	if s != State.GUARD_BREAK:
 		_guard_crashed = false
+	if s != State.DODGE:
+		_dodge_perfect_armed = false
+		_perfect_dodged = false
 	if prev == State.REVIVE and s != State.REVIVE and _revive_target_slot >= 0:
 		_stop_reviving()
 	if s != State.CHARGE_END and s != State.GUARD:
@@ -1964,6 +1988,10 @@ func _try_dodge(kind: DodgeKind = DodgeKind.DODGE) -> bool:
 	_dodge_kind = kind
 	_dodge_chain = _dodge_chain + 1 if chained else 0
 	_dodge_queued_btn = 0
+	_counter_frames = 0
+	_dodge_perfect_armed = _dodge_press_armed
+	_dodge_press_armed = false
+	_perfect_dodged = false
 	if _dodge_dir == InputFrame.Dodge.FORWARD:
 		_duck_variant = _next_duck_variant()
 	_vel.x = 0.0
@@ -1984,7 +2012,7 @@ func _tick_dodge() -> void:
 		tuning.backflip_chain_from_frame)
 	if _dodge_kind == DodgeKind.DODGE \
 			and (tuning.dodge_chain_max <= 0 or _dodge_chain < tuning.dodge_chain_max) \
-			and (f >= chain_from or _counter_frames > 0) and _try_dodge():
+			and f >= chain_from and _try_dodge():
 		return
 	match _dodge_dir:
 		InputFrame.Dodge.LEFT, InputFrame.Dodge.RIGHT:
@@ -3883,6 +3911,8 @@ func save_state() -> Dictionary:
 		"combo_relaunches": _combo_relaunches, "combo_last_melee": _combo_last_melee, "armor_left": _armor_left,
 		"combo_hits_taken": _combo_hits_taken,
 		"dodge_kind": _dodge_kind, "dodge_chain": _dodge_chain, "duck_variant": _duck_variant, "dodge_queued_btn": _dodge_queued_btn,
+		"since_dodge_press": _since_dodge_press, "dodge_press_armed": _dodge_press_armed,
+		"dodge_perfect_armed": _dodge_perfect_armed, "perfect_dodged": _perfect_dodged,
 		"guard_pose": _guard_pose, "guard_pose_want": _guard_pose_want,
 		"guard_pose_frames": _guard_pose_frames, "guard_crashed": _guard_crashed,
 		"throw_breakable": _throw_breakable, "throw_back": _throw_back,
@@ -3975,6 +4005,10 @@ func load_state(s: Dictionary) -> void:
 	_dodge_chain = s["dodge_chain"]
 	_duck_variant = s["duck_variant"]
 	_dodge_queued_btn = s["dodge_queued_btn"]
+	_since_dodge_press = s["since_dodge_press"]
+	_dodge_press_armed = s["dodge_press_armed"]
+	_dodge_perfect_armed = s["dodge_perfect_armed"]
+	_perfect_dodged = s["perfect_dodged"]
 	_guard_pose = s["guard_pose"]
 	_guard_pose_want = s["guard_pose_want"]
 	_guard_pose_frames = s["guard_pose_frames"]

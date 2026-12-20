@@ -115,6 +115,10 @@ extends Resource
 ## Hit attempted during the first N frames of a dodge = perfect dodge.
 @export var perfect_dodge_frames: int = 4
 @export var perfect_dodge_counter_frames: int = 30
+## A dodge flick only arms a perfect dodge if the previous flick was at least
+## this many frames earlier: spamming dodge still dodges normally, but never
+## chains perfect dodges.
+@export var perfect_dodge_rearm_frames: int = 30
 @export var sway_distance: float = 1.6
 @export var backflip_distance: float = 2.8
 @export var duck_cooldown_frames: int = 0
@@ -126,11 +130,10 @@ extends Resource
 @export var perfect_dodge_hitstop: int = 6
 ## Stagger applied to an attacker whose melee hit was perfectly ducked.
 @export var perfect_duck_stagger_frames: int = 40
-## A dodge flick from <dir>_chain_from_frame (or any frame of a perfect-dodge
-## counter window) chains into another dodge, at most dodge_chain_max times
-## in a row; 0 = no cap (GH: 9 back-sways in a row, no lockout). A queued
-## LIGHT/HEAVY fires at <dir>_attack_from_frame, or at once in a counter
-## window.
+## A dodge flick from <dir>_chain_from_frame chains into another dodge, at
+## most dodge_chain_max times in a row; 0 = no cap (GH: 9 back-sways in a
+## row, no lockout). A queued LIGHT/HEAVY fires at <dir>_attack_from_frame,
+## or at once in a perfect-dodge counter window.
 @export var dodge_chain_max: int = 0
 
 @export_group("Guard")

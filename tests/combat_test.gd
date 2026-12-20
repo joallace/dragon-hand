@@ -24,7 +24,7 @@ func _ready() -> void:
 		_test_guard_teleport, _test_guard_vanish_escape, _test_guard_vanish, _test_guard_vanish_mash,
 		_test_guard_vanish_first_hit, _test_guard_vanish_window_hp, _test_attack_tracking,
 		_test_combo_scaling, _test_anti_loop_repeat, _test_anti_loop_relaunch, _test_air_tech,
-		_test_quick_rise, _test_getup_attack, _test_getup_attack_radial, _test_wakeup_roll, _test_stay_down, _test_dodge_chain, _test_duck_variants, _test_dodge_lengths, _test_backflip_land_event, _test_dodge_queued_attack,
+		_test_quick_rise, _test_getup_attack, _test_getup_attack_radial, _test_wakeup_roll, _test_stay_down, _test_dodge_chain, _test_dodge_spam, _test_duck_variants, _test_dodge_lengths, _test_backflip_land_event, _test_dodge_queued_attack,
 		_test_walk_direction, _test_determinism, _test_determinism_bt3, _test_determinism_air,
 	]
 	for t in tests:
@@ -1290,6 +1290,105 @@ func _test_dodge_chain() -> void:
 	var capped := _event_count(&"dodge", 0)
 	t.dodge_chain_max = cap
 	_check(capped == 3, "dodge_chain_max = 2 allows 3 dodges in a row (%d)" % capped)
+
+
+## Spamming dodge after a perfect dodge must not restart the dodge before
+## chain_from or yield repeated perfect dodges; chaining/mashing dodges must
+## not farm perfect dodges, and one dodge triggers at most one perfect dodge.
+func _test_dodge_spam() -> void:
+	# 1. After a perfect dodge on a sway/backflip, spamming dodge does not
+	# restart the dodge before chain_from.
+	for dir: InputFrame.Dodge in [InputFrame.Dodge.RIGHT, InputFrame.Dodge.BACK]:
+		var d := _new_match()
+		var p1 := d.fighters[0]
+		var p2 := d.fighters[1]
+		var t := p2.tuning
+		var jab := p1.def.move(p1.def.light_string[0])
+		var start_at := jab.startup - 2
+		_src(d, 0).press(0, B.LIGHT)
+		_src(d, 1).flick(start_at, dir)
+		var chain_from := t.backflip_chain_from_frame if dir == InputFrame.Dodge.BACK else t.sway_chain_from_frame
+		# Spam dodge every 3 frames through the dodge's non-chainable frames.
+		for k in range(3, chain_from - 6, 3):
+			_src(d, 1).flick(start_at + k, dir)
+		_run(d, start_at + chain_from - 1)
+		_check(_event_count(&"perfect_dodge", 1) == 1,
+			"perfect dodge %d fires once (%d)" % [dir, _event_count(&"perfect_dodge", 1)])
+		_check(_event_count(&"dodge", 1) == 1,
+			"spamming dodge %d during counter window does not restart before chain_from (%d dodges)" % [dir, _event_count(&"dodge", 1)])
+	# 2. Spamming dodge through a multi-hit beam only yields a single perfect
+	# dodge (the first clean one), not one per beam tick.
+	var db := _new_match(3.0)
+	var b1 := db.fighters[0]
+	var b2 := db.fighters[1]
+	b1.ki = b1.ki_max()
+	var beam := b1.def.move(b1.def.super2)
+	var hit_at := beam.spawn_frame + 1
+	_src(db, 0).press(0, B.SPECIAL)
+	# First clean dodge right as the beam arrives, then mash dodge every 4 frames.
+	_src(db, 1).flick(hit_at - 1, InputFrame.Dodge.FORWARD)
+	for k in range(4, 50, 4):
+		_src(db, 1).flick(hit_at - 1 + k, InputFrame.Dodge.FORWARD)
+	_run(db, hit_at + 55)
+	_check(_event_count(&"perfect_dodge", 1) == 1,
+		"spamming dodge through a beam gives at most 1 perfect dodge (got %d)" % _event_count(&"perfect_dodge", 1))
+	# 3. Two simultaneous hitboxes in the same dodge's perfect window only
+	# trigger one perfect dodge, and the second does no damage.
+	var ds := _new_match()
+	var s1 := ds.fighters[0]
+	var s2 := ds.fighters[1]
+	_src(ds, 1).flick(0, InputFrame.Dodge.RIGHT)
+	_run(ds, 2)  # state_frame = 1 (< perfect_dodge_frames)
+	var hb1 := Hitbox.new()
+	hb1.source = s1
+	hb1.attacker = s1
+	hb1.move = s1.def.move(s1.def.light_string[0])
+	hb1.hit_id = 101
+	hb1.a = s2.global_position + Vector3.UP
+	hb1.b = hb1.a
+	hb1.radius = 0.5
+	hb1.origin = s1.global_position
+	var hb2 := Hitbox.new()
+	hb2.source = s1
+	hb2.attacker = s1
+	hb2.move = hb1.move
+	hb2.hit_id = 102
+	hb2.a = hb1.a
+	hb2.b = hb1.b
+	hb2.radius = 0.5
+	hb2.origin = hb1.origin
+	var hp_before := s2.health
+	var r1 := s2.receive_hit(hb1)
+	var r2 := s2.receive_hit(hb2)
+	_check(r1 == CombatEntity.Contact.PERFECT_DODGE and r2 == CombatEntity.Contact.NONE,
+		"second hit in same dodge's perfect window does not trigger another perfect dodge (%d, %d)" % [r1, r2])
+	_check(_event_count(&"perfect_dodge", 1) == 1 and is_equal_approx(s2.health, hp_before),
+		"only one perfect_dodge event and no damage on second simultaneous hit")
+	# 4. A clean dodge after waiting perfect_dodge_rearm_frames gets a fresh
+	# perfect dodge, and the anti-spam state round-trips through save/load.
+	var dr := _new_match()
+	var r_p1 := dr.fighters[0]
+	var r_p2 := dr.fighters[1]
+	var r_t := r_p2.tuning
+	var r_jab := r_p1.def.move(r_p1.def.light_string[0])
+	_src(dr, 1).flick(0, InputFrame.Dodge.RIGHT)
+	_run(dr, r_t.perfect_dodge_rearm_frames + 2)
+	var snap := r_p2.save_state()
+	var kept_since := r_p2._since_dodge_press
+	r_p2._since_dodge_press = 0
+	r_p2._dodge_press_armed = true
+	r_p2._dodge_perfect_armed = true
+	r_p2._perfect_dodged = true
+	r_p2.load_state(snap)
+	_check(r_p2._since_dodge_press == kept_since and not r_p2._dodge_press_armed
+			and not r_p2._dodge_perfect_armed and not r_p2._perfect_dodged,
+		"dodge anti-spam state round-trips through save/load")
+	var base := dr.tick + 1 - _src(dr, 0).start_tick
+	_src(dr, 0).press(base, B.LIGHT)
+	_src(dr, 1).flick(base + r_jab.startup - 2, InputFrame.Dodge.RIGHT)
+	_run(dr, r_jab.startup + 4)
+	_check(_event_count(&"perfect_dodge", 1) == 1,
+		"clean dodge after perfect_dodge_rearm_frames triggers a perfect dodge (%d)" % _event_count(&"perfect_dodge", 1))
 
 
 ## Each dodge direction lasts its own total (GH-measured duck < sway < back-sway).

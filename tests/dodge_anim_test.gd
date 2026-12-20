@@ -290,7 +290,8 @@ func _test_sway() -> void:
 	d.queue_free()
 
 
-## Down in about 2 frames (God Hand: low by +2), up again slower.
+## Moves smoothly into the crouch over ~4-5 frames (no 1-frame teleport),
+## stays low until duck_chain_from_frame, and rises smoothly afterward.
 func _test_duck() -> void:
 	var d := _new_match(&"brawler", Vector3.ZERO, OPPONENT_AT)
 	var f := d.fighters[0]
@@ -300,17 +301,21 @@ func _test_duck() -> void:
 	var stand := _hips(v).y
 	_flick(d, D.FORWARD)
 	var h := {}
+	var lowest := INF
 	for i in t.duck_total_frames:
 		_tick(d, 1)
 		h[f.state_frame()] = _hips(v).y
+		lowest = minf(lowest, _lowest(v))
 	var low: float = h[t.duck_chain_from_frame]
-	var down: float = h[2]
+	var f0_drop := (stand - float(h[0])) / (stand - low)
+	var f5_drop := (stand - float(h[5])) / (stand - low)
 	var up: float = h[t.duck_chain_from_frame + 2]
-	var drop := (stand - down) / (stand - low)
 	var rise := (up - low) / (stand - low)
 	_check(stand - low > 0.3, "duck: down low (hips %.2f, standing %.2f)" % [low, stand])
-	_check(drop >= 0.9, "duck: down by state frame 2 (%.0f%% of the way)" % (drop * 100.0))
-	_check(rise < 0.8, "duck: rises slower than it drops (%.0f%% back up 2 frames in)" % (rise * 100.0))
+	_check(f0_drop < 0.4, "duck: moves down smoothly, no 1-frame teleport (%.0f%% on state frame 0)" % (f0_drop * 100.0))
+	_check(f5_drop >= 0.85, "duck: reaches low crouch by state frame 5 (%.0f%% of the way)" % (f5_drop * 100.0))
+	_check(lowest >= -FLOOR_TOLERANCE, "duck: never through the floor (lowest %.3f)" % lowest)
+	_check(rise < 0.8, "duck: rises smoothly (%.0f%% back up 2 frames in)" % (rise * 100.0))
 	d.queue_free()
 
 

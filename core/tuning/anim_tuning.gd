@@ -96,11 +96,11 @@ extends Resource
 ## rate (1/s) instead of jumping there in one frame.
 @export var flight_carry_rate: float = 16.0
 ## Duck: the drop into the crouch, until FighterTuning duck_chain_from_frame,
-## springs at duck_drop_spring_hz / duck_drop_spring_damping (under 1: the
-## hips sink a little past the crouch and settle, the weight landing); the
-## rise back up keeps the grounded springs (spring_hz, slower).
-@export var duck_drop_spring_hz: float = 15.0
-@export_range(0.1, 1.0) var duck_drop_spring_damping: float = 0.7
+## springs at duck_drop_spring_hz / duck_drop_spring_damping (readable drop
+## over ~4-5 frames with a slight weight settle, slightly snappier than the
+## rise back up on grounded springs: spring_hz, damping 1).
+@export var duck_drop_spring_hz: float = 8.5
+@export_range(0.1, 1.0) var duck_drop_spring_damping: float = 0.85
 
 @export_group("Results screen")
 ## Length (frames at 60 Hz) of the victory / defeat each fighter plays once

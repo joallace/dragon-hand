@@ -13,9 +13,11 @@ const TAGLINE := "FORGE THE HAND  ·  WAKE THE DRAGON"
 static var _lineup_warmed := false
 
 var _title: Label
+var _tagline: HBoxContainer
 var _emblem: DragonEmblem
 var _col: VBoxContainer
 var _list: VBoxContainer
+var _prompt: PromptLabel
 var _how_to: HowToPlayPanel
 ## Net.pending_message shown once ("Host left the session", ...).
 var _message: Label
@@ -40,7 +42,8 @@ func _ready() -> void:
 	col.add_child(_emblem)
 	_title = MenuHelpers.title(TITLE)
 	col.add_child(_title)
-	col.add_child(MenuHelpers.ruled_label(TAGLINE))
+	_tagline = MenuHelpers.ruled_label(TAGLINE)
+	col.add_child(_tagline)
 	col.add_child(MenuHelpers.spacer(u.main_menu_title_gap))
 
 	var buttons: Array = [MenuHelpers.button("Play", _on_play), MenuHelpers.button("Story", _on_story)]
@@ -55,10 +58,13 @@ func _ready() -> void:
 	col.add_child(_list)
 	_message = MenuHelpers.label(Net.pending_message, &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_message.add_theme_color_override("font_color", u.color_ember)
+	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.visible = not Net.pending_message.is_empty()
 	Net.pending_message = ""
 	col.add_child(_message)
-	col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
+	_prompt = MenuHelpers.prompt("{accept} select     {back} back")
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_prompt)
 	add_child(MenuHelpers.centered(col))
 	# Web: the page fullscreen, in the top-right corner (TouchUi's Back
 	# takes the left one on other screens).
@@ -71,8 +77,9 @@ func _ready() -> void:
 		fullscreen_button.offset_bottom = u.fullscreen_button_margin.y + u.fullscreen_button_size.y
 		add_child(fullscreen_button)
 	MenuHelpers.focus_first(_list)
-	resized.connect(_fit_height)
-	_fit_height.call_deferred()
+	resized.connect(_fit)
+	Settings.video_applied.connect(_fit)
+	_fit.call_deferred()
 	if not _lineup_warmed and DisplayServer.get_name() != "headless":
 		_lineup_warmed = true
 		LobbyLineup.warm_up(self)
@@ -83,10 +90,27 @@ func _ready() -> void:
 		_on_join_online.call_deferred()
 
 
-## A short window (1152x648): the emblem gives up the height the column
-## lacks, down to main_menu_emblem_min_size.
-func _fit_height() -> void:
+func _exit_tree() -> void:
+	if Settings.video_applied.is_connected(_fit):
+		Settings.video_applied.disconnect(_fit)
+
+
+## Fit width (narrow / upright screens: title, tagline and buttons never push
+## the centered column off-screen) and height (a short window shrinks the
+## emblem down to main_menu_emblem_min_size).
+func _fit() -> void:
+	if not is_inside_tree() or size.x <= 0.0:
+		return
 	var u := UiTheme.tuning()
+	var avail_w := maxf(size.x - 2.0 * u.main_menu_side_margin, 0.0)
+	MenuHelpers.fit_label_width(_title, avail_w, u.font_title, u.main_menu_title_min_font)
+	MenuHelpers.fit_ruled_label(_tagline, avail_w)
+	var btn_w := minf(u.button_min_size.x, avail_w)
+	for c in _list.get_children():
+		if c is Control:
+			(c as Control).custom_minimum_size.x = btn_w
+	_message.custom_minimum_size.x = btn_w
+	_prompt.custom_minimum_size.x = btn_w
 	_emblem.custom_minimum_size = Vector2.ONE * u.main_menu_emblem_size
 	var over := _col.get_combined_minimum_size().y - size.y
 	if over > 0.0:

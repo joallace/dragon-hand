@@ -168,6 +168,7 @@ var _options_page: int = 0
 
 # UI refs
 var _ui: Array[Dictionary] = []
+var _tab_wrap: MarginContainer
 var _tab_bar: HBoxContainer
 var _tab_buttons: Array[Button] = []
 var _tab_modes: Array[MatchConfig.Mode] = []
@@ -1309,10 +1310,13 @@ func _build_ui() -> void:
 	add_child(root)
 	_root = root
 
+	_tab_wrap = MarginContainer.new()
 	_tab_bar = HBoxContainer.new()
 	_tab_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_tab_bar.add_theme_constant_override("separation", u.join_tab_separation)
-	root.add_child(_tab_bar)
+	_tab_bar.minimum_size_changed.connect(_fit_portrait_chrome)
+	_tab_wrap.add_child(_tab_bar)
+	root.add_child(_tab_wrap)
 	root.add_child(_build_room_bar())
 	# The fighters over their cards: as wide as the card row, so each one
 	# stands over its own card.
@@ -1339,6 +1343,7 @@ func _build_ui() -> void:
 	_stage_picker.visible = false
 	_stage_picker.choice_clicked.connect(_on_stage_clicked)
 	add_child(_stage_picker)
+	resized.connect(_fit_portrait_chrome)
 	MenuHelpers.follow_orientation(self, _apply_orientation)
 
 
@@ -1353,8 +1358,13 @@ func _apply_orientation(portrait: bool) -> void:
 	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
 	_rules_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_RIGHT
 	_room_bar.add_theme_constant_override("separation", u.join_bar_stack_separation if portrait else u.join_column_separation)
-	_room_bar.get_child(2).set(&"size_flags_horizontal",
-			Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_FILL)
+	var bar_btns := _room_bar.get_child(2) as HBoxContainer
+	bar_btns.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if portrait else Control.SIZE_FILL
+	bar_btns.add_theme_constant_override("separation", u.join_touch_button_gap if portrait else u.join_column_separation)
+	_tab_bar.add_theme_constant_override("separation", u.join_tab_separation_portrait if portrait else u.join_tab_separation)
+	for b in _tab_buttons:
+		b.add_theme_font_size_override("font_size", u.join_tab_font_portrait if portrait else u.join_tab_font)
+		MenuHelpers.set_slim_tab(b, portrait)
 	_lineup.size_flags_vertical = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
 	_lineup.max_height_per_column = u.lineup_portrait_height_per_column if portrait else 0.0
 	_panel_row.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
@@ -1366,17 +1376,87 @@ func _apply_orientation(portrait: bool) -> void:
 	_layout_cards()
 	_size_lineup()
 	# The options panel: a fixed width centred sideways, the screen's width
-	# (less the margins) upright, its page tabs slim.
+	# (less the margins) upright, its page tabs slim and below Back.
 	_options_panel.anchor_left = 0.0 if portrait else 0.5
 	_options_panel.anchor_right = 1.0 if portrait else 0.5
-	_options_panel.offset_left = u.join_margin.x if portrait else -u.join_options_width * 0.5
-	_options_panel.offset_right = -u.join_margin.x if portrait else u.join_options_width * 0.5
 	for b in _page_buttons:
 		MenuHelpers.set_slim_tab(b, portrait)
+	_fit_portrait_chrome()
 	# Turned with fighters standing (not the first layout): their columns
 	# follow the cards' (lineup_columns).
 	if _lineup.slot_count() > 0:
 		_refresh()
+
+
+## Keep the mode tabs, room bar and options overlay clear of TouchUi's Back
+## button upright, and fit narrower (scaled) portrait canvases.
+func _fit_portrait_chrome() -> void:
+	if _root == null:
+		return
+	var u := UiTheme.tuning()
+	var narrow := _portrait and size.x > 0.0 and size.x < u.portrait_narrow_width
+	var mx := u.settings_margin_portrait.x if narrow else u.join_margin.x
+	_root.offset_left = mx
+	_root.offset_right = -mx
+	var back := MenuHelpers.back_button_rect()
+	if _portrait:
+		var tabs_w := _tab_bar.get_combined_minimum_size().x
+		var back_right := back.end.x + u.back_clearance_gap
+		var fits_centered := size.x > 0.0 and (size.x - tabs_w) * 0.5 >= back_right
+		var fits_beside := size.x > 0.0 and size.x - mx - back_right >= tabs_w
+		if fits_centered or fits_beside:
+			_root.offset_top = u.join_margin.y
+			_tab_bar.custom_minimum_size.y = MenuHelpers.back_clearance_y(u.join_margin.y)
+			_tab_wrap.add_theme_constant_override("margin_left",
+					0 if fits_centered else ceili(maxf(back_right - mx, 0.0)))
+		else:
+			_root.offset_top = back.end.y + u.back_clearance_gap
+			_tab_bar.custom_minimum_size.y = 0.0
+			_tab_wrap.add_theme_constant_override("margin_left", 0)
+		_options_panel.offset_top = back.end.y + u.back_clearance_gap
+		_options_panel.offset_left = u.settings_margin_portrait.x
+		_options_panel.offset_right = -u.settings_margin_portrait.x
+	else:
+		_root.offset_top = u.join_margin.y
+		_tab_bar.custom_minimum_size.y = 0.0
+		_tab_wrap.add_theme_constant_override("margin_left", 0)
+		_options_panel.offset_top = u.join_margin.y
+		_options_panel.offset_left = -u.join_options_width * 0.5
+		_options_panel.offset_right = u.join_options_width * 0.5
+	_fit_options_tabs()
+	if _options_open:
+		_refresh_options()
+	_layout_cards()
+	_size_lineup()
+
+
+## Step the options page tabs down on narrow portrait screens so they never
+## push the options panel past the viewport width.
+func _fit_options_tabs() -> void:
+	if _page_bar == null or _page_buttons.is_empty():
+		return
+	var u := UiTheme.tuning()
+	if not _portrait or size.x <= 0.0:
+		_page_bar.add_theme_constant_override("separation", u.join_tab_separation)
+		for b in _page_buttons:
+			b.add_theme_font_size_override("font_size", u.join_options_row_font)
+		return
+	var panel_box := _options_panel.get_theme_stylebox("panel")
+	var pad := (panel_box.content_margin_left + panel_box.content_margin_right) if panel_box != null else 40.0
+	var room := maxf(size.x - 2.0 * u.settings_margin_portrait.x - pad, 0.0)
+	var sep := u.settings_tab_separation_portrait
+	_page_bar.add_theme_constant_override("separation", sep)
+	var fs := u.join_options_row_font
+	for b in _page_buttons:
+		b.add_theme_font_size_override("font_size", fs)
+	while fs > u.settings_tab_min_font and _page_bar.get_combined_minimum_size().x > room:
+		if sep > u.join_touch_button_gap:
+			sep = u.join_touch_button_gap
+			_page_bar.add_theme_constant_override("separation", sep)
+		else:
+			fs -= 1
+			for b in _page_buttons:
+				b.add_theme_font_size_override("font_size", fs)
 
 
 ## The cards' grid for the orientation (also after the slot count changes):
@@ -1386,17 +1466,23 @@ func _layout_cards() -> void:
 	if _panel_row == null:
 		return
 	var u := UiTheme.tuning()
+	var narrow := _portrait and size.x > 0.0 and size.x < u.portrait_narrow_width
+	var sep := u.join_touch_button_gap if narrow else u.join_column_separation
+	_panel_row.add_theme_constant_override("h_separation", sep)
+	_panel_row.add_theme_constant_override("v_separation", sep)
 	_panel_row.columns = maxi(mini(slots.size(), 2) if _portrait else slots.size(), 1)
+	var arrow_size := Vector2(u.join_step_arrow_size_landscape.x, u.join_step_arrow_height_narrow) if narrow \
+			else (u.join_step_arrow_size if _portrait else u.join_step_arrow_size_landscape)
 	for ui in _ui:
 		var panel: Control = ui["panel"]
 		panel.size_flags_vertical = Control.SIZE_FILL if _portrait else Control.SIZE_EXPAND_FILL
 		(ui["col"] as BoxContainer).alignment = BoxContainer.ALIGNMENT_BEGIN if _portrait \
 				else BoxContainer.ALIGNMENT_CENTER
-		# The rows' arrows: thumb-sized upright (room to spare), the row's own
-		# height sideways (four cards must keep to 648).
+		# The rows' arrows: thumb-sized upright (room to spare), narrower on
+		# scaled portrait screens, the row's own height sideways.
 		for key: String in ui["rows"]:
 			for a in row_arrows(ui, key):
-				a.custom_minimum_size = u.join_step_arrow_size if _portrait else u.join_step_arrow_size_landscape
+				a.custom_minimum_size = arrow_size
 				a.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _portrait else Control.SIZE_FILL
 		# Ready / Leave: upright stacked, each as wide as the card; sideways
 		# side by side, sharing the card's width (four cards across leave
@@ -1471,7 +1557,8 @@ func _rebuild_tabs() -> void:
 		b.text = LobbyModel.mode_name(m).to_upper()
 		b.flat = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", u.join_tab_font)
+		b.add_theme_font_size_override("font_size", u.join_tab_font_portrait if _portrait else u.join_tab_font)
+		MenuHelpers.set_slim_tab(b, _portrait)
 		b.pressed.connect(select_mode.bind(m))
 		_tab_bar.add_child(b)
 		_tab_buttons.append(b)
@@ -1492,6 +1579,7 @@ func _refresh_tabs() -> void:
 	# LB / RB only mean something to whoever picks the mode.
 	(_tab_bar.get_child(0) as Control).visible = mine
 	(_tab_bar.get_child(_tab_bar.get_child_count() - 1) as Control).visible = mine
+	_fit_portrait_chrome()
 
 
 ## (Re)build one card per slot, side by side (compact from three slots up).
@@ -1794,6 +1882,7 @@ func _rebuild_page_tabs(names: PackedStringArray) -> void:
 		_page_bar.add_child(b)
 		_page_buttons.append(b)
 	_page_bar.add_child(MenuHelpers.prompt("{tab_next}", &"PromptText"))
+	_fit_options_tabs()
 
 
 ## A rule row's "<" / ">" (StepArrow), centred in its column.
@@ -1834,7 +1923,9 @@ func _refresh() -> void:
 ## the cards leave (at least lineup_min_height_portrait).
 func _size_lineup() -> void:
 	var u := UiTheme.tuning()
-	_lineup.custom_minimum_size.y = u.lineup_min_height_portrait if _portrait \
+	var min_portrait := 0.0 if (_portrait and size.x > 0.0 and size.x < u.portrait_narrow_width) \
+			else u.lineup_min_height_portrait
+	_lineup.custom_minimum_size.y = min_portrait if _portrait \
 			else maxf(u.lineup_min_height, size.y * u.lineup_height_ratio)
 
 
@@ -2246,6 +2337,10 @@ func _refresh_options() -> void:
 	for i in items.size():
 		_options_col.move_child(_option_controls[items[i]], i)
 	var mine := can_manage()
+	var opt_panel_box := _options_panel.get_theme_stylebox("panel")
+	var opt_pad := (opt_panel_box.content_margin_left + opt_panel_box.content_margin_right) if opt_panel_box != null else 40.0
+	var opt_room := maxf(size.x - 2.0 * u.settings_margin_portrait.x - opt_pad \
+			- 2.0 * u.join_options_arrow_width - 2.0 * u.list_separation, 0.0) if (_portrait and size.x > 0.0) else 0.0
 	for item: int in _option_controls:
 		var c: Control = _option_controls[item]
 		var on := item == _options_item
@@ -2254,15 +2349,26 @@ func _refresh_options() -> void:
 			var t := _rule_text(item)
 			var l: Label = _row_labels[item]
 			l.text = "%s:  %s" % [t[0], t[1]]
+			MenuHelpers.fit_label_width(l, opt_room, u.join_options_row_font, u.step_row_min_font)
 			l.add_theme_color_override("font_color", u.color_focus if on else (u.color_text if mine else u.color_text_dim))
 			for arrow: int in [0, 2]:
 				var b := c.get_child(arrow).get_child(0) as StepArrow
 				b.modulate.a = 1.0 if mine else 0.0
 				b.disabled = not mine
 		else:
-			(c as Button).text = _action_text(item)
+			var b := c as Button
+			b.text = _action_text(item)
+			var btn_fs := u.join_options_row_font
+			if _portrait and size.x > 0.0:
+				var btn_sb := b.get_theme_stylebox(&"normal")
+				var btn_pad := (btn_sb.content_margin_left + btn_sb.content_margin_right) if btn_sb != null else 56.0
+				var btn_room := maxf(size.x - 2.0 * u.settings_margin_portrait.x - opt_pad - btn_pad, 0.0)
+				var font := b.get_theme_font(&"font")
+				while btn_fs > u.step_row_min_font and font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, btn_fs).x > btn_room:
+					btn_fs -= 1
+			b.add_theme_font_size_override("font_size", btn_fs)
 			for col in ["font_color", "font_hover_color"]:
-				c.add_theme_color_override(col, u.color_focus if on else u.color_text)
+				b.add_theme_color_override(col, u.color_focus if on else u.color_text)
 	_options_header.text = ("CO-OP RUN" if is_coop() else "MATCH RULES") + ("" if mine else "  (THE HOST'S)")
 	var keys := "{up_down} row     {left_right} change     {accept} select     {back} back" if mine \
 		else "The host sets the rules     {back} back"

@@ -325,13 +325,16 @@ func _fit_table() -> void:
 	# column's minimum already counts the lineup's latest height.
 	var others := _col.get_combined_minimum_size().y - _table_scroll.get_combined_minimum_size().y
 	var room := maxf(size.y - others, u.results_table_min_height) if size.y > 0.0 else INF
-	_table_scroll.custom_minimum_size = Vector2(need.x, minf(need.y, minf(u.results_table_max_height, room)))
+	var scroll_h := minf(need.y, minf(u.results_table_max_height, room))
+	var bar_w := _table_scroll.get_v_scroll_bar().get_combined_minimum_size().x if need.y > scroll_h + 1.0 else 0.0
+	_table_scroll.custom_minimum_size = Vector2(need.x + bar_w, scroll_h)
 	if _lineup_spacer == null:
 		return
 	var label_w := 0.0
 	for i in range(0, _table.get_child_count(), _table.columns):
 		label_w = maxf(label_w, (_table.get_child(i) as Control).get_combined_minimum_size().x)
-	_lineup_spacer.custom_minimum_size.x = label_w + u.results_table_h_gap * 0.5
+	var h_sep := float(_table.get_theme_constant(&"h_separation"))
+	_lineup_spacer.custom_minimum_size.x = label_w + h_sep * 0.5
 	_lineup.custom_minimum_size.x = need.x - label_w
 
 
@@ -339,9 +342,36 @@ func _fit_table() -> void:
 ## height is a share of the screen's), then the table takes the room left.
 func _relayout() -> void:
 	_fit_headline()
+	_fit_buttons()
 	_size_table_columns()
 	_size_lineup()
 	_fit_table()
+
+
+func _fit_buttons() -> void:
+	if _list == null or size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var avail_w := maxf(size.x - 2.0 * u.settings_margin_portrait.x, 0.0)
+	if _tally != null:
+		var tally_w := _tally.get_theme_font(&"font").get_string_size(_tally.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				_tally.get_theme_font_size(&"font_size")).x
+		var wrap := tally_w > avail_w
+		_tally.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
+		_tally.custom_minimum_size.x = avail_w if wrap else 0.0
+	if _portrait:
+		var btn_w := minf(u.button_min_size.x, avail_w)
+		for c in _list.get_children():
+			if c is Button:
+				(c as Button).custom_minimum_size.x = btn_w
+	elif _list is BoxContainer and is_coop(Game.last_result):
+		for c in _list.get_children():
+			if c is Button:
+				(c as Button).custom_minimum_size.x = u.results_coop_button_width
+	else:
+		for c in _list.get_children():
+			if c is Button:
+				(c as Button).custom_minimum_size.x = u.button_min_size.x
 
 
 ## Upright (a phone held upright, 648 across): the buttons stack, and the
@@ -389,9 +419,21 @@ func _size_table_columns() -> void:
 					l.get_theme_font_size(&"font_size")).x
 			label_w = maxf(label_w, ceilf(w))
 	var player_w := float(u.results_player_col_width)
+	var h_gap := u.results_table_h_gap
 	if _portrait and size.x > 0.0:
-		var room := size.x - 2.0 * u.results_side_margin - label_w - n * u.results_table_h_gap
-		player_w = clampf(room / n, u.results_player_col_min_width, u.results_player_col_width)
+		var bar_w := _table_scroll.get_v_scroll_bar().get_combined_minimum_size().x if _table_scroll != null else 0.0
+		var margin := u.settings_margin_portrait.x if size.x < u.portrait_narrow_width else u.results_side_margin * 0.5
+		var panel_sb := UiTheme.get_theme().get_stylebox(&"panel", &"PanelBox")
+		var box_pad := (panel_sb.content_margin_left + panel_sb.content_margin_right) if panel_sb != null else 40.0
+		var panel_pad := 2.0 * u.results_panel_padding + box_pad
+		var avail := size.x - 2.0 * margin - panel_pad - bar_w
+		if avail - label_w - n * h_gap < n * u.results_player_col_min_width:
+			h_gap = mini(h_gap, u.results_table_h_gap_narrow)
+		_table.add_theme_constant_override("h_separation", h_gap)
+		var room := avail - label_w - n * h_gap
+		player_w = clampf(room / n, float(u.results_player_col_min_width_narrow), float(u.results_player_col_width))
+	else:
+		_table.add_theme_constant_override("h_separation", h_gap)
 	for i in _table.get_child_count():
 		(_table.get_child(i) as Control).custom_minimum_size.x = label_w if i % _table.columns == 0 else player_w
 
@@ -469,9 +511,10 @@ func _size_plates() -> void:
 	var u := UiTheme.tuning()
 	var w := _lineup.custom_minimum_size.x
 	_plates.custom_minimum_size.x = w
-	var plate_w := clampf(w / _plate_list.size() - u.results_plate_gap, 0.0, u.results_plate_width)
+	var gap := minf(u.results_plate_gap, maxf(w / _plate_list.size() * 0.08, 4.0))
+	var plate_w := clampf(w / _plate_list.size() - gap, 40.0, u.results_plate_width)
 	for plate in _plate_list:
-		plate.custom_minimum_size.x = plate_w
+		plate.fit_width(plate_w)
 
 
 ## Every fighter plays its victory / defeat; one sting for the screen.
@@ -662,6 +705,7 @@ func _build_online(res: Dictionary) -> void:
 	var info := MenuHelpers.label("\n".join(match_end_lines(res, room.departed if room != null else {})),
 			&"", HORIZONTAL_ALIGNMENT_CENTER)
 	info.add_theme_color_override("font_color", u.color_error)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.visible = not info.text.is_empty()
 	_status_label = info
 	_col.add_child(info)

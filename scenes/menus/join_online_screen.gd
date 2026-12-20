@@ -28,8 +28,12 @@ var back_btn: Button
 var status: Label
 var connecting := false
 
-var _code_row: HBoxContainer
-var _addr_row: HBoxContainer
+var _code_row: BoxContainer
+var _addr_row: BoxContainer
+var _col: VBoxContainer
+var _title: Label
+var _prompt: PromptLabel
+var _portrait := false
 ## Recent hosts header + list (direct IP only).
 var _recent_header: Label
 var _recent_panel: PanelContainer
@@ -46,12 +50,14 @@ func _ready() -> void:
 	var codes := PlatformCaps.room_codes()
 	var direct := PlatformCaps.direct_ip()
 
-	var col := VBoxContainer.new()
+	_col = VBoxContainer.new()
+	var col := _col
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", u.online_separation)
-	col.add_child(MenuHelpers.title("JOIN ONLINE"))
+	_title = MenuHelpers.title("JOIN ONLINE")
+	col.add_child(_title)
 
-	_code_row = HBoxContainer.new()
+	_code_row = BoxContainer.new()
 	_code_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	code_edit = LineEdit.new()
 	code_edit.placeholder_text = "Room code (e.g. K7QX2M) or invite link"
@@ -64,7 +70,7 @@ func _ready() -> void:
 	_code_row.visible = codes
 	col.add_child(_code_row)
 
-	_addr_row = HBoxContainer.new()
+	_addr_row = BoxContainer.new()
 	_addr_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	address_edit = LineEdit.new()
 	address_edit.placeholder_text = "IP:PORT, hostname or [IPv6]:PORT"
@@ -78,6 +84,7 @@ func _ready() -> void:
 	col.add_child(_addr_row)
 
 	status = MenuHelpers.label("", &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(status)
 
 	_recent_header = MenuHelpers.label("Recent hosts", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
@@ -98,12 +105,17 @@ func _ready() -> void:
 	back_btn = MenuHelpers.button("Back", back)
 	back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(back_btn)
-	col.add_child(MenuHelpers.prompt("{accept} connect     {forget} forget host     {back} back" if direct
-			else "{accept} join     {back} back"))
+	_prompt = MenuHelpers.prompt("{accept} connect     {forget} forget host     {back} back" if direct
+			else "{accept} join     {back} back")
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(_prompt)
 	add_child(MenuHelpers.centered(col))
 
 	Net.join_succeeded.connect(_on_join_succeeded)
 	Net.join_failed.connect(_on_join_failed)
+	resized.connect(_fit)
+	Settings.video_applied.connect(_fit)
+	MenuHelpers.follow_orientation(self, _apply_orientation)
 	rebuild_recent()
 	_set_status(_idle_text())
 	first_field().grab_focus.call_deferred()
@@ -119,6 +131,41 @@ func _exit_tree() -> void:
 		Net.join_succeeded.disconnect(_on_join_succeeded)
 	if Net.join_failed.is_connected(_on_join_failed):
 		Net.join_failed.disconnect(_on_join_failed)
+	if Settings.video_applied.is_connected(_fit):
+		Settings.video_applied.disconnect(_fit)
+
+
+func _apply_orientation(portrait: bool) -> void:
+	_portrait = portrait
+	_code_row.vertical = portrait
+	_addr_row.vertical = portrait
+	for edit: LineEdit in [code_edit, address_edit]:
+		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	for btn: Button in [join_btn, connect_btn]:
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	_fit()
+
+
+func _fit() -> void:
+	if _col == null or not is_inside_tree() or size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var margin := u.settings_margin_portrait.x if _portrait else u.settings_margin.x
+	var avail_w := maxf(size.x - 2.0 * margin, 0.0)
+	var col_w := minf(float(u.settings_row_width), avail_w) if _portrait else minf(avail_w, float(u.online_field_width) + 260.0)
+	_col.custom_minimum_size.x = col_w
+	MenuHelpers.fit_label_width(_title, col_w, u.title_font_portrait if _portrait else u.font_title,
+			u.main_menu_title_min_font)
+	var edit_w := 0.0 if _portrait else minf(float(u.online_field_width), maxf(col_w - 200.0, 160.0))
+	code_edit.custom_minimum_size.x = edit_w
+	address_edit.custom_minimum_size.x = edit_w
+	back_btn.custom_minimum_size.x = minf(u.button_min_size.x, col_w)
+	status.custom_minimum_size.x = col_w
+	_prompt.custom_minimum_size.x = col_w
+	for b in _rows:
+		b.custom_minimum_size.x = 0.0 if _portrait else float(u.online_field_width)
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if _portrait else TextServer.OVERRUN_NO_TRIMMING
+	_fit_recent()
 
 
 ## The field that gets focus first: the room code where codes exist.
@@ -151,9 +198,10 @@ func rebuild_recent(focus_index: int = -1) -> void:
 		var row := HBoxContainer.new()
 		var b := Button.new()
 		b.theme_type_variation = &"RowButton"
-		b.custom_minimum_size = Vector2(u.online_field_width, u.online_recent_row_height)
+		b.custom_minimum_size = Vector2(0.0 if _portrait else float(u.online_field_width), u.online_recent_row_height)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if _portrait else TextServer.OVERRUN_NO_TRIMMING
 		var host_name: String = h.get("name", "")
 		b.text = "%s   %s   %s" % [host_name if not host_name.is_empty() else "?", address, h.get("date", "")]
 		b.set_meta("address", address)
@@ -173,6 +221,9 @@ func rebuild_recent(focus_index: int = -1) -> void:
 	if _rows.is_empty():
 		_recent_box.add_child(MenuHelpers.label("No recent hosts yet", &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER))
 	_relink_focus(deletes)
+	for b in _rows:
+		b.custom_minimum_size.x = 0.0 if _portrait else float(u.online_field_width)
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if _portrait else TextServer.OVERRUN_NO_TRIMMING
 	_fit_recent()
 	if focus_index >= 0:
 		var to: Control = _rows[mini(focus_index, _rows.size() - 1)] if not _rows.is_empty() else back_btn
@@ -206,9 +257,14 @@ func _relink_focus(deletes: Array[Button]) -> void:
 
 ## Show the whole list, up to online_recent_max_height (then it scrolls).
 func _fit_recent() -> void:
+	var u := UiTheme.tuning()
 	var h := _recent_box.get_combined_minimum_size().y
-	_recent_scroll.custom_minimum_size = Vector2(_recent_box.get_combined_minimum_size().x,
-			minf(h, UiTheme.tuning().online_recent_max_height))
+	var box_sb := _recent_panel.get_theme_stylebox(&"panel")
+	var pad_x := (box_sb.content_margin_left + box_sb.content_margin_right) if box_sb != null else 40.0
+	var max_w := maxf(_col.custom_minimum_size.x - pad_x, 0.0) if _col != null and _col.custom_minimum_size.x > 0.0 \
+			else float(u.online_field_width)
+	var w := max_w if _portrait else minf(maxf(_recent_box.get_combined_minimum_size().x, float(u.online_field_width)), max_w)
+	_recent_scroll.custom_minimum_size = Vector2(w, minf(h, u.online_recent_max_height))
 
 
 func _on_row_input(event: InputEvent, address: String) -> void:

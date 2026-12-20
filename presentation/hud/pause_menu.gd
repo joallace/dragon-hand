@@ -29,6 +29,7 @@ var navigate: Callable
 ## The scene path the menu left for ("" until then).
 var went_to := ""
 
+var _root: Control
 var _dim: ColorRect
 var _panel: Control
 var _subtitle: Label
@@ -56,6 +57,7 @@ func setup(p_director: MatchDirector) -> void:
 
 func _build() -> void:
 	var root := Control.new()
+	_root = root
 	root.name = "Root"
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
@@ -95,6 +97,17 @@ func _build() -> void:
 	_add_button(box, "Change Setup", _change_setup)  # offline; setup_online rebuilds
 	_add_button(box, "Quit to Menu", _quit)
 	_wire_focus()
+	root.resized.connect(_fit_buttons)
+	_fit_buttons.call_deferred()
+
+
+func _fit_buttons() -> void:
+	if not is_instance_valid(_root) or _root.size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var w := minf(u.pause_button_width, maxf(_root.size.x - 2.0 * u.settings_margin_portrait.x, 0.0))
+	for b in _buttons:
+		b.custom_minimum_size.x = w
 
 
 ## Offline matches get a restart under Resume: "Restart Run" in co-op,
@@ -114,6 +127,7 @@ func _on_fighters_spawned() -> void:
 	_buttons.insert(1, b)
 	box.move_child(b, _buttons[0].get_index() + 1)
 	_wire_focus()
+	_fit_buttons()
 
 
 ## A story stage (docs/SPEC_story.md §11): no restart (no retrying a stage
@@ -168,6 +182,7 @@ func setup_online(p_driver: RollbackDriver) -> void:
 		_add_button(_box, "Leave Run", _leave_run)
 	_add_button(_box, "Quit to Menu", _quit)
 	_wire_focus()
+	_fit_buttons()
 
 
 func _wire_focus() -> void:

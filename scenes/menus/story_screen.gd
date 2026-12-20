@@ -31,6 +31,9 @@ var went_to: String = ""
 var _col: VBoxContainer
 ## What _build put on screen (replaced by the next build).
 var _root: Control
+var _title: Label
+var _notice_label: Label
+var _prompt_label: PromptLabel
 var _list: VBoxContainer
 ## The new-run setup (no run), else null.
 var _select: StoryFighterSelect
@@ -51,9 +54,16 @@ func _ready() -> void:
 	MenuHelpers.setup_screen(self)
 	add_child(AnimatedBackground.new())
 	_restore_run()
+	resized.connect(_fit)
+	Settings.video_applied.connect(_fit)
 	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
 		_portrait = portrait
 		_build())
+
+
+func _exit_tree() -> void:
+	if Settings.video_applied.is_connected(_fit):
+		Settings.video_applied.disconnect(_fit)
 
 
 ## Game.story_run, else the suspend file; a run left mid-stage is lost.
@@ -95,12 +105,16 @@ func _build() -> void:
 	_col = VBoxContainer.new()
 	_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	_col.add_theme_constant_override("separation", u.list_separation)
-	var title := MenuHelpers.title(TITLE)
-	MenuHelpers.fit_title(title, _portrait)
-	_col.add_child(title)
+	_title = MenuHelpers.title(TITLE)
+	MenuHelpers.fit_title(_title, _portrait)
+	_col.add_child(_title)
+	_notice_label = null
+	_prompt_label = null
 	if not _notice.is_empty():
 		var n := MenuHelpers.label(_notice, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
 		n.name = "Notice"
+		n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_notice_label = n
 		_col.add_child(n)
 	_shop = null
 	if Game.story_run == null:
@@ -112,11 +126,45 @@ func _build() -> void:
 	else:
 		_shopping = false
 		_build_ladder(Game.story_run)
-	_col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
+	_prompt_label = MenuHelpers.prompt("{accept} select     {back} back")
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_col.add_child(_prompt_label)
 	_root = MenuHelpers.centered(_col)
 	add_child(_root)
+	_fit()
 	if _shop == null:
 		MenuHelpers.focus_first(_list)
+
+
+func _fit() -> void:
+	if _col == null or not is_inside_tree() or size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var m := u.settings_margin_portrait if _portrait else u.settings_margin
+	var avail_w := maxf(size.x - 2.0 * m.x, 0.0)
+	var back := MenuHelpers.back_button_rect()
+	var top_clearance := (back.end.y + u.back_clearance_gap) if _portrait else m.y
+	if _col.get_parent() is CenterContainer:
+		var cc := _col.get_parent() as CenterContainer
+		cc.offset_left = m.x
+		cc.offset_right = -m.x
+		cc.offset_top = top_clearance
+		cc.offset_bottom = -m.y
+	MenuHelpers.fit_label_width(_title, avail_w, u.title_font_portrait if _portrait else u.font_title,
+			u.main_menu_title_min_font)
+	_title.custom_minimum_size.y = 0.0
+	if _notice_label != null:
+		_notice_label.custom_minimum_size.x = minf(avail_w, float(u.story_shop_list_size.x))
+	if _prompt_label != null:
+		_prompt_label.custom_minimum_size.x = minf(avail_w, float(u.story_shop_list_size.x))
+	if _list != null:
+		var btn_w := minf(u.button_min_size.x, avail_w)
+		for c in _list.get_children():
+			if c is Control:
+				(c as Control).custom_minimum_size.x = btn_w
+	if _shop != null:
+		var avail_h := maxf(size.y - top_clearance - m.y, 0.0)
+		_shop.fit_to(avail_w, avail_h)
 
 
 func _build_shop(run: StoryRun) -> void:
@@ -162,6 +210,7 @@ func _build_setup() -> void:
 	_list = null
 	_root = margin
 	add_child(_root)
+	_fit()
 	_select.focus_default()
 
 
@@ -179,11 +228,13 @@ func _build_ladder(run: StoryRun) -> void:
 	_col.add_child(MenuHelpers.centered(stages))
 	var health := MenuHelpers.label(health_text(run, _portrait), &"", HORIZONTAL_ALIGNMENT_CENTER)
 	health.name = "Health"
+	health.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(health)
 	if run.retrying:
 		var r := MenuHelpers.label("Continue used: one more try at stage %d." % (run.stage + 1), &"",
 				HORIZONTAL_ALIGNMENT_CENTER)
 		r.name = "Retry"
+		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_col.add_child(r)
 	var buttons: Array = [MenuHelpers.button(("Retry: Stage %d" if run.retrying else "Fight: Stage %d") % (run.stage + 1),
 			_on_fight)]

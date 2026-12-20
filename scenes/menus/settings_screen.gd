@@ -42,6 +42,10 @@ var pages: Array[Control] = []
 var tab_buttons: Array[Button] = []
 var current := -1
 var status: Label
+var _col: VBoxContainer
+var _title_label: Label
+var _tab_bar: HBoxContainer
+var _portrait := false
 var _message := ""
 var _message_error := false
 
@@ -77,10 +81,12 @@ func _ready() -> void:
 		add_child(AnimatedBackground.new())
 
 	var col := VBoxContainer.new()
+	_col = col
 	col.add_theme_constant_override("separation", u.settings_separation)
 	add_child(col)
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title_label := MenuHelpers.title("SETTINGS")
+	_title_label = title_label
 	col.add_child(title_label)
 
 	graphics = GraphicsPage.new()
@@ -95,6 +101,7 @@ func _ready() -> void:
 		pages.append(online)
 
 	var bar := HBoxContainer.new()
+	_tab_bar = bar
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", u.settings_tab_separation)
 	bar.add_child(MenuHelpers.prompt("{tab_prev}", &"PromptText"))
@@ -129,21 +136,59 @@ func _ready() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(hint)
 	# Upright (a narrow phone screen): slim margins and smaller tabs.
+	resized.connect(_fit_chrome)
+	Settings.video_applied.connect(_fit_chrome)
 	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
-		var m := u.settings_margin_portrait if portrait else u.settings_margin
-		col.offset_left = m.x
-		col.offset_right = -m.x
-		col.offset_top = m.y
-		col.offset_bottom = -m.y
-		MenuHelpers.fit_title(title_label, portrait)
-		bar.add_theme_constant_override("separation",
-				u.settings_tab_separation_portrait if portrait else u.settings_tab_separation)
+		_portrait = portrait
 		for b in tab_buttons:
-			b.add_theme_font_size_override("font_size", u.settings_tab_font_portrait if portrait else u.settings_tab_font)
-			MenuHelpers.set_slim_tab(b, portrait))
+			MenuHelpers.set_slim_tab(b, portrait)
+		_fit_chrome())
 
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	select_tab(initial_tab)
+
+
+func _exit_tree() -> void:
+	if Settings.video_applied.is_connected(_fit_chrome):
+		Settings.video_applied.disconnect(_fit_chrome)
+
+
+func _fit_chrome() -> void:
+	if _col == null or not is_inside_tree():
+		return
+	var u := UiTheme.tuning()
+	var m := u.settings_margin_portrait if _portrait else u.settings_margin
+	_col.offset_left = m.x
+	_col.offset_right = -m.x
+	_col.offset_top = m.y
+	_col.offset_bottom = -m.y
+	var avail_w := maxf(size.x - 2.0 * m.x, 0.0)
+	if _portrait and size.x > 0.0:
+		var back := MenuHelpers.back_button_rect()
+		var max_beside := maxf((size.x * 0.5 - (back.end.x + u.back_clearance_gap)) * 2.0, 0.0)
+		MenuHelpers.fit_title(_title_label, true, max_beside if max_beside > 0.0 else avail_w)
+		var title_w := _title_label.get_theme_font(&"font").get_string_size(_title_label.text,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, _title_label.get_theme_font_size(&"font_size")).x
+		if (size.x - title_w) * 0.5 < back.end.x + u.back_clearance_gap:
+			_col.offset_top = back.end.y + u.back_clearance_gap
+			MenuHelpers.fit_title(_title_label, true, avail_w)
+			_title_label.custom_minimum_size.y = 0.0
+	else:
+		MenuHelpers.fit_title(_title_label, _portrait)
+	var sep := u.settings_tab_separation_portrait if _portrait else u.settings_tab_separation
+	var fs := u.settings_tab_font_portrait if _portrait else u.settings_tab_font
+	_tab_bar.add_theme_constant_override("separation", sep)
+	for b in tab_buttons:
+		b.add_theme_font_size_override("font_size", fs)
+	if _portrait and avail_w > 0.0:
+		while fs > u.settings_tab_min_font and _tab_bar.get_combined_minimum_size().x > avail_w:
+			if sep > u.join_touch_button_gap:
+				sep = u.join_touch_button_gap
+				_tab_bar.add_theme_constant_override("separation", sep)
+			else:
+				fs -= 1
+				for b in tab_buttons:
+					b.add_theme_font_size_override("font_size", fs)
 
 
 func page() -> Control:

@@ -33,12 +33,16 @@ var unlocked_override: Variant = null
 var persist := true
 
 var _header: Label
+var _panel: PanelContainer
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _status: Label
+var _done: Button
 ## Per row: [item id, arg].
 var _row_items: Array = []
 var _portrait := false
+var _avail_w := 0.0
+var _avail_h := 0.0
 
 
 static func create(p_run: StoryRun, p_slot: int, portrait := false) -> StoryShopPanel:
@@ -56,15 +60,16 @@ func _ready() -> void:
 	add_theme_constant_override("separation", u.list_separation)
 	_header = MenuHelpers.label("", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_header.name = "Header"
+	_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_header)
-	var panel := PanelContainer.new()
-	panel.theme_type_variation = &"PanelBox"
-	panel.custom_minimum_size = u.story_shop_list_size_portrait if _portrait else u.story_shop_list_size
-	add_child(panel)
+	_panel = PanelContainer.new()
+	_panel.theme_type_variation = &"PanelBox"
+	_panel.custom_minimum_size = u.story_shop_list_size_portrait if _portrait else u.story_shop_list_size
+	add_child(_panel)
 	_scroll = ScrollContainer.new()
 	_scroll.follow_focus = true
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(_scroll)
+	_panel.add_child(_scroll)
 	_rows = VBoxContainer.new()
 	_rows.name = "Items"
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -74,11 +79,32 @@ func _ready() -> void:
 	_status.name = "Status"
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_status)
-	var done := MenuHelpers.button("Done", _close)
-	done.name = "Done"
-	add_child(done)
+	_done = MenuHelpers.button("Done", _close)
+	_done.name = "Done"
+	_done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	add_child(_done)
 	refresh()
 	MenuHelpers.focus_first(_rows)
+
+
+## Fit the shop header, list panel and Done button into the screen's room.
+func fit_to(avail_w: float, avail_h: float) -> void:
+	_avail_w = avail_w
+	_avail_h = avail_h
+	if _panel == null or avail_w <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var target := u.story_shop_list_size_portrait if _portrait else u.story_shop_list_size
+	var w := minf(target.x, avail_w)
+	_header.custom_minimum_size.x = w
+	MenuHelpers.fit_label_width(_header, w, u.font_header, u.stage_name_min_font)
+	_status.custom_minimum_size.x = w
+	_done.custom_minimum_size.x = minf(u.button_min_size.x, w)
+	var lines := maxi(_header.text.count("\n") + 1, 1)
+	var header_h := _header.get_theme_font(&"font").get_height(_header.get_theme_font_size(&"font_size")) * lines
+	var reserve := header_h + u.button_min_size.y + u.font_body * 3.0 + u.list_separation * 6.0 + u.font_title
+	var h := clampf(avail_h - reserve, u.story_shop_min_height, target.y) if avail_h > 0.0 else target.y
+	_panel.custom_minimum_size = Vector2(w, h)
 
 
 func unlocked() -> Array[String]:
@@ -109,8 +135,11 @@ func refresh() -> void:
 		c.queue_free()
 	_row_items.clear()
 	var p := run.player(slot)
-	_header.text = "SHOP  ·  %s  ·  %s  ·  Health %d%%" % [MenuHelpers.character_name(StringName(p["character"])),
-			Tuning.hud.text_gold % int(p["gold"]), roundi(int(p["health_permille"]) / 10.0)]
+	var sep := "\n" if _portrait else "  ·  "
+	_header.text = "SHOP  ·  %s%s%s  ·  Health %d%%" % [MenuHelpers.character_name(StringName(p["character"])),
+			sep, Tuning.hud.text_gold % int(p["gold"]), roundi(int(p["health_permille"]) / 10.0)]
+	if _avail_w > 0.0:
+		fit_to(_avail_w, _avail_h)
 	var have := unlocked()
 	for item in StoryItems.all():
 		match item.kind:
@@ -152,6 +181,10 @@ func _add_row(item: StoryItem, arg: String, label: String) -> void:
 	b.name = "Row%d" % _row_items.size()
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size.x = 0.0
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if _portrait:
+		b.add_theme_font_size_override("font_size", UiTheme.tuning().font_body)
 	if why != "":
 		b.add_theme_color_override("font_color", UiTheme.tuning().color_text_dim)
 		b.add_theme_color_override("font_focus_color", UiTheme.tuning().color_text_dim)

@@ -77,6 +77,7 @@ var _grid: GridContainer
 var _content: VBoxContainer
 var _col: VBoxContainer
 var _panel: PanelContainer
+var _back_btn: Button
 
 
 func _ready() -> void:
@@ -138,9 +139,9 @@ func _ready() -> void:
 			% ("swipe" if Prompts.touch_active() else "flick the right stick"),
 			&"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	_col.add_child(tip)
-	var back := MenuHelpers.button("Back", close)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_col.add_child(back)
+	_back_btn = MenuHelpers.button("Back", close)
+	_back_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_col.add_child(_back_btn)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(MenuHelpers.centered(_panel))
 	resized.connect(_fit)
@@ -156,7 +157,7 @@ func _ready() -> void:
 		# One column: the device's heading alone heads it.
 		(_grid.get_child(0) as Control).visible = not portrait
 		_fit())
-	back.grab_focus.call_deferred()
+	_back_btn.grab_focus.call_deferred()
 
 
 var _portrait := false
@@ -176,6 +177,8 @@ func _fit() -> void:
 	var bar_w := _scroll.get_v_scroll_bar().get_combined_minimum_size().x
 	var panel_extra := _panel.get_combined_minimum_size().x - _col.get_combined_minimum_size().x
 	var room := maxf(view_w - 2.0 * margin.x - panel_extra, 0.0)
+	if _back_btn != null:
+		_back_btn.custom_minimum_size.x = minf(u.button_min_size.x, room)
 	_scroll.custom_minimum_size.x = room if _portrait else minf(_grid.get_combined_minimum_size().x + bar_w, room)
 	_scroll.custom_minimum_size.y = 0.0
 	var fixed := _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y

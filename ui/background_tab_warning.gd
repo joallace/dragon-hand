@@ -12,6 +12,8 @@ const TEXT := "Keep this tab in front: the match pauses for everyone while it's 
 const LAYER := 120
 
 var panel: PanelContainer
+var _root: Control
+var _label: Label
 var _hidden_at := -1
 var _left := 0.0
 
@@ -20,22 +22,47 @@ func _ready() -> void:
 	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var u := UiTheme.tuning()
-	var root := Control.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.theme = UiTheme.get_theme()
-	add_child(root)
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = UiTheme.get_theme()
+	add_child(_root)
 	panel = PanelContainer.new()
 	panel.theme_type_variation = &"PanelBox"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.offset_top = u.background_tab_warning_margin
-	var l := MenuHelpers.label(TEXT, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_color_override("font_color", u.color_gold_light)
-	panel.add_child(l)
-	root.add_child(panel)
+	_label = MenuHelpers.label(TEXT, &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
+	_label.add_theme_color_override("font_color", u.color_gold_light)
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(_label)
+	_root.add_child(panel)
 	panel.visible = false
+	_root.resized.connect(_fit)
+	_fit.call_deferred()
+
+
+func _fit() -> void:
+	if _root == null or _root.size.x <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var portrait := MenuHelpers.is_portrait(_root)
+	var avail_w := maxf(_root.size.x - 2.0 * u.settings_margin_portrait.x, 0.0)
+	var w := minf(u.background_tab_warning_max_width, avail_w)
+	var sb := panel.get_theme_stylebox(&"panel")
+	var pad := (sb.content_margin_left + sb.content_margin_right) if sb != null else 40.0
+	_label.custom_minimum_size.x = maxf(w - pad, 0.0)
+	if portrait:
+		_label.add_theme_font_size_override(&"font_size", u.background_tab_warning_font_portrait)
+	elif _label.has_theme_font_size_override(&"font_size"):
+		_label.remove_theme_font_size_override(&"font_size")
+	panel.custom_minimum_size.x = w
+	if portrait:
+		var back := MenuHelpers.back_button_rect()
+		panel.offset_top = back.end.y + u.back_clearance_gap
+	else:
+		panel.offset_top = u.background_tab_warning_margin
 
 
 func _notification(what: int) -> void:

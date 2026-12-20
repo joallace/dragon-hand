@@ -249,18 +249,85 @@ static func fit_row_text(row: Button) -> void:
 		row.add_theme_font_size_override(&"font_size", fs)
 
 
+## The rectangle TouchUi's Back button occupies on touch screens.
+static func back_button_rect() -> Rect2:
+	return Rect2(Tuning.touch.back_margin, Tuning.touch.back_min_size)
+
+
+## Minimum header height below `top_margin` so the next row starts clear of
+## TouchUi's Back button.
+static func back_clearance_y(top_margin: float) -> float:
+	var back := back_button_rect()
+	return maxf(0.0, back.end.y - top_margin)
+
+
+## Step `l`'s font size down from `max_font` to `min_font` until every line
+## fits within `max_width` (leaving `max_font` when `max_width <= 0`).
+static func fit_label_width(l: Label, max_width: float, max_font: int, min_font: int) -> void:
+	if l == null:
+		return
+	var fs := max_font
+	if max_width > 0.0:
+		var font := l.get_theme_font(&"font")
+		if font != null:
+			var lines := l.text.split("\n")
+			while fs > min_font:
+				var widest := 0.0
+				for line in lines:
+					widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+				if widest <= max_width:
+					break
+				fs -= 1
+	l.add_theme_font_size_override(&"font_size", fs)
+
+
+## Fit a `ruled_label` HBox ([line, label, line]) inside `max_width` by
+## shrinking the gold rules first, then stepping the label's font down.
+static func fit_ruled_label(row: HBoxContainer, max_width: float) -> void:
+	if row == null or row.get_child_count() < 3 or max_width <= 0.0:
+		return
+	var u := UiTheme.tuning()
+	var left_line := row.get_child(0) as ColorRect
+	var l := row.get_child(1) as Label
+	var right_line := row.get_child(2) as ColorRect
+	if left_line == null or l == null or right_line == null:
+		return
+	var sep := row.get_theme_constant(&"separation")
+	var font := l.get_theme_font(&"font")
+	var fs := u.font_hint
+	var text_w := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if font != null else 0.0
+	var line_w := clampf((max_width - text_w - 2.0 * sep) * 0.5, 0.0, u.ruled_line_size.x)
+	if line_w < u.ruled_line_min_width:
+		line_w = 0.0
+	left_line.visible = line_w > 0.0
+	right_line.visible = line_w > 0.0
+	left_line.custom_minimum_size.x = line_w
+	right_line.custom_minimum_size.x = line_w
+	if line_w <= 0.0:
+		fit_label_width(l, max_width, fs, u.ruled_label_min_font)
+	elif l.has_theme_font_size_override(&"font_size"):
+		l.remove_theme_font_size_override(&"font_size")
+
+
 ## A screen's top title (under a settings_margin_portrait top margin
 ## upright) at the theme's size, or upright, where TouchUi's Back shares the
-## top-left corner of a narrow screen, at UiTuning.title_font_portrait and
-## as tall as that corner, so what follows starts below the button.
-static func fit_title(l: Label, portrait: bool) -> void:
-	var t := Tuning.touch
+## top-left corner of a narrow screen, at UiTuning.title_font_portrait (or
+## smaller to clear Back / fit `max_width`) and as tall as that corner, so
+## what follows starts below the button.
+static func fit_title(l: Label, portrait: bool, max_width := 0.0) -> void:
+	var u := UiTheme.tuning()
 	if portrait:
-		l.add_theme_font_size_override(&"font_size", UiTheme.tuning().title_font_portrait)
-		l.custom_minimum_size.y = t.back_margin.y + t.back_min_size.y - UiTheme.tuning().settings_margin_portrait.y
+		var fs := u.title_font_portrait
+		if max_width > 0.0:
+			fit_label_width(l, max_width, fs, u.main_menu_title_min_font)
+		else:
+			l.add_theme_font_size_override(&"font_size", fs)
+		l.custom_minimum_size.y = back_clearance_y(u.settings_margin_portrait.y)
 	else:
 		l.custom_minimum_size.y = 0.0
-		if l.has_theme_font_size_override(&"font_size"):
+		if max_width > 0.0:
+			fit_label_width(l, max_width, u.font_title, u.main_menu_title_min_font)
+		elif l.has_theme_font_size_override(&"font_size"):
 			l.remove_theme_font_size_override(&"font_size")
 
 

@@ -18,6 +18,8 @@ var countdown := 0.0
 
 var yes_btn: Button
 var no_btn: Button
+var _panel: PanelContainer
+var _row: BoxContainer
 var _label: Label
 var _time_left := 0.0
 var _prev_focus: Control
@@ -59,28 +61,29 @@ func _ready() -> void:
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var panel := PanelContainer.new()
-	panel.theme_type_variation = &"PanelBox"
-	panel.custom_minimum_size.x = u.confirm_width
+	_panel = PanelContainer.new()
+	_panel.theme_type_variation = &"PanelBox"
+	_panel.custom_minimum_size.x = u.confirm_width
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", u.confirm_padding)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, u.confirm_padding)
 	margin.add_child(col)
-	panel.add_child(margin)
+	_panel.add_child(margin)
 
 	_label = MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_CENTER)
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_label)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", u.confirm_padding)
+	_row = BoxContainer.new()
+	_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_row.add_theme_constant_override("separation", u.confirm_padding)
 	yes_btn = MenuHelpers.button(yes_text, resolve.bind(true))
 	no_btn = MenuHelpers.button(no_text, resolve.bind(false))
 	for b: Button in [yes_btn, no_btn]:
-		b.custom_minimum_size.x = (u.confirm_width - u.confirm_padding * 3) / 2.0
-		row.add_child(b)
+		b.custom_minimum_size.x = 0.0
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_row.add_child(b)
 	yes_btn.focus_neighbor_left = yes_btn.get_path_to(no_btn)
 	yes_btn.focus_neighbor_right = yes_btn.get_path_to(no_btn)
 	no_btn.focus_neighbor_left = no_btn.get_path_to(yes_btn)
@@ -88,10 +91,38 @@ func _ready() -> void:
 	for b: Button in [yes_btn, no_btn]:
 		b.focus_neighbor_top = NodePath(".")
 		b.focus_neighbor_bottom = NodePath(".")
-	col.add_child(row)
-	add_child(MenuHelpers.centered(panel))
+	col.add_child(_row)
+	add_child(MenuHelpers.centered(_panel))
+	resized.connect(_fit)
+	_fit()
 	_refresh()
 	no_btn.grab_focus.call_deferred()
+
+
+func _fit() -> void:
+	if _panel == null:
+		return
+	var u := UiTheme.tuning()
+	var w := float(u.confirm_width)
+	if size.x > 0.0:
+		w = minf(w, maxf(size.x - 2.0 * u.settings_margin_portrait.x, 0.0))
+	_panel.custom_minimum_size.x = w
+	var box := _panel.get_theme_stylebox(&"panel")
+	var pad := (box.content_margin_left + box.content_margin_right) if box != null else 40.0
+	var inner := w - pad - u.confirm_padding * 2.0
+	var buttons_need := yes_btn.get_combined_minimum_size().x + no_btn.get_combined_minimum_size().x + u.confirm_padding
+	var stack := buttons_need > inner
+	_row.vertical = stack
+	_row.add_theme_constant_override("separation", u.list_separation if stack else u.confirm_padding)
+	if stack:
+		yes_btn.focus_neighbor_bottom = yes_btn.get_path_to(no_btn)
+		yes_btn.focus_neighbor_top = yes_btn.get_path_to(no_btn)
+		no_btn.focus_neighbor_top = no_btn.get_path_to(yes_btn)
+		no_btn.focus_neighbor_bottom = no_btn.get_path_to(yes_btn)
+	else:
+		for b: Button in [yes_btn, no_btn]:
+			b.focus_neighbor_top = NodePath(".")
+			b.focus_neighbor_bottom = NodePath(".")
 
 
 func _process(delta: float) -> void:

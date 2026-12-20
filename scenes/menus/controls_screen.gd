@@ -102,6 +102,9 @@ var _row_values: Dictionary = {}  # action -> PromptLabel
 var _listen_action := ""
 var _listen_time := 0.0
 var _armed := false
+var _portrait := false
+var _col: VBoxContainer
+var _title_label: Label
 ## The rows of paired controls (side by side; stacked upright).
 var _pairs: Array[BoxContainer] = []
 
@@ -144,12 +147,14 @@ func _ready() -> void:
 		add_child(AnimatedBackground.new())
 
 	var col := VBoxContainer.new()
+	_col = col
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(col)
 
 	var title_label: Label = null
 	if not embedded:
 		title_label = MenuHelpers.title(title)
+		_title_label = title_label
 		col.add_child(title_label)
 
 	# Pairs of controls side by side; stacked upright (_pairs).
@@ -242,22 +247,89 @@ func _ready() -> void:
 	col.add_child(bottom)
 
 	# Upright (a narrow phone screen): the pairs stack, slim margins.
+	resized.connect(_fit_controls)
 	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
+		_portrait = portrait
 		var u := UiTheme.tuning()
-		var m := Vector2.ZERO if embedded else (u.settings_margin_portrait if portrait else u.settings_margin)
-		col.offset_left = m.x
-		col.offset_right = -m.x
-		col.offset_top = m.y
-		col.offset_bottom = -m.y
-		if title_label != null:
-			MenuHelpers.fit_title(title_label, portrait)
 		for row in _pairs:
 			row.vertical = portrait
-			row.add_theme_constant_override("separation", u.list_separation if portrait else u.controls_pair_separation))
+			row.add_theme_constant_override("separation", u.list_separation if portrait else u.controls_pair_separation)
+		_fit_controls()
+		_fit_row_padding())
 
 	_rebuild_rows()
 	if not embedded:
 		_player_sel.grab_focus.call_deferred()
+
+
+func _fit_controls() -> void:
+	if _col == null:
+		return
+	var u := UiTheme.tuning()
+	var m := Vector2.ZERO if embedded else (u.settings_margin_portrait if _portrait else u.settings_margin)
+	_col.offset_left = m.x
+	_col.offset_right = -m.x
+	_col.offset_top = m.y
+	_col.offset_bottom = -m.y
+	var avail_w := maxf(size.x - 2.0 * m.x, 0.0)
+	if _title_label != null:
+		if _portrait and size.x > 0.0:
+			var back := MenuHelpers.back_button_rect()
+			var max_beside := maxf((size.x * 0.5 - (back.end.x + u.back_clearance_gap)) * 2.0, 0.0)
+			MenuHelpers.fit_title(_title_label, true, max_beside if max_beside > 0.0 else avail_w)
+			var title_w := _title_label.get_theme_font(&"font").get_string_size(_title_label.text,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, _title_label.get_theme_font_size(&"font_size")).x
+			if (size.x - title_w) * 0.5 < back.end.x + u.back_clearance_gap:
+				_col.offset_top = back.end.y + u.back_clearance_gap
+				MenuHelpers.fit_title(_title_label, true, avail_w)
+				_title_label.custom_minimum_size.y = 0.0
+		else:
+			MenuHelpers.fit_title(_title_label, _portrait)
+	if avail_w > 0.0:
+		var ctrl_w := minf(u.button_min_size.x, avail_w) if _portrait else u.button_min_size.x
+		for c: Control in [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel, _touch_sel,
+				_pad_setup_btn, _reset_btn, _back_btn]:
+			if c != null:
+				c.custom_minimum_size.x = ctrl_w
+	_fit_row_padding()
+
+
+func _combo_font_size() -> int:
+	var u := UiTheme.tuning()
+	var narrow := _portrait and size.x > 0.0 and size.x < u.portrait_narrow_width
+	return u.controls_combo_font_narrow if narrow else u.font_hint
+
+
+func _fit_row_padding() -> void:
+	if _rows_box == null:
+		return
+	var u := UiTheme.tuning()
+	var left := u.controls_row_padding_portrait if _portrait else 30.0
+	var right := -(u.controls_row_right_padding_portrait if _portrait else 30.0)
+	var combo_fs := _combo_font_size()
+	for row in _rows_box.get_children():
+		if row is PanelContainer:
+			var sb := (row as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat
+			if sb != null:
+				sb.content_margin_left = left
+				sb.content_margin_right = -right
+		elif row.get_child_count() > 0 and row.get_child(0) is HBoxContainer:
+			var hb := row.get_child(0) as HBoxContainer
+			hb.offset_left = left
+			hb.offset_right = right
+		if not bool(row.get_meta("focusable_row", true)):
+			var nl := row.get_meta("name_label") as Label
+			var vl := row.get_meta("value_label") as PromptLabel
+			if _portrait:
+				if nl != null:
+					nl.add_theme_font_size_override(&"font_size", combo_fs)
+				if vl != null:
+					vl.add_theme_font_size_override(&"normal_font_size", combo_fs)
+			else:
+				if nl != null and nl.has_theme_font_size_override(&"font_size"):
+					nl.remove_theme_font_size_override(&"font_size")
+				if vl != null and vl.has_theme_font_size_override(&"normal_font_size"):
+					vl.remove_theme_font_size_override(&"normal_font_size")
 
 
 func _rebuild_rows() -> void:
@@ -307,12 +379,14 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(u.color_panel_raised, 0.5)
 		sb.set_corner_radius_all(u.corner_radius)
+		sb.content_margin_left = u.controls_row_padding_portrait if _portrait else 30.0
+		sb.content_margin_right = u.controls_row_right_padding_portrait if _portrait else 30.0
 		row.add_theme_stylebox_override("panel", sb)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hb := HBoxContainer.new()
 	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hb.offset_left = 30
-	hb.offset_right = -30
+	hb.offset_left = u.controls_row_padding_portrait if _portrait else 30.0
+	hb.offset_right = -(u.controls_row_right_padding_portrait if _portrait else 30.0)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var name_label := MenuHelpers.label(name_text)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -326,10 +400,16 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 	value_label.set_color(u.color_gold_light if focusable else u.color_text_dim)
 	if not focusable:
 		name_label.add_theme_color_override("font_color", u.color_text_dim)
+		if _portrait:
+			var combo_fs := _combo_font_size()
+			name_label.add_theme_font_size_override(&"font_size", combo_fs)
+			value_label.add_theme_font_size_override(&"normal_font_size", combo_fs)
 	hb.add_child(name_label)
 	hb.add_child(value_label)
 	row.add_child(hb)
 	row.set_meta("value_label", value_label)
+	row.set_meta("name_label", name_label)
+	row.set_meta("focusable_row", focusable)
 	return row
 
 

@@ -22,12 +22,17 @@ var choice: int = 0
 var _thumbs: Dictionary = {}
 var _cards: Array[Dictionary] = []
 var _header: Label
+var _root: VBoxContainer
+var _body: BoxContainer
+var _aspect: AspectRatioContainer
+var _info: VBoxContainer
 var _preview: TextureRect
 var _preview_fallback: Label
 var _name: Label
 var _blurb: Label
 var _status: PromptLabel
 var _hint: PromptLabel
+var _portrait := false
 var _scroll: ScrollContainer
 ## The scroll's content (glow margin) > centring box > the row of cards.
 var _content: MarginContainer
@@ -56,6 +61,13 @@ func _init() -> void:
 
 func _ready() -> void:
 	Settings.video_applied.connect(_apply_pixel_look)
+	resized.connect(_fit)
+	MenuHelpers.follow_orientation(self, _apply_orientation)
+
+
+func _exit_tree() -> void:
+	if Settings.video_applied.is_connected(_apply_pixel_look):
+		Settings.video_applied.disconnect(_apply_pixel_look)
 
 
 ## Pictures in the pixel look's pixels while it's on (live).
@@ -67,6 +79,7 @@ func _apply_pixel_look() -> void:
 	for a in _arrows:
 		a.queue_redraw()
 	_pips.queue_redraw()
+	_fit()
 
 
 ## Where the cursor goes from `from` on a grid of `count` cards, `columns`
@@ -112,12 +125,15 @@ func show_choice(c: int, editable: bool = true, status: String = "") -> void:
 	_status.template = status
 	_hint.template = "{left_right} stage     {accept} fight!     {back} back" if editable \
 			else "The host picks the stage     {back} back"
+	_hint.touch_template = "Tap a stage to preview  ·  Tap again to fight!" if editable \
+			else "The host picks the stage"
 	_pips.current = choice
 	if moved:
 		_cycle = 0.0
 		if is_inside_tree() and choice < _cards.size():
 			MenuHelpers.punch(_cards[choice]["panel"])
 	_show_preview()
+	_fit()
 	_center_on_choice.call_deferred(moved)
 
 
@@ -214,57 +230,59 @@ func _show_preview() -> void:
 func _build() -> void:
 	var u := UiTheme.tuning()
 	add_child(AnimatedBackground.new())
-	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.offset_left = u.stage_margin.x
-	root.offset_right = -u.stage_margin.x
-	root.offset_top = u.stage_margin.y
-	root.offset_bottom = -u.stage_margin.y
-	root.add_theme_constant_override("separation", u.stage_separation)
-	add_child(root)
+	_root = VBoxContainer.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.offset_left = u.stage_margin.x
+	_root.offset_right = -u.stage_margin.x
+	_root.offset_top = u.stage_margin.y
+	_root.offset_bottom = -u.stage_margin.y
+	_root.add_theme_constant_override("separation", u.stage_separation)
+	add_child(_root)
+	var root := _root
 
 	_header = MenuHelpers.label("SELECT STAGE", &"HeaderLabel", HORIZONTAL_ALIGNMENT_CENTER)
 	root.add_child(_header)
 
-	# The focused stage: preview on the left, name and blurb on the right.
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", u.stage_body_separation)
-	root.add_child(body)
-	var aspect := AspectRatioContainer.new()
-	aspect.ratio = u.stage_preview_aspect
-	aspect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	aspect.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(aspect)
+	# The focused stage: sideways preview left / info right; upright preview
+	# full-width on top with name and blurb centered underneath.
+	_body = BoxContainer.new()
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", u.stage_body_separation)
+	root.add_child(_body)
+	_aspect = AspectRatioContainer.new()
+	_aspect.ratio = u.stage_preview_aspect
+	_aspect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_aspect.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(_aspect)
 	var frame := PanelContainer.new()
 	var fsb := UiTheme.panel_box(u.color_gold, u)
 	fsb.bg_color = u.stage_missing_color
 	fsb.set_content_margin_all(u.join_panel_border)
 	frame.add_theme_stylebox_override("panel", fsb)
-	aspect.add_child(frame)
+	_aspect.add_child(frame)
 	var shot := _thumb_holder(Vector2.ZERO)
 	frame.add_child(shot["holder"])
 	_preview = shot["texture"]
 	_preview_fallback = shot["fallback"]
 
-	var info := VBoxContainer.new()
-	info.custom_minimum_size.x = u.stage_info_width
-	info.alignment = BoxContainer.ALIGNMENT_CENTER
-	info.add_theme_constant_override("separation", u.stage_separation)
-	body.add_child(info)
+	_info = VBoxContainer.new()
+	_info.custom_minimum_size.x = u.stage_info_width
+	_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	_info.add_theme_constant_override("separation", u.stage_separation)
+	_body.add_child(_info)
 	_name = MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_LEFT)
 	_name.add_theme_font_override("font", UiTheme.display_font())
 	_name.add_theme_font_size_override("font_size", u.stage_name_font)
 	_name.add_theme_color_override("font_color", u.color_gold_light)
 	_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(_name)
+	_info.add_child(_name)
 	_blurb = MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_LEFT)
 	_blurb.add_theme_font_size_override("font_size", u.stage_blurb_font)
 	_blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(_blurb)
+	_info.add_child(_blurb)
 	_status = MenuHelpers.prompt("", &"HeaderPrompt")
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(_status)
+	_info.add_child(_status)
 
 	# Every choice as a card, in one strip: [chevron] [strip + fades] [chevron].
 	var strip_row := HBoxContainer.new()
@@ -328,6 +346,62 @@ func _build() -> void:
 	_hint = MenuHelpers.prompt("")
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_hint)
+
+
+## Sideways: preview left, name and blurb right. Upright: preview full-width
+## on top (so the picture fills the screen width) with name and blurb below.
+func _apply_orientation(portrait: bool) -> void:
+	_portrait = portrait
+	var u := UiTheme.tuning()
+	_body.vertical = portrait
+	_body.alignment = BoxContainer.ALIGNMENT_CENTER if portrait else BoxContainer.ALIGNMENT_BEGIN
+	_body.add_theme_constant_override("separation",
+			u.stage_body_separation_portrait if portrait else u.stage_body_separation)
+	_aspect.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
+	_info.custom_minimum_size.x = 0.0 if portrait else u.stage_info_width
+	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL if portrait else Control.SIZE_FILL
+	_info.size_flags_vertical = Control.SIZE_FILL if portrait else Control.SIZE_EXPAND_FILL
+	var align := HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+	_name.horizontal_alignment = align
+	_blurb.horizontal_alignment = align
+	_status.horizontal_alignment = align
+	_fit()
+
+
+## Margins, header clearance from TouchUi's Back button upright, and stage
+## name width fitting.
+func _fit() -> void:
+	if _root == null or not is_inside_tree():
+		return
+	var u := UiTheme.tuning()
+	var m := u.stage_margin_portrait if _portrait else u.stage_margin
+	_root.offset_left = m.x
+	_root.offset_right = -m.x
+	_root.offset_bottom = -m.y
+	var avail_w := maxf(size.x - 2.0 * m.x, 0.0)
+	if _portrait:
+		var back := MenuHelpers.back_button_rect()
+		MenuHelpers.fit_label_width(_header, avail_w, u.font_header, u.stage_name_min_font)
+		var hdr_w := _header.get_theme_font(&"font").get_string_size(_header.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				_header.get_theme_font_size(&"font_size")).x
+		var fits_beside := size.x > 0.0 and (size.x - hdr_w) * 0.5 >= back.end.x + u.back_clearance_gap
+		if fits_beside:
+			_root.offset_top = m.y
+			_header.custom_minimum_size.y = MenuHelpers.back_clearance_y(m.y)
+		else:
+			_root.offset_top = back.end.y + u.back_clearance_gap
+			_header.custom_minimum_size.y = 0.0
+		MenuHelpers.fit_label_width(_name, avail_w, u.stage_name_font_portrait, u.stage_name_min_font)
+		var ideal_h := avail_w / maxf(u.stage_preview_aspect, 0.1)
+		var max_h := maxf(size.y * u.stage_preview_max_height_ratio, u.stage_preview_min_height) if size.y > 0.0 else ideal_h
+		_aspect.custom_minimum_size.y = minf(ideal_h, max_h)
+	else:
+		_root.offset_top = m.y
+		_header.custom_minimum_size.y = 0.0
+		_aspect.custom_minimum_size.y = 0.0
+		if _header.has_theme_font_size_override(&"font_size"):
+			_header.remove_theme_font_size_override(&"font_size")
+		_name.add_theme_font_size_override("font_size", u.stage_name_font)
 
 
 ## Lacquer fading out from one edge of the strip over the cards cut off there.

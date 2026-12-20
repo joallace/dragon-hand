@@ -9,7 +9,9 @@ extends Node
 ## there is intended); the ScrollContainer itself is checked.
 ##   godot --headless res://tests/ui_layout_test.tscn [-- size=648x1152]
 
-const SIZES: Array[Vector2i] = [Vector2i(1152, 648), Vector2i(1600, 648), Vector2i(648, 1152), Vector2i(864, 1152)]
+const SIZES: Array[Vector2i] = [
+	Vector2i(1152, 648), Vector2i(1600, 648), Vector2i(648, 1152), Vector2i(518, 1120), Vector2i(864, 1152),
+]
 ## Pixel look off, then on (its UI swaps fonts).
 const PIXEL_SIZES: Array[int] = [1, 3]
 ## A realistic long SDL pad name, to check device labels clip.
@@ -55,11 +57,13 @@ func _ready() -> void:
 
 
 func _run_all(tag: String) -> void:
-	await _check_scene(Game.SCENE_MAIN_MENU, "main menu " + tag)
+	await _check_main_menu(tag)
 	await _check_story(tag)
 	await _check_settings(tag)
 	await _check_scene(Game.SCENE_JOIN_ONLINE, "join online (room code + address) " + tag)
 	await _check_how_to_play(tag)
+	await _check_confirm_prompt(tag)
+	await _check_background_tab_warning(tag)
 	await _check_scene(Game.SCENE_CONTROLS, "controls screen (pad) " + tag)
 	await _check_controls_keyboard(tag)
 	await _check_controls_overlay(tag)
@@ -149,14 +153,70 @@ func _check_scene(path: String, what: String) -> void:
 	await frames(1)
 
 
-## The story ladder mid-run (its tallest layout), from Game.story_run so the
-## shared user:// suspend file is never read.
+func _back_rect() -> Rect2:
+	return Rect2(Tuning.touch.back_margin, Tuning.touch.back_min_size)
+
+
+func _check_main_menu(tag: String) -> void:
+	var n := (load(Game.SCENE_MAIN_MENU) as PackedScene).instantiate()
+	_vp.add_child(n)
+	await _assert_fits(n, "main menu " + tag)
+	var title: Label = n.get("_title")
+	if title != null:
+		var r := title.get_global_rect()
+		check(absf(r.get_center().x - _vp.size.x * 0.5) <= 2.0,
+				"main menu: DRAGON HAND title is centered (center=%.1f, mid=%.1f) %s" % [
+					r.get_center().x, _vp.size.x * 0.5, tag])
+	n.queue_free()
+	await frames(1)
+
+
+## The story ladder mid-run (its tallest layout) and shop, from Game.story_run
+## so the shared user:// suspend file is never read.
 func _check_story(tag: String) -> void:
 	var chars: Array[StringName] = [&"brawler"]
 	Game.story_run = StoryRun.create(1, chars)
 	Game.story_run.stage = 2
 	await _check_scene(Game.SCENE_STORY, "story ladder " + tag)
+	# Shop with the longest playable character name.
+	var shop_chars: Array[StringName] = [MenuHelpers.character_ids()[_longest_character()]]
+	Game.story_run = StoryRun.create(1, shop_chars)
+	Game.story_run.stage = 2
+	Game.story_run.players[0]["gold"] = 500
+	var s := (load(Game.SCENE_STORY) as PackedScene).instantiate() as StoryScreen
+	_vp.add_child(s)
+	await frames(2)
+	s.open_shop()
+	await _assert_fits(s, "story shop " + tag)
+	s.queue_free()
+	await frames(1)
 	Game.story_run = null
+
+
+func _check_confirm_prompt(tag: String) -> void:
+	for pair: Array in [["Keep these display settings?", "Keep", "Revert", 10.0],
+			["Abandon this run?", "Abandon", "Keep playing", 0.0]]:
+		var host := Control.new()
+		host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_vp.add_child(host)
+		var p := ConfirmPrompt.open(host, pair[0], pair[1], pair[2], pair[3])
+		await _assert_fits(p, "confirm prompt (%s) %s" % [pair[2], tag])
+		host.queue_free()
+		await frames(1)
+
+
+func _check_background_tab_warning(tag: String) -> void:
+	var w := BackgroundTabWarning.new()
+	w.set_process(false)
+	_vp.add_child(w)
+	w.show_warning()
+	var root := w.get_child(0) as Control
+	w.remove_child(root)
+	_vp.add_child(root)
+	await _assert_fits(root, "background tab warning " + tag)
+	root.queue_free()
+	w.queue_free()
+	await frames(1)
 
 
 func _check_how_to_play(tag: String) -> void:
@@ -296,6 +356,10 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 	# The options screen: every rule row and action, the cursor walked to the end.
 	j.open_options()
 	await _assert_fits(j, what + "(options) " + tag)
+	if _vp.size.y > _vp.size.x:
+		var back := _back_rect()
+		check(not j._options_panel.get_global_rect().intersects(back),
+				what + "upright: options panel clears the Back button " + tag)
 	cut = truncated(j._options, "")
 	check(cut.is_empty(), what + "options untrimmed %s %s" % [tag, cut])
 	var items := j.option_items()
@@ -329,6 +393,23 @@ func _check_join(m: MatchConfig.Mode, tag: String) -> void:
 		await _assert_fits(j, what + "(stage picker, choice %d) %s" % [c, tag])
 		cut = truncated(j._stage_picker, "")
 		check(cut.is_empty(), what + "stage picker untrimmed %s %s" % [tag, cut])
+	if _vp.size.y > _vp.size.x:
+		var sp := j._stage_picker
+		var prev_r := sp._preview.get_global_rect()
+		var name_r := sp._name.get_global_rect()
+		var back := _back_rect()
+		check(prev_r.size.x >= _vp.size.x * 0.75,
+				what + "stage picker upright: preview uses the width (%.0f of %.0f) %s" % [
+					prev_r.size.x, _vp.size.x, tag])
+		check(name_r.position.y >= prev_r.end.y - TOLERANCE,
+				what + "stage picker upright: name sits below preview %s" % tag)
+		var hdr := sp._header
+		var hdr_w := hdr.get_theme_font(&"font").get_string_size(hdr.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				hdr.get_theme_font_size(&"font_size")).x
+		var hdr_r := hdr.get_global_rect()
+		var hdr_text_rect := Rect2(hdr_r.get_center().x - hdr_w * 0.5, hdr_r.position.y, hdr_w, hdr_r.size.y)
+		check(not hdr_text_rect.intersects(back),
+				what + "stage picker upright: header clears the Back button %s" % tag)
 	j.leave_stage_pick()
 	LobbyModel._memory = {}
 	LobbyModel._coop_memory = {}
@@ -358,6 +439,11 @@ func _check_touch_lobby(tag: String) -> void:
 	var back: Button = j._ui[me]["touch_back"]
 	check(ok.is_visible_in_tree() and back.is_visible_in_tree(), "lobby by touch: Ready / Leave show " + tag)
 	if _vp.size.y > _vp.size.x:
+		var back_box := _back_rect()
+		check(j._tab_buttons.all(func(b: Button) -> bool: return not b.get_global_rect().intersects(back_box)),
+				"lobby by touch upright: mode tabs clear the Back button " + tag)
+		check(not j._room_bar.get_global_rect().intersects(back_box),
+				"lobby by touch upright: top bar clears the Back button " + tag)
 		check(back.global_position.y >= ok.get_global_rect().end.y and absf(ok.size.x - back.size.x) < TOLERANCE,
 				"lobby by touch upright: Ready over Leave, as wide as each other " + tag)
 		var card: Control = j._ui[me]["panel"]
@@ -433,6 +519,12 @@ func _check_loading_curtain(tag: String) -> void:
 	c.remove_child(root)
 	_vp.add_child(root)
 	await _assert_fits(root, "loading curtain (co-op) " + tag)
+	var mr := c._matchup.get_global_rect()
+	var er := c._emblem.get_global_rect()
+	check(not mr.intersects(er), "loading curtain: matchup does not overlap emblem " + tag)
+	check(absf(mr.get_center().x - _vp.size.x * 0.5) <= 2.0,
+			"loading curtain: matchup is centered (center=%.1f, mid=%.1f) %s" % [
+				mr.get_center().x, _vp.size.x * 0.5, tag])
 	root.queue_free()
 	c.free()
 	await frames(1)
@@ -469,8 +561,9 @@ func _check_results(tag: String) -> void:
 	for i in 3:
 		stats[i] = {RunStats.KOS: 12, RunStats.DAMAGE: 4321.0, RunStats.BEST_COMBO: 23,
 				RunStats.REVIVES: 3, RunStats.PERFECT_DODGES: 17}
-	# Four online players with long names: four plates in a row.
+	# Four online players with long names: four plates in a row, 5-round pips.
 	var ffa := MatchConfig.from_defaults(MatchConfig.Mode.LOCAL_VERSUS)
+	ffa.rounds_to_win = 5
 	for i in 4:
 		var p := PlayerSlotConfig.new()
 		p.slot = i
@@ -480,16 +573,22 @@ func _check_results(tag: String) -> void:
 		ffa.players.append(p)
 	var results: Array[Dictionary] = [
 		{"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": vs},
-		{"winner_slot": 2, "wins": PackedInt32Array([1, 0, 2, 1]), "config": ffa},
+		{"winner_slot": 2, "wins": PackedInt32Array([1, 0, 5, 1]), "config": ffa},
 		{"winner_slot": 0, "wins": PackedInt32Array([1, 0]), "config": coop, "stats": stats,
 				"run": {"cleared": true, "frames": 7380, "seconds": 123.0, "waves_cleared": 3}},
 	]
 	for res in results:
 		Game.last_result = res
-		var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate()
+		var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
 		_vp.add_child(r)
 		await frames(3)
 		await _assert_fits(r, "results screen (%s) %s" % ["co-op" if res.has("stats") else "versus", tag])
+		if r._plate_list.size() > 1:
+			var overlap := false
+			for i in r._plate_list.size() - 1:
+				if r._plate_list[i].get_global_rect().end.x > r._plate_list[i + 1].get_global_rect().position.x + TOLERANCE:
+					overlap = true
+			check(not overlap, "results screen: plates do not overlap %s" % tag)
 		r.queue_free()
 		await frames(1)
 	Game.last_result = saved

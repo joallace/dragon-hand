@@ -129,6 +129,7 @@ var _held: Dictionary = {}
 var _closing := false
 var _prev_focus: Control
 
+var _title: Label
 var _pad_name: Label
 var _intro: Label
 var _step: Label
@@ -482,7 +483,8 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", u.pad_setup_separation)
 	margin.add_child(col)
 
-	col.add_child(MenuHelpers.title("CONTROLLER SETUP", &"HeaderLabel"))
+	_title = MenuHelpers.title("CONTROLLER SETUP", &"HeaderLabel")
+	col.add_child(_title)
 	_pad_name = _wrapped_label(&"HintLabel")
 	_intro = _wrapped_label()
 	_step = MenuHelpers.label("", &"HintLabel", HORIZONTAL_ALIGNMENT_CENTER)
@@ -495,7 +497,10 @@ func _build() -> void:
 	_test_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_test_box.add_theme_constant_override("separation", u.confirm_padding)
 	for t: String in TARGETS:
-		_test_labels[t] = MenuHelpers.label(str(TARGETS[t][0]), &"HintLabel")
+		var tl := MenuHelpers.label(str(TARGETS[t][0]), &"HintLabel")
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_test_labels[t] = tl
 	for c: Control in [_pad_name, _intro, _step, _glyphs, _ask, _feedback, _pick_box, _test_box, _hint]:
 		col.add_child(c)
 
@@ -524,12 +529,26 @@ func _build() -> void:
 func _fit_panel() -> void:
 	var u := UiTheme.tuning()
 	var screen := get_viewport_rect().size.x if is_inside_tree() else float(u.pad_setup_width)
-	_panel.custom_minimum_size.x = minf(u.pad_setup_width, screen - 2.0 * u.settings_margin_portrait.x)
+	var panel_w := minf(float(u.pad_setup_width), maxf(screen - 2.0 * u.settings_margin_portrait.x, 0.0))
+	_panel.custom_minimum_size.x = panel_w
 	var portrait := MenuHelpers.is_portrait(self)
 	_buttons_row.vertical = portrait
 	for b in _buttons_row.get_children():
 		(b as Control).custom_minimum_size.x = 0.0 if portrait else u.pad_setup_button_width
+	_test_box.add_theme_constant_override("separation", u.join_column_separation if portrait else u.confirm_padding)
 	_lay_out_test(u.pad_setup_test_rows if portrait else u.pad_setup_test_rows_landscape)
+	var box := _panel.get_theme_stylebox(&"panel")
+	var pad := (box.content_margin_left + box.content_margin_right) if box != null else 40.0
+	var inner := maxf(panel_w - pad - 2.0 * u.pad_setup_padding, 0.0)
+	MenuHelpers.fit_label_width(_title, inner, u.font_header, u.stage_name_min_font)
+	var cols := maxi(_test_box.get_child_count(), 1)
+	var col_w := maxf((inner - (cols - 1) * _test_box.get_theme_constant(&"separation")) / cols, 80.0)
+	for t: String in _test_labels:
+		var tl: Label = _test_labels[t]
+		tl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if portrait else TextServer.OVERRUN_NO_TRIMMING
+	for c in _test_box.get_children():
+		if c is Control:
+			(c as Control).custom_minimum_size.x = col_w if portrait else 0.0
 
 
 ## The test view's control names, `rows` to a column (in TARGETS order,

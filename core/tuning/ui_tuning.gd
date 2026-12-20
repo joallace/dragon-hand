@@ -158,8 +158,15 @@ extends Resource
 ## Smallest the emblem shrinks to (px) when the menu is taller than a short
 ## window (1152x648 landscape).
 @export var main_menu_emblem_min_size: float = 56.0
-## Tagline rules: length and thickness of the gold lines either side.
+## Minimum side margin (px) around the main menu on narrow / upright screens,
+## and the smallest font size the title steps down to when fitting the width.
+@export var main_menu_side_margin: float = 32.0
+@export var main_menu_title_min_font: int = 24
+## Tagline rules: length and thickness of the gold lines either side,
+## shortest line before hiding them on narrow screens, and minimum font size.
 @export var ruled_line_size: Vector2 = Vector2(56, 2)
+@export var ruled_line_min_width: float = 12.0
+@export var ruled_label_min_font: int = 12
 ## How-to-play overlay: space kept free around the panel (x: sides, y: top/bottom),
 ## sideways and upright.
 @export var how_to_margin: Vector2 = Vector2(48, 20)
@@ -291,6 +298,7 @@ extends Resource
 @export_group("Stage select")
 ## Outer margin (x, y) and the gap between the header, preview and grid.
 @export var stage_margin: Vector2 = Vector2(40, 16)
+@export var stage_margin_portrait: Vector2 = Vector2(16, 12)
 @export var stage_separation: int = 10
 ## The cards sit in one strip that scrolls sideways (eased over this many
 ## seconds) to keep the focused card centred; past an edge cards are cut
@@ -322,14 +330,19 @@ extends Resource
 ## Unfocused cards are drawn this opaque, their gold border this opaque.
 @export var stage_card_dim_alpha: float = 0.62
 @export var stage_card_border_alpha: float = 0.35
-## Gap between the big preview and the name / blurb column.
+## Gap between the big preview and the name / blurb column (sideways / upright).
 @export var stage_body_separation: int = 28
+@export var stage_body_separation_portrait: int = 12
 ## The focused stage: name / blurb font sizes, the info column's width, and
-## the preview's aspect ratio.
+## the preview's aspect ratio (upright height bounds).
 @export var stage_name_font: int = 46
+@export var stage_name_font_portrait: int = 34
+@export var stage_name_min_font: int = 20
 @export var stage_blurb_font: int = 20
 @export var stage_info_width: float = 340.0
 @export var stage_preview_aspect: float = 1.7778
+@export var stage_preview_max_height_ratio: float = 0.45
+@export var stage_preview_min_height: float = 160.0
 ## The "?" on the Random card and on its preview, and how opaque the
 ## stages flipping past behind it are drawn.
 @export var stage_random_glyph_font: int = 72
@@ -357,14 +370,16 @@ extends Resource
 @export var results_label_col_width: int = 230
 @export var results_player_col_width: int = 190
 ## Upright: the row labels' column, and the least a player's column gets
-## when they share the screen's width.
+## when they share the screen's width (narrow: scaled upright canvases).
 @export var results_label_col_width_portrait: int = 150
 @export var results_player_col_min_width: int = 70
+@export var results_player_col_min_width_narrow: int = 48
+@export var results_table_h_gap_narrow: int = 8
 ## Room kept at the screen's sides by the headline (and, upright, the stats
 ## table: panel frame and padding included); the headline's font steps
 ## down to this size when a long name would not fit.
 @export var results_side_margin: float = 40.0
-@export var results_headline_min_font: int = 24
+@export var results_headline_min_font: int = 16
 @export var results_table_h_gap: int = 18
 @export var results_table_v_gap: int = 0
 @export var results_table_max_height: int = 260
@@ -406,13 +421,15 @@ extends Resource
 @export var results_plate_padding: Vector2 = Vector2(14, 4)
 @export var results_plate_line_gap: int = 2
 @export var results_plate_lineup_gap: int = 0
-## Tag (display font) / character name font sizes.
+## Tag (display font) / character name font sizes (tag steps down on narrow plates).
 @export var results_plate_tag_font: int = 28
+@export var results_plate_tag_min_font: int = 16
 @export var results_plate_name_font: int = 16
 ## Win pips: one diamond per round needed to win (filled per round won), this
 ## big (px, the diamond's width and height) and this far apart; past
 ## max_pips rounds the plate shows the wins as a number instead.
 @export var results_plate_pip_size: float = 20.0
+@export var results_plate_min_pip_size: float = 10.0
 @export var results_plate_pip_gap: float = 8.0
 @export var results_plate_pip_border: float = 2.0
 @export var results_plate_max_pips: int = 5
@@ -447,9 +464,11 @@ extends Resource
 @export var online_recent_max_height: int = 260
 @export var online_recent_row_height: int = 46
 @export var online_delete_button_size: Vector2 = Vector2(56, 46)
-## Story shop item list (it scrolls past this size), landscape / upright.
+## Story shop item list (it scrolls past this size), landscape / upright
+## and its shortest height when squeezed by a scaled screen.
 @export var story_shop_list_size: Vector2 = Vector2(820, 420)
 @export var story_shop_list_size_portrait: Vector2 = Vector2(600, 640)
+@export var story_shop_min_height: float = 160.0
 ## Status / error line colours.
 @export var color_error: Color = Color(1.0, 0.4, 0.35)
 @export var color_ok: Color = Color(0.35, 1.0, 0.4)
@@ -458,8 +477,10 @@ extends Resource
 ## background_tab_warning_seconds (any key / click dismisses it).
 @export var background_tab_min_hidden_seconds: float = 1.0
 @export var background_tab_warning_seconds: float = 8.0
-## Its distance from the top of the screen.
+## Its distance from the top of the screen, max width and upright font size.
 @export var background_tab_warning_margin: int = 24
+@export var background_tab_warning_max_width: float = 760.0
+@export var background_tab_warning_font_portrait: int = 22
 
 @export_group("Settings screen")
 ## Gap between the title, tab bar, page and footer; outer margin (x, y).
@@ -534,3 +555,22 @@ extends Resource
 ## Upright tab buttons (settings tabs, the lobby's options pages) drop
 ## their plate's padding for this much a side (MenuHelpers.set_slim_tab).
 @export var tab_slim_padding: float = 6.0
+## Breathing room (px) kept between TouchUi's Back button and adjacent
+## headers / tabs / panels upright.
+@export var back_clearance_gap: float = 8.0
+## Upright canvases narrower than this (e.g. 125%+ UI scale on a phone) use
+## tighter margins, row arrows and column gaps.
+@export var portrait_narrow_width: float = 600.0
+@export var join_step_arrow_height_narrow: float = 24.0
+## Lobby mode tabs upright: font size and separation.
+@export var join_tab_font_portrait: int = 24
+@export var join_tab_separation_portrait: int = 16
+## Smallest tab font size when fitting narrow upright screens (125%+ UI scale).
+@export var settings_tab_min_font: int = 14
+## Controls screen row horizontal padding upright (extra right room for scrollbar),
+## and fixed combo font size on narrow scaled portrait screens.
+@export var controls_row_padding_portrait: float = 12.0
+@export var controls_row_right_padding_portrait: float = 18.0
+@export var controls_combo_font_narrow: int = 15
+## Pause menu button width (capped to the screen width upright).
+@export var pause_button_width: float = 380.0

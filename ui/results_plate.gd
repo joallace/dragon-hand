@@ -60,6 +60,25 @@ func _init(p_tag: String, p_name: String, p_wins: int, p_rounds: int, p_color: C
 		_tab_box.point = u.results_plate_tab_point
 
 
+## Fit the plate's tag font and pips inside `width` so narrow 4-fighter rows
+## never widen past their column and overlap neighbouring plates.
+func fit_width(width: float) -> void:
+	var u := UiTheme.tuning()
+	custom_minimum_size.x = width
+	var sb := get_theme_stylebox(&"panel") as LacquerBox
+	var pad := minf(u.results_plate_padding.x, maxf(width * 0.08, 4.0))
+	if sb != null:
+		sb.content_margin_left = pad
+		sb.content_margin_right = pad
+	var inner := maxf(width - 2.0 * pad, 16.0)
+	if width < u.results_plate_width - 0.5:
+		MenuHelpers.fit_label_width(_tag, inner, u.results_plate_tag_font, u.results_plate_tag_min_font)
+	else:
+		_tag.add_theme_font_size_override(&"font_size", u.results_plate_tag_font)
+	if _pips != null:
+		_pips.fit_width(inner)
+
+
 ## The plate: lacquer framed in the slot colour; a winner's is lit and glows.
 func _plate_box(u: UiTuning) -> LacquerBox:
 	var b := LacquerBox.new()
@@ -157,6 +176,8 @@ class Pips:
 	var total: int
 	var color: Color
 	var glow: bool
+	var pip_size: float
+	var pip_gap: float
 
 	func _init(p_filled: int, p_total: int, p_color: Color, p_glow: bool) -> void:
 		filled = clampi(p_filled, 0, p_total)
@@ -165,17 +186,30 @@ class Pips:
 		glow = p_glow
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var u := UiTheme.tuning()
-		var s := u.results_plate_pip_size
-		custom_minimum_size = Vector2(total * s + (total - 1) * u.results_plate_pip_gap, s)
+		pip_size = u.results_plate_pip_size
+		pip_gap = u.results_plate_pip_gap
+		custom_minimum_size = Vector2(total * pip_size + (total - 1) * pip_gap, pip_size)
+
+	func fit_width(max_width: float) -> void:
+		var u := UiTheme.tuning()
+		var base_w := total * u.results_plate_pip_size + maxi(total - 1, 0) * u.results_plate_pip_gap
+		var scale := clampf(max_width / base_w, u.results_plate_min_pip_size / u.results_plate_pip_size, 1.0) \
+				if base_w > 0.0 else 1.0
+		pip_size = u.results_plate_pip_size * scale
+		pip_gap = u.results_plate_pip_gap * scale
+		custom_minimum_size = Vector2(total * pip_size + maxi(total - 1, 0) * pip_gap, pip_size)
+		queue_redraw()
 
 	func _draw() -> void:
 		var u := UiTheme.tuning()
-		var s := u.results_plate_pip_size
+		var s := pip_size
+		var g := pip_gap
+		var glow_r := u.results_plate_pip_glow * (s / u.results_plate_pip_size)
 		for i in total:
-			var c := Vector2(s * 0.5 + i * (s + u.results_plate_pip_gap), size.y * 0.5)
+			var c := Vector2(s * 0.5 + i * (s + g), size.y * 0.5)
 			var on := i < filled
 			if on and glow:
-				draw_colored_polygon(_diamond(c, s * 0.5 + u.results_plate_pip_glow),
+				draw_colored_polygon(_diamond(c, s * 0.5 + glow_r),
 						Color(color, u.results_plate_pip_glow_alpha))
 			var d := _diamond(c, s * 0.5)
 			if on:

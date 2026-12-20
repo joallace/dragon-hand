@@ -82,6 +82,10 @@ var _tip: PromptLabel
 var _tips: Array[Array] = []
 var _tip_index := 0
 var _tip_time := 0.0
+var _mode_rule: HBoxContainer
+var _panel: PanelContainer
+var _tip_row: HBoxContainer
+var _tip_head: Label
 var _matchup: HBoxContainer
 var _matchup_holder: Control
 var _time := 0.0
@@ -492,7 +496,8 @@ func _build_ui() -> void:
 
 	var cfg := config if config != null else MatchConfig.from_defaults()
 	var mode := LobbyModel.mode_name(cfg.mode).to_upper()
-	col.add_child(MenuHelpers.ruled_label("%s  ·  %s" % [mode, ArenaCatalog.display_name(cfg.arena_id).to_upper()]))
+	_mode_rule = MenuHelpers.ruled_label("%s  ·  %s" % [mode, ArenaCatalog.display_name(cfg.arena_id).to_upper()])
+	col.add_child(_mode_rule)
 	# A plain Control holds the matchup so its width never widens the column
 	# (scaled down to fit in _fit_matchup instead).
 	_matchup_holder = Control.new()
@@ -510,15 +515,12 @@ func _build_ui() -> void:
 	col.add_child(_emblem)
 
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.add_theme_stylebox_override("panel", UiTheme.panel_box(u.color_gold, u))
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.custom_minimum_size.x = t.list_width
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(panel)
-	# Upright (a 648-wide canvas) or scaled up: no wider than the screen
-	# less a margin.
-	_root.resized.connect(func() -> void:
-		panel.custom_minimum_size.x = minf(t.list_width, _root.size.x - 2.0 * u.settings_margin_portrait.x))
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", t.row_separation)
 	panel.add_child(list)
@@ -540,14 +542,18 @@ func _build_ui() -> void:
 
 	# "TIP  <action>: <glyphs>" centered along the bottom edge.
 	var tip_row := HBoxContainer.new()
+	_tip_row = tip_row
 	tip_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	tip_row.add_theme_constant_override("separation", u.list_separation * 2)
 	tip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tip_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	tip_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tip_row.offset_left = u.settings_margin_portrait.x
+	tip_row.offset_right = -u.settings_margin_portrait.x
 	tip_row.offset_bottom = -t.tip_margin
 	_root.add_child(tip_row)
 	var tip_head := MenuHelpers.label(t.text_tip, &"HintLabel")
+	_tip_head = tip_head
 	tip_head.add_theme_font_override("font", UiTheme.button_font())
 	tip_head.add_theme_color_override("font_color", u.color_gold)
 	tip_row.add_child(tip_head)
@@ -556,6 +562,38 @@ func _build_ui() -> void:
 	tip_row.add_child(_tip)
 	_tips = _tip_rows(cfg)
 	_show_tip(_rng.randi_range(0, maxi(_tips.size() - 1, 0)))
+	# Upright (a 648-wide canvas) or scaled up: keep panel, gauge and header
+	# inside the screen width.
+	_root.resized.connect(_fit_layout)
+	_fit_layout.call_deferred()
+
+
+func _fit_layout() -> void:
+	if _root == null or _root.size.x <= 0.0:
+		return
+	var t := Tuning.loading
+	var u := UiTheme.tuning()
+	var avail_w := maxf(_root.size.x - 2.0 * u.settings_margin_portrait.x, 0.0)
+	MenuHelpers.fit_ruled_label(_mode_rule, avail_w)
+	_panel.custom_minimum_size.x = minf(t.list_width, avail_w)
+	_gauge.custom_minimum_size.x = minf(t.gauge_size.x, avail_w)
+	_fit_tip(avail_w)
+	_fit_matchup()
+
+
+## Keep short tips centred along the bottom; wrap only when a tip would
+## outgrow the screen width.
+func _fit_tip(avail_w: float) -> void:
+	if _tip == null or _tip_head == null or avail_w <= 0.0:
+		return
+	var sep := _tip_row.get_theme_constant(&"separation")
+	var room := maxf(avail_w - _tip_head.get_combined_minimum_size().x - sep, 0.0)
+	_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_tip.size_flags_horizontal = Control.SIZE_FILL
+	var natural_w := _tip.get_combined_minimum_size().x
+	if natural_w > room:
+		_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _plan(cfg: MatchConfig) -> Array[Row]:
@@ -687,6 +725,8 @@ func _show_tip(i: int) -> void:
 	var key: String = row[2]
 	_tip.set_prompt(head + String(row[1]), head + key if not key.is_empty() else "")
 	_tip.touch_template = head + String(row[3]) if row.size() > 3 else ""
+	if _root != null and _root.size.x > 0.0:
+		_fit_tip(maxf(_root.size.x - 2.0 * UiTheme.tuning().settings_margin_portrait.x, 0.0))
 
 
 ## Index of the tip on screen (tests).
@@ -729,6 +769,8 @@ class Row extends HBoxContainer:
 		add_child(n)
 		flavor = MenuHelpers.label(p_flavor, &"HintLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 		flavor.add_theme_color_override("font_color", u.color_text_dim)
+		flavor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flavor.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		add_child(flavor)
 		set_state(RowState.PENDING)
 

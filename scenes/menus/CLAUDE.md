@@ -39,6 +39,11 @@ track's "sfx" beat cues via `FighterVisual.preview_cue`, once per frame; versus
 under the headline in tally order, a `ResultsPlate` under each fighter
 (tag, character, win pips; winners lit with a WINNER tab), co-op inside the stats card over each
 player's column, the table taking the room left; online: rematch votes,
-lobby, save replay; `tools/results_shot.tscn` screenshots each outcome).
+lobby, save replay; `tools/results_shot.tscn` screenshots each outcome),
+story (`StoryScreen`: with no run the `StoryFighterSelect` fills the
+screen: menu column with the Difficulty button (a button only: its pick is
+not used yet), a one-slot `LobbyLineup` as the big preview, the stat card
+(`StatBars` with `font_size` / `pip_scale`), a sideways-scrolling portrait
+strip; with a run the ladder / shop; `menu_shot only=story_select`).
 
 Widgets, skin, fonts and button legends: `ui/CLAUDE.md`.

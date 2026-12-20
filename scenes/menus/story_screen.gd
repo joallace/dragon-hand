@@ -3,7 +3,8 @@ extends Control
 ## Story mode's ladder (docs/SPEC_story.md §4; build step 2: the map is a
 ## plain list of stages until the world map screen, step 6). Built in code.
 ##
-## No run: pick a fighter and start one. A run: the stages with their
+## No run: pick a fighter and start one (StoryFighterSelect: big preview,
+## stat card, portrait strip, the Difficulty button). A run: the stages with their
 ## general (the HQ last), the next one highlighted, the fighter's carried
 ## health; Fight starts the next stage (Game.start_story_stage), Abandon Run
 ## (confirmed) ends it, Main Menu leaves it saved; Shop (between stages,
@@ -28,10 +29,14 @@ var start_stage: Callable
 var went_to: String = ""
 
 var _col: VBoxContainer
+## What _build put on screen (replaced by the next build).
+var _root: Control
 var _list: VBoxContainer
-var _fighter: OptionSelector
-var _boss_stats: OptionSelector
-var _ids: Array[StringName] = []
+## The new-run setup (no run), else null.
+var _select: StoryFighterSelect
+## The setup's picks, kept across rebuilds (a rotation).
+var _pick := 0
+var _difficulty := -1
 ## Shown once: an ended run's outcome or a dropped save.
 var _notice: String = ""
 var _prompt: ConfirmPrompt
@@ -79,10 +84,13 @@ static func outcome_text(run: StoryRun) -> String:
 
 
 func _build() -> void:
-	for c in get_children():
-		if c is CenterContainer:
-			remove_child(c)
-			c.queue_free()
+	if _root != null:
+		remove_child(_root)
+		_root.queue_free()
+	if _select != null:
+		_pick = _select.pick
+		_difficulty = _select.difficulty_index()
+	_select = null
 	var u := UiTheme.tuning()
 	_col = VBoxContainer.new()
 	_col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -98,13 +106,15 @@ func _build() -> void:
 	if Game.story_run == null:
 		_shopping = false
 		_build_setup()
+		return
 	elif _shopping and Game.story_run.shop_open():
 		_build_shop(Game.story_run)
 	else:
 		_shopping = false
 		_build_ladder(Game.story_run)
 	_col.add_child(MenuHelpers.prompt("{accept} select     {back} back"))
-	add_child(MenuHelpers.centered(_col))
+	_root = MenuHelpers.centered(_col)
+	add_child(_root)
 	if _shop == null:
 		MenuHelpers.focus_first(_list)
 
@@ -127,23 +137,32 @@ func _on_shop_closed() -> void:
 	_build()
 
 
+## The new-run setup fills the screen (title, notice, the fighter select,
+## the prompt) instead of the centred column.
 func _build_setup() -> void:
-	_ids = MenuHelpers.character_ids()
-	var names := PackedStringArray()
-	for id in _ids:
-		names.append(MenuHelpers.character_name(id))
-	_fighter = MenuHelpers.selector("Fighter", names)
-	_fighter.name = "Fighter"
-	_boss_stats = MenuHelpers.selector("Boss stats", PackedStringArray(["Balanced", "Boss"]), 0)
-	_boss_stats.name = "BossStats"
-	_list = MenuHelpers.vlist([
-		_fighter,
-		_boss_stats,
-		MenuHelpers.button("Start Run", _on_start_run),
-		MenuHelpers.button("Main Menu", _on_main_menu),
-	])
-	_list.name = "Buttons"
-	_col.add_child(_list)
+	var u := UiTheme.tuning()
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var m := u.settings_margin_portrait if _portrait else u.story_select_margin
+	margin.add_theme_constant_override("margin_left", int(m.x))
+	margin.add_theme_constant_override("margin_right", int(m.x))
+	margin.add_theme_constant_override("margin_top", int(m.y))
+	margin.add_theme_constant_override("margin_bottom", int(m.y))
+	_col.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_col.add_theme_constant_override("separation", u.story_select_separation)
+	margin.add_child(_col)
+	var difficulty := _difficulty if _difficulty >= 0 else u.story_difficulty_default
+	_select = StoryFighterSelect.create(MenuHelpers.character_ids(), _pick, difficulty, _portrait)
+	_select.start_requested.connect(_on_start_run)
+	_select.main_menu_requested.connect(_on_main_menu)
+	_col.add_child(_select)
+	var hint := MenuHelpers.prompt("{left_right} fighter     {accept} select     {back} back")
+	hint.touch_template = "Tap a fighter, then Start Run"
+	_col.add_child(hint)
+	_list = null
+	_root = margin
+	add_child(_root)
+	_select.focus_default()
 
 
 func _build_ladder(run: StoryRun) -> void:
@@ -213,10 +232,11 @@ static func local_device() -> Dictionary:
 
 
 func _on_start_run() -> void:
-	var id: StringName = _ids[clampi(_fighter.index, 0, _ids.size() - 1)]
-	var characters: Array[StringName] = [id]
-	var boss_stats := _boss_stats != null and _boss_stats.index == 1
-	Game.story_run = StoryRun.create(randi() & 0x7FFFFFFF, characters, boss_stats)
+	if _select == null or _select.picked_id() == &"":
+		return
+	var characters: Array[StringName] = [_select.picked_id()]
+	# The Difficulty pick isn't used yet (no difficulty system).
+	Game.story_run = StoryRun.create(randi() & 0x7FFFFFFF, characters)
 	StorySave.save(Game.story_run)
 	_notice = ""
 	_build()
@@ -268,6 +288,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_on_main_menu()
 		get_viewport().set_input_as_handled()
 	elif get_viewport().gui_get_focus_owner() == null and (event.is_action_pressed("ui_up")
-			or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_accept")):
-		MenuHelpers.focus_first(_list)
+			or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_accept")
+			or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		if _select != null:
+			_select.focus_default()
+		else:
+			MenuHelpers.focus_first(_list)
 		get_viewport().set_input_as_handled()

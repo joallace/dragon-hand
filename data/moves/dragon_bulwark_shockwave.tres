@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_y6u8o"]
+
+[resource]
+script = ExtResource("1_y6u8o")
+id = &"dragon_bulwark_shockwave"
+height = 2
+active = 1
+damage = 13.75
+hitstun = 20
+guard_stun = 12
+knockback = Vector3(0, 3.5, 5)
+knockdown = true
+loop_group = &"trip"
+guard_ki_cost = 18.0
+guard_results = Array[int]([4, 4, 1])
+hitstop = 4
+shake = 0.3
+grants_hit_ki = false
+exclusive = true

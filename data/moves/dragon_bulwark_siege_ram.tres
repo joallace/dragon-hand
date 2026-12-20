@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_pkt6o"]
+
+[resource]
+script = ExtResource("1_pkt6o")
+id = &"dragon_bulwark_siege_ram"
+button = 1
+pose = &"siege_ram"
+startup = 22
+active = 22
+recovery = 40
+damage = 27.5
+hitstun = 26
+guard_stun = 16
+knockback = Vector3(0, 4, 11)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 26.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.55
+hitbox_offset = Vector3(0, 1.1, 1)
+hitbox_radius = 0.75
+lunge_speed = 16.0
+lunge_start = 20
+lunge_frames = 24
+track_frames = 18
+armor_hits = 2

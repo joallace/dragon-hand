@@ -81,6 +81,30 @@ def gd(v):
     return Vector((v[0], -v[2], v[1]))
 
 
+# --- armour pieces the game can hide (the Bulwark's plates) --------------------
+# A primitive drawn inside `armour(part, PIECE_*)` carries the piece in its
+# UV.y (0.5 + step * piece; 0.5 = not a piece; the glTF export flips V, so
+# the game reads |UV.y - 0.5|). FighterModel / toon.gdshader discard a piece
+# the sim says is broken. Keep in sync with Fighter.PIECE_* (+ 1).
+PIECE_UV_STEP = 0.1
+PIECE_HELM, PIECE_BREAST, PIECE_GREAVES = 1, 2, 3
+
+
+class armour:
+    """`with armour(part, PIECE_HELM): part.blob(...)` tags those primitives."""
+
+    def __init__(self, part, piece):
+        self.part, self.piece = part, piece
+
+    def __enter__(self):
+        self.part.piece = self.piece
+        return self.part
+
+    def __exit__(self, *exc):
+        self.part.piece = 0
+        return False
+
+
 class Part:
     """Accumulates primitives for one joint's mesh."""
 
@@ -88,6 +112,7 @@ class Part:
         self.name = name
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
+        self.piece = 0  # armour piece tag for the next primitives (see PIECE_*)
 
     def _finish(self, verts, faces, slot, smooth):
         bv = [self.bm.verts.new(gd(p)) for p in verts]
@@ -96,7 +121,7 @@ class Part:
             face.smooth = smooth
             face.material_index = slot
             for loop in face.loops:
-                loop[self.uv].uv = ((slot + 0.5) / PALETTE_SIZE, 0.5)
+                loop[self.uv].uv = ((slot + 0.5) / PALETTE_SIZE, 0.5 + PIECE_UV_STEP * self.piece)
 
     def frustum(self, y0, y1, bottom, top, slot, offset=(0.0, 0.0, 0.0), smooth=False):
         """Tapered box from y0 to y1; bottom/top = (width, depth)."""
@@ -752,8 +777,9 @@ def build_dragon(style=""):
             sh.prism((0, -0.25, 0), (0, -0.30, 0), 0.125, 0.115, GOLD, sides=7)         # cuff band
             sh.prism((0, -0.28, 0), (0, -0.40, 0), 0.085, 0.075, PRIMARY, sides=7)      # scaly ankle
         if style == "bulwark":  # greaves over the shin
-            sh.frustum(-0.30, -0.04, (0.20, 0.06), (0.22, 0.06), TRIM, (0.0, 0.0, -0.10))
-            sh.blob((0.0, -0.02, -0.11), (0.09, 0.07, 0.05), GOLD, subdiv=1, smooth=False)  # knee cop
+            with armour(sh, PIECE_GREAVES):
+                sh.frustum(-0.30, -0.04, (0.20, 0.06), (0.22, 0.06), TRIM, (0.0, 0.0, -0.10))
+                sh.blob((0.0, -0.02, -0.11), (0.09, 0.07, 0.05), GOLD, subdiv=1, smooth=False)  # knee cop
         ft = parts["an" + sfx]
         ft.prism((0, -0.01, 0), (0, 0.06, 0), 0.08, 0.075, PRIMARY, sides=7)
         ft.frustum(-0.05, 0.05, (0.20, 0.30), (0.15, 0.20), PRIMARY, (0.0, 0.0, -0.06))  # clawed foot
@@ -841,17 +867,24 @@ def _dragon_extras(parts, style):
             x = -0.24 + 0.12 * i
             c.frustum(-0.62 - 0.06 * (i % 2), 0.40, (0.10, 0.04), (0.13, 0.04), CLOTH, (x, 0.0, 0.25))
     elif style == "bulwark":
+        # Three plates the sim breaks off piece by piece (Plate skill): the
+        # breastplate with the pauldrons, the greaves with the side tassets,
+        # the helm (the ram horns and gauntlets stay).
         for side, sfx in ((-1.0, "_l"), (1.0, "_r")):  # layered pauldrons
             a = parts["sh" + sfx]
-            a.frustum(0.0, 0.08, (0.34, 0.32), (0.26, 0.24), TRIM, (0.06 * side, 0.02, 0.0))
-            a.frustum(-0.12, 0.0, (0.36, 0.33), (0.36, 0.33), TRIM, (0.07 * side, 0.02, 0.0))
-            a.frustum(-0.17, -0.11, (0.34, 0.31), (0.36, 0.33), GOLD, (0.07 * side, 0.02, 0.0))
-            p.frustum(-0.30, 0.0, (0.15, 0.20), (0.13, 0.18), TRIM, (0.26 * side, 0.0, 0.0))  # side tassets
-        c.frustum(0.02, 0.34, (0.40, 0.08), (0.56, 0.10), TRIM, (0.0, 0.0, -0.17))  # breastplate
-        c.box((0.0, 0.20, -0.22), (0.12, 0.12, 0.03), GOLD)                         # breastplate boss
-        h.blob((0.0, 0.15, 0.02), (0.15, 0.10, 0.155), TRIM, subdiv=1, smooth=False)  # helm
-        h.frustum(0.10, 0.16, (0.20, 0.10), (0.16, 0.08), TRIM, (0.0, 0.0, -0.14))   # nose guard
-        h.box((0.0, 0.25, 0.02), (0.04, 0.05, 0.26), GOLD)                          # helm crest
+            with armour(a, PIECE_BREAST):
+                a.frustum(0.0, 0.08, (0.34, 0.32), (0.26, 0.24), TRIM, (0.06 * side, 0.02, 0.0))
+                a.frustum(-0.12, 0.0, (0.36, 0.33), (0.36, 0.33), TRIM, (0.07 * side, 0.02, 0.0))
+                a.frustum(-0.17, -0.11, (0.34, 0.31), (0.36, 0.33), GOLD, (0.07 * side, 0.02, 0.0))
+            with armour(p, PIECE_GREAVES):
+                p.frustum(-0.30, 0.0, (0.15, 0.20), (0.13, 0.18), TRIM, (0.26 * side, 0.0, 0.0))  # side tassets
+        with armour(c, PIECE_BREAST):
+            c.frustum(0.02, 0.34, (0.40, 0.08), (0.56, 0.10), TRIM, (0.0, 0.0, -0.17))  # breastplate
+            c.box((0.0, 0.20, -0.22), (0.12, 0.12, 0.03), GOLD)                         # breastplate boss
+        with armour(h, PIECE_HELM):
+            h.blob((0.0, 0.15, 0.02), (0.15, 0.10, 0.155), TRIM, subdiv=1, smooth=False)  # helm
+            h.frustum(0.10, 0.16, (0.20, 0.10), (0.16, 0.08), TRIM, (0.0, 0.0, -0.14))   # nose guard
+            h.box((0.0, 0.25, 0.02), (0.04, 0.05, 0.26), GOLD)                          # helm crest
 
 
 BUILDERS = {"brawler": build_brawler, "bulk": build_bulk, "sprite": build_sprite, "titan": build_titan,

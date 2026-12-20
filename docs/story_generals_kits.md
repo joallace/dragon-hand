@@ -2,7 +2,8 @@
 
 Status: proposal, 2026-12-18, for the user to pick from (§7). Builds on
 `docs/SPEC_story.md` §10 (boss rules, the six generals) and the looks
-already built (§10.2 "Looks"). Nothing here is built yet.
+already built (§10.2 "Looks"). Built: the Zoner (§4.2), the Grappler
+(§4.1) and the Bulwark (§4.6, notes at its end); the others are not yet.
 
 ## 1. Why
 
@@ -535,6 +536,27 @@ armour). **Keeps:** plates, Shrug, Avalanche, Fault line, Fortress fall.
 
 **Story angle:** the enforcer: armour bought with the hoard, and you strip
 its protections one by one.
+
+**As built (2026-12-20).** Skill bit `plates` (`Fighter._try_plate`,
+numbers in `Tuning.boss` "Plate (Bulwark)" / "Shockwaves (Bulwark)"),
+moves in `generate_moves.gd` `_apply_bulwark_kit`, test
+`tests/bulwark_kit_test`. Choices the text above left open:
+- The hit that breaks a piece lands in full (a reward for the smash that
+  does it); plates don't apply while it is knocked down or guard-crashed,
+  and a plated hit can't KO (like armour). Pauldrons go with the
+  breastplate, the side tassets with the greaves; the ram horns and
+  gauntlets stay. The model hides a broken piece through a tag in its
+  UV.y (`build_fighter.py` `armour()`) that the toon shaders discard.
+- "Faster strikes" when Stripped: startups and recoveries run
+  `stripped_attack_speed` faster (an extra frame now and then); active
+  frames, spawns, the leap and throws keep their timing.
+- A playable Bulwark in Balanced stats has `balanced_plate_points_scale`
+  plates.
+- Helm butt crushes a guard through a new `MoveData.crushes_guard`.
+- Rings and the Fault line crack are `Hazard` shapes (RING, a moving
+  CRACK); only the low guard holds them, at a ki price.
+- Not built: the plate wear shown on the boss bar, crack decals, falling
+  plate props (the broken piece just disappears with a burst of debris).
 
 ## 5. Building blocks
 

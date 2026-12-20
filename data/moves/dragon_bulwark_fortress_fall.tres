@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_a66ip"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_shockwave.tres" id="2_4j6qo"]
+
+[resource]
+script = ExtResource("1_a66ip")
+id = &"dragon_bulwark_fortress_fall"
+pose = &"fortress_fall"
+startup = 60
+active = 6
+recovery = 72
+damage = 42.5
+hitstun = 30
+guard_stun = 20
+knockback = Vector3(0, 4.5, 7)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 40.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.9
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 0.6, 0)
+hitbox_radius = 2.2
+radial = true
+lunge_start = 14
+lunge_frames = 46
+track_frames = 13
+armor_hits = 3
+spawn_kind = &"hazard_ring"
+spawn_frame = 60
+spawn_move = ExtResource("2_4j6qo")
+exclusive = true
+leap_height = 5.5

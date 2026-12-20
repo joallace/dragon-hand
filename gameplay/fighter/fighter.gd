@@ -291,6 +291,13 @@ const STATE_NAMES: Array[StringName] = [
 const GUARD_POSE_NAMES: Array[StringName] = [&"guard", &"guard_high", &"guard_low"]
 const SMASH_DIR_NAMES: Array[StringName] = [&"forward", &"back", &"left", &"right"]
 ## Face buttons that mash out of a guard crash / stagger.
+## Plate (Bulwark) pieces, indexed like Fighter._plates; hit heights map onto
+## them through plate_piece_for().
+const PIECE_HELM := 0
+const PIECE_BREAST := 1
+const PIECE_GREAVES := 2
+## What a plate did with a hit (`_try_plate`).
+enum PlateResult { NONE, HELD, BROKE }
 const MASH_BUTTONS: Array[int] = [InputFrame.Btn.LIGHT, InputFrame.Btn.HEAVY, InputFrame.Btn.GUARD, InputFrame.Btn.JUMP]
 const DODGE_NAMES: Array[StringName] = [&"none", &"duck", &"backflip", &"sway_l", &"sway_r"]
 const DODGE_KIND_NAMES: Array[StringName] = [&"dodge", &"air_tech", &"roll"]
@@ -494,6 +501,14 @@ var _hold_struggles: int = 0
 var _throw_chain_count: int = 0
 var _hurled_by_slot: int = -1
 var _hurled_frames: int = 0
+## Plate (Bulwark) state: armour points per piece (PIECE_HELM / PIECE_BREAST /
+## PIECE_GREAVES, worn by HIGH / MID / LOW hits), the Shrug cancel window,
+## Stripped's attack-speed carry, and Fortress fall's latched leap ends.
+var _plates: PackedInt32Array = PackedInt32Array([0, 0, 0])
+var _shrug_frames: int = 0
+var _speed_carry: float = 0.0
+var _leap_from: Vector3 = Vector3.ZERO
+var _leap_to: Vector3 = Vector3.ZERO
 ## Guard pose (MoveData.Height) and a pending stick pose with its hold time.
 var _guard_pose: int = MoveData.Height.MID
 var _guard_pose_want: int = MoveData.Height.MID
@@ -532,6 +547,7 @@ func _ready() -> void:
 		tuning.max_health = maxf(tuning.max_health * health_scale, Tuning.coop.min_enemy_health)
 	if not story_build.is_empty():
 		_apply_story_build()
+	_reset_plates()
 	health = tuning.max_health
 	ki = tuning.ki_start
 
@@ -616,6 +632,7 @@ func feed_input(frame: InputFrame) -> void:
 
 func sim_tick(_tick: int) -> void:
 	_state_frame += 1
+	_tick_stripped_speed()
 	_driven = false
 	_floating = false
 	_tick_timers()
@@ -689,6 +706,11 @@ func reset_for_round(xform: Transform3D) -> void:
 	_throw_chain_count = 0
 	_hurled_by_slot = -1
 	_hurled_frames = 0
+	_reset_plates()
+	_shrug_frames = 0
+	_speed_carry = 0.0
+	_leap_from = Vector3.ZERO
+	_leap_to = Vector3.ZERO
 	_heavy_height = MoveData.Height.MID
 	_guard_pose = MoveData.Height.MID
 	_guard_pose_want = MoveData.Height.MID
@@ -923,6 +945,8 @@ func _check_boss_phase() -> void:
 	boss_phase = 1
 	_phase_frames = Tuning.boss.boss_phase_transition_frames
 	hitstop = 0
+	if has_skill(&"plates"):
+		_shed_plates()
 	if _vanish_battle != null:
 		_end_vanish_battle(-1)
 	if state == State.THROW:
@@ -1137,6 +1161,46 @@ func throw_chain_count() -> int:
 
 func can_lackey_toss() -> bool:
 	return boss and has_skill(&"iron_grip") and boss_phase >= 1 and _lackey_candidate() != null
+
+
+## Plate (Bulwark): the piece a hit of MoveData.Height `h` lands on.
+static func plate_piece_for(h: int) -> int:
+	match h:
+		MoveData.Height.HIGH:
+			return PIECE_HELM
+		MoveData.Height.LOW:
+			return PIECE_GREAVES
+	return PIECE_BREAST
+
+
+## Points left on armour piece `piece` (0 = broken, or no Plate skill).
+func plate_points(piece: int) -> int:
+	return _plates[piece] if piece >= 0 and piece < _plates.size() else 0
+
+
+## Full points of a piece for this fighter (0 without the Plate skill).
+func plate_max() -> int:
+	if not has_skill(&"plates"):
+		return 0
+	var pts := Tuning.boss.plate_points
+	if balanced_general:
+		pts = maxi(roundi(pts * Tuning.boss.balanced_plate_points_scale), 1)
+	return pts
+
+
+## Stripped (Bulwark's turn): plates gone, no armour, faster.
+func is_stripped() -> bool:
+	return has_skill(&"plates") and boss_phase >= 1
+
+
+## Frames left in which HEAVY cancels into the heavy (Shrug).
+func shrug_window() -> int:
+	return _shrug_frames
+
+
+## Walk speed, Stripped's boost included.
+func walk_speed() -> float:
+	return tuning.walk_speed * (Tuning.boss.stripped_walk_speed_mult if is_stripped() else 1.0)
 
 
 func armor_left() -> int:
@@ -1501,7 +1565,10 @@ func receive_hit(hb: Hitbox) -> Contact:
 		if res != MoveData.GuardResult.UNBLOCKABLE:
 			_take_blocked(hb, res)
 			return Contact.BLOCKED
-	if _try_armor(hb):
+	var plate := _try_plate(hb)
+	if plate == PlateResult.HELD:
+		return Contact.BLOCKED
+	if plate != PlateResult.BROKE and _try_armor(hb):  # the breaking hit lands in full
 		return Contact.BLOCKED
 	_take_hit(hb)
 	return Contact.HIT
@@ -1572,7 +1639,7 @@ func _tick_neutral() -> void:
 		return
 	if state != State.WALK:
 		_enter(State.WALK)
-	_set_ground_velocity(_to_world2(m) * tuning.walk_speed)
+	_set_ground_velocity(_to_world2(m) * walk_speed())
 
 
 ## God Hand tank controls: stick x turns, stick y walks along the facing.
@@ -1591,7 +1658,7 @@ func _free_roam_walk(m: Vector2) -> void:
 		return
 	if state != State.WALK:
 		_enter(State.WALK)
-	var speed := tuning.walk_speed * (m.y if m.y > 0.0 else m.y * tuning.free_roam_back_speed_ratio)
+	var speed := walk_speed() * (m.y if m.y > 0.0 else m.y * tuning.free_roam_back_speed_ratio)
 	_set_ground_velocity(_fwd() * speed)
 
 
@@ -1677,7 +1744,7 @@ func _start_jump() -> void:
 	var m := _input.move()
 	if is_free_roaming():
 		m.x = 0.0
-	_vel = _to_world2(m) * tuning.walk_speed
+	_vel = _to_world2(m) * walk_speed()
 	_vel.y = tuning.jump_velocity
 	global_position.y = maxf(global_position.y, 0.001)
 
@@ -1711,6 +1778,8 @@ func _tick_attack() -> void:
 		return
 	if _tick_hold_gate(m):
 		return
+	if _try_shrug_cancel():
+		return
 	var f := _state_frame
 	var track := m.startup - tuning.attack_track_lock_frames if m.track_frames < 0 else m.track_frames
 	if f <= track:
@@ -1718,7 +1787,9 @@ func _tick_attack() -> void:
 	var lunging := f >= m.lunge_start and f < m.lunge_start + m.lunge_frames
 	var riding := _tp_kind == TeleportKind.AIR_SMASH and m.id == def.air_smash and not _move_hit \
 		and f < m.startup + m.active
-	if riding and _ride_anchor():
+	if lunging and m.leap_height > 0.0:
+		_tick_leap(m, f)
+	elif riding and _ride_anchor():
 		pass
 	elif lunging and is_airborne():
 		_vel = _dive_velocity(m)
@@ -1735,6 +1806,11 @@ func _tick_attack() -> void:
 	if m.spawn_kind != &"" and not _spawned and f >= m.spawn_frame:
 		_spawned = true
 		_spawn_from(m)
+	elif _spawned and m.spawn_kind == &"hazard_ring" and m.spawn_count > 1 and m.spawn_interval > 0:
+		# Avalanche: one more ring per stomp (spawn moves never skip frames).
+		var k := f - m.spawn_frame
+		if k > 0 and k % m.spawn_interval == 0 and k / m.spawn_interval < m.spawn_count:
+			_spawn_ring(m, k / m.spawn_interval)
 	if m.radial and m.heat_gain > 0 and f == m.startup:
 		event.emit(&"flame_burst", {"slot": slot, "position": global_position, "radius": m.hitbox_radius})
 	if _move_hit and m.auto_next_on_hit != &"" and f >= m.startup + m.active:
@@ -1953,6 +2029,8 @@ func _start_move(m: MoveData) -> void:
 			and m.armor_hits <= Tuning.boss.balanced_armor_apply_max \
 			and String(m.id).begins_with(String(def.id) + "_")
 	_armor_left = maxi(base_armor - armor_reduction, 0) if own_boss_armor else base_armor
+	if is_stripped():
+		_armor_left = 0  # Stripped: the armour came off with the plates
 	if m.spawn_kind == &"beam" and m.spawn_move != null and m.spawn_move.beam_sweep_deg > 0.0:
 		var sx := _input.move().x
 		if sx > tuning.strike_dir_threshold:
@@ -2222,6 +2300,12 @@ func _try_grabbed(hb: Hitbox) -> bool:
 		State.KNOCKDOWN:
 			if not anti_air or _land_frame >= 0:
 				return false
+	if has_skill(&"plates") and _plates[PIECE_BREAST] > 0:
+		# Plate: a grab slips off the breastplate; the thrower whiffs (told
+		# once, on the grab's first active frame: a whiff records no contact).
+		if thrower._move != null and thrower._state_frame == thrower._move.startup:
+			event.emit(&"grab_slip", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
+		return false
 	if has_skill(&"iron_grip") and not is_airborne():
 		if thrower.has_skill(&"iron_grip"):
 			event.emit(&"throw_break", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
@@ -3102,6 +3186,175 @@ func _spawn_from(m: MoveData) -> void:
 				var pos := global_position + _fwd() * (bt.ground_breath_patch_start + float(i) * bt.ground_breath_patch_step)
 				Hazard.spawn_fire_patch(director, self, m.spawn_move, pos, false)
 			event.emit(&"beam", {"slot": slot, "position": global_position})
+		&"hazard_ring":
+			_spawn_ring(m, 0)
+		&"hazard_crack":
+			var from := global_position + _fwd() * Tuning.boss.crack_start
+			Hazard.spawn_crack(director, self, m.spawn_move, from, _fwd())
+			event.emit(&"stomp", {"slot": slot, "position": global_position, "big": true})
+
+
+# =============================================================================
+# Plate (Bulwark, docs/story_generals_kits.md §4.6)
+# =============================================================================
+
+func _reset_plates() -> void:
+	var pts := plate_max()
+	_plates = PackedInt32Array([pts, pts, pts])
+
+
+## A hit at a plated height: a share of its damage gets through, it doesn't
+## flinch, and it wears the piece (light < heavy < charged smash; projectiles
+## only chip). The hit that breaks a piece lands in full (BROKE: armour
+## doesn't take it either). Not while juggled or crashed. Reported like a
+## block (the attacker gets no combo).
+func _try_plate(hb: Hitbox) -> PlateResult:
+	if not has_skill(&"plates") or hb.move == null or hb.is_throw:
+		return PlateResult.NONE
+	if state == State.KNOCKDOWN or state == State.GUARD_BREAK:
+		return PlateResult.NONE
+	var piece := plate_piece_for(hb.move.height)
+	if _plates[piece] <= 0:
+		return PlateResult.NONE
+	var bt := Tuning.boss
+	var ki_shot := not hb.is_melee and (hb.source is KiBlast or hb.source is Beam)
+	var wear := bt.plate_wear_light
+	if ki_shot:
+		wear = bt.plate_wear_ki
+	elif hb.charge > 0.0:
+		wear = maxi(roundi(bt.plate_wear_charge * hb.charge), bt.plate_wear_heavy)
+	elif hb.move.is_heavy:
+		wear = bt.plate_wear_heavy
+	_plates[piece] = maxi(_plates[piece] - wear, 0)
+	if _plates[piece] == 0:
+		_break_plate(piece)
+		return PlateResult.BROKE
+	var ratio := bt.plate_ki_damage_ratio if ki_shot else bt.plate_damage_ratio
+	var dmg := hb.move.damage * hb.damage_mult * ratio * damage_taken_mult
+	_set_health(maxf(health - dmg, minf(health, tuning.chip_min_health)))  # plates can't KO
+	if hb.is_melee:  # shrug off a blow, not a ki shot from across the arena
+		_shrug_frames = bt.shrug_cancel_frames
+	if hb.source is Beam:
+		var push := hb.forward_at(global_position) * bt.plate_beam_push
+		_vel.x = push.x
+		_vel.z = push.z
+	_emit_hit(hb, dmg, true, MoveData.GuardResult.PLAIN)
+	event.emit(&"plate_hit", {"slot": slot, "piece": piece, "points": _plates[piece],
+		"attacker_slot": hb.attacker.slot if hb.attacker else -1,
+		"position": global_position + Vector3.UP * _plate_height(piece)})
+	_check_boss_phase()
+	return PlateResult.HELD
+
+
+func _break_plate(piece: int) -> void:
+	_plates[piece] = 0
+	event.emit(&"plate_broken", {"slot": slot, "piece": piece,
+		"position": global_position + Vector3.UP * _plate_height(piece)})
+
+
+## Stripped (the turn): whatever plates are left come off at once.
+func _shed_plates() -> void:
+	var any := false
+	for piece in _plates.size():
+		if _plates[piece] > 0:
+			_break_plate(piece)
+			any = true
+	_shrug_frames = 0
+	event.emit(&"plates_shed", {"slot": slot, "position": global_position, "any": any})
+
+
+## Height (m) of a piece on this body, for effects.
+func _plate_height(piece: int) -> float:
+	var bt := Tuning.boss
+	match piece:
+		PIECE_HELM:
+			return tuning.body_height * bt.plate_fx_height_helm
+		PIECE_GREAVES:
+			return tuning.body_height * bt.plate_fx_height_greaves
+	return tuning.body_height * bt.plate_fx_height_breast
+
+
+## Shrug: right after a plate absorbed a hit, HEAVY cancels the current move
+## into the heavy (Hammer fist), armour and all.
+func _try_shrug_cancel() -> bool:
+	if _shrug_frames <= 0 or def.heavy == &"":
+		return false
+	# Not out of the heavy itself, a super, a spawn or the leap (a plated
+	# hit mid-Fortress fall must not drop it into a Hammer fist).
+	if _move != null and (_move.id in [def.heavy, def.super1, def.super2, def.ultimate]
+			or _move.spawn_kind != &"" or _move.leap_height > 0.0):
+		return false
+	if not _consume(InputFrame.Btn.HEAVY):
+		return false
+	_shrug_frames = 0
+	if not _start_move_id(def.heavy):
+		return false
+	event.emit(&"shrug_cancel", {"slot": slot, "position": global_position})
+	return true
+
+
+## Stripped: attack startups and recoveries run faster (an extra frame now and
+## then); the active frames, spawns, leaps, throws and charges keep time.
+func _tick_stripped_speed() -> void:
+	if state != State.ATTACK or _move == null or _charging or not is_stripped():
+		return
+	var m := _move
+	if m.spawn_kind != &"" or m.leap_height > 0.0 or m.is_throw or m.hold_gate:
+		return
+	var f := _state_frame
+	if not (f + 1 < m.startup or f > m.startup + m.active):
+		return
+	_speed_carry += Tuning.boss.stripped_attack_speed - 1.0
+	if _speed_carry >= 1.0:
+		_speed_carry -= 1.0
+		_state_frame += 1
+
+
+## Leap (Fortress fall): from lunge_start, an arc of lunge_frames onto the
+## spot the target stood on at take-off (at most fortress_fall_max_range
+## away, inside the ring).
+func _tick_leap(m: MoveData, f: int) -> void:
+	if f == m.lunge_start:
+		_latch_leap(m)
+	var t := float(f - m.lunge_start + 1) / float(maxi(m.lunge_frames, 1))
+	var p := _leap_from.lerp(_leap_to, t)
+	p.y = 4.0 * m.leap_height * t * (1.0 - t)
+	global_position = p
+	_vel = Vector3.ZERO
+	_driven = true
+	_floating = true
+
+
+func _latch_leap(m: MoveData) -> void:
+	var bt := Tuning.boss
+	_leap_from = Vector3(global_position.x, 0.0, global_position.z)
+	var at := aim_target()
+	var to := at.global_position if at != null else global_position + _fwd() * bt.fortress_fall_max_range
+	var hop := Vector3(to.x - _leap_from.x, 0.0, to.z - _leap_from.z)
+	if hop.length() > bt.fortress_fall_max_range:
+		hop = hop.normalized() * bt.fortress_fall_max_range
+	var land := _leap_from + hop
+	if director != null:
+		var rim := maxf(director.arena_radius - tuning.body_radius, 0.0)
+		var flat := Vector2(land.x, land.z)
+		if flat.length() > rim:
+			flat = flat.normalized() * rim
+			land = Vector3(flat.x, 0.0, flat.y)
+	_leap_to = land
+	event.emit(&"leap_target", {"slot": slot, "position": _leap_to, "frames": m.lunge_frames})
+
+
+## Ring `i` of a stomp move: the last of several (Avalanche) and a leap's
+## landing (Fortress fall) are bigger, the get-up stomp's (Quake rise) short.
+func _spawn_ring(m: MoveData, i: int) -> void:
+	var bt := Tuning.boss
+	var scale := 1.0
+	if (m.spawn_count > 1 and i == m.spawn_count - 1) or m.leap_height > 0.0:
+		scale = bt.avalanche_last_ring_scale
+	elif def != null and m.id == def.getup_attack:
+		scale = bt.quake_ring_scale
+	Hazard.spawn_ring(director, self, m.spawn_move, global_position, scale)
+	event.emit(&"stomp", {"slot": slot, "position": global_position, "big": scale > 1.0})
 
 
 ## Beam direction: flat along the facing, or from the air down at the
@@ -3191,7 +3444,9 @@ func _take_blocked(hb: Hitbox, res: int) -> void:
 	var push := hb.world_knockback(global_position) * tuning.guard_pushback_ratio * tuning.knockback_taken_mult
 	push.y = 0.0
 	# A charge strike guarded in the wrong pose crashes it.
-	var crash := hb.breaks_wrong_guard and guard_pose() != m.height
+	# A guard-crushing move (Helm butt) crashes any guard but a perfect push-off.
+	var perfect := res == MoveData.GuardResult.PUSH_OFF or res == MoveData.GuardResult.PUSH_STOP
+	var crash := (hb.breaks_wrong_guard and guard_pose() != m.height) or (m.crushes_guard and not perfect)
 	match res:
 		MoveData.GuardResult.KI_GUARD:
 			push *= tuning.ki_guard_push_ratio
@@ -3548,6 +3803,8 @@ func _tick_timers() -> void:
 		_dash_cooldown -= 1
 	if _invuln_frames > 0:
 		_invuln_frames -= 1
+	if _shrug_frames > 0:
+		_shrug_frames -= 1
 	if _hurled_frames > 0:
 		_hurled_frames -= 1
 		if _hurled_frames == 0:
@@ -3936,6 +4193,8 @@ func save_state() -> Dictionary:
 		"hold_stage": _hold_stage, "hold_struggles": _hold_struggles,
 		"throw_chain_count": _throw_chain_count,
 		"hurled_by": _hurled_by_slot, "hurled_frames": _hurled_frames,
+		"plates": _plates.duplicate(), "shrug_frames": _shrug_frames, "speed_carry": _speed_carry,
+		"leap_from": _leap_from, "leap_to": _leap_to,
 	})
 	save_contacts(s)
 	return s
@@ -4054,6 +4313,11 @@ func load_state(s: Dictionary) -> void:
 	_throw_chain_count = s["throw_chain_count"]
 	_hurled_by_slot = s["hurled_by"]
 	_hurled_frames = s["hurled_frames"]
+	_plates = (s["plates"] as PackedInt32Array).duplicate()
+	_shrug_frames = s["shrug_frames"]
+	_speed_carry = s["speed_carry"]
+	_leap_from = s["leap_from"]
+	_leap_to = s["leap_to"]
 	health_changed.emit(health, tuning.max_health)
 	ki_changed.emit(ki, ki_max())
 	combo_changed.emit(combo_hits)

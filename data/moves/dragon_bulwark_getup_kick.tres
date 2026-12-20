@@ -25,3 +25,4 @@ radial = true
 track_frames = 0
 armor_hits = 2
 low_profile = true
+exclusive = true

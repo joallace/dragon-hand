@@ -11,17 +11,21 @@ extends Node
 ## StoryRun.stage_config (its waves, general, levels), the offscreen rule
 ## off only, with one CPU player at `level`; `seconds` still caps a run.
 ## It reports clear rate, stage length, when the general entered and the
-## player's health left (what carries to the next stage).
+## player's health left (what carries to the next stage). `general=<id>`
+## (e.g. dragon_bulwark) makes that the stage's general instead of the drawn one.
 
 ## Attacker state name -> hits landed on team 0 without a token on the victim.
 var _untokened_states: Dictionary = {}
 var _args := {"runs": 8, "humans": 1, "enemies": 4, "level": 3, "enemy_level": 3, "seconds": 120, "story": -1}
+var _general: StringName = &""
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
-		if kv.size() == 2 and _args.has(kv[0]):
+		if kv.size() == 2 and kv[0] == "general":
+			_general = StringName(kv[1])
+		elif kv.size() == 2 and _args.has(kv[0]):
 			_args[kv[0]] = int(kv[1])
 		elif kv.size() == 2 and kv[0].begins_with("coop."):
 			var prop := kv[0].trim_prefix("coop.")
@@ -80,6 +84,8 @@ func _story_batch(stage: int) -> void:
 		var chars: Array[StringName] = [&"brawler"]
 		var run := StoryRun.create(1000 + i, chars)
 		run.stage = clampi(stage, 0, run.stage_count() - 1)
+		if _general != &"" and run.stage < run.generals.size():
+			run.generals[run.stage] = _general
 		var cfg := run.stage_config()
 		cfg.players[0].input_kind = PlayerSlotConfig.InputKind.CPU
 		cfg.players[0].cpu_level = _args["level"]

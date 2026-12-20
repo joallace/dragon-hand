@@ -37,3 +37,4 @@ charge_frame = 5
 charge_max_frames = 45
 charge_damage_mult = 1.8
 charge_guard_mult = 1.4
+exclusive = true

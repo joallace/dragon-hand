@@ -130,3 +130,60 @@ extends Resource
 @export_range(0.0, 200.0) var lackey_toss_impact_minion_damage: float = 50.0
 ## Gold shaken loose from a hurled minion's carried story budget on impact.
 @export_range(0, 200) var lackey_toss_gold_spill: int = 20
+
+@export_group("Plate (Bulwark)")
+## Points of each armour piece (helm = HIGH hits, breastplate = MID, greaves =
+## LOW). A hit at a plated height wears that piece; at 0 it breaks off and the
+## breaking hit lands in full.
+@export_range(10, 1000) var plate_points: int = 100
+## Plate points scale for a playable Bulwark in Balanced stats mode.
+@export_range(0.1, 1.0) var balanced_plate_points_scale: float = 0.6
+## Share of a strike's damage that gets through a holding plate.
+@export_range(0.0, 1.0) var plate_damage_ratio: float = 0.3
+## Share of a ki blast's / beam's damage that gets through a holding plate
+## (walks through fire: projectiles only chip).
+@export_range(0.0, 1.0) var plate_ki_damage_ratio: float = 0.15
+## Plate wear per absorbed hit: light strikes, heavies (supers included),
+## a fully charged smash (scaled down by its charge), and projectiles.
+@export_range(0, 200) var plate_wear_light: int = 10
+@export_range(0, 200) var plate_wear_heavy: int = 28
+@export_range(0, 300) var plate_wear_charge: int = 60
+@export_range(0, 100) var plate_wear_ki: int = 4
+## Push (m/s) a beam gives the Bulwark when its plate absorbs it: pushed back,
+## it keeps walking.
+@export_range(0.0, 20.0) var plate_beam_push: float = 3.0
+## Shrug: frames after a plate absorbs a hit in which HEAVY cancels whatever
+## the Bulwark is doing into its heavy (Hammer fist).
+@export_range(0, 60) var shrug_cancel_frames: int = 16
+## Stripped (phase 1): walk speed multiplier, and attack startup / recovery
+## speed (1.25 = a quarter faster; active frames keep their length).
+@export_range(1.0, 2.0) var stripped_walk_speed_mult: float = 1.3
+@export_range(1.0, 2.0) var stripped_attack_speed: float = 1.25
+## Where each piece's effects (hit sparks, break) show, share of body height.
+@export_range(0.0, 1.2) var plate_fx_height_helm: float = 0.92
+@export_range(0.0, 1.2) var plate_fx_height_breast: float = 0.6
+@export_range(0.0, 1.2) var plate_fx_height_greaves: float = 0.2
+
+@export_group("Shockwaves (Bulwark)")
+## Expanding floor rings (Avalanche stomps, Quake rise, Fortress fall): start
+## radius (m), growth (m/s), band width (only the edge hits, m), height band
+## (feet above it clear the ring: jump it), lifetime (frames).
+@export_range(0.1, 5.0) var ring_start_radius: float = 0.8
+@export_range(1.0, 30.0) var ring_growth: float = 8.5
+@export_range(0.1, 3.0) var ring_width: float = 0.7
+@export_range(0.1, 2.0) var ring_height: float = 0.45
+@export_range(10, 300) var ring_lifetime_frames: int = 54
+## Avalanche (super1): the last stomp's ring is bigger and lives longer by
+## this factor.
+@export_range(1.0, 3.0) var avalanche_last_ring_scale: float = 1.4
+## Quake rise (get-up stomp) ring lifetime factor (a short ring round it).
+@export_range(0.1, 1.0) var quake_ring_scale: float = 0.5
+## Fault line (super2): the floor crack's radius (m), speed (m/s), range (m)
+## and start distance in front of the Bulwark (m).
+@export_range(0.2, 3.0) var crack_radius: float = 0.6
+@export_range(2.0, 40.0) var crack_speed: float = 15.0
+@export_range(2.0, 30.0) var crack_range: float = 11.0
+@export_range(0.0, 3.0) var crack_start: float = 1.0
+## Fortress fall (ultimate): the farthest it lands from where it jumped (m);
+## it lands where its target stood at take-off (apex: MoveData.leap_height).
+@export_range(2.0, 30.0) var fortress_fall_max_range: float = 12.0

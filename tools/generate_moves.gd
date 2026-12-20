@@ -668,12 +668,16 @@ func _generals() -> Array[Dictionary]:
 				"teleport_cost_bars": 0.5, "teleport_max_per_combo": 4, "vanish_escape_cost_bars": 1.25},
 			"moves": {},
 		},
-		{  # Armoured heavy: every heavy takes two hits and keeps going.
+		{  # Bulwark ("the fortress", docs/story_generals_kits.md §4.6): helm /
+			# breastplate / greaves worn and broken by hit height, unthrowable while
+			# plated, shockwave rings, a floor crack and a crushing leap; Stripped turn.
 			"id": &"dragon_bulwark", "name": "Bulwark General", "color": Color(0.55, 0.55, 0.6),
+			"skills": [&"plates"],
 			# Grey scales under dark iron armour, oxblood cloth.
 			"palette": {"skin": Color(0.8, 0.78, 0.7), "cloth": Color(0.38, 0.12, 0.1),
 				"trim": Color(0.3, 0.31, 0.36), "hair": Color(0.12, 0.12, 0.14)},
-			"tagline": "Armoured heavy", "traits": ["Heavies shrug off two hits", "Slowest of the clan"],
+			"tagline": "Armoured fortress", "traits": ["Plates by hit height, broken piece by piece",
+				"Shockwave rings: jump them"],
 			"scale": 1.32, "damage": 1.3, "frames": 1.22, "reach": 1.15, "height": 1.12, "guard_ki": 1.2,
 			"armor_heavies": 2,
 			"stats": {"max_health": 1700.0, "walk_speed": 4.4, "dash_speed": 12.5, "jump_velocity": 6.4,
@@ -755,6 +759,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 		_apply_zoner_kit(d)
 	elif d.id == &"dragon_grappler":
 		_apply_grappler_kit(d)
+	elif d.id == &"dragon_bulwark":
+		_apply_bulwark_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
@@ -1017,6 +1023,134 @@ func _apply_grappler_kit(d: Resource) -> void:
 	d.super1 = &"dragon_grappler_mountain_carry"
 	d.super2 = &"dragon_grappler_giant_swing"
 	d.ultimate = &"dragon_grappler_title_match"
+
+
+## Bulwark kit ("the fortress", docs/story_generals_kits.md §4.6):
+## - Shop teaches ONLY Club tail (heavy_low) and Siege ram (dash_attack).
+## - Exclusive: Hammer fist (heavy, the Shrug cancel's answer), Helm butt
+##   (heavy_high, crushes a guard), Quake rise (get-up stomp ring), Avalanche
+##   (super1: three stomps, three rings), Fault line (super2: floor crack),
+##   Fortress fall (ultimate: leap onto your spot, ring on landing).
+## The plates themselves are the `plates` skill (Fighter, Tuning.boss).
+func _apply_bulwark_kit(d: Resource) -> void:
+	for m: Resource in d.moves:
+		m.exclusive = true
+		_save_move(m)
+	# Shockwave ring payload (Avalanche, Quake rise, Fortress fall): only the
+	# low guard holds it (at a ki price); jump it.
+	var shockwave := _mk({}, {
+		"id": &"dragon_bulwark_shockwave", "pose": &"", "height": LOW,
+		"active": 1, "damage": 55.0, "hitstun": 20, "hitstop": 4,
+		"knockback": Vector3(0, 3.5, 5.0), "knockdown": true, "loop_group": &"trip",
+		"guard_results": [UNBL, UNBL, KI], "guard_stun": 12, "guard_ki_cost": 18.0,
+		"grants_hit_ki": false, "shake": 0.3, "exclusive": true,
+	})
+	_save_move(shockwave)
+	var shockwave_res: Resource = load(shockwave.resource_path)
+	# Fault line's crack: same rules, harder.
+	var crack := _mk({}, {
+		"id": &"dragon_bulwark_fault_crack", "pose": &"", "height": LOW,
+		"active": 1, "damage": 75.0, "hitstun": 24, "hitstop": 5,
+		"knockback": Vector3(0, 5.0, 4.0), "knockdown": true, "loop_group": &"launch",
+		"guard_results": [UNBL, UNBL, KI], "guard_stun": 14, "guard_ki_cost": 24.0,
+		"grants_hit_ki": false, "shake": 0.4, "exclusive": true,
+	})
+	_save_move(crack)
+	# Hammer fist (heavy, exclusive): both fists down, long wind-up, armoured.
+	var hammer_fist := _mk({}, {
+		"id": &"dragon_bulwark_hammer_fist", "button": HEAVY, "pose": &"hammer_fist",
+		"is_heavy": true, "armor_hits": 2, "startup": 28, "active": 5, "recovery": 36,
+		"damage": 150.0, "hitstun": 30, "knockback": Vector3(0, -4.0, 3.0), "knockdown": true,
+		"ground_bounce": true, "loop_group": &"bounce", "guard_results": G_FIN_MID,
+		"guard_stun": 18, "guard_ki_cost": 30.0, "hitbox_offset": Vector3(0, 1.1, 1.3),
+		"hitbox_radius": 0.8, "shake": 0.6, "exclusive": true,
+	})
+	_save_move(hammer_fist)
+	# Helm butt (heavy_high, exclusive): ram-horned headbutt; guarding it crashes the guard.
+	var helm_butt := _mk({}, {
+		"id": &"dragon_bulwark_helm_butt", "button": HEAVY, "pose": &"helm_butt",
+		"height": HIGH, "is_heavy": true, "armor_hits": 1, "crushes_guard": true,
+		"startup": 20, "active": 5, "recovery": 30, "damage": 95.0, "hitstun": 28,
+		"stagger_frames": 34, "loop_group": &"heavy_stagger", "knockback": Vector3(0, 0, 3.0),
+		"guard_results": G_KI_HIGH, "guard_stun": 16, "guard_ki_cost": 20.0,
+		"hitbox_offset": Vector3(0, 1.7, 1.05), "hitbox_radius": 0.62,
+		"lunge_speed": 6.0, "lunge_start": 14, "lunge_frames": 8, "shake": 0.5, "exclusive": true,
+	})
+	_save_move(helm_butt)
+	# Club tail (heavy_low, shop-taught): radial tail spin at shin height; backflip or jump.
+	var club_tail := _mk({}, {
+		"id": &"dragon_bulwark_club_tail", "button": HEAVY, "pose": &"club_tail",
+		"height": LOW, "is_heavy": true, "radial": true, "startup": 18, "active": 6, "recovery": 30,
+		"damage": 80.0, "hitstun": 24, "knockback": Vector3(0, 3.0, 6.0), "knockdown": true,
+		"loop_group": &"trip", "guard_results": G_HEAVY_LOW, "guard_stun": 14, "guard_ki_cost": 16.0,
+		"hitbox_offset": Vector3(0, 0.35, 0), "hitbox_radius": 2.2, "shake": 0.4, "exclusive": false,
+	})
+	_save_move(club_tail)
+	# Siege ram (dash_attack, shop-taught, armour and all): scrapes, then an armoured
+	# shoulder charge; sway it and it stumbles at the end.
+	var siege_ram := _mk({}, {
+		"id": &"dragon_bulwark_siege_ram", "button": LIGHT, "pose": &"siege_ram",
+		"is_heavy": true, "armor_hits": 2, "startup": 22, "active": 22, "recovery": 40,
+		"damage": 110.0, "hitstun": 26, "knockback": Vector3(0, 4.0, 11.0), "knockdown": true,
+		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 26.0,
+		"hitbox_offset": Vector3(0, 1.1, 1.0), "hitbox_radius": 0.75,
+		"lunge_speed": 16.0, "lunge_start": 20, "lunge_frames": 24, "track_frames": 18,
+		"shake": 0.55, "exclusive": false,
+	})
+	_save_move(siege_ram)
+	# Quake rise (getup_attack, exclusive): gets up with a stomp, a short ring round it.
+	var quake_rise := _mk({}, {
+		"id": &"dragon_bulwark_quake_rise", "button": LIGHT, "pose": &"quake_rise",
+		"height": LOW, "radial": true, "track_frames": 0, "startup": 12, "active": 4, "recovery": 24,
+		"damage": 45.0, "hitstun": 20, "knockback": Vector3(0, 3.0, 5.0), "knockdown": true,
+		"loop_group": &"trip", "guard_results": [UNBL, UNBL, KI], "guard_stun": 12,
+		"guard_ki_cost": 14.0, "hitbox_offset": Vector3(0, 0.3, 0), "hitbox_radius": 1.5,
+		"spawn_kind": &"hazard_ring", "spawn_frame": 12, "spawn_move": shockwave_res,
+		"shake": 0.4, "exclusive": true,
+	})
+	_save_move(quake_rise)
+	# Super 1: Avalanche — three stomping steps at you, a ring per stomp, the last the biggest.
+	var avalanche := _mk({}, {
+		"id": &"dragon_bulwark_avalanche", "pose": &"avalanche", "armor_hits": 2,
+		"startup": 20, "active": 0, "recovery": 82, "damage": 0.0,
+		"spawn_kind": &"hazard_ring", "spawn_frame": 20, "spawn_move": shockwave_res,
+		"spawn_count": 3, "spawn_interval": 26, "track_frames": 70,
+		"lunge_speed": 2.5, "lunge_start": 0, "lunge_frames": 72,
+		"grants_hit_ki": false, "air_hang_frames": -1, "exclusive": true,
+	})
+	_save_move(avalanche)
+	# Super 2: Fault line — slams the floor; a crack runs at you (low): jump or sway.
+	var fault_line := _mk({}, {
+		"id": &"dragon_bulwark_fault_line", "pose": &"fault_line", "armor_hits": 1,
+		"startup": 24, "active": 0, "recovery": 40, "damage": 0.0,
+		"spawn_kind": &"hazard_crack", "spawn_frame": 24, "spawn_move": load(crack.resource_path),
+		"grants_hit_ki": false, "air_hang_frames": -1, "exclusive": true,
+	})
+	_save_move(fault_line)
+	# Ultimate: Fortress fall — leaps onto where you stood at take-off, lands with a
+	# radial slam and a big ring, stuck in the floor after (the punish).
+	var fortress_fall := _mk({}, {
+		"id": &"dragon_bulwark_fortress_fall", "pose": &"fortress_fall", "armor_hits": 3,
+		"is_heavy": true, "radial": true, "startup": 60, "active": 6, "recovery": 72,
+		"damage": 170.0, "hitstun": 30, "knockback": Vector3(0, 4.5, 7.0), "knockdown": true,
+		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 40.0,
+		"hitbox_offset": Vector3(0, 0.6, 0), "hitbox_radius": 2.2,
+		"lunge_start": 14, "lunge_frames": 46, "leap_height": 5.5, "track_frames": 13,
+		"spawn_kind": &"hazard_ring", "spawn_frame": 60, "spawn_move": shockwave_res,
+		"grants_hit_ki": false, "shake": 0.9, "exclusive": true,
+	})
+	_save_move(fortress_fall)
+	for extra: Resource in [hammer_fist, helm_butt, club_tail, siege_ram, quake_rise,
+			avalanche, fault_line, fortress_fall]:
+		d.moves.append(load(extra.resource_path))
+	d.heavy = &"dragon_bulwark_hammer_fist"
+	d.heavy_high = &"dragon_bulwark_helm_butt"
+	d.heavy_low = &"dragon_bulwark_club_tail"
+	d.dash_attack = &"dragon_bulwark_siege_ram"
+	d.getup_attack = &"dragon_bulwark_quake_rise"
+	d.super1 = &"dragon_bulwark_avalanche"
+	d.super2 = &"dragon_bulwark_fault_line"
+	d.ultimate = &"dragon_bulwark_fortress_fall"
 
 
 ## `payload` = a projectile / beam hit: only its damage and hitbox scale.

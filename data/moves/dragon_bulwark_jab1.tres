@@ -22,3 +22,4 @@ cancel_end = 24
 cancel_into = Array[StringName]([&"dragon_bulwark_jab2", &"dragon_bulwark_finisher_1", &"dragon_bulwark_upper_hook", &"dragon_bulwark_sweep"])
 special_cancelable = true
 charge_move = &"dragon_bulwark_charge_punch"
+exclusive = true

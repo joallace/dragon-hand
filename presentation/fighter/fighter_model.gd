@@ -152,6 +152,22 @@ static func palette_for(primary: Color, overrides: Dictionary = {}) -> PackedCol
 	return p
 
 
+## Armour pieces (bit p-1 = build_fighter.py PIECE p) not drawn, on the body
+## and its outline. The first hidden piece gives `m` its own outline material
+## (the shared one stays untouched for every other fighter).
+static func set_hidden_pieces(m: ShaderMaterial, mask: int) -> void:
+	m.set_shader_parameter(&"hidden_pieces", mask)
+	var outline := m.next_pass as ShaderMaterial
+	if outline == null:
+		return
+	if outline == _outline_mat:
+		if mask == 0:
+			return
+		outline = _outline_mat.duplicate() as ShaderMaterial
+		m.next_pass = outline
+	outline.set_shader_parameter(&"hidden_pieces", mask)
+
+
 static func set_glow(m: ShaderMaterial, color: Color, energy: float) -> void:
 	m.set_shader_parameter(&"glow_color", color)
 	m.set_shader_parameter(&"glow_energy", energy)

@@ -1,53 +1,61 @@
 [gd_resource type="Resource" script_class="CharacterDef" format=3]
 
-[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_fwec8"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_jab1.tres" id="2_8d002"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_jab2.tres" id="3_1aao2"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_hook.tres" id="4_g3ud7"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_kick.tres" id="5_erfl5"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ender.tres" id="6_8hbci"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_1.tres" id="7_7agw3"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_1_charged.tres" id="8_7qpfi"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_2.tres" id="9_aghtq"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_2_charged.tres" id="10_4olho"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_3.tres" id="11_ehwj5"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_3_charged.tres" id="12_pui2y"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_4.tres" id="13_h4e2d"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_4_charged.tres" id="14_ai13a"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher.tres" id="15_2nb3g"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_charged.tres" id="16_v6ufb"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_upper_hook.tres" id="17_e0sn4"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_upper_hook_charged.tres" id="18_0hfip"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_sweep.tres" id="19_q4p72"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_sweep_charged.tres" id="20_m06vx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_kick_mid.tres" id="21_jmoxr"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_charge_punch.tres" id="22_hef35"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_up.tres" id="23_nj4pa"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_down.tres" id="24_44mn4"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_left.tres" id="25_u4lx0"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_right.tres" id="26_cdbu5"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_charge_kick.tres" id="27_vdemy"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_jump_kick.tres" id="28_tnc1a"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_dive_kick.tres" id="29_5rssc"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_air_smash.tres" id="30_rgwby"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_duck_kick.tres" id="31_5n6up"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_getup_kick.tres" id="32_l3eig"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_dash_punch.tres" id="33_dbiop"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_throw.tres" id="34_0xw1t"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_counter.tres" id="35_3nape"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ki_blast.tres" id="36_r6seq"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ki_blast_charged.tres" id="37_eyooi"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush.tres" id="38_xbinb"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_2.tres" id="39_cr5mc"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_3.tres" id="40_rcl66"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_4.tres" id="41_ndl5o"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_finish.tres" id="42_iq8hh"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_beam.tres" id="43_654ou"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ultimate.tres" id="44_gynlb"]
-[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_n1esl"]
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_aghtq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_jab1.tres" id="2_4olho"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_jab2.tres" id="3_ehwj5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_hook.tres" id="4_pui2y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_kick.tres" id="5_h4e2d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ender.tres" id="6_ai13a"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_1.tres" id="7_2nb3g"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_1_charged.tres" id="8_v6ufb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_2.tres" id="9_e0sn4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_2_charged.tres" id="10_0hfip"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_3.tres" id="11_q4p72"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_3_charged.tres" id="12_m06vx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_4.tres" id="13_jmoxr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_4_charged.tres" id="14_hef35"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher.tres" id="15_nj4pa"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_finisher_charged.tres" id="16_44mn4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_upper_hook.tres" id="17_u4lx0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_upper_hook_charged.tres" id="18_cdbu5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_sweep.tres" id="19_vdemy"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_sweep_charged.tres" id="20_tnc1a"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_kick_mid.tres" id="21_5rssc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_charge_punch.tres" id="22_rgwby"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_up.tres" id="23_5n6up"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_down.tres" id="24_l3eig"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_left.tres" id="25_dbiop"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_smash_right.tres" id="26_0xw1t"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_charge_kick.tres" id="27_3nape"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_jump_kick.tres" id="28_r6seq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_dive_kick.tres" id="29_eyooi"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_air_smash.tres" id="30_xbinb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_duck_kick.tres" id="31_cr5mc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_getup_kick.tres" id="32_rcl66"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_dash_punch.tres" id="33_ndl5o"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_throw.tres" id="34_iq8hh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_counter.tres" id="35_654ou"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ki_blast.tres" id="36_gynlb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ki_blast_charged.tres" id="37_n1esl"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush.tres" id="38_r4v2h"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_2.tres" id="39_ja1vg"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_3.tres" id="40_pla0d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_4.tres" id="41_l2v8a"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_rush_finish.tres" id="42_smixi"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_beam.tres" id="43_uvh83"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_ultimate.tres" id="44_ngfhx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_hammer_fist.tres" id="45_ygn7t"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_helm_butt.tres" id="46_uiuaw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_club_tail.tres" id="47_acejv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_siege_ram.tres" id="48_rajdb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_quake_rise.tres" id="49_mqf3w"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_avalanche.tres" id="50_fepq8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_fault_line.tres" id="51_5e3j2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_fortress_fall.tres" id="52_vphka"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="53_tf6rg"]
 
 [resource]
-script = ExtResource("45_n1esl")
+script = ExtResource("53_tf6rg")
 id = &"dragon_bulwark"
 display_name = "Bulwark General"
 color = Color(0.55, 0.55, 0.6, 1)
@@ -74,34 +82,34 @@ palette = {
 }
 ki_fx = &"fire"
 metallic_gold = true
-tagline = "Armoured heavy"
+tagline = "Armoured fortress"
 difficulty = 3
-traits = PackedStringArray("Heavies shrug off two hits", "Slowest of the clan")
-moves = Array[ExtResource("1_fwec8")]([ExtResource("2_8d002"), ExtResource("3_1aao2"), ExtResource("4_g3ud7"), ExtResource("5_erfl5"), ExtResource("6_8hbci"), ExtResource("7_7agw3"), ExtResource("8_7qpfi"), ExtResource("9_aghtq"), ExtResource("10_4olho"), ExtResource("11_ehwj5"), ExtResource("12_pui2y"), ExtResource("13_h4e2d"), ExtResource("14_ai13a"), ExtResource("15_2nb3g"), ExtResource("16_v6ufb"), ExtResource("17_e0sn4"), ExtResource("18_0hfip"), ExtResource("19_q4p72"), ExtResource("20_m06vx"), ExtResource("21_jmoxr"), ExtResource("22_hef35"), ExtResource("23_nj4pa"), ExtResource("24_44mn4"), ExtResource("25_u4lx0"), ExtResource("26_cdbu5"), ExtResource("27_vdemy"), ExtResource("28_tnc1a"), ExtResource("29_5rssc"), ExtResource("30_rgwby"), ExtResource("31_5n6up"), ExtResource("32_l3eig"), ExtResource("33_dbiop"), ExtResource("34_0xw1t"), ExtResource("35_3nape"), ExtResource("36_r6seq"), ExtResource("37_eyooi"), ExtResource("38_xbinb"), ExtResource("39_cr5mc"), ExtResource("40_rcl66"), ExtResource("41_ndl5o"), ExtResource("42_iq8hh"), ExtResource("43_654ou"), ExtResource("44_gynlb")])
+traits = PackedStringArray("Plates by hit height, broken piece by piece", "Shockwave rings: jump them")
+moves = Array[ExtResource("1_aghtq")]([ExtResource("2_4olho"), ExtResource("3_ehwj5"), ExtResource("4_pui2y"), ExtResource("5_h4e2d"), ExtResource("6_ai13a"), ExtResource("7_2nb3g"), ExtResource("8_v6ufb"), ExtResource("9_e0sn4"), ExtResource("10_0hfip"), ExtResource("11_q4p72"), ExtResource("12_m06vx"), ExtResource("13_jmoxr"), ExtResource("14_hef35"), ExtResource("15_nj4pa"), ExtResource("16_44mn4"), ExtResource("17_u4lx0"), ExtResource("18_cdbu5"), ExtResource("19_vdemy"), ExtResource("20_tnc1a"), ExtResource("21_5rssc"), ExtResource("22_rgwby"), ExtResource("23_5n6up"), ExtResource("24_l3eig"), ExtResource("25_dbiop"), ExtResource("26_0xw1t"), ExtResource("27_3nape"), ExtResource("28_r6seq"), ExtResource("29_eyooi"), ExtResource("30_xbinb"), ExtResource("31_cr5mc"), ExtResource("32_rcl66"), ExtResource("33_ndl5o"), ExtResource("34_iq8hh"), ExtResource("35_654ou"), ExtResource("36_gynlb"), ExtResource("37_n1esl"), ExtResource("38_r4v2h"), ExtResource("39_ja1vg"), ExtResource("40_pla0d"), ExtResource("41_l2v8a"), ExtResource("42_smixi"), ExtResource("43_uvh83"), ExtResource("44_ngfhx"), ExtResource("45_ygn7t"), ExtResource("46_uiuaw"), ExtResource("47_acejv"), ExtResource("48_rajdb"), ExtResource("49_mqf3w"), ExtResource("50_fepq8"), ExtResource("51_5e3j2"), ExtResource("52_vphka")])
 light_string = Array[StringName]([&"dragon_bulwark_jab1", &"dragon_bulwark_jab2", &"dragon_bulwark_hook", &"dragon_bulwark_kick", &"dragon_bulwark_ender"])
-heavy = &"dragon_bulwark_kick_mid"
-heavy_high = &"dragon_bulwark_upper_hook"
-heavy_low = &"dragon_bulwark_sweep"
+heavy = &"dragon_bulwark_hammer_fist"
+heavy_high = &"dragon_bulwark_helm_butt"
+heavy_low = &"dragon_bulwark_club_tail"
 finisher = &"dragon_bulwark_finisher"
 jump_attack = &"dragon_bulwark_jump_kick"
 jump_heavy = &"dragon_bulwark_dive_kick"
 duck_heavy = &"dragon_bulwark_duck_kick"
 air_smash = &"dragon_bulwark_air_smash"
-getup_attack = &"dragon_bulwark_getup_kick"
-dash_attack = &"dragon_bulwark_dash_punch"
+getup_attack = &"dragon_bulwark_quake_rise"
+dash_attack = &"dragon_bulwark_siege_ram"
 ki_blast = &"dragon_bulwark_ki_blast"
 throw = &"dragon_bulwark_throw"
 counter = &"dragon_bulwark_counter"
-super1 = &"dragon_bulwark_rush"
-super2 = &"dragon_bulwark_beam"
-ultimate = &"dragon_bulwark_ultimate"
+super1 = &"dragon_bulwark_avalanche"
+super2 = &"dragon_bulwark_fault_line"
+ultimate = &"dragon_bulwark_fortress_fall"
 stat_overrides = {
 "backflip_distance": 2.3333333333333335,
 "body_height": 2.3760000000000003,
 "body_radius": 0.6534000000000001,
 "dash_speed": 12.5,
 "duck_height": 1.1880000000000002,
-"getup_attack_invuln_frames": 17,
+"getup_attack_invuln_frames": 16,
 "jump_velocity": 6.4,
 "knockback_taken_mult": 0.55,
 "lying_height": 0.5940000000000001,
@@ -109,3 +117,4 @@ stat_overrides = {
 "sway_distance": 1.3333333333333335,
 "walk_speed": 4.4
 }
+skills = Array[StringName]([&"plates"])

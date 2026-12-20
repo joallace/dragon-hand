@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_6a7be"]
+
+[resource]
+script = ExtResource("1_6a7be")
+id = &"dragon_bulwark_club_tail"
+button = 2
+pose = &"club_tail"
+height = 2
+startup = 18
+active = 6
+recovery = 30
+damage = 20.0
+hitstun = 24
+guard_stun = 14
+knockback = Vector3(0, 3, 6)
+knockdown = true
+loop_group = &"trip"
+guard_ki_cost = 16.0
+guard_results = Array[int]([1, 4, 2])
+is_heavy = true
+shake = 0.4
+hitbox_offset = Vector3(0, 0.35, 0)
+hitbox_radius = 2.2
+radial = true

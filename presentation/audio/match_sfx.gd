@@ -243,6 +243,14 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"guard_break", 0.75)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
+		&"throw_reversed", &"throw_chain":
+			Sfx.play_varied(&"throw", 0.85)
+		&"hold_tick":
+			Sfx.play_varied(&"hit_light", 0.85)
+		&"hold_slam":
+			Sfx.play_varied(&"ground_bounce", 0.9)
+		&"lackey_toss":
+			Sfx.play_varied(&"swing_heavy", 0.8)
 		&"ki_swallow", &"ki_clash":
 			Sfx.play_varied(&"ki_guard")  # energy fizzling out
 		&"entry":

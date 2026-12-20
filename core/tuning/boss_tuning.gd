@@ -93,3 +93,40 @@ extends Resource
 @export_range(1, 60) var furnace_patch_interval_frames: int = 10
 @export_range(0.5, 5.0) var furnace_patch_min_travel: float = 1.5
 @export_range(1.0, 15.0) var furnace_patch_distance: float = 4.5
+
+@export_group("Iron Grip (Grappler)")
+## Extra grab armour hits gained in phase 1 (Heel turn: 1 -> 2 hits).
+@export_range(0, 4) var heel_turn_grab_armor_bonus: int = 1
+## Maximum chained follow-up grabs after a landed throw in phase 1 (Heel turn).
+@export_range(0, 4) var heel_turn_max_chains: int = 1
+## Damage ratio dealt by the first throw of a Heel turn chain before re-opening
+## the second break window.
+@export_range(0.1, 1.5) var heel_turn_chain_first_damage_ratio: float = 0.65
+## Mountain carry (super1): forward carry speed (m/s) and wall margin (m) where
+## the carry slams early.
+@export_range(2.0, 30.0) var mountain_carry_speed: float = 12.5
+@export_range(0.0, 3.0) var mountain_carry_wall_margin: float = 0.4
+## Giant swing (super2): spin speed (deg/frame), held victim orbit radius (m),
+## bystander radial sweep radius (m), and sweep re-hit interval (frames).
+@export_range(3.0, 45.0) var giant_swing_deg_per_frame: float = 15.0
+@export_range(0.6, 3.0) var giant_swing_hold_radius: float = 1.35
+@export_range(1.0, 5.0) var giant_swing_sweep_radius: float = 2.4
+@export_range(4, 60) var giant_swing_sweep_interval: int = 16
+## Title match (ultimate): frames per stage (0 = suplex, 1 = slam, 2 = piledriver),
+## face-button mashes in a stage needed to break out before the next slam, and
+## stage 0 / stage 1 hit damages (stage 2 uses MoveData.damage).
+@export_range(10, 90) var title_match_stage_frames: int = 34
+@export_range(1, 20) var title_match_mash_escape: int = 5
+@export_range(5.0, 200.0) var title_match_suplex_damage: float = 28.0
+@export_range(5.0, 200.0) var title_match_slam_damage: float = 34.0
+## Lackey toss (Heel turn): max reach to grab a friendly minion (m), launch speed
+## and upward lift (m/s), active flight window (frames), self-damage on hurl and
+## on impact/landing (spilling the minion's gold).
+@export_range(1.0, 6.0) var lackey_toss_range: float = 2.8
+@export_range(5.0, 35.0) var lackey_toss_speed: float = 19.0
+@export_range(0.5, 12.0) var lackey_toss_lift: float = 4.2
+@export_range(10, 120) var lackey_toss_flight_frames: int = 45
+@export_range(0.0, 200.0) var lackey_toss_minion_damage: float = 40.0
+@export_range(0.0, 200.0) var lackey_toss_impact_minion_damage: float = 50.0
+## Gold shaken loose from a hurled minion's carried story budget on impact.
+@export_range(0, 200) var lackey_toss_gold_spill: int = 20

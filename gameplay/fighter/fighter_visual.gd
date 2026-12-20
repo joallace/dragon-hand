@@ -296,6 +296,27 @@ const POSES := {
 		&"sh_l": Vector3(160, 0, -20), &"el_l": Vector3(10, 0, 0),
 		&"sh_r": Vector3(160, 0, 20), &"el_r": Vector3(10, 0, 0),
 		&"hip_l": Vector3(-20, 0, 0), &"hip_r": Vector3(25, 0, 0), &"root": Vector3(0, 0.05, 0)},
+	# Iron grip hold poses (arm-lock, carry, giant swing, overhead powerbomb/lackey, title match).
+	&"throw_armlock": {&"torso": Vector3(-16, -24, 0), &"head": Vector3(8, 18, 0),
+		&"sh_l": Vector3(72, 0, 34), &"el_l": Vector3(95, 0, 0),
+		&"sh_r": Vector3(86, 0, -28), &"el_r": Vector3(85, 0, 0),
+		&"hip_l": Vector3(22, 0, -10), &"kn_l": Vector3(-32, 0, 0),
+		&"hip_r": Vector3(-14, 0, 10), &"kn_r": Vector3(-22, 0, 0), &"root": Vector3(0, -0.075, 0)},
+	&"throw_carry": {&"torso": Vector3(-24, 0, 0), &"head": Vector3(12, 0, 0),
+		&"sh_l": Vector3(115, 0, 20), &"el_l": Vector3(65, 0, 0),
+		&"sh_r": Vector3(115, 0, -20), &"el_r": Vector3(65, 0, 0),
+		&"hip_l": Vector3(26, 0, -8), &"kn_l": Vector3(-34, 0, 0),
+		&"hip_r": Vector3(-18, 0, 8), &"kn_r": Vector3(-24, 0, 0), &"root": Vector3(0, -0.075, 0)},
+	&"throw_swing": {&"torso": Vector3(22, 0, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(92, 0, 14), &"el_l": Vector3(12, 0, 0),
+		&"sh_r": Vector3(92, 0, -14), &"el_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(14, 0, -18), &"kn_l": Vector3(-28, 0, 0),
+		&"hip_r": Vector3(14, 0, 18), &"kn_r": Vector3(-28, 0, 0), &"root": Vector3(0, -0.075, 0)},
+	&"throw_overhead": {&"torso": Vector3(16, 0, 0), &"head": Vector3(22, 0, 0),
+		&"sh_l": Vector3(162, 0, -16), &"el_l": Vector3(18, 0, 0),
+		&"sh_r": Vector3(162, 0, 16), &"el_r": Vector3(18, 0, 0),
+		&"hip_l": Vector3(10, 0, -16), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(10, 0, 16), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0)},
 	# Held by a thrower: lifted, limp.
 	&"thrown": {&"torso": Vector3(15, 0, 10), &"head": Vector3(30, 0, 0),
 		&"sh_l": Vector3(10, 0, -25), &"el_l": Vector3(10, 0, 0),
@@ -749,7 +770,8 @@ func _target_pose() -> Dictionary:
 		var m := f.current_move()
 		if f.state_frame() > m.startup + m.active + m.recovery / 2:
 			return POSES[&"idle"]
-	var pose_id := pose_id_for(id, f.current_state_name(), f.state_frame(), f.tuning, f.duck_variant())
+	var pose_id := pose_id_for(id, f.current_state_name(), f.state_frame(), f.tuning, f.duck_variant(),
+			f.hold_kind(), f.is_holding(), f.hold_stage())
 	if pose_id == &"hitstun":
 		pose_id = HITSTUN_POSES[_hit_zone]
 	elif pose_id == &"idle" and _hurt and f.current_state_name() in HURT_STATES:
@@ -990,7 +1012,8 @@ func _apply_wrist_lag() -> void:
 ## Maps a non-attack current_pose() to a POSES key (states sharing a name
 ## with a move pose, or with phases of their own).
 static func pose_id_for(id: StringName, state_name: StringName, frame: int, tuning: FighterTuning,
-		duck_variant := 0) -> StringName:
+		duck_variant := 0, p_hold_kind: StringName = &"", p_holding: bool = false,
+		p_hold_stage: int = 0) -> StringName:
 	match state_name:
 		&"dodge":
 			if id != &"duck":
@@ -1013,7 +1036,19 @@ static func pose_id_for(id: StringName, state_name: StringName, frame: int, tuni
 				return &"dash"
 			return DASH_POSES[Fighter.dash_phase_for(tuning, frame)]
 		&"throw":
-			# Holding the victim through the break window, then the toss.
+			# Holding the victim through a hold or break window, then the toss.
+			if p_holding:
+				match p_hold_kind:
+					&"armlock":
+						return &"throw_armlock"
+					&"carry":
+						return &"throw_carry"
+					&"swing":
+						return &"throw_swing"
+					&"powerbomb", &"lackey_toss":
+						return &"throw_overhead"
+					&"title_match":
+						return &"throw_overhead" if p_hold_stage != 1 else &"throw_carry"
 			var hold := tuning.throw_break_frames if tuning != null else 0
 			return &"throw_hold" if frame < hold else &"throw_toss"
 	return id
@@ -1632,6 +1667,12 @@ func _update_flash(delta: float) -> void:
 		elif _fighter.has_skill(&"furnace") and _fighter.heat_ratio() > 0.45:
 			var hr := clampf((_fighter.heat_ratio() - 0.45) / 0.55, 0.0, 1.0)
 			_set_glow(Tuning.vfx.fire_color.lerp(Tuning.vfx.fire_hot, hr), hr * 0.85)
+		elif _fighter.has_skill(&"iron_grip") and _fighter.current_move() != null \
+				and _fighter.current_move().pose == &"title_match" and _fighter.attack_phase() == 0:
+			var pulse := 0.55 + 0.45 * sin(_time * 22.0)
+			_set_glow(Color(1.0, 0.78, 0.25), 0.9 * pulse)
+		elif _fighter.has_skill(&"iron_grip") and _fighter.boss_phase_index() >= 1:
+			_set_glow(Color(0.95, 0.45, 0.15), 0.22)
 		else:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.0)
 	_update_heat_glow()

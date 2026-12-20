@@ -246,19 +246,19 @@ func _test_hq_boss_no_orbs() -> void:
 func _test_shop_moves() -> void:
 	var g := &"dragon_grappler"
 	var def := CharacterRegistry.load_def(g)
-	var ref := StoryBuild.move_ref(g, def.throw)
+	var ref := StoryBuild.move_ref(g, def.heavy_low)
 	var without := StoryBuild.all_role_moves()
 	var with := StoryBuild.all_role_moves([g])
 	_check(not without.any(func(r: String) -> bool: return r.begins_with("dragon_")) and with.has(ref)
 			and with.size() > without.size() and with.slice(0, without.size()) == without,
 			"a general's role moves join the candidates only once beaten")
-	_check(StoryBuild.resolve_move(ref) == def.move(def.throw) and StoryBuild.role_of(ref) == &"throw",
+	_check(StoryBuild.resolve_move(ref) == def.move(def.heavy_low) and StoryBuild.role_of(ref) == &"heavy_low",
 			"a general's move ref resolves")
 	var b := StoryBuild.empty()
-	b["loadout"] = {"throw": ref}
+	b["loadout"] = {"heavy_low": ref}
 	_check(StoryBuild.from_dict(b) != null, "a build with a general's move survives the save")
-	var lo := StoryBuild.loadout_def(CharacterRegistry.load_def(&"brawler"), {"throw": ref})
-	_check(lo.throw == def.throw and lo.move(def.throw) != null, "and the Brawler can use it")
+	var lo := StoryBuild.loadout_def(CharacterRegistry.load_def(&"brawler"), {"heavy_low": ref})
+	_check(lo.heavy_low == def.heavy_low and lo.move(def.heavy_low) != null, "and the Brawler can use it")
 	_check(StoryUnlocks.generals().is_empty() and StoryUnlocks.beat_general(g) and StoryUnlocks.generals() == [g]
 			and not StoryUnlocks.beat_general(&"brawler"), "beaten generals are kept on this machine (generals only)")
 	var chars: Array[StringName] = [&"brawler"]

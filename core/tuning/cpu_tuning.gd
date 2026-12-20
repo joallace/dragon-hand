@@ -333,6 +333,23 @@ extends Resource
 ## Horizontal stick magnitude used to pick HIGH (+x) vs LOW (-x) on sweeping
 ## beam ultimates.
 @export_range(0.3, 1.0) var sweep_aim_stick: float = 0.8
+## Walk-down pressure (Grappler): steady forward approach, never retreats in neutral.
+@export var walk_down: bool = false
+## Cap on consecutive light-string hits queued in _start_string (0 = uncapped).
+@export_range(0, 8) var max_string_hits: int = 0
+## Share of grabs that mix in `heavy_low` (low grab) instead of `throw` (high grab).
+@export var low_grab_mix_share: Vector2 = Vector2(0.0, 0.0)
+## Chance to punish a ducking / habitual-ducking opponent with `heavy_low` (low grab).
+@export var duck_punish_low_grab: Vector2 = Vector2(0.0, 0.0)
+## Opponent duck-heat threshold for treating them as a habitual ducker, and decay frames.
+@export_range(0.5, 5.0) var duck_heat_threshold: float = 1.5
+@export_range(10, 600) var duck_memory_frames: int = 240
+## Chance to snatch an airborne opponent with `heavy_high` when it has `anti_air_grab`.
+@export var anti_air_grab_chance: Vector2 = Vector2(0.0, 0.0)
+## Chance to taunt after landing a big throw (`&"big_throw_landed"`).
+@export var taunt_after_throw_chance: Vector2 = Vector2(0.0, 0.0)
+## Chance to grab and hurl a live friendly minion when `can_lackey_toss()` is true.
+@export var lackey_toss_chance: Vector2 = Vector2(0.0, 0.0)
 
 
 @export_group("Boss profiles")
@@ -343,7 +360,17 @@ extends Resource
 ## `coop_sim story=` to tune.
 @export var boss_profiles: Dictionary = {
 	&"dragon_grappler": {
-		"throw_chance": Vector2(0.3, 0.8), "back_throw_share": 0.5, "approach_strafe": 0.2,
+		"throw_chance": Vector2(0.45, 0.85), "back_throw_share": 0.35, "approach_strafe": 0.15,
+		"aggression": Vector2(0.7, 0.92), "blast_chance": Vector2(0.0, 0.0),
+		"close_guard_share": 0.05, "defend_chance": Vector2(0.15, 0.55),
+		"counter_guard_chance": Vector2(0.2, 0.55),
+		"special_chance": Vector2(0.35, 0.85), "rush_weight": 1.6, "beam_weight": 1.2,
+		"walk_down": true, "max_string_hits": 2,
+		"low_grab_mix_share": Vector2(0.25, 0.5),
+		"duck_punish_low_grab": Vector2(0.45, 0.95),
+		"anti_air_grab_chance": Vector2(0.35, 0.9),
+		"taunt_after_throw_chance": Vector2(0.45, 0.85),
+		"lackey_toss_chance": Vector2(0.45, 0.9),
 	},
 	&"dragon_zoner": {
 		"blast_chance": Vector2(0.45, 0.75), "beam_weight": 2.2, "rush_weight": 1.3,

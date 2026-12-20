@@ -476,6 +476,15 @@ var _heat: int = 0
 var _heat_cool_delay: int = 0
 var _heat_cool_tick: int = 0
 var _furnace_low: bool = false
+## Iron grip (Grappler) state: active hold countdown/ticks/stage/struggles,
+## Heel turn throw chain counter, and hurled lackey flight state.
+var _hold_remaining: int = 0
+var _hold_tick: int = 0
+var _hold_stage: int = 0
+var _hold_struggles: int = 0
+var _throw_chain_count: int = 0
+var _hurled_by_slot: int = -1
+var _hurled_frames: int = 0
 ## Guard pose (MoveData.Height) and a pending stick pose with its hold time.
 var _guard_pose: int = MoveData.Height.MID
 var _guard_pose_want: int = MoveData.Height.MID
@@ -660,6 +669,13 @@ func reset_for_round(xform: Transform3D) -> void:
 	_heat_cool_delay = 0
 	_heat_cool_tick = 0
 	_furnace_low = false
+	_hold_remaining = 0
+	_hold_tick = 0
+	_hold_stage = 0
+	_hold_struggles = 0
+	_throw_chain_count = 0
+	_hurled_by_slot = -1
+	_hurled_frames = 0
 	_heavy_height = MoveData.Height.MID
 	_guard_pose = MoveData.Height.MID
 	_guard_pose_want = MoveData.Height.MID
@@ -1067,6 +1083,49 @@ func is_furnace_low() -> bool:
 	return _furnace_low
 
 
+func grabbed_victim_slot() -> int:
+	return _grab_partner_slot if _grabbed_victim() != null else -1
+
+
+func hold_kind() -> StringName:
+	return _move.hold_kind if state == State.THROW and _move != null else &""
+
+
+func hold_stage() -> int:
+	return _hold_stage
+
+
+func hold_struggles() -> int:
+	return _hold_struggles
+
+
+func is_holding() -> bool:
+	return state == State.THROW and _hold_remaining > 0
+
+
+func is_held_in_hold() -> bool:
+	if state != State.THROWN:
+		return false
+	var t := _fighter(_grab_partner_slot)
+	return t != null and t.is_holding() and t.grabbed_victim_slot() == slot
+
+
+func is_hurled() -> bool:
+	return _hurled_frames > 0
+
+
+func throw_chain_count() -> int:
+	return _throw_chain_count
+
+
+func can_lackey_toss() -> bool:
+	return boss and has_skill(&"iron_grip") and boss_phase >= 1 and _lackey_candidate() != null
+
+
+func armor_left() -> int:
+	return _armor_left
+
+
 func current_pose() -> StringName:
 	match state:
 		State.ATTACK:
@@ -1271,6 +1330,48 @@ func tint() -> Color:
 
 func get_active_hitboxes() -> Array[Hitbox]:
 	var out: Array[Hitbox] = []
+	if state == State.THROW and _move != null and _move.hold_kind == &"swing" \
+			and _hold_remaining > 0 and _move.spawn_move != null:
+		var sm := _move.spawn_move
+		var shb := Hitbox.new()
+		shb.source = self
+		shb.attacker = self
+		shb.move = sm
+		shb.hit_id = _move_serial * 256 + 1 + (_hold_tick / maxi(Tuning.boss.giant_swing_sweep_interval, 1))
+		shb.forward = _fwd()
+		shb.right = _right()
+		shb.a = global_position + Vector3.UP * 1.0
+		shb.b = shb.a
+		shb.radius = Tuning.boss.giant_swing_sweep_radius
+		shb.origin = global_position
+		shb.damage_mult = damage_dealt_mult
+		shb.is_melee = false
+		shb.radial = true
+		shb.hits_allies = true
+		shb.single_target = false
+		out.append(shb)
+		return out
+	if _hurled_frames > 0 and (state == State.KNOCKDOWN or state == State.KO):
+		var hurler := _fighter(_hurled_by_slot)
+		var lm := hurler.def.move(&"dragon_grappler_lackey_toss") if hurler != null and hurler.def != null else null
+		if hurler != null and lm != null:
+			var lhb := Hitbox.new()
+			lhb.source = self
+			lhb.attacker = hurler
+			lhb.move = lm
+			lhb.hit_id = hurler._move_serial * 256 + 100 + slot
+			var flat := Vector3(_vel.x, 0.0, _vel.z)
+			lhb.forward = flat.normalized() if flat.length_squared() > 0.0001 else hurler._fwd()
+			lhb.right = Vector3(-lhb.forward.z, 0.0, lhb.forward.x)
+			lhb.a = global_position + Vector3.UP * (tuning.body_height * 0.5)
+			lhb.b = lhb.a
+			lhb.radius = maxf(lm.hitbox_radius, tuning.body_radius + 0.2)
+			lhb.origin = global_position
+			lhb.damage_mult = hurler.damage_dealt_mult
+			lhb.is_melee = false
+			lhb.single_target = true
+			out.append(lhb)
+		return out
 	if state != State.ATTACK or not _move.is_active_frame(_state_frame):
 		return out
 	var m := _move
@@ -1314,6 +1415,9 @@ func get_active_hitboxes() -> Array[Hitbox]:
 
 func on_hitbox_contact(hb: Hitbox, _victim: Fighter, outcome: Contact) -> void:
 	super.on_hitbox_contact(hb, _victim, outcome)
+	if _hurled_frames > 0 and hb.source == self and (outcome == Contact.HIT or outcome == Contact.BLOCKED):
+		_finish_hurled_impact()
+		return
 	if outcome == Contact.HIT or outcome == Contact.BLOCKED:
 		_move_connected = true
 	if outcome == Contact.HIT:
@@ -1348,12 +1452,21 @@ func receive_hit(hb: Hitbox) -> Contact:
 		_last_attacker_slot = hb.attacker.slot
 	if hb.source == hb.attacker and hb.attacker.state == State.THROWN:
 		return Contact.NONE  # grabbed this tick, before its own hit resolved
-	if state == State.DODGE and _dodge_kind == DodgeKind.DODGE and _state_frame < tuning.perfect_dodge_frames:
+	# Low grabs (Leg pick) cannot be ducked: forward dodge gives neither
+	# perfect dodge nor dodge invulnerability against them (backflip/sway do).
+	var low_grab_beats_duck := hb.is_throw and hb.move != null \
+			and hb.move.height == MoveData.Height.LOW \
+			and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+			and _dodge_dir == InputFrame.Dodge.FORWARD
+	if not low_grab_beats_duck and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+			and _state_frame < tuning.perfect_dodge_frames:
 		_on_perfect_dodge(hb)
 		return Contact.PERFECT_DODGE
-	if is_invulnerable() or get_hurtbox().is_empty():
+	if (not low_grab_beats_duck and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
 		return Contact.NONE
 	if hb.is_throw:
+		if hb.z_counterable and _guard_result_for(hb) >= 0 and _try_guard_vanish(hb):
+			return Contact.NONE
 		return Contact.THROW if _try_grabbed(hb) else Contact.NONE
 	_break_lock_by(hb.attacker)
 	if state == State.THROW:
@@ -1399,6 +1512,15 @@ func _enter(s: State) -> void:
 		_heat = 0
 		_heat_cool_delay = 0
 		_heat_cool_tick = 0
+	if prev == State.THROW and s != State.THROW:
+		_hold_remaining = 0
+		_hold_tick = 0
+		_hold_stage = 0
+		_hold_struggles = 0
+		_throw_chain_count = 0
+	if prev == State.THROWN and s != State.THROWN and s != State.KNOCKDOWN \
+			and s != State.KO and s != State.DOWNED:
+		global_position.y = 0.0
 	if _quick_turn_left > 0 and s != State.IDLE and s != State.WALK:
 		_set_yaw(_yaw - _quick_turn_step() * _quick_turn_left)
 		_quick_turn_left = 0
@@ -1475,6 +1597,8 @@ func _try_actions(allow_guard: bool) -> bool:
 		if _try_special():
 			return true
 	if _consume(InputFrame.Btn.BLAST):
+		if can_lackey_toss() and _start_lackey_toss():
+			return true
 		if _try_ki_blast():
 			return true
 	if _consume(InputFrame.Btn.HEAVY):
@@ -1482,7 +1606,7 @@ func _try_actions(allow_guard: bool) -> bool:
 			return true
 		var h_id := _heavy_for_stick()
 		var h_move := def.move(h_id)
-		var ranged_heavy := h_move != null and h_move.spawn_kind != &""
+		var ranged_heavy := h_move != null and (h_move.spawn_kind != &"" or h_move.is_throw)
 		if not ranged_heavy and not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
 			return true
 		return _start_move_id(h_id)
@@ -1798,10 +1922,13 @@ func _start_move(m: MoveData) -> void:
 	_charging = false
 	_charge = 0.0
 	_move_btn = m.button
+	var base_armor := m.armor_hits
+	if m.is_throw and has_skill(&"iron_grip") and boss_phase >= 1:
+		base_armor += Tuning.boss.heel_turn_grab_armor_bonus
 	var own_boss_armor := armor_reduction > 0 and def != null \
 			and m.armor_hits <= Tuning.boss.balanced_armor_apply_max \
 			and String(m.id).begins_with(String(def.id) + "_")
-	_armor_left = maxi(m.armor_hits - armor_reduction, 0) if own_boss_armor else m.armor_hits
+	_armor_left = maxi(base_armor - armor_reduction, 0) if own_boss_armor else base_armor
 	if m.spawn_kind == &"beam" and m.spawn_move != null and m.spawn_move.beam_sweep_deg > 0.0:
 		var sx := _input.move().x
 		if sx > tuning.strike_dir_threshold:
@@ -2041,20 +2168,61 @@ func _start_throw() -> bool:
 
 
 ## Victim side of a grab connecting. Airborne / already reeling fighters
-## can't be grabbed (the grab whiffs).
+## can't be grabbed (except anti-air grabs like Bull catch, which ONLY catch
+## airborne victims). HIGH grabs whiff over ducking victims; fighters with
+## `&"iron_grip"` cannot be thrown and reverse normal throws into their clinch.
 func _try_grabbed(hb: Hitbox) -> bool:
 	var thrower := hb.attacker
-	if thrower == null or thrower.state != State.ATTACK or is_airborne():
+	if thrower == null or thrower.state != State.ATTACK:
 		return false
+	var anti_air := hb.move != null and hb.move.anti_air_grab
+	if anti_air:
+		if not is_airborne():
+			return false
+	elif is_airborne():
+		return false
+	if hb.move != null and hb.move.height == MoveData.Height.HIGH:
+		var ducking := state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+				and _dodge_dir == InputFrame.Dodge.FORWARD
+		var low_atk := state == State.ATTACK and _move != null and _move.low_profile
+		if ducking or low_atk:
+			return false
 	match state:
-		State.HITSTUN, State.KNOCKDOWN, State.THROW, State.THROWN, State.KO, State.TELEPORT, State.VANISH_WAIT, \
+		State.HITSTUN, State.THROW, State.THROWN, State.KO, State.TELEPORT, State.VANISH_WAIT, \
 				State.DOWNED, State.OUT:
+			return false
+		State.KNOCKDOWN:
+			if not anti_air or _land_frame >= 0:
+				return false
+	if has_skill(&"iron_grip") and not is_airborne():
+		if thrower.has_skill(&"iron_grip"):
+			event.emit(&"throw_break", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
+			var away := _fwd() * -tuning.throw_break_push_speed
+			_recoil(tuning.throw_break_recoil_frames, away)
+			thrower._recoil(tuning.throw_break_recoil_frames, -away)
+			return false
+		var rev := def.move(def.throw) if def != null and def.throw != &"" else null
+		if rev != null:
+			event.emit(&"throw_reversed", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
+			_end_vanish_battle(thrower.slot)
+			thrower._end_vanish_battle(slot)
+			_move = rev
+			_move_serial += 1
+			_throw_back = false
+			thrower._enter(State.THROWN)
+			thrower._grab_partner_slot = slot
+			thrower._vel = Vector3.ZERO
+			thrower._throw_breakable = true
+			_on_grab(thrower)
+			if director != null:
+				director.request_hitstop([self, thrower], tuning.hitstop_heavy)
 			return false
 	_end_vanish_battle(thrower.slot)
 	_enter(State.THROWN)
 	_grab_partner_slot = thrower.slot
 	_vel = Vector3.ZERO
-	_throw_breakable = _is_facing(hb.origin)
+	var unbreakable := hb.move != null and hb.move.hold_unbreakable
+	_throw_breakable = (not unbreakable) and _is_facing(hb.origin)
 	thrower._on_grab(self)
 	# A clean GUARD press just before the grab breaks it at once.
 	if _throw_breakable and _guard_press_armed and _since_guard_press < tuning.throw_break_frames:
@@ -2065,7 +2233,25 @@ func _try_grabbed(hb: Hitbox) -> bool:
 func _on_grab(victim: Fighter) -> void:
 	_enter(State.THROW)
 	_grab_partner_slot = victim.slot
+	_throw_chain_count = 0
+	_hold_tick = 0
+	_hold_stage = 0
+	_hold_struggles = 0
+	if _move != null and _move.hold_kind == &"title_match":
+		_hold_remaining = Tuning.boss.title_match_stage_frames
+	elif _move != null and _move.hold_frames > 0:
+		_hold_remaining = _move.hold_frames
+	else:
+		_hold_remaining = 0
 	event.emit(&"throw", {"slot": slot, "target_slot": victim.slot, "position": global_position})
+
+
+func _on_victim_mash(_victim: Fighter) -> void:
+	if state != State.THROW or _hold_remaining <= 0 or _move == null:
+		return
+	_hold_struggles += 1
+	if _move.hold_mash_frames > 0 and _move.hold_kind != &"title_match":
+		_hold_remaining = maxi(_hold_remaining - _move.hold_mash_frames, 1)
 
 
 func _tick_thrown() -> void:
@@ -2073,9 +2259,32 @@ func _tick_thrown() -> void:
 	if thrower == null or thrower.state != State.THROW or thrower._grab_partner_slot != slot:
 		_enter(State.IDLE)
 		return
-	global_position = thrower.global_position + thrower._fwd() * thrower._throw_hold_distance(self)
-	_set_ground_velocity(Vector3.ZERO)
+	var kind := thrower.hold_kind()
+	match kind:
+		&"swing":
+			global_position = thrower.global_position + thrower._fwd() * Tuning.boss.giant_swing_hold_radius \
+					+ Vector3.UP * 0.55
+		&"powerbomb", &"lackey_toss":
+			global_position = thrower.global_position + thrower._fwd() * 0.45 \
+					+ Vector3.UP * (thrower.tuning.body_height * 0.85)
+		&"carry":
+			global_position = thrower.global_position + thrower._fwd() * 0.65 \
+					+ Vector3.UP * (thrower.tuning.body_height * 0.55)
+		&"title_match":
+			var lift := 0.72 if thrower._hold_stage == 0 else (0.45 if thrower._hold_stage == 1 else 0.82)
+			global_position = thrower.global_position + thrower._fwd() * 0.55 \
+					+ Vector3.UP * (thrower.tuning.body_height * lift)
+		_:
+			global_position = thrower.global_position + thrower._fwd() * thrower._throw_hold_distance(self)
+	_vel = Vector3.ZERO
+	_driven = true
+	_floating = true
 	_face_toward(thrower, PI)
+	if thrower.is_holding():
+		for btn in MASH_BUTTONS:
+			if _consume(btn):
+				thrower._on_victim_mash(self)
+		return
 	if _throw_breakable and _state_frame < tuning.throw_break_frames \
 			and _guard_press_armed and _since_guard_press < _state_frame:
 		_break_throw()
@@ -2083,7 +2292,13 @@ func _tick_thrown() -> void:
 
 func _break_throw() -> void:
 	var thrower := _fighter(_grab_partner_slot)
+	if thrower == null:
+		_grab_partner_slot = -1
+		global_position.y = 0.0
+		_enter(State.IDLE)
+		return
 	_since_guard_press = NEVER  # used up
+	global_position.y = 0.0
 	event.emit(&"throw_break", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
 	var away := _fwd() * -tuning.throw_break_push_speed
 	_recoil(tuning.throw_break_recoil_frames, away)
@@ -2094,6 +2309,7 @@ func _break_throw() -> void:
 func _release_throw() -> void:
 	var victim := _grabbed_victim()
 	if victim != null:
+		victim.global_position.y = 0.0
 		victim._enter(State.IDLE)
 
 
@@ -2143,6 +2359,70 @@ func _grabbed_victim() -> Fighter:
 
 
 func _tick_throw() -> void:
+	if _move != null and _hold_remaining > 0:
+		var victim := _grabbed_victim()
+		if victim == null:
+			_grab_partner_slot = -1
+			_enter(State.IDLE)
+			return
+		_hold_remaining -= 1
+		_hold_tick += 1
+		var kind := _move.hold_kind
+		if kind == &"title_match":
+			_set_ground_velocity(Vector3.ZERO)
+			if _hold_remaining <= 0:
+				if _hold_stage < 2:
+					var stage_dmg := Tuning.boss.title_match_suplex_damage if _hold_stage == 0 \
+							else Tuning.boss.title_match_slam_damage
+					_apply_hold_damage(victim, stage_dmg, &"hold_slam")
+					if victim.is_ko() or victim.state != State.THROWN:
+						_grab_partner_slot = -1
+						_hold_remaining = 0
+						_state_frame = tuning.throw_break_frames
+					elif _hold_struggles >= Tuning.boss.title_match_mash_escape:
+						victim._break_throw()
+					else:
+						_hold_stage += 1
+						_hold_struggles = 0
+						_hold_remaining = Tuning.boss.title_match_stage_frames
+				else:
+					if _hold_struggles >= Tuning.boss.title_match_mash_escape:
+						victim._break_throw()
+					else:
+						_execute_throw()
+						_state_frame = tuning.throw_break_frames
+			return
+		if kind == &"lackey_toss":
+			_set_ground_velocity(Vector3.ZERO)
+			_face_target(_turn_step() * 2.5)
+			if _hold_remaining <= 0:
+				_hurl_lackey(victim)
+				_state_frame = tuning.throw_break_frames
+			return
+		if kind == &"carry":
+			_set_ground_velocity(_fwd() * Tuning.boss.mountain_carry_speed)
+			if director != null:
+				var rim := director.arena_radius - tuning.body_radius - Tuning.boss.mountain_carry_wall_margin
+				var p2 := Vector2(global_position.x, global_position.z)
+				if p2.length() >= rim and p2.dot(Vector2(_fwd().x, _fwd().z)) > 0.0:
+					_hold_remaining = 0
+		elif kind == &"swing":
+			_set_ground_velocity(Vector3.ZERO)
+			_set_yaw(_yaw + DetMath.deg_to_rad(Tuning.boss.giant_swing_deg_per_frame))
+		else:
+			_set_ground_velocity(Vector3.ZERO)
+		if _move.hold_tick_interval > 0 and _move.hold_tick_damage > 0.0 \
+				and _hold_tick % _move.hold_tick_interval == 0:
+			_apply_hold_damage(victim, _move.hold_tick_damage, &"hold_tick")
+			if victim.is_ko() or victim.state != State.THROWN:
+				_grab_partner_slot = -1
+				_hold_remaining = 0
+				_state_frame = tuning.throw_break_frames
+				return
+		if _hold_remaining <= 0:
+			_execute_throw()
+			_state_frame = tuning.throw_break_frames
+		return
 	_set_ground_velocity(Vector3.ZERO)
 	var f := _state_frame
 	if f < tuning.throw_break_frames and _grabbed_victim() == null:
@@ -2155,10 +2435,54 @@ func _tick_throw() -> void:
 		_enter(State.IDLE)
 
 
+## Periodic hold tick or Title match stage slam damage while victim remains held.
+func _apply_hold_damage(victim: Fighter, raw_dmg: float, ev_kind: StringName) -> void:
+	var dmg := raw_dmg * damage_dealt_mult * victim.damage_taken_mult
+	var second_wind := victim._try_second_wind(dmg)
+	if second_wind:
+		dmg = maxf(victim.health - 1.0, 0.0)
+	victim._set_health(victim.health - dmg)
+	_set_combo(combo_hits + 1)
+	_last_victim_slot = victim.slot
+	victim._last_attacker_slot = slot
+	event.emit(ev_kind, {"slot": slot, "target_slot": victim.slot, "damage": dmg,
+		"stage": _hold_stage, "position": victim.global_position})
+	if victim.health <= 0.0:
+		victim.global_position.y = maxf(victim.global_position.y, 0.0)
+		victim._enter_ko(Vector3(0.0, 2.5, 0.0))
+	elif second_wind:
+		_release_throw()
+		_grab_partner_slot = -1
+		_hold_remaining = 0
+	else:
+		victim._check_boss_phase()
+
+
 ## The grab held: the throw's damage and knockback land as a clean hit, sent
-## forward, or behind the thrower for a back throw.
+## forward, or behind the thrower for a back throw. In Heel turn (phase 1+),
+## a chainable grab deals its first slam and chains straight into a second
+## Clinch with a fresh break window.
 func _execute_throw() -> void:
 	var victim := _grabbed_victim()
+	if victim == null:
+		return
+	if has_skill(&"iron_grip") and boss_phase >= 1 and _move != null and _move.can_chain_throw \
+			and _throw_chain_count < Tuning.boss.heel_turn_max_chains:
+		var first_dmg := _move.damage * Tuning.boss.heel_turn_chain_first_damage_ratio
+		_apply_hold_damage(victim, first_dmg, &"hold_slam")
+		if victim.is_ko() or victim.state != State.THROWN:
+			_grab_partner_slot = -1
+			return
+		var follow := def.move(def.throw) if def != null and def.throw != &"" else _move
+		_throw_chain_count += 1
+		_move = follow
+		_move_serial += 1
+		_state_frame = 0
+		victim._state_frame = 0
+		victim._throw_breakable = true
+		event.emit(&"throw_chain", {"slot": slot, "target_slot": victim.slot,
+			"chain": _throw_chain_count, "position": global_position})
+		return
 	var dir := -_fwd() if _throw_back else _fwd()
 	if _throw_back:
 		victim.global_position = global_position + dir * _throw_hold_distance(victim)
@@ -2177,6 +2501,81 @@ func _execute_throw() -> void:
 	hb.damage_mult = damage_dealt_mult
 	victim._take_hit(hb)
 	on_hitbox_contact(hb, victim, Contact.HIT)
+	if _move != null and _move.taunt_after_throw:
+		event.emit(&"big_throw_landed", {"slot": slot, "target_slot": victim.slot, "position": global_position})
+
+
+## Closest live, grounded, non-boss same-team fighter in Lackey toss reach.
+func _lackey_candidate() -> Fighter:
+	if director == null or def == null or def.move(&"dragon_grappler_lackey_toss") == null:
+		return null
+	var best: Fighter = null
+	var best_d := Tuning.boss.lackey_toss_range
+	for f in director.fighters:
+		if f == self or f.team != team or f.boss or f.is_ko() or f.is_airborne():
+			continue
+		if f.state in [State.THROWN, State.THROW, State.ENTERING, State.TELEPORT,
+				State.KNOCKDOWN, State.HITSTUN, State.VANISH_WAIT, State.REVIVE]:
+			continue
+		var d := Vector2(f.global_position.x - global_position.x, f.global_position.z - global_position.z).length()
+		if d <= best_d:
+			best_d = d
+			best = f
+	return best
+
+
+func _start_lackey_toss() -> bool:
+	var minion := _lackey_candidate()
+	if minion == null:
+		return false
+	var m := def.move(&"dragon_grappler_lackey_toss")
+	if m == null:
+		return false
+	_move = m
+	_move_serial += 1
+	_throw_back = false
+	minion._end_vanish_battle(slot)
+	minion._enter(State.THROWN)
+	minion._grab_partner_slot = slot
+	minion._vel = Vector3.ZERO
+	minion._throw_breakable = false
+	_on_grab(minion)
+	return true
+
+
+func _hurl_lackey(minion: Fighter) -> void:
+	if target != null and not target.is_ko():
+		_face_toward(target, PI)
+	var dir := _fwd()
+	minion._grab_partner_slot = -1
+	_grab_partner_slot = -1
+	var hurl_vel := dir * Tuning.boss.lackey_toss_speed + Vector3.UP * Tuning.boss.lackey_toss_lift
+	minion.global_position = global_position + dir * _throw_hold_distance(minion) + Vector3.UP * 0.8
+	minion._hurled_by_slot = slot
+	minion._hurled_frames = Tuning.boss.lackey_toss_flight_frames
+	minion.clear_contacts()
+	var self_dmg := Tuning.boss.lackey_toss_minion_damage
+	minion._set_health(minion.health - self_dmg)
+	if minion.health <= 0.0:
+		minion._enter_ko(hurl_vel)
+	else:
+		minion._enter(State.KNOCKDOWN)
+		minion._land_frame = -1
+		minion._vel = hurl_vel
+	event.emit(&"lackey_toss", {"slot": slot, "minion_slot": minion.slot, "position": global_position})
+
+
+func _finish_hurled_impact() -> void:
+	if _hurled_frames <= 0:
+		return
+	_hurled_frames = 0
+	_hurled_by_slot = -1
+	if not is_ko():
+		_set_health(health - Tuning.boss.lackey_toss_impact_minion_damage)
+		if health <= 0.0:
+			_enter_ko(Vector3(_vel.x * 0.3, 1.5, _vel.z * 0.3))
+		elif director != null and director.story != null:
+			director.story.shake_loose(self, Tuning.boss.lackey_toss_gold_spill)
 
 
 ## Where a grabbed victim is held: the tuned distance, or far enough for the
@@ -2417,7 +2816,7 @@ func _try_vanish_escape() -> bool:
 ## Guard pressed just before the first hit of a melee string: vanish instead
 ## of blocking. Mashing GUARD doesn't count (see _guard_press_armed).
 func _try_guard_vanish(hb: Hitbox) -> bool:
-	if state == State.COUNTER or not hb.is_melee or not hb.z_counterable or hb.attacker == null:
+	if state == State.COUNTER or (not hb.is_melee and not hb.is_throw) or not hb.z_counterable or hb.attacker == null:
 		return false
 	if not _guard_press_armed or _since_guard_press >= guard_vanish_window():
 		return false
@@ -2713,15 +3112,30 @@ func _guard_result_for(hb: Hitbox) -> int:
 
 
 ## Counter stance catching the first hit of a string in its opening frames.
+## If def.counter is a throw/hold (Grappler's Reversal), grabs the attacker
+## directly into the arm-lock hold instead of swinging.
 func _try_counter_guard(hb: Hitbox) -> bool:
 	if state != State.COUNTER or _state_frame >= tuning.counter_guard_window_frames:
 		return false
 	if not hb.is_melee or not hb.opens_string or hb.attacker == null or not _is_facing(hb.origin):
 		return false
 	event.emit(&"counter_guard", {"slot": slot, "attacker_slot": hb.attacker.slot, "position": global_position})
-	hb.attacker._recoil(tuning.counter_guard_recoil_frames, Vector3.ZERO)
 	if director:
 		director.request_world_freeze(tuning.counter_guard_freeze_frames)
+	var cm := def.move(def.counter) if def != null and def.counter != &"" else null
+	if cm != null and cm.is_throw and not hb.attacker._is_down():
+		var attacker := hb.attacker
+		_move = cm
+		_move_serial += 1
+		_throw_back = false
+		attacker._end_vanish_battle(slot)
+		attacker._enter(State.THROWN)
+		attacker._grab_partner_slot = slot
+		attacker._vel = Vector3.ZERO
+		attacker._throw_breakable = not cm.hold_unbreakable
+		_on_grab(attacker)
+		return true
+	hb.attacker._recoil(tuning.counter_guard_recoil_frames, Vector3.ZERO)
 	_start_move_id(def.counter)
 	return true
 
@@ -3106,6 +3520,10 @@ func _tick_timers() -> void:
 		_dash_cooldown -= 1
 	if _invuln_frames > 0:
 		_invuln_frames -= 1
+	if _hurled_frames > 0:
+		_hurled_frames -= 1
+		if _hurled_frames == 0:
+			_hurled_by_slot = -1
 	if _since_hit_landed < NEVER:
 		_since_hit_landed += 1
 	if _momentum > 0.0 and _since_hit_landed > tuning.momentum_hold_frames:
@@ -3145,6 +3563,8 @@ func _on_land() -> void:
 		State.KNOCKDOWN, State.KO, State.DOWNED, State.OUT:
 			_vel.x *= 0.5
 			_vel.z *= 0.5
+			if _hurled_frames > 0:
+				_finish_hurled_impact()
 		State.DODGE:
 			if _dodge_kind == DodgeKind.AIR_TECH:
 				_vel.x = 0.0
@@ -3482,6 +3902,10 @@ func save_state() -> Dictionary:
 		"boss_phase": boss_phase, "phase_frames": _phase_frames,
 		"heat": _heat, "heat_cool_delay": _heat_cool_delay,
 		"heat_cool_tick": _heat_cool_tick, "furnace_low": _furnace_low,
+		"hold_remaining": _hold_remaining, "hold_tick": _hold_tick,
+		"hold_stage": _hold_stage, "hold_struggles": _hold_struggles,
+		"throw_chain_count": _throw_chain_count,
+		"hurled_by": _hurled_by_slot, "hurled_frames": _hurled_frames,
 	})
 	save_contacts(s)
 	return s
@@ -3589,6 +4013,13 @@ func load_state(s: Dictionary) -> void:
 	_heat_cool_delay = s["heat_cool_delay"]
 	_heat_cool_tick = s["heat_cool_tick"]
 	_furnace_low = s["furnace_low"]
+	_hold_remaining = s["hold_remaining"]
+	_hold_tick = s["hold_tick"]
+	_hold_stage = s["hold_stage"]
+	_hold_struggles = s["hold_struggles"]
+	_throw_chain_count = s["throw_chain_count"]
+	_hurled_by_slot = s["hurled_by"]
+	_hurled_frames = s["hurled_frames"]
 	health_changed.emit(health, tuning.max_health)
 	ki_changed.emit(ki, ki_max())
 	combo_changed.emit(combo_hits)

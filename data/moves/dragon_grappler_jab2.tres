@@ -22,3 +22,4 @@ cancel_end = 22
 cancel_into = Array[StringName]([&"dragon_grappler_hook", &"dragon_grappler_finisher_2", &"dragon_grappler_upper_hook", &"dragon_grappler_sweep"])
 special_cancelable = true
 charge_move = &"dragon_grappler_charge_punch"
+exclusive = true

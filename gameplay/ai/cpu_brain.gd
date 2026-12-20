@@ -114,6 +114,7 @@ const SAVED: Array[StringName] = [
 	&"_opp_attack_end", &"_habit_delay", &"_read_hit_at", &"_read_until",
 	&"_contest_key", &"_contest_on", &"_floor_charge", &"_opp_lying", &"_opp_lying_at",
 	&"_opp_seen_lying", &"_smash_decided", &"_smash_at",
+	&"_opp_duck_heat", &"_opp_duck_clock", &"_want_taunt",
 ]
 ## Kept by reset() between rounds: what was learned about the opponent.
 const KEPT_ON_RESET: Array[StringName] = [&"_habit_move", &"_habit_heat", &"_habit_delay"]
@@ -153,6 +154,11 @@ var _opp_seen_state: int = S.IDLE
 ## The opponent's current / perceived state is a duck (forward dodge).
 var _opp_duck: bool = false
 var _opp_seen_duck: bool = false
+## Rolling duck-frequency heat (Grappler verb: answers duckers with low grabs)
+## and showman taunt flag set on `&"big_throw_landed"`.
+var _opp_duck_heat: float = 0.0
+var _opp_duck_clock: int = -1
+var _want_taunt: bool = false
 ## Opponent move serial already answered defensively.
 var _threat_serial: int = -1
 ## Own move serial whose follow-up was already decided.
@@ -272,6 +278,7 @@ func think() -> InputFrame:
 		return _frozen_frame()
 	_clock += 1
 	_habit_heat = maxf(_habit_heat - 1.0 / maxf(_p(cfg.habit_memory_frames), 1.0), 0.0)
+	_opp_duck_heat = maxf(_opp_duck_heat - 1.0 / maxf(float(cfg.duck_memory_frames), 1.0), 0.0)
 	if has_opp:
 		_perceive()
 		_perceive_side()
@@ -348,6 +355,9 @@ func _perceive() -> void:
 	if _clock >= _opp_known_at:
 		_opp_seen_state = _opp_state
 		_opp_seen_duck = _opp_duck
+		if _opp_seen_duck and _opp_duck_clock != _opp_known_at:
+			_opp_duck_clock = _opp_known_at
+			_opp_duck_heat = minf(_opp_duck_heat + 1.0, 4.0)
 		if _opp_state == S.ATTACK and _habit_serial != _opp_serial:
 			_habit_serial = _opp_serial
 			_note_opener()
@@ -379,6 +389,9 @@ func _track_my_state() -> void:
 func _on_my_event(kind: StringName, data: Dictionary) -> void:
 	if kind == &"perfect_dodge" and data.get("slot", -1) == slot:
 		_counter_until = _clock + me.tuning.perfect_dodge_counter_frames
+	elif kind == &"big_throw_landed" and data.get("slot", -1) == slot:
+		if cfg.taunt_after_throw_chance.y > 0.0:
+			_want_taunt = true
 	elif kind == &"hit" and data.get("slot", -1) == slot:
 		_last_hit_by = data.get("attacker_slot", -1)
 		if not data.get("blocked", false) and data.get("combo", 0) == 1:
@@ -501,9 +514,12 @@ func _vanish_reflex() -> void:
 		_tap(B.GUARD, _clock + maxi(me.tuning.teleport_frames - me.state_frame(), 0) + _reaction())
 
 
-## Grabbed: break with one clean GUARD press inside the break window (a
-## press soon after an earlier one isn't clean, so it either fits or skips).
+## Grabbed: during a mashable hold, mash LIGHT to shorten/escape; otherwise
+## break with one clean GUARD press inside the break window.
 func _throw_reflex() -> void:
+	if me.is_held_in_hold():
+		_mash_reflex()
+		return
 	if _reflex_done:
 		return
 	_reflex_done = true
@@ -658,11 +674,18 @@ func _defend_throw(m: MoveData, a: Fighter) -> void:
 	var t := me.tuning
 	var hit_in := m.startup - a.state_frame() - 1
 	_clear_plan()
-	if hit_in >= 1 and _roll(cfg.throw_break_chance):
+	if not m.hold_unbreakable and hit_in >= 1 and _roll(cfg.throw_break_chance):
 		var lead := rng.randi_range(0, mini(t.throw_break_frames - 1, hit_in - 1))
 		var at := _clock + hit_in - lead
 		if me.frames_since_guard_press() + (at - _clock) >= t.guard_vanish_rearm_frames:
 			_tap(B.GUARD, at)
+			return
+	if m.hold_unbreakable and m.z_counterable and hit_in >= 1 \
+			and me.ki >= VanishBattle.cost_from(t, t.guard_vanish_cost_bars, 0) \
+			and _roll(cfg.guard_vanish_chance):
+		var at := _clock + hit_in
+		if me.frames_since_guard_press() + (at - _clock) >= t.guard_vanish_rearm_frames:
+			_hold(B.GUARD, at, m.active + t.teleport_frames)
 			return
 	if (me.state in CAN_DODGE or me.state == S.CHARGE) and _roll(cfg.dodge_preference):
 		_dodge(D.BACK, _clock + hit_in)
@@ -956,8 +979,23 @@ func _neutral() -> void:
 		return
 	if _limited() and _tokened_neutral(d):
 		return
+	if _want_taunt:
+		_want_taunt = false
+		if _roll(cfg.taunt_after_throw_chance):
+			_tap(B.TAUNT, _clock)
+			return
 	if _taunt_safe(d) and me.ki < me.ki_max() and _roll(cfg.taunt_chance):
 		_tap(B.TAUNT, _clock)
+		return
+	if cfg.anti_air_grab_chance.y > 0.0 and opp.is_airborne() and _seen():
+		var hh := me.def.move(me.def.heavy_high)
+		if hh != null and hh.anti_air_grab and d <= _reach(hh) + 0.8 and _may_attack(K.MELEE) \
+				and _roll(cfg.anti_air_grab_chance):
+			_tap(B.HEAVY, _clock, 1.0)
+			return
+	if cfg.lackey_toss_chance.y > 0.0 and me.can_lackey_toss() and d > _reach(_jab()) \
+			and _may_attack(K.RANGED) and _roll(cfg.lackey_toss_chance):
+		_tap(B.BLAST, _clock)
 		return
 	if _floored_neutral(d) or _contest_charge(d):
 		return
@@ -975,8 +1013,10 @@ func _neutral() -> void:
 		# A known habit (they keep hitting first up close) makes it swing less.
 		if rng.randf() < _p(cfg.aggression) * (1.0 - _habit_bias()):
 			_close_attack()
-		elif rng.randf() < cfg.close_guard_share:
+		elif not cfg.walk_down and rng.randf() < cfg.close_guard_share:
 			_hold(B.GUARD, _clock, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
+		elif cfg.walk_down:
+			_walk_for(Vector2(_strafe_sign() * cfg.approach_strafe, 1.0))
 		else:
 			_walk_for(Vector2(_strafe_sign(), -1.0 if not _near_wall() else 0.0))
 		return
@@ -1094,11 +1134,15 @@ func _neutral_options(d: float) -> Dictionary:
 	if not allow_specials:
 		return options
 	var s2 := me.def.move(me.def.super2)
-	if me.ki >= t.super2_cost_bars * bar and d > t.close_combat_range and not (cool and s2 != null and s2.heat_gain > 0):
-		options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
+	if me.ki >= t.super2_cost_bars * bar and s2 != null and not (cool and s2.heat_gain > 0):
+		var s2_ok := d <= _reach(s2) + 1.0 if s2.is_throw else d > t.close_combat_range
+		if s2_ok:
+			options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
 	var ult := me.def.move(me.def.ultimate)
-	if me.ki >= t.ultimate_cost_bars * bar and not (cool and ult != null and ult.heat_gain > 0):
-		options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
+	if me.ki >= t.ultimate_cost_bars * bar and ult != null and not (cool and ult.heat_gain > 0):
+		var ult_ok := d <= _reach(ult) + 2.5 if ult.is_throw else true
+		if ult_ok:
+			options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
 	var s1 := me.def.move(me.def.super1)
 	if me.ki >= t.super1_cost_bars * bar and s1 != null and not (cool and s1.heat_gain > 0):
 		var s1_ranged := s1.spawn_kind != &""
@@ -1161,7 +1205,14 @@ func _close_attack() -> void:
 		_tokenless(_dist())
 		return
 	var t := me.tuning
-	if _opp_seen_state in GUARDING and _roll(cfg.throw_chance):
+	var low_grab := me.def.move(me.def.heavy_low)
+	if low_grab != null and low_grab.is_throw and cfg.duck_punish_low_grab.y > 0.0 \
+			and (_opp_seen_duck or _opp_duck_heat >= cfg.duck_heat_threshold) \
+			and _roll(cfg.duck_punish_low_grab):
+		_string_left = 0
+		_tap(B.HEAVY, _clock, -1.0)
+		return
+	if (_opp_seen_state in GUARDING or cfg.walk_down) and _roll(cfg.throw_chance):
 		_throw()
 		return
 	if _opp_seen_state == S.COUNTER and _roll(cfg.counter_respect_chance):
@@ -1173,6 +1224,10 @@ func _close_attack() -> void:
 			_charge_strike(B.HEAVY if _dist() <= t.close_combat_range else B.LIGHT)
 		else:
 			_tap(B.HEAVY, _clock, -1.0)  # low kick: guard damage
+	elif allow_specials and not _cooling_off_heat() and me.ki >= t.super2_cost_bars * t.ki_bar_size \
+			and me.def.move(me.def.super2) != null and me.def.move(me.def.super2).is_throw \
+			and _roll(cfg.special_chance) and rng.randf() < cfg.close_rush_share:
+		_special(_clock, 0.0)
 	elif _roll(cfg.mixup_chance):
 		if rng.randf() < cfg.charge_strike_share:
 			_charge_strike(B.LIGHT)
@@ -1186,19 +1241,29 @@ func _close_attack() -> void:
 
 
 ## Grab (stick back = throw behind), stepping in first if out of grab reach.
+## Mixes in `heavy_low` (low grab) when configured or against duckers.
 func _throw() -> void:
 	if director.encounter != null and not director.encounter.request_grab(me, opp):
 		_start_string(_clock)  # someone else has them in a grab
 		return
 	var t := me.tuning
-	var gap := _dist() - _reach(me.def.move(me.def.throw))
+	var low_m := me.def.move(me.def.heavy_low)
+	var use_low := low_m != null and low_m.is_throw and (
+			((_opp_seen_duck or _opp_duck_heat >= cfg.duck_heat_threshold)
+				and cfg.duck_punish_low_grab.y > 0.0 and _roll(cfg.duck_punish_low_grab))
+			or (cfg.low_grab_mix_share.y > 0.0 and _roll(cfg.low_grab_mix_share)))
+	var gm := low_m if use_low else me.def.move(me.def.throw)
+	var gap := _dist() - _reach(gm)
 	var at := _clock
 	if gap > 0.0:
 		at += ceili(gap / (t.walk_speed / Tuning.match_rules.tick_rate))
 		_walk = Vector2(0.0, 1.0)
 		_walk_until = at
 	_string_left = 0
-	_tap(B.THROW, at, -1.0 if rng.randf() < cfg.back_throw_share else 0.0)
+	if use_low:
+		_tap(B.HEAVY, at, -1.0)
+	else:
+		_tap(B.THROW, at, -1.0 if rng.randf() < cfg.back_throw_share else 0.0)
 
 
 ## Taunting is safe-ish with the opponent floored, or far away and seen not
@@ -1235,6 +1300,8 @@ func _start_string(at: int) -> void:
 	# Better players finish more of the string before the finisher.
 	var jitter := rng.randi_range(-cfg.string_length_jitter, cfg.string_length_jitter)
 	_string_left = clampi(roundi(lerpf(0.0, longest, skill)) + jitter, 0, longest)
+	if cfg.max_string_hits > 0:
+		_string_left = mini(_string_left, maxi(cfg.max_string_hits - 1, 0))
 	_my_serial = -1
 	_tap(B.LIGHT, at)
 

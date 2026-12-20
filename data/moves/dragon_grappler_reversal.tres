@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_4u0wv"]
+
+[resource]
+script = ExtResource("1_4u0wv")
+id = &"dragon_grappler_reversal"
+button = 1
+pose = &"armlock"
+startup = 3
+active = 5
+recovery = 24
+damage = 22.5
+hitstun = 22
+knockback = Vector3(0, 3, 7)
+knockdown = true
+is_throw = true
+is_heavy = true
+shake = 0.4
+hitbox_offset = Vector3(0, 1.25, 0.95)
+hitbox_radius = 0.7
+exclusive = true
+hold_frames = 66
+hold_tick_interval = 12
+hold_tick_damage = 4.5
+hold_mash_frames = 8
+hold_unbreakable = true
+hold_kind = &"armlock"

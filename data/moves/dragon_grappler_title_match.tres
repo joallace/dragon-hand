@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_nj83n"]
+
+[resource]
+script = ExtResource("1_nj83n")
+id = &"dragon_grappler_title_match"
+pose = &"title_match"
+startup = 58
+active = 8
+recovery = 38
+damage = 55.0
+hitstun = 32
+knockback = Vector3(0, 3, 6)
+knockdown = true
+is_unblockable = true
+is_throw = true
+ground_bounce = true
+is_heavy = true
+shake = 0.9
+z_counterable = true
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.25, 1.05)
+hitbox_radius = 0.85
+lunge_speed = 13.0
+lunge_start = 52
+lunge_frames = 12
+armor_hits = 2
+exclusive = true
+hold_unbreakable = true
+hold_kind = &"title_match"
+taunt_after_throw = true

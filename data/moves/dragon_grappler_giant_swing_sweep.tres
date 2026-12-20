@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_kbi7r"]
+
+[resource]
+script = ExtResource("1_kbi7r")
+id = &"dragon_grappler_giant_swing_sweep"
+active = 1
+damage = 22.5
+hitstun = 22
+guard_stun = 14
+knockback = Vector3(0, 4, 9.5)
+knockdown = true
+guard_ki_cost = 18.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.35
+grants_hit_ki = false
+radial = true
+exclusive = true

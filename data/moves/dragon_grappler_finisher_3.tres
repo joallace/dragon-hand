@@ -32,3 +32,4 @@ cancel_requires_hit = true
 special_cancelable = true
 charge_move = &"dragon_grappler_finisher_3_charged"
 hold_gate = true
+exclusive = true

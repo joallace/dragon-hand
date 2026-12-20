@@ -220,6 +220,22 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				p = p.lerp(thrower.global_position + up, 0.5)
 			hit_spark(p, v.throw_break_color, v.throw_break_size * 0.5, v.throw_break_duration, v.spark_count_heavy)
 			ring(p, v.throw_break_color, v.throw_break_size, v.throw_break_duration)
+		&"throw_reversed", &"throw_chain":
+			var p := hub.event_position(f, data, 0.0) + up
+			hit_spark(p, v.heavy_hit_color, v.throw_break_size * 0.55, v.throw_break_duration, v.spark_count_heavy)
+			ring(p, v.heavy_hit_color, v.throw_break_size, v.throw_break_duration)
+		&"hold_tick":
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			hit_spark(p, v.hit_color, v.hit_flash_size * 0.85, v.hit_duration, v.spark_count_light)
+		&"hold_slam":
+			var p := hub.event_position(f, data, 0.0)
+			p.y = 0.0
+			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * 1.15, v.ground_bounce_duration)
+			hit_spark(p + up * 0.4, v.heavy_hit_color, v.hit_flash_size * 1.1, v.hit_duration, v.spark_count_heavy)
+		&"lackey_toss":
+			var p := hub.event_position(f, data, 0.0) + up
+			ring(p, v.heavy_hit_color, v.muzzle_size * 1.6, v.muzzle_duration * 1.5)
+			dust(Vector3(p.x, 0.1, p.z), 5, 0.4, 0.6)
 		&"ground_bounce":
 			var p := hub.event_position(f, data, 0.0)
 			p.y = 0.0

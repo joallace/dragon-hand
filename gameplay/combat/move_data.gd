@@ -217,6 +217,28 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 @export var exclusive: bool = false
 ## Furnace skill: heat added when this move fires / starts.
 @export var heat_gain: int = 0
+## Iron grip holds: frames held before the final throw/slam executes (0 = plain
+## throw). Periodic damage ticks every `hold_tick_interval` frames; victim
+## mashing shaves `hold_mash_frames` off the remaining hold.
+@export var hold_frames: int = 0
+@export var hold_tick_interval: int = 0
+@export var hold_tick_damage: float = 0.0
+@export var hold_mash_frames: int = 0
+## Command grab / hold: skips the opening guard-press throw break window
+## (escaped by mashing, teammate hit, or Z-counter if z_counterable).
+@export var hold_unbreakable: bool = false
+## Visual / mechanical hold flavour: &"", &"armlock", &"powerbomb", &"carry",
+## &"swing", &"title_match", &"lackey_toss".
+@export var hold_kind: StringName = &""
+## Anti-air grab (Bull catch): only catches airborne victims (jumps, launches),
+## whiffing on grounded fighters.
+@export var anti_air_grab: bool = false
+## Heel turn: a landed throw with this flag chains straight into a second grab
+## with a second break window when the thrower is in phase 1+.
+@export var can_chain_throw: bool = false
+## Showman big throw: emits &"big_throw_landed" when executed so CPU profiles
+## with `taunt_after_throw_chance` can play to the crowd.
+@export var taunt_after_throw: bool = false
 
 
 func total() -> int:

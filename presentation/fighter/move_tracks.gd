@@ -530,6 +530,65 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(-20, 0, -60), &"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-20, 0, 60),
 		&"el_r": Vector3(30, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
 		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- Grappler ("the clinch") signature poses -----------------------------
+	# Clinch (high grab): arms raised wide, clear duck tell.
+	&"clinch_load": {&"torso": Vector3(8, 0, 0), &"head": Vector3(6, 0, 0),
+		&"sh_l": Vector3(115, 0, -45), &"el_l": Vector3(45, 0, 0), &"sh_r": Vector3(115, 0, 45),
+		&"el_r": Vector3(45, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"clinch_hit": {&"torso": Vector3(-12, 0, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(105, 0, 24), &"el_l": Vector3(35, 0, 0), &"sh_r": Vector3(105, 0, -24),
+		&"el_r": Vector3(35, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Leg pick (low grab): crouched low, hands reaching toward shins.
+	&"leg_pick_load": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(16, 0, 0),
+		&"sh_l": Vector3(40, 0, -35), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(40, 0, 35),
+		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"leg_pick_hit": {&"torso": Vector3(-44, 0, 0), &"head": Vector3(22, 0, 0),
+		&"sh_l": Vector3(58, 0, 18), &"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(58, 0, -18),
+		&"el_r": Vector3(20, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Bull catch (anti-air grab): arms flung skyward to snatch jumpers.
+	&"bull_catch_load": {&"torso": Vector3(-16, 0, 0), &"head": Vector3(24, 0, 0),
+		&"sh_l": Vector3(30, 0, -45), &"el_l": Vector3(85, 0, 0), &"sh_r": Vector3(30, 0, 45),
+		&"el_r": Vector3(85, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"bull_catch_hit": {&"torso": Vector3(18, 0, 0), &"head": Vector3(28, 0, 0),
+		&"sh_l": Vector3(158, 0, -22), &"el_l": Vector3(18, 0, 0), &"sh_r": Vector3(158, 0, 22),
+		&"el_r": Vector3(18, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Spear (dash tackle) & Mountain carry: horns lowered, driving shoulder tackle.
+	&"spear_load": {&"torso": Vector3(-28, 0, 0), &"head": Vector3(-24, 0, 0),
+		&"sh_l": Vector3(-25, 0, -32), &"el_l": Vector3(80, 0, 0), &"sh_r": Vector3(-25, 0, 32),
+		&"el_r": Vector3(80, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"spear_hit": {&"torso": Vector3(-42, 0, 0), &"head": Vector3(-22, 0, 0),
+		&"sh_l": Vector3(72, 0, 24), &"el_l": Vector3(45, 0, 0), &"sh_r": Vector3(72, 0, -24),
+		&"el_r": Vector3(45, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Giant swing grab: low coil into wide two-handed reach.
+	&"giant_swing_load": {&"torso": Vector3(-18, -32, 0), &"head": Vector3(10, 24, 0),
+		&"sh_l": Vector3(45, 0, -52), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(45, 0, 52),
+		&"el_r": Vector3(60, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"giant_swing_hit": {&"torso": Vector3(-22, 24, 0), &"head": Vector3(12, -16, 0),
+		&"sh_l": Vector3(82, 0, 26), &"el_l": Vector3(25, 0, 0), &"sh_r": Vector3(82, 0, -26),
+		&"el_r": Vector3(25, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Title match (ultimate): beats chest, horns glowing, then huge bear-hug lunge.
+	&"title_match_beat": {&"torso": Vector3(16, 0, 0), &"head": Vector3(18, 0, 0),
+		&"sh_l": Vector3(62, 0, 32), &"el_l": Vector3(125, 0, 0), &"sh_r": Vector3(62, 0, -32),
+		&"el_r": Vector3(125, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"title_match_roar": {&"torso": Vector3(22, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(36, 0, -76), &"el_l": Vector3(55, 0, 0), &"sh_r": Vector3(36, 0, 76),
+		&"el_r": Vector3(55, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"title_match_hit": {&"torso": Vector3(-24, 0, 0), &"head": Vector3(12, 0, 0),
+		&"sh_l": Vector3(95, 0, 32), &"el_l": Vector3(22, 0, 0), &"sh_r": Vector3(95, 0, -32),
+		&"el_r": Vector3(22, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -718,6 +777,52 @@ const BASE_TRACKS := {
 		[1.0, &"furnace_low_left", EASE_IN], [2.0, &"furnace_low_left", LINEAR],
 		[2.85, &"furnace_low_right", LINEAR], [3.0, &"idle", EASE_IN_OUT],
 	],
+	&"clinch": [
+		[0.0, &"clinch_load", LINEAR], [0.55, &"clinch_load", LINEAR],
+		[1.0, &"clinch_hit", EASE_IN], [2.0, &"clinch_hit", LINEAR],
+		[2.5, &"clinch_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"leg_pick": [
+		[0.0, &"leg_pick_load", EASE_OUT], [0.6, &"leg_pick_load", LINEAR],
+		[1.0, &"leg_pick_hit", EASE_IN], [2.0, &"leg_pick_hit", LINEAR],
+		[2.5, &"leg_pick_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"bull_catch": [
+		[0.0, &"bull_catch_load", EASE_OUT], [0.55, &"bull_catch_load", LINEAR],
+		[1.0, &"bull_catch_hit", EASE_IN], [2.0, &"bull_catch_hit", LINEAR],
+		[2.5, &"bull_catch_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"spear": [
+		[0.0, &"spear_load", EASE_OUT], [0.65, &"spear_load", LINEAR],
+		[1.0, &"spear_hit", EASE_IN], [2.0, &"spear_hit", LINEAR],
+		[2.55, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"armlock": [
+		[0.0, &"clinch_load", LINEAR], [0.5, &"clinch_load", LINEAR],
+		[1.0, &"clinch_hit", EASE_IN], [2.0, &"clinch_hit", LINEAR],
+		[2.5, &"clinch_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"lackey_toss": [
+		[0.0, &"bull_catch_load", LINEAR], [0.5, &"bull_catch_load", LINEAR],
+		[1.0, &"bull_catch_hit", EASE_IN], [2.0, &"bull_catch_hit", LINEAR],
+		[2.5, &"bull_catch_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"mountain_carry": [
+		[0.0, &"spear_load", EASE_OUT], [0.4, &"title_match_roar", EASE_IN_OUT],
+		[0.78, &"spear_load", EASE_IN], [1.0, &"spear_hit", EASE_IN],
+		[2.0, &"spear_hit", LINEAR], [2.55, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"giant_swing": [
+		[0.0, &"giant_swing_load", EASE_OUT], [0.65, &"giant_swing_load", LINEAR],
+		[1.0, &"giant_swing_hit", EASE_IN], [2.0, &"giant_swing_hit", LINEAR],
+		[2.55, &"giant_swing_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"title_match": [
+		[0.0, &"title_match_beat", EASE_OUT], [0.28, &"title_match_roar", EASE_IN_OUT],
+		[0.56, &"title_match_beat", EASE_IN_OUT], [0.82, &"title_match_roar", EASE_IN_OUT],
+		[1.0, &"title_match_hit", EASE_IN], [2.0, &"title_match_hit", LINEAR],
+		[2.55, &"title_match_beat", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -757,6 +862,8 @@ const BASE_CONTACTS := {
 const NO_CONTACT: Array[StringName] = [
 	&"belly_bump", &"getup_kick", &"flame_burst", &"ground_breath",
 	&"lobbed_fireball", &"firestorm", &"furnace", &"furnace_high", &"furnace_low",
+	&"clinch", &"leg_pick", &"bull_catch", &"spear", &"armlock",
+	&"lackey_toss", &"mountain_carry", &"giant_swing", &"title_match",
 ]
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",

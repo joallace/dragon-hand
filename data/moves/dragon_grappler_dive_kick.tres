@@ -25,3 +25,4 @@ lunge_start = 7
 lunge_frames = 14
 armor_hits = 1
 land_cancel = true
+exclusive = true

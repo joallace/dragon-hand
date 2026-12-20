@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_bdyfm"]
+
+[resource]
+script = ExtResource("1_bdyfm")
+id = &"dragon_grappler_spear"
+button = 1
+pose = &"spear"
+startup = 10
+active = 12
+recovery = 26
+damage = 23.75
+hitstun = 24
+guard_stun = 16
+knockback = Vector3(0, 4, 10.5)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 24.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.5
+hitbox_offset = Vector3(0, 1, 0.95)
+hitbox_radius = 0.65
+lunge_speed = 17.0
+lunge_start = 8
+lunge_frames = 18
+track_frames = 6
+armor_hits = 1

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ta2fd"]
+
+[resource]
+script = ExtResource("1_ta2fd")
+id = &"dragon_grappler_lackey_toss"
+pose = &"lackey_toss"
+startup = 6
+active = 4
+recovery = 24
+hitstun = 24
+guard_stun = 14
+knockback = Vector3(0, 4.5, 9.5)
+knockdown = true
+guard_ki_cost = 22.0
+guard_results = Array[int]([1, 1, 1])
+is_throw = true
+is_heavy = true
+shake = 0.45
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.1, 0)
+hitbox_radius = 0.75
+exclusive = true
+hold_frames = 16
+hold_unbreakable = true
+hold_kind = &"lackey_toss"

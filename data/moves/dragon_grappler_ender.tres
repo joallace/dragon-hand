@@ -31,3 +31,4 @@ cancel_into = Array[StringName]([&"dragon_grappler_finisher", &"dragon_grappler_
 cancel_requires_hit = true
 special_cancelable = true
 charge_move = &"dragon_grappler_charge_punch"
+exclusive = true

@@ -592,18 +592,17 @@ func _profiles() -> Array[Dictionary]:
 func _generals() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p: Dictionary in [
-		{  # Grappler: long grabs that hurt, slow strikes, hard to move.
+		{  # Grappler ("the clinch", docs/story_generals_kits.md §4.1): high/low grabs,
+			# grab armour, mashable holds, can't be thrown, Heel turn grab chains & lackey toss.
 			"id": &"dragon_grappler", "name": "Grip General", "color": Color(0.7, 0.45, 0.2),
+			"skills": [&"iron_grip"],
 			# Bronze scales, cream plates, a red wrestler's belt and wraps.
 			"palette": {"skin": Color(0.93, 0.83, 0.6), "cloth": Color(0.5, 0.09, 0.07),
 				"trim": Color(0.93, 0.88, 0.74), "hair": Color(0.22, 0.11, 0.05)},
-			"tagline": "Grappler", "traits": ["Long, painful throws", "Slow strikes"],
+			"tagline": "Iron-grip grappler", "traits": ["High/low grabs & holds", "Can't be thrown; Heel turn chains"],
 			"scale": 1.25, "damage": 1.1, "frames": 1.12, "reach": 1.12, "height": 1.1, "guard_ki": 1.1,
 			"stats": {"max_health": 1500.0, "walk_speed": 5.0, "dash_speed": 13.5, "knockback_taken_mult": 0.7},
-			"moves": {
-				"throw": {"damage": 150.0 * DAMAGE_SCALE, "startup": 4, "hitbox_radius": 0.7,
-					"hitbox_offset": Vector3(0, 1.2, 1.0)},
-			},
+			"moves": {},
 		},
 		{  # Zoner ("the furnace", docs/story_generals_kits.md §4.2): heat + vent,
 			# burning ground patches, fireballs that eat ki, fire breath, sweeping furnace.
@@ -752,6 +751,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.moves = moves
 	if d.id == &"dragon_zoner":
 		_apply_zoner_kit(d)
+	elif d.id == &"dragon_grappler":
+		_apply_grappler_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
@@ -868,6 +869,152 @@ func _apply_zoner_kit(d: Resource) -> void:
 	d.heavy_low = &"dragon_zoner_ground_breath"
 	d.super1 = &"dragon_zoner_firestorm"
 	d.ultimate = &"dragon_zoner_furnace"
+
+
+## Grappler kit ("the clinch", docs/story_generals_kits.md §4.1):
+## - Shop teaches ONLY Leg pick (heavy_low) and Spear (dash_attack).
+## - Exclusive: Clinch (high throw), Bull catch (anti-air grab), Reversal
+##   (counter arm-lock hold), Lackey toss (Heel turn minion hurl), Mountain
+##   carry (super1), Giant swing (super2), Title match (ultimate).
+func _apply_grappler_kit(d: Resource) -> void:
+	# Mark every inherited role move exclusive; only Leg pick and Spear join the
+	# shop once the Grappler is beaten.
+	for m: Resource in d.moves:
+		m.exclusive = true
+		_save_move(m)
+	# Clinch (throw, exclusive): high grab with arms raised (whiffs over ducks), grab armour 1,
+	# long whiff recovery, chains in Heel turn.
+	var clinch := _mk({}, {
+		"id": &"dragon_grappler_clinch", "button": THROW, "pose": &"clinch",
+		"height": HIGH, "is_throw": true, "is_heavy": true, "armor_hits": 1,
+		"can_chain_throw": true, "startup": 8, "active": 4, "recovery": 32,
+		"damage": 140.0, "hitstun": 30, "knockback": Vector3(0, 5.0, 5.5),
+		"knockdown": true, "guard_ki_cost": 5.5,
+		"hitbox_offset": Vector3(0, 1.55, 1.05), "hitbox_radius": 0.65,
+		"track_frames": 3, "shake": 0.45, "exclusive": true,
+	})
+	_save_move(clinch)
+	# Leg pick (heavy_low, shop-taught): low grab that catches duckers, misses backflip/sway.
+	var leg_pick := _mk({}, {
+		"id": &"dragon_grappler_leg_pick", "button": HEAVY, "pose": &"leg_pick",
+		"height": LOW, "is_throw": true, "is_heavy": true, "armor_hits": 1,
+		"low_profile": true, "can_chain_throw": true,
+		"startup": 10, "active": 5, "recovery": 32, "damage": 120.0,
+		"hitstun": 24, "knockback": Vector3(0, 4.5, 6.0), "knockdown": true,
+		"hitbox_offset": Vector3(0, 0.45, 1.05), "hitbox_radius": 0.62,
+		"lunge_speed": 8.0, "lunge_start": 4, "lunge_frames": 8,
+		"shake": 0.4, "exclusive": false,
+	})
+	_save_move(leg_pick)
+	# Bull catch (heavy_high, exclusive): anti-air grab catching airborne victims into a powerbomb.
+	var bull_catch := _mk({}, {
+		"id": &"dragon_grappler_bull_catch", "button": HEAVY, "pose": &"bull_catch",
+		"height": HIGH, "is_throw": true, "anti_air_grab": true, "is_heavy": true,
+		"armor_hits": 1, "hold_unbreakable": true, "hold_frames": 16,
+		"hold_kind": &"powerbomb", "taunt_after_throw": true,
+		"startup": 8, "active": 8, "recovery": 30, "damage": 160.0,
+		"hitstun": 28, "knockback": Vector3(0, 2.5, 5.0), "knockdown": true,
+		"ground_bounce": true, "hitbox_offset": Vector3(0, 1.95, 1.0), "hitbox_radius": 0.9,
+		"shake": 0.65, "exclusive": true,
+	})
+	_save_move(bull_catch)
+	# Spear (dash_attack, shop-taught): lunging tackle from 4-6 m, armour 1, knockdown; sway slides past.
+	var spear := _mk({}, {
+		"id": &"dragon_grappler_spear", "button": LIGHT, "pose": &"spear",
+		"is_heavy": true, "armor_hits": 1,
+		"startup": 10, "active": 12, "recovery": 26, "damage": 95.0,
+		"hitstun": 24, "knockback": Vector3(0, 4.0, 10.5), "knockdown": true,
+		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 24.0,
+		"hitbox_offset": Vector3(0, 1.0, 0.95), "hitbox_radius": 0.65,
+		"lunge_speed": 17.0, "lunge_start": 8, "lunge_frames": 18, "track_frames": 6,
+		"shake": 0.5, "exclusive": false,
+	})
+	_save_move(spear)
+	# Reversal (counter, exclusive): counter stance turns an incoming strike into a mashable arm-lock hold.
+	var reversal := _mk({}, {
+		"id": &"dragon_grappler_reversal", "button": LIGHT, "pose": &"armlock",
+		"is_throw": true, "is_heavy": true,
+		"hold_unbreakable": true, "hold_frames": 66, "hold_tick_interval": 12,
+		"hold_tick_damage": 4.5, "hold_mash_frames": 8, "hold_kind": &"armlock",
+		"startup": 3, "active": 5, "recovery": 24, "damage": 90.0,
+		"hitstun": 22, "knockback": Vector3(0, 3.0, 7.0), "knockdown": true,
+		"hitbox_offset": Vector3(0, 1.25, 0.95), "hitbox_radius": 0.7,
+		"shake": 0.4, "exclusive": true,
+	})
+	_save_move(reversal)
+	# Lackey toss (Heel turn, exclusive): grabs a live friendly minion and hurls it at the player.
+	var lackey_toss := _mk({}, {
+		"id": &"dragon_grappler_lackey_toss", "pose": &"lackey_toss",
+		"is_throw": true, "is_heavy": true,
+		"hold_unbreakable": true, "hold_frames": 16, "hold_kind": &"lackey_toss",
+		"startup": 6, "active": 4, "recovery": 24, "damage": 120.0,
+		"hitstun": 24, "knockback": Vector3(0, 4.5, 9.5), "knockdown": true,
+		"guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 22.0,
+		"hitbox_offset": Vector3(0, 1.1, 0.0), "hitbox_radius": 0.75,
+		"grants_hit_ki": false, "shake": 0.45, "exclusive": true,
+	})
+	_save_move(lackey_toss)
+	# Super 1: Mountain carry — stomps twice & lowers horns (tell), runs across arena with armour 2;
+	# carries on catch and slams down; sway sideways to make it overrun and stumble.
+	var mountain_carry := _mk({}, {
+		"id": &"dragon_grappler_mountain_carry", "pose": &"mountain_carry",
+		"is_throw": true, "is_heavy": true, "armor_hits": 2,
+		"hold_unbreakable": true, "hold_frames": 36, "hold_mash_frames": 4,
+		"hold_kind": &"carry", "taunt_after_throw": true,
+		"startup": 24, "active": 26, "recovery": 38, "damage": 200.0,
+		"hitstun": 28, "knockback": Vector3(0, 4.0, 7.5), "knockdown": true,
+		"ground_bounce": true, "hitbox_offset": Vector3(0, 1.1, 1.0), "hitbox_radius": 0.78,
+		"lunge_speed": 16.5, "lunge_start": 24, "lunge_frames": 26, "track_frames": 18,
+		"grants_hit_ki": false, "shake": 0.7, "exclusive": true,
+	})
+	_save_move(mountain_carry)
+	# Super 2: Giant swing — spinning hold that sweeps teammates & minions nearby, then hurls victim.
+	var swing_sweep := _mk({}, {
+		"id": &"dragon_grappler_giant_swing_sweep", "pose": &"",
+		"active": 1, "damage": 90.0, "hitstun": 22,
+		"knockback": Vector3(0, 4.0, 9.5), "knockdown": true, "radial": true,
+		"is_heavy": true, "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 18.0,
+		"grants_hit_ki": false, "shake": 0.35, "exclusive": true,
+	})
+	_save_move(swing_sweep)
+	var giant_swing := _mk({}, {
+		"id": &"dragon_grappler_giant_swing", "pose": &"giant_swing",
+		"is_throw": true, "is_heavy": true, "armor_hits": 1,
+		"hold_unbreakable": true, "hold_frames": 72, "hold_tick_interval": 18,
+		"hold_tick_damage": 5.0, "hold_mash_frames": 6, "hold_kind": &"swing",
+		"taunt_after_throw": true, "spawn_move": load(swing_sweep.resource_path),
+		"startup": 14, "active": 6, "recovery": 34, "damage": 160.0,
+		"hitstun": 28, "knockback": Vector3(0, 5.5, 14.0), "knockdown": true,
+		"hitbox_offset": Vector3(0, 1.1, 1.05), "hitbox_radius": 0.75,
+		"lunge_speed": 9.0, "lunge_start": 6, "lunge_frames": 8,
+		"grants_hit_ki": false, "shake": 0.65, "exclusive": true,
+	})
+	_save_move(giant_swing)
+	# Ultimate: Title match — 1 s chest-beat / horn-glow tell, then unblockable Z-counterable
+	# command grab into 3-stage Suplex -> Slam -> Piledriver (mash window per stage to escape).
+	var title_match := _mk({}, {
+		"id": &"dragon_grappler_title_match", "pose": &"title_match",
+		"is_throw": true, "is_unblockable": true, "z_counterable": true,
+		"is_heavy": true, "armor_hits": 2, "hold_unbreakable": true,
+		"hold_kind": &"title_match", "taunt_after_throw": true,
+		"startup": 58, "active": 8, "recovery": 38, "damage": 220.0,
+		"hitstun": 32, "knockback": Vector3(0, 3.0, 6.0), "knockdown": true,
+		"ground_bounce": true, "hitbox_offset": Vector3(0, 1.25, 1.05), "hitbox_radius": 0.85,
+		"lunge_speed": 13.0, "lunge_start": 52, "lunge_frames": 12,
+		"grants_hit_ki": false, "shake": 0.9, "exclusive": true,
+	})
+	_save_move(title_match)
+	for extra: Resource in [clinch, leg_pick, bull_catch, spear, reversal, lackey_toss,
+			mountain_carry, giant_swing, title_match]:
+		d.moves.append(load(extra.resource_path))
+	d.throw = &"dragon_grappler_clinch"
+	d.heavy_low = &"dragon_grappler_leg_pick"
+	d.heavy_high = &"dragon_grappler_bull_catch"
+	d.dash_attack = &"dragon_grappler_spear"
+	d.counter = &"dragon_grappler_reversal"
+	d.super1 = &"dragon_grappler_mountain_carry"
+	d.super2 = &"dragon_grappler_giant_swing"
+	d.ultimate = &"dragon_grappler_title_match"
 
 
 ## `payload` = a projectile / beam hit: only its damage and hitbox scale.

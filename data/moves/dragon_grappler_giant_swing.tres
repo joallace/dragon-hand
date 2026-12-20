@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_xx5qw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_grappler_giant_swing_sweep.tres" id="2_engk4"]
+
+[resource]
+script = ExtResource("1_xx5qw")
+id = &"dragon_grappler_giant_swing"
+pose = &"giant_swing"
+startup = 14
+active = 6
+recovery = 34
+damage = 40.0
+hitstun = 28
+knockback = Vector3(0, 5.5, 14)
+knockdown = true
+is_throw = true
+is_heavy = true
+shake = 0.65
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.1, 1.05)
+hitbox_radius = 0.75
+lunge_speed = 9.0
+lunge_start = 6
+lunge_frames = 8
+armor_hits = 1
+spawn_move = ExtResource("2_engk4")
+exclusive = true
+hold_frames = 72
+hold_tick_interval = 18
+hold_tick_damage = 5.0
+hold_mash_frames = 6
+hold_unbreakable = true
+hold_kind = &"swing"
+taunt_after_throw = true

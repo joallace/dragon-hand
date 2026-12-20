@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_juvo5"]
+
+[resource]
+script = ExtResource("1_juvo5")
+id = &"dragon_grappler_bull_catch"
+button = 2
+pose = &"bull_catch"
+height = 1
+startup = 8
+active = 8
+recovery = 30
+damage = 40.0
+hitstun = 28
+knockback = Vector3(0, 2.5, 5)
+knockdown = true
+is_throw = true
+ground_bounce = true
+is_heavy = true
+shake = 0.65
+hitbox_offset = Vector3(0, 1.95, 1)
+hitbox_radius = 0.9
+armor_hits = 1
+exclusive = true
+hold_frames = 16
+hold_unbreakable = true
+hold_kind = &"powerbomb"
+anti_air_grab = true
+taunt_after_throw = true

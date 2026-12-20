@@ -49,7 +49,9 @@ func resolve(_tick: int) -> void:
 			if src.has_contacted(hb):
 				continue
 			for victim in director.fighters:
-				if victim == hb.attacker or _is_friendly(hb, victim) or src.has_contacted(hb, victim):
+				if victim == hb.attacker or (not hb.hits_allies and _is_friendly(hb, victim)) or src.has_contacted(hb, victim):
+					continue
+				if not hb.is_throw and hb.attacker != null and hb.attacker.grabbed_victim_slot() == victim.slot:
 					continue
 				if director.story != null and hb.attacker != null and hb.attacker.team == CoopRun.ENEMY_TEAM \
 						and hb.attacker.is_ko():
@@ -189,6 +191,8 @@ func _separate_fighters() -> void:
 			var a := fs[i]
 			var b := fs[j]
 			if a.is_vanished() or b.is_vanished() or a.is_entering() or b.is_entering():
+				continue
+			if a.grabbed_victim_slot() == b.slot or b.grabbed_victim_slot() == a.slot:
 				continue
 			var lower := a if a.global_position.y <= b.global_position.y else b
 			if absf(a.global_position.y - b.global_position.y) >= lower.tuning.body_height:

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_3uva4"]
+
+[resource]
+script = ExtResource("1_3uva4")
+id = &"dragon_grappler_leg_pick"
+button = 2
+pose = &"leg_pick"
+height = 2
+startup = 10
+active = 5
+recovery = 32
+hitstun = 24
+knockback = Vector3(0, 4.5, 6)
+knockdown = true
+is_throw = true
+is_heavy = true
+shake = 0.4
+hitbox_offset = Vector3(0, 0.45, 1.05)
+hitbox_radius = 0.62
+lunge_speed = 8.0
+lunge_start = 4
+lunge_frames = 8
+armor_hits = 1
+low_profile = true
+can_chain_throw = true

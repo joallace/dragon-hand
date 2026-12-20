@@ -55,6 +55,9 @@ var flat_radius: float = 0.0
 var ring_inner_radius: float = 0.0
 ## <INF: victims whose feet sit above this height (m) clear the hitbox (jumps).
 var max_y: float = INF
+## True on sweeping throws (Giant swing): also hits nearby allies/minions,
+## while still skipping the attacker and the fighter currently being held.
+var hits_allies: bool = false
 
 
 ## Attack direction as seen by a victim at `at` (ground plane): `forward`,

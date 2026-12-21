@@ -117,9 +117,11 @@ AudioWorklet), so a moment can take them back: an event or cue flip the
 song reads re-queries from the first slice line past
 `take_back_margin` (`web_take_back_margin`), and the song reacts within
 about a quarter second. A new song comes in on the cycle grid.
-Never read by the sim. Tracks: `Tuning.music.tracks` (`menu`, `match`, one
-per stage -> `data/music/<name>.strudel`), started by the scene's
-`music_track()` (the match: `arena_tracks[arena_id]`, else `match`) or else
+Never read by the sim. Tracks: `Tuning.music.tracks` (`menu`, `story_map`,
+`match`, one per stage -> `data/music/<name>.strudel`), started by the scene's
+`music_track()` (the match: `arena_tracks[arena_id]`, else `match`; the story
+screen: `story_map_track` during a run, `follow_scene()` when one starts or
+ends) or else
 by scene folder (`scene_tracks`; never headless, `Music.auto_play`); a file
 `user://music/<name>.strudel`
 replaces a track without a rebuild and falls back to the built-in one if it

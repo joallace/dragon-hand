@@ -1,0 +1,195 @@
+// Story mode's world map: the Dragon Clan holds the world, and one fighter
+// walks up to it. Two themes made of the same four notes (D A D F, which
+// also open the match theme): the clan's, a low brass march that keeps
+// sinking (the Eb against D, the slide to Bb minor), and the fighter's, the
+// same shape two octaves up on horns, climbing where the clan's falls. They
+// take turns, then collide. Under both: war drums, a string ostinato, a
+// pulsing bass, an anvil for the clan's gold.
+// D minor (harmonic: A7 / A7b9 as the dominant), 116 BPM.
+// Strudel code (https://strudel.cc). One cycle = one bar.
+// Form, 32 bars, loops back to A; every section ends on the dominant:
+//   A 8      Dm Dm Bbm/Db A7 | Dm Dm Eb A7b9    the clan's march
+//   B 8      Dm Bb F C | Gm Dm/F Eb A7b9        the fighter's theme, choir
+//   break 4  Dm - Bbm/Db A7   the march far away, a bell, a heartbeat, Eb held
+//   build 4  A7 Bb G7/B C#dim   the motif climbing, snare roll, riser
+//   A' 8     as A             both themes at once, the choir under them
+// No reactions to the game: nothing happens on the map but the walk.
+setcpm(116 / 4)
+
+// A layer's parts [A, B, break, build, A'] as the 32-bar form. The arc is
+// set here, on every layer at once: the march held back (its second half
+// stepping forward), the fighter's theme and the return at full strength.
+// Turning up single layers doesn't make a section louder, the master
+// compressor takes it back.
+const form = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]], [8, p[4]])
+  .velocity("<.64!4 .74!4 1!8 .8!4 .7 .75 .8 .88 1!8>")
+
+// Kick: a 3-3-2 march; driving in the fighter's theme; a heartbeat in the
+// break. Ducks orbit 2 (strings, choir).
+$: form([
+  s("sbd ~ ~ sbd ~ ~ sbd ~").gain(.75),
+  s("sbd ~ ~ sbd sbd ~ sbd ~"),
+  s("sbd ~ ~ ~ ~ ~ ~ ~").gain(.8),
+  s("<sbd*4 sbd*4 sbd*8 sbd*8>"),
+  s("sbd ~ ~ sbd sbd ~ sbd ~"),
+]).note("d1").decay(.32).pdecay(.07).duck(2).duckattack(.2).duckdepth(.6).postgain(.95)
+
+// War drums: big skins that drop in pitch, rolling into every fourth bar.
+const skin = (p) => p.s("sine").penv(5).pdecay(.05).attack(.002).decay(.26).sustain(0)
+  .shape(.6).room(.2).roomsize(1.4)
+const war = note(`<
+  [d2 ~ ~ a1 ~ ~ d2 ~ ~ ~ a1 a1 d2 ~ a1 ~]!3
+  [d2 ~ ~ a1 ~ ~ d2 ~ d2 a1 d2 a1 f2 f2 d2 a1]>`)
+$: skin(form([
+  war.gain(.6),
+  war.gain(1),
+  note("~ ~ a1 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~").gain(.6),
+  note("<d2*4 d2*8 d2*8 [d2 a1]*8>").gain(saw.range(.5, 1.05).slow(4)),
+  war.gain(1),
+])).pan(.42).postgain(1.3)
+
+// Snare: a military figure behind the march, a backbeat with ghosts in the
+// fighter's theme, the build's roll.
+$: form([
+  s("<[~ ~ ~ ~ sd ~ ~ ~ ~ ~ ~ ~ sd ~ sd sd]!3 [~ ~ ~ ~ sd ~ ~ ~ sd ~ sd ~ sd sd sd sd]>").gain(.6),
+  stack(s("~ sd ~ sd"), s("[~ sd]*8").gain(.2)),
+  silence,
+  s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .85).slow(4)),
+  stack(s("~ sd ~ <sd sd sd [sd [sd sd]]>"), s("[~ sd]*8").gain(.2)),
+]).shape(.4).lpf(5500).room(.3).roomsize(1.4).postgain(.95)
+
+$: form([
+  s("hh*8").gain("[.3 .16]*4"),
+  s("hh*16").gain("[.5 .2 .34 .2]*4"),
+  silence,
+  s("hh*16").gain(saw.range(.05, .34).slow(4)),
+  s("hh*16").gain("[.5 .2 .34 .2]*4"),
+]).pan(.6).postgain(3.2)
+$: form([s("<cr ~!7>"), s("<cr ~!3>"), s("<cr ~!3>"), silence, s("<cr ~!3>")]).gain(.5).postgain(2.4)
+$: form([silence, silence, silence, s("<~!3 [~ ~ ~ ~ ht ht mt lt]>"), silence]).gain(1)
+
+// Anvil: the clan's gold being hammered on the second and fourth beat, on a
+// note of each chord.
+const anvil = note("<[~ d5]*2 [~ d5]*2 [~ f5]*2 [~ e5]*2 [~ d5]*2 [~ a5]*2 [~ g5]*2 [~ g5]*2>")
+$: form([anvil, silence, silence, silence, anvil])
+  .s("sine").fmi(5).fmh(3.53).fmdecay(.12).fmsustain(.1)
+  .attack(.001).decay(.22).sustain(0).pan(.7).room(.4).roomsize(2).postgain(1.1)
+
+// Bell: far off, over the break (F is in both of its chords).
+$: form([silence, silence, note("<f4 ~>"), silence, silence])
+  .s("sine").fmi(3).fmh(2.76).fmdecay(.8).fmsustain(.2)
+  .attack(.002).decay(2.4).sustain(0).release(.5).room(.6).roomsize(3).postgain(.8)
+
+// Bass: pulsing eighths with an octave kick on the drum's accents.
+const pulse = note("0 0 0 12 0 0 12 0")
+const march = pulse.add(note("<26 26 25 33 26 26 27 33>"))
+$: form([
+  march.gain(.7),
+  note("0 0 12 0 0 12 0 12").add(note("<26 34 29 36 31 29 27 33>")).gain(1.05),
+  note("<d1 d1 db1 a1>").lpf(260).decay(1.5).sustain(.6).gain(.75),
+  note("<a1*8 bb1*8 b1*16 cs2*16>"),
+  march.gain(1.1),
+]).s("sawtooth").lpf(800).lpenv(3).lpdecay(.13).lpsustain(.25).resonance(8)
+  .shape(.8).decay(.2).sustain(.6).release(.06).hpf(45).postgain(1.05)
+
+// Strings: a sixteenth-note ostinato turning on each chord, opening up
+// through the build.
+const turning = note(`<
+  [d4 a3 f4 a3 e4 a3 f4 a3]*2 [d4 a3 f4 a3 d4 a3 f4 a3]*2
+  [db4 bb3 f4 bb3 eb4 bb3 f4 bb3]*2 [cs4 a3 e4 a3 g4 a3 e4 a3]*2
+  [d4 a3 f4 a3 e4 a3 f4 a3]*2 [d4 a3 f4 a3 d4 a3 f4 a3]*2
+  [eb4 bb3 g4 bb3 f4 bb3 g4 bb3]*2 [cs4 a3 e4 a3 g4 a3 bb4 a3]*2>`)
+$: form([
+  turning.lpf(2000).gain(.65),
+  note(`<
+    [d4 a3 f4 a3 e4 a3 f4 a3]*2 [d4 bb3 f4 bb3 d4 bb3 f4 bb3]*2
+    [c4 a3 f4 a3 c4 a3 f4 a3]*2 [c4 g3 e4 g3 d4 g3 e4 g3]*2
+    [d4 bb3 g4 bb3 d4 bb3 g4 bb3]*2 [d4 a3 f4 a3 e4 a3 f4 a3]*2
+    [eb4 bb3 g4 bb3 f4 bb3 g4 bb3]*2 [cs4 a3 e4 a3 g4 a3 bb4 a3]*2>`).lpf(3000),
+  silence,
+  note(`<
+    [cs4 a3 e4 a3 g4 a3 e4 a3]*2 [d4 bb3 f4 bb3 d4 bb3 f4 bb3]*2
+    [d4 b3 f4 b3 g4 b3 f4 b3]*2 [e4 cs4 g4 cs4 bb4 cs4 g4 cs4]*2>`)
+    .lpf(saw.range(700, 3600).slow(4)),
+  turning.lpf(3000),
+]).s("sawtooth").superimpose((x) => x.add(note(.12)))
+  .lpenv(1.6).lpdecay(.07).resonance(4).shape(.35)
+  .attack(.004).decay(.11).sustain(.12).release(.05).pan(.36).orbit(2).postgain(.85)
+// The break's held dissonance: a tremolo on Eb over D, falling to Db and E
+// with the chords.
+$: form([silence, silence, note("<eb5@2 db5 e5>"), silence, silence])
+  .s("supersaw").unison(3).detune(.15).lpf(2400).attack(.5).sustain(.8).release(.5)
+  .tremolosync(8).tremolodepth(.75).tremoloshape("sine").pan(.62)
+  .room(.5).roomsize(2.5).postgain(.6)
+
+// The clan's march: trombones and a tuba an octave under, biting on the
+// attack. Far away and muffled in the break.
+const clan = note(`<
+  [d3@3 a2 d3@2 f3@2] [eb3@3 d3 a2@4] [db3@3 bb2 db3@2 f3@2] [e3@3 cs3 a2@4]
+  [d3@3 a2 d3@2 f3@2] [a3@3 gs3 a3@4] [bb3@3 g3 eb3@2 g3@2] [a3@2 bb3@2 a3 g3 e3 cs3]>`)
+const brass = (p) => p.s("sawtooth").superimpose((x) => x.add(note(.1)), (x) => x.add(note(-12)))
+  .attack(.03).decay(.25).sustain(.75).release(.12)
+  .lpenv(2).lpattack(.04).lpdecay(.25).shape(.7)
+$: brass(form([
+  clan.lpf(1500).gain(.85),
+  silence,
+  note("<[d3@3 a2 d3@2 f3@2] [eb3@6 ~@2] [db3@3 bb2 db3@2 f3@2] [e3@6 ~@2]>").lpf(380).gain(.7),
+  silence,
+  clan.lpf(2200).gain(1.1),
+])).pan(.55).room(.15).roomsize(1.4).hpf(90).postgain(.58)
+
+// The fighter's theme: the same shape up high, climbing; the motif pushed
+// up a step a bar in the build; long answers over the march in A'.
+$: form([
+  silence,
+  note(`<
+    [d5@3 a4 d5@2 f5@2] [f5@3 e5 d5@4] [c5@3 a4 c5@2 f5@2] [g5@3 f5 e5@4]
+    [bb5@3 a5 g5@2 d5@2] [a5@3 g5 f5@2 d5@2] [g5@3 f5 eb5@2 g5@2] [a5@2 bb5@2 a5@2 cs6@2]>`)
+    .superimpose((x) => x.add(note(-12))),
+  silence,
+  note(`<[a4@3 e4 a4@2 cs5@2] [bb4@3 f4 bb4@2 d5@2]
+    [b4@3 f4 b4@2 d5@2] [cs5@3 g4 cs5@2 e5@2]>`).gain(saw.range(.55, 1).slow(4)),
+  note(`<
+    [f5@3 e5 d5@4] [~@4 a4@2 d5@2] [f5@3 eb5 db5@4] [e5@4 g5@2 e5@2]
+    [f5@3 e5 d5@2 f5@2] [a5@6 f5@2] [bb5@3 g5 bb5@2 g5@2] [a5@4 g5@2 e5@2]>`)
+    .superimpose((x) => x.add(note(-12))),
+]).s("sawtooth").superimpose((x) => x.add(note(.1)))
+  .attack(.04).decay(.3).sustain(.75).release(.18)
+  .lpf(3200).lpenv(1.4).lpattack(.05).lpdecay(.25).shape(.55).vib(5).vibmod(.08)
+  .room(.2).roomsize(1.6).postgain(.62)
+
+// The chords: the fighter's theme, and the clan's march.
+const rising = note(`<
+  [d3,a3,d4,f4] [bb2,f3,d4,f4] [c3,a3,c4,f4] [c3,g3,c4,e4]
+  [d3,g3,bb3,d4] [f3,a3,d4,f4] [eb3,g3,bb3,eb4] [e3,g3,bb3,cs4]>`)
+const sinking = note(`<
+  [d3,a3,d4,f4] [d3,a3,d4,f4] [db3,bb3,db4,f4] [e3,a3,cs4,e4]
+  [d3,a3,d4,f4] [d3,a3,d4,f4] [eb3,g3,bb3,eb4] [e3,g3,bb3,cs4]>`)
+
+// Stabs: the whole orchestra on the drums' 3-3-2; in the march only the
+// dominant bars, a threat at the end of each phrase.
+$: form([
+  sinking.struct("<~ ~ ~ [x ~ ~ x ~ ~ x ~]>"),
+  rising.struct("x ~ ~ x ~ ~ x ~"),
+  silence,
+  silence,
+  sinking.struct("x ~ ~ x ~ ~ x ~"),
+]).s("sawtooth").superimpose((x) => x.add(note(.14)))
+  .attack(.003).decay(.16).sustain(.1).release(.06)
+  .lpf(1400).lpenv(3).lpdecay(.1).resonance(3).hpf(140).shape(.7)
+  .pan(.46).room(.15).roomsize(1.2).postgain(.42)
+
+// Choir: the chords, wide and slow, from the fighter's theme on.
+const choir = (p) => p.s("supersaw").unison(5).detune(.18).spread(.9).lpf(1700)
+  .attack(.25).sustain(.9).release(.6).room(.3).roomsize(2)
+$: choir(form([
+  silence,
+  rising,
+  silence,
+  silence,
+  sinking.gain(.85),
+])).orbit(2).hpf(120).postgain(.42)
+
+// Riser into A'.
+$: form([silence, silence, silence, s("pink").slow(4), silence])
+  .attack(6.5).sustain(1).release(.05).hpf(1200).gain(.35).postgain(3)

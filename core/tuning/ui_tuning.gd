@@ -509,6 +509,61 @@ extends Resource
 @export var story_shop_list_size: Vector2 = Vector2(820, 420)
 @export var story_shop_list_size_portrait: Vector2 = Vector2(600, 640)
 @export var story_shop_min_height: float = 160.0
+## Story world map (StoryMapView): a globe the miniature walks over. Its
+## radius (m), the miniature's (and the generals') scale on it, and the
+## globe's facets (longitude x latitude cells).
+@export var story_map_globe_radius: float = 10.0
+@export var story_map_miniature_scale: float = 0.55
+@export var story_map_globe_cells: Vector2i = Vector2i(144, 72)
+## The camera following the miniature: height above the surface (m), how
+## far it leans back south (deg, 0 = straight down), field of view, how fast
+## it catches up (per second).
+@export var story_map_camera_distance: float = 15.0
+@export var story_map_camera_tilt_deg: float = 22.0
+@export var story_map_camera_fov: float = 40.0
+@export var story_map_camera_follow: float = 3.0
+## Landscape: how far west of the miniature the camera aims (m on the
+## surface, x), so it stands clear of the side panel; upright: how far
+## south (y).
+@export var story_map_camera_offset: Vector2 = Vector2(3.2, 2.4)
+## Walking speed of the miniature (m/s on the globe) and how fast it turns
+## (deg/s).
+@export var story_map_walk_speed: float = 3.0
+@export var story_map_turn_speed: float = 540.0
+## Globe colours: land, a darker band on the coasts' land cells, sea, ice
+## (past story_map_ice_lat), sky.
+@export var story_map_land_color: Color = Color("4f8a4a")
+@export var story_map_land_dark: Color = Color("3c6e3a")
+@export var story_map_sea_color: Color = Color("1f5f86")
+@export var story_map_ice_color: Color = Color("d8e6ea")
+@export var story_map_ice_lat: float = 66.0
+@export var story_map_sky_color: Color = Color("0b1a24")
+## Path dots along the arcs: walked, open (can be walked), not taken; dot
+## size and spacing (m).
+@export var story_map_path_walked: Color = Color("e9b949")
+@export var story_map_path_open: Color = Color("ede6d6")
+@export var story_map_path_closed: Color = Color("4a5c55")
+@export var story_map_path_dot: float = 0.14
+@export var story_map_path_spacing: float = 0.32
+## Node plinths: radius (m), height (m); the label above (m, Label3D font
+## size and pixel size); the picked exit's ring pulse (Hz).
+@export var story_map_node_radius: float = 0.45
+@export var story_map_node_height: float = 0.12
+@export var story_map_label_height: float = 1.25
+@export var story_map_label_font: int = 40
+@export var story_map_label_pixel: float = 0.0065
+@export var story_map_pulse_hz: float = 1.5
+## Generals waiting on the next fights are drawn as dark silhouettes.
+@export var story_map_silhouette: Color = Color(0.05, 0.05, 0.06)
+## The map screen's side panel: width (landscape), its margin from the
+## screen edge, and the share of an upright screen's height it may take.
+@export var story_map_panel_width: float = 440.0
+@export var story_map_panel_margin: Vector2 = Vector2(28, 24)
+@export var story_map_panel_portrait_ratio: float = 0.5
+## The panel's title size (it shrinks to fit), and the panel's inner
+## padding on each side (its stylebox's), for that fit.
+@export var story_map_title_font: int = 34
+@export var story_map_panel_padding: float = 18.0
 ## Status / error line colours.
 @export var color_error: Color = Color(1.0, 0.4, 0.35)
 @export var color_ok: Color = Color(0.35, 1.0, 0.4)

@@ -113,11 +113,13 @@ persistent fighter, hired CPU allies, ranks. Once the run, gold and shop
 exist, it is mostly a new `MatchConfig` setup and a save file. It does not
 change the story run.
 
-## 5. World map (Crash Bandicoot 1 / Castle Crashers)
+## 5. World map (Crash Bandicoot 1 / Castle Crashers, on a globe)
 
 - Between fights, a mini-world overview: a miniature of your fighter walks
   a path from stage node to stage node, like the first Crash's island map
-  or Castle Crashers' world map.
+  or Castle Crashers' world map, fitted onto a "real" globe (decided
+  2026-12-21): every stage is a real place, so the path runs over the
+  Earth from one to the next.
 - Nodes are our stages; shop nodes sit between them; the path ends at the
   Dragon Clan HQ.
 - The path may fork (Castle Crashers): picking a branch picks which
@@ -216,7 +218,11 @@ most adorned of all the dragons.
    stages; prices are placeholders until the `coop_sim` balance pass).
 5. **Mini-bosses:** dragon-folk model variant, gold adornments, claw
    moves, CPU tuning. Four first (one run), then the rest of the pool.
-6. **World map** screen with the walking miniature.
+6. **World map** screen with the walking miniature. Done 2026-12-21 as a
+   globe (the user's call: each stage is a real place, so the miniature
+   walks between them over a low-poly Earth, Crash 1's map fitted onto a
+   globe); forks pick between two generals, give nodes take gold for the
+   ending, shops only on shop nodes (`docs/SPEC_story.md` §8).
 7. **Final boss phases 1 and 2:** greatsword + fire breath, then claws;
    mid-fight phase switch.
 8. **Final boss phase 3:** the giant gold dragon set piece.

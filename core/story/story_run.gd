@@ -6,15 +6,24 @@ extends RefCounted
 ## (result_from(director), read from the sim at MATCH_OVER, the same on every
 ## peer) is folded in by apply_result(). Saved as to_dict() by StorySave.
 ##
-## The map is the plain stage list of Tuning.story. Gold: each stage's
-## budget and health drops come from Tuning.story (StoryStage plays them),
-## each player's pickups add to their `gold`. The shop (§7, between stages:
-## buy()) spends it on the player's build (StoryBuild: max health, ki bars,
-## armour, passives, moves into roles), health drinks, a hired CPU ally and
-## the run's one continue. Every purchase is a run operation checked by
-## can_buy() (online: the host validates guests' requests with it, §12).
+## The world map (§8, StoryMap Tuning.story.map_id): the run stands on a
+## `node` and walks on with move_to() (a run operation, checked by
+## can_move()); its fights are the stages, in order (`stage` = fights beaten
+## = index of the next one). Every fight node gets a general from the seed
+## (node_general: all different while the pool lasts), so a fork offers two
+## generals the run hasn't met; `generals` holds the walked path's (the first
+## branch's ahead of the run, until it picks). Shop nodes open the shop,
+## give nodes take gold for the ending (give()).
+##
+## Gold: each stage's budget and health drops come from Tuning.story
+## (StoryStage plays them), each player's pickups add to their `gold`. The
+## shop (§7, on shop nodes: buy()) spends it on the player's build
+## (StoryBuild: max health, ki bars, armour, passives, moves into roles),
+## health drinks, a hired CPU ally and the run's one continue. Every purchase
+## is a run operation checked by can_buy() (online: the host validates
+## guests' requests with it, §12).
 
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 const RUNNING := &""
 const CLEARED := &"cleared"
 const LOST := &"lost"
@@ -59,15 +68,35 @@ var retrying := false
 ## in story mode, true = full Boss stats). The story screen no longer offers
 ## Boss: new runs are Balanced; kept so saved runs still load.
 var boss_stats := false
+## The world map walked (data/story/maps/<id>.tres).
+var map_id: StringName = &""
+## The node the run stands on (index into the map's nodes).
+var node: int = 0
+## Every node walked, from the START to `node` (the branches taken).
+var path: PackedInt32Array = PackedInt32Array([0])
+var _map: StoryMap
+## fight node -> general (node_general), built on first use.
+var _node_generals: Dictionary = {}
 
 
-## A new run for `characters` (one per human, slots 0..n-1), generals drawn
-## from `run_seed` without repeats while the pool lasts.
+## A new run for `characters` (one per human, slots 0..n-1) on the map
+## Tuning.story.map_id, its fights' generals drawn from `run_seed` without
+## repeats while the pool lasts.
 static func create(run_seed: int, characters: Array[StringName], p_boss_stats := false) -> StoryRun:
 	var r := StoryRun.new()
 	r.seed_value = run_seed
 	r.boss_stats = p_boss_stats
-	r.generals = draw_generals(run_seed, Tuning.story.general_pool, Tuning.story.generals_per_run)
+	r.map_id = Tuning.story.map_id
+	var m := r.map()
+	if m != null and m.validate() == "":
+		for k in m.fight_count() - 1:
+			r.generals.append(r.node_general(m.first_path_fight(0, k)))
+	else:
+		# Content error (the map is fixed data, in ContentHash): the run can't
+		# walk anywhere; tests/story_map_test checks the shipped map.
+		push_error("StoryRun: map '%s' is missing or broken (%s)" % [r.map_id,
+				m.validate() if m != null else "not found"])
+		r.generals = draw_generals(run_seed, Tuning.story.general_pool, Tuning.story.generals_per_run)
 	for i in mini(characters.size(), MAX_PLAYERS):
 		r.players.append({
 			"slot": i, "character": characters[i], "health_permille": FULL_PERMILLE, "gold": 0, "revived": false,
@@ -118,6 +147,188 @@ func stage_seed(index: int) -> int:
 	return (seed_value * 31 + (index + 1) * 0x9E3779B1) & 0x7FFFFFFF
 
 
+# --- world map (§8) -----------------------------------------------------------
+
+## The map this run walks (cached), or null when it is missing.
+func map() -> StoryMap:
+	if _map == null and map_id != &"":
+		_map = StoryMap.load_map(map_id)
+	return _map
+
+
+## The node the run stands on, or null without a map.
+func current_node() -> StoryMapNode:
+	var m := map()
+	return m.node(node) if m != null else null
+
+
+## Kind of the current node (START without a map).
+func current_kind() -> StoryMapNode.Kind:
+	var n := current_node()
+	return n.kind if n != null else StoryMapNode.Kind.START
+
+
+## The general fight node `i` would bring (its STAGE's; the HQ: the final
+## boss; other nodes: &""). The run's fights (HQ aside), in stage order then
+## node order, take Tuning.story.general_pool shuffled by the seed: all
+## different while the pool lasts (draw_generals), the same on every peer.
+func node_general(i: int) -> StringName:
+	var m := map()
+	if m == null or m.node(i) == null or not m.node(i).is_fight():
+		return &""
+	if m.node(i).kind == StoryMapNode.Kind.HQ:
+		return Tuning.story.final_boss
+	if _node_generals.is_empty():
+		var fights: Array[int] = []
+		for k in m.fight_count() - 1:
+			for f in m.fights_at(k):
+				fights.append(f)
+		var drawn := draw_generals(seed_value, Tuning.story.general_pool, fights.size())
+		for k in mini(fights.size(), drawn.size()):
+			_node_generals[fights[k]] = drawn[k]
+	return _node_generals.get(i, &"")
+
+
+## The node of stage `index`'s fight: the one walked, else the one ahead
+## along the first exits, else the first of that index, else -1.
+func stage_node(index: int) -> int:
+	var m := map()
+	if m == null:
+		return -1
+	for i in path:
+		if m.stage_index(i) == index:
+			return i
+	var ahead := m.first_path_fight(node, index)
+	if ahead >= 0:
+		return ahead
+	var all := m.fights_at(index)
+	return all[0] if not all.is_empty() else -1
+
+
+## Arena of stage `index` (its map node's; the default arena without one).
+func arena_of_stage(index: int) -> StringName:
+	var m := map()
+	var i := stage_node(index)
+	return m.node(i).arena_id if m != null and i >= 0 else ArenaCatalog.DEFAULT
+
+
+## The run stands on the next stage's fight: Fight starts it.
+func at_fight() -> bool:
+	var m := map()
+	return not is_over() and not in_stage and m != null and m.stage_index(node) == stage
+
+
+## The run may walk on from its node: not on a fight still to win.
+func can_leave() -> bool:
+	var m := map()
+	if is_over() or in_stage or m == null:
+		return false
+	var k := m.stage_index(node)
+	return k < 0 or k < stage
+
+
+## Nodes the run can walk to from here (two at a fork; none on a fight
+## still to win).
+func exits() -> PackedInt32Array:
+	return map().next_of(node) if can_leave() else PackedInt32Array()
+
+
+## Why the run can't walk to node `to` now, or "" if it can (online: the
+## host's check of a guest's request, §12).
+func can_move(to: int) -> String:
+	if is_over():
+		return "over"
+	if in_stage:
+		return "in stage"
+	if map() == null:
+		return "no map"
+	if not can_leave():
+		return "fight first"
+	if not map().next_of(node).has(to):
+		return "not next"
+	return ""
+
+
+## Walk to node `to` (see can_move). Onto a fight, its general becomes that
+## stage's (the branch picked at a fork). True when moved.
+func move_to(to: int) -> bool:
+	if can_move(to) != "":
+		return false
+	node = to
+	path.append(to)
+	var k := map().stage_index(to)
+	if k >= 0 and k < generals.size():
+		generals[k] = node_general(to)
+	return true
+
+
+## Tools and tests: put the run before stage `index` as if it had walked
+## the first exits from the START (on the node just before that fight: the
+## shop for every stage after the first) with `index` stages beaten.
+func goto_stage(index: int) -> void:
+	stage = index
+	node = 0
+	path = PackedInt32Array([0])
+	var m := map()
+	if m == null:
+		return
+	var guard := m.size()
+	while guard > 0:
+		guard -= 1
+		var nx := m.next_of(node)
+		if nx.is_empty() or m.stage_index(nx[0]) == index:
+			break
+		node = nx[0]
+		path.append(node)
+		var k := m.stage_index(node)
+		if k >= 0 and k < generals.size():
+			generals[k] = node_general(node)
+
+
+## Put the run on the next stage's fight if it isn't there (a result
+## applied without walking the map: tools, tests), along the first exits.
+func _walk_to_fight() -> void:
+	var m := map()
+	if m == null:
+		return
+	var guard := m.size()
+	while m.stage_index(node) != stage and guard > 0:
+		guard -= 1
+		var nx := m.next_of(node)
+		if nx.is_empty():
+			return
+		node = nx[0]
+		path.append(node)
+		var k := m.stage_index(node)
+		if k >= 0 and k < generals.size():
+			generals[k] = node_general(node)
+
+
+## Why player `slot` can't give `amount` gold here, or "" if they can.
+func can_give(slot: int, amount: int) -> String:
+	var p := player(slot)
+	if p.is_empty():
+		return "unknown"
+	if is_over() or in_stage or current_kind() != StoryMapNode.Kind.GIVE:
+		return "closed"
+	if amount <= 0:
+		return "nothing"
+	if int(p["gold"]) < amount:
+		return "not enough gold"
+	return ""
+
+
+## Player `slot` gives `amount` gold to the people the clan robbed (a give
+## node, §8): it counts toward given_gold (the endings, §9). True when given.
+func give(slot: int, amount: int) -> bool:
+	if can_give(slot, amount) != "":
+		return false
+	var p := player(slot)
+	p["gold"] = int(p["gold"]) - amount
+	given_gold = clampi(given_gold + amount, 0, MAX_GOLD)
+	return true
+
+
 ## The player dict of `slot`, or {}.
 func player(slot: int) -> Dictionary:
 	for p in players:
@@ -150,7 +361,7 @@ func stage_config(devices: Array = []) -> MatchConfig:
 	var i := stage
 	var c := MatchConfig.from_defaults(MatchConfig.Mode.COOP)
 	c.rng_seed = stage_seed(i)
-	c.arena_id = t.arena_for(i)
+	c.arena_id = arena_of_stage(i)
 	c.round_time_seconds = t.stage_time_seconds
 	c.boss_stats = boss_stats
 	c.coop = CoopConfig.new()
@@ -242,6 +453,7 @@ func apply_result(res: Dictionary) -> void:
 	if is_over() or int(res.get("stage", -1)) != stage:
 		return
 	in_stage = false
+	_walk_to_fight()
 	if not bool(res.get("cleared", false)):
 		if continues > 0:
 			continues -= 1
@@ -284,10 +496,9 @@ func abandon() -> void:
 
 # --- shop (§7) ---------------------------------------------------------------
 
-## The shop is open between stages: after the first stage, before the next
-## one starts (the map's shop nodes come with the world map, step 6).
+## The shop is open on the map's shop nodes only (§6.3), between stages.
 func shop_open() -> bool:
-	return not is_over() and not in_stage and stage > 0
+	return not is_over() and not in_stage and current_kind() == StoryMapNode.Kind.SHOP
 
 
 ## Times player `slot` bought item `id` this run.
@@ -403,7 +614,7 @@ static func base_ki_bars(character: StringName) -> int:
 ## Seeded RNG for this shop stop (the same on every peer).
 func _shop_rng(salt: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = (seed_value * 1103515245 + stage * 0x2545F491 + salt) & 0x7FFFFFFF
+	rng.seed = (seed_value * 1103515245 + stage * 0x2545F491 + node * 0x1B873593 + salt) & 0x7FFFFFFF
 	return rng
 
 
@@ -471,6 +682,7 @@ func to_dict() -> Dictionary:
 		"players": ps, "result": String(result), "in_stage": in_stage,
 		"ally": al, "continues": continues, "retrying": retrying, "boss_stats": boss_stats,
 		"picked_gold": picked_gold, "given_gold": given_gold,
+		"map": String(map_id), "node": node, "path": Array(path),
 	}
 
 
@@ -556,7 +768,48 @@ static func from_dict(d: Variant) -> StoryRun:
 	r.continues = cont_v
 	r.picked_gold = picked_v
 	r.given_gold = given_v
+	if not r._map_from(d):
+		return null
 	return r
+
+
+## The map, node and path of file data `d`: a valid map whose fights match
+## the generals, a path along its edges from the START ending at `node`,
+## agreeing with `stage` (the fights walked past are beaten; the one stood
+## on is the next or the last beaten). False when anything is off.
+func _map_from(d: Dictionary) -> bool:
+	var id_v: Variant = d.get("map")
+	var path_v: Variant = d.get("path")
+	if not (id_v is String or id_v is StringName) or not path_v is Array or (path_v as Array).is_empty():
+		return false
+	map_id = StringName(id_v)
+	var m := map()
+	if m == null or m.validate() != "" or m.fight_count() != stage_count():
+		return false
+	var p := PackedInt32Array()
+	for v: Variant in path_v:
+		if not v is int or v < 0 or v >= m.size():
+			return false
+		if not p.is_empty() and not m.next_of(p[p.size() - 1]).has(v):
+			return false
+		p.append(v)
+	if p[0] != 0 or d.get("node") != p[p.size() - 1]:
+		return false
+	var passed := 0
+	for k in p.size() - 1:
+		if m.stage_index(p[k]) >= 0:
+			passed += 1
+	var here := m.stage_index(p[p.size() - 1])
+	if not (stage == passed or (here >= 0 and stage == passed + 1)):
+		return false
+	path = p
+	node = p[p.size() - 1]
+	# Each stage's general is its fight node's (walked, else the first
+	# branch's ahead).
+	for k in generals.size():
+		if generals[k] != node_general(stage_node(k)):
+			return false
+	return true
 
 
 ## {item id: count} from file data, or null (unknown item, bad count).

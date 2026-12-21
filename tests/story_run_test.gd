@@ -67,7 +67,7 @@ func _test_draw() -> void:
 
 func _test_round_trip() -> void:
 	var r := _run_for(99)
-	r.stage = 2
+	r.goto_stage(2)
 	r.players[0]["health_permille"] = 640
 	r.in_stage = true
 	var back := StoryRun.from_dict(r.to_dict())
@@ -118,7 +118,7 @@ func _test_stage_config() -> void:
 	for i in c.coop.waves.size() - 1:
 		others_plain = others_plain and c.coop.waves[i].boss == &""
 	_check(others_plain, "earlier waves have no boss")
-	_check(c.arena_id == t.arena_for(0) and c.story.stage_index == 0 and c.story.general == r.generals[0],
+	_check(c.arena_id == r.map().node(r.map().first_path_fight(0, 0)).arena_id and c.story.stage_index == 0 and c.story.general == r.generals[0],
 			"arena, stage index and general")
 	var expect := 500 + roundi(t.stage_start_heal_ratio * 1000)
 	_check(c.story.builds.size() == 1 and int(c.story.builds[0]["health_permille"]) == mini(expect, 1000),
@@ -127,9 +127,9 @@ func _test_stage_config() -> void:
 			"the player plays on the given device")
 	var back := MatchConfig.from_dict(c.to_dict())
 	_check(back != null and back.to_dict() == c.to_dict(), "the stage config survives the wire / replay form")
-	r.stage = r.stage_count() - 1
+	r.goto_stage(r.stage_count() - 1)
 	var hq := r.stage_config()
-	_check(hq.story.general == t.final_boss and hq.arena_id == t.arena_for(r.stage), "the HQ stage")
+	_check(hq.story.general == t.final_boss and hq.arena_id == r.map().node(r.stage_node(r.stage)).arena_id and hq.arena_id == ArenaCatalog.GIZA, "the HQ stage")
 	_check(r.stage_seed(0) != r.stage_seed(1), "each stage has its own seed")
 	var bad := c.to_dict()
 	bad["mode"] = MatchConfig.Mode.LOCAL_VERSUS
@@ -307,7 +307,7 @@ func _test_save_file() -> void:
 	StorySave.clear()
 	_check(StorySave.load_run()["status"] == StorySave.Status.NONE, "no file: NONE")
 	var r := _run_for(31)
-	r.stage = 1
+	r.goto_stage(1)
 	_check(StorySave.save(r) and StorySave.exists(), "a running run is written")
 	var loaded := StorySave.load_run()
 	_check(loaded["status"] == StorySave.Status.OK and (loaded["run"] as StoryRun).to_dict() == r.to_dict(),
@@ -364,7 +364,8 @@ func _test_screen() -> void:
 	_check(run != null and StringName(run.players[0]["character"]) == MenuHelpers.character_ids()[1] \
 			and StorySave.exists(), "Start Run makes and saves a run with the picked fighter")
 	_check(run != null and not run.boss_stats, "a run starts with balanced stats (no Boss stats option)")
-	_check(s.find_child("Stages", true, false) != null, "a run: the ladder")
+	_check(s.find_child("MapPanel", true, false) != null and s.find_child("Map", true, false) is StoryMapView,
+			"a run: the world map and its panel")
 	var started: Array = []
 	s.start_stage = func(devices: Array) -> void: started.append(devices)
 	s._on_fight()
@@ -375,16 +376,14 @@ func _test_screen() -> void:
 			"a run left mid-stage is lost, with a notice")
 	# A saved run comes back from the file.
 	var r := _run_for(51)
-	r.stage = 2
+	r.goto_stage(2)
 	StorySave.save(r)
 	Game.story_run = null
 	var s3 := _spawn_screen()
-	_check(Game.story_run != null and Game.story_run.stage == 2 and s3.find_child("Stages", true, false) != null,
+	_check(Game.story_run != null and Game.story_run.stage == 2 and s3.find_child("MapPanel", true, false) != null,
 			"a saved run resumes from the suspend file")
 	s3._on_abandon_resolved(true)
 	_check(Game.story_run == null and not StorySave.exists(), "Abandon Run ends it and deletes the file")
-	var line := StoryScreen.stage_line(r, 2)
-	_check(line.contains("NEXT") and StoryScreen.stage_line(r, 0).contains("CLEARED"), "ladder marks")
 
 
 static func _action(n: StringName) -> InputEventAction:

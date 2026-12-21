@@ -1,16 +1,19 @@
 class_name StoryScreen
 extends Control
-## Story mode's ladder (docs/SPEC_story.md §4; build step 2: the map is a
-## plain list of stages until the world map screen, step 6). Built in code.
+## Story mode's screen (docs/SPEC_story.md §4, §8). Built in code.
 ##
 ## No run: pick a fighter and start one (StoryFighterSelect: big preview,
-## stat card, portrait strip, the Difficulty button). A run: the stages with their
-## general (the HQ last), the next one highlighted, the fighter's carried
-## health; Fight starts the next stage (Game.start_story_stage), Abandon Run
-## (confirmed) ends it, Main Menu leaves it saved; Shop (between stages,
-## StoryRun.shop_open) swaps the ladder for a StoryShopPanel until Done; a
-## spent continue shows the retry. A run that just ended
-## shows its outcome over the new-run setup.
+## stat card, portrait strip, the Difficulty button). A run: the world map
+## (StoryMapView, a globe with the miniature on the run's node) behind a
+## panel saying where the run stands and the team's health and gold, with
+## what can be done there: Fight (on the next fight's node:
+## Game.start_story_stage), Shop (shop nodes: a StoryShopPanel until Done),
+## Give (give nodes), a Go button per exit (two at a fork, each naming its
+## general; focusing one rings its node), Abandon Run (confirmed), Main
+## Menu (the run stays saved). Going is a run operation (StoryRun.move_to,
+## saved: every node is a suspend point), then the miniature walks there
+## while the panel waits. A spent continue shows the retry. A run that just
+## ended shows its outcome over the new-run setup.
 ##
 ## The run comes from Game.story_run, else the suspend file (StorySave). A
 ## run still marked in a stage when this screen opens was quit mid-stage:
@@ -46,8 +49,16 @@ var _prompt: ConfirmPrompt
 ## The shop panel is open (in place of the ladder).
 var _shopping := false
 var _shop: StoryShopPanel
-## Upright screen (648 wide): ladder lines break in two.
+## Upright screen (648 wide): the map panel goes under the globe.
 var _portrait := false
+## The world map behind the panel (a run), the run and orientation it was
+## set up for, and the panel.
+var _map_view: StoryMapView
+var _map_run: StoryRun
+var _map_portrait := false
+var _panel: PanelContainer
+## The miniature is walking to the node just moved to: the panel waits.
+var _walking := false
 
 
 func _ready() -> void:
@@ -117,15 +128,19 @@ func _build() -> void:
 		_notice_label = n
 		_col.add_child(n)
 	_shop = null
+	_panel = null
 	if Game.story_run == null:
 		_shopping = false
+		_drop_map_view()
 		_build_setup()
 		return
-	elif _shopping and Game.story_run.shop_open():
+	_ensure_map_view(Game.story_run)
+	if _shopping and Game.story_run.shop_open():
 		_build_shop(Game.story_run)
 	else:
 		_shopping = false
-		_build_ladder(Game.story_run)
+		_build_map_panel(Game.story_run)
+		return
 	_prompt_label = MenuHelpers.prompt("{accept} select     {back} back")
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(_prompt_label)
@@ -140,6 +155,9 @@ func _fit() -> void:
 	if _col == null or not is_inside_tree() or size.x <= 0.0:
 		return
 	var u := UiTheme.tuning()
+	if _panel != null:
+		_fit_panel()
+		return
 	var m := u.settings_margin_portrait if _portrait else u.settings_margin
 	var avail_w := maxf(size.x - 2.0 * m.x, 0.0)
 	var back := MenuHelpers.back_button_rect()
@@ -165,6 +183,42 @@ func _fit() -> void:
 	if _shop != null:
 		var avail_h := maxf(size.y - top_clearance - m.y, 0.0)
 		_shop.fit_to(avail_w, avail_h)
+
+
+## The map panel: a column down the left (landscape, under the back
+## button's row) or a band along the bottom (upright), the globe showing
+## around it.
+func _fit_panel() -> void:
+	var u := UiTheme.tuning()
+	var m := u.story_map_panel_margin
+	var back := MenuHelpers.back_button_rect()
+	var top := back.end.y + u.back_clearance_gap
+	if _portrait:
+		_panel.anchor_left = 0.0
+		_panel.anchor_right = 1.0
+		_panel.anchor_top = 1.0 - u.story_map_panel_portrait_ratio
+		_panel.anchor_bottom = 1.0
+		_panel.offset_left = m.x
+		_panel.offset_right = -m.x
+		_panel.offset_top = 0.0
+		_panel.offset_bottom = -m.y
+	else:
+		var w := minf(u.story_map_panel_width, maxf(size.x - 2.0 * m.x, 0.0))
+		_panel.anchor_left = 0.0
+		_panel.anchor_right = 0.0
+		_panel.anchor_top = 0.0
+		_panel.anchor_bottom = 1.0
+		_panel.offset_left = m.x
+		_panel.offset_right = m.x + w
+		_panel.offset_top = top
+		_panel.offset_bottom = -m.y
+	var inner := (size.x - 2.0 * m.x) if _portrait else minf(u.story_map_panel_width, size.x - 2.0 * m.x)
+	inner = maxf(inner - 2.0 * u.story_map_panel_padding, 0.0)
+	MenuHelpers.fit_label_width(_title, inner, u.story_map_title_font, u.main_menu_title_min_font)
+	if _list != null:
+		for c in _list.get_children():
+			if c is Control:
+				(c as Control).custom_minimum_size.x = 0.0
 
 
 func _build_shop(run: StoryRun) -> void:
@@ -214,52 +268,186 @@ func _build_setup() -> void:
 	_select.focus_default()
 
 
-func _build_ladder(run: StoryRun) -> void:
+## The world map fills the screen behind the panel (kept across rebuilds,
+## so a walk goes on through them); a new run sets it up again.
+func _ensure_map_view(run: StoryRun) -> void:
+	if _map_view != null and _map_run == run and _map_portrait == _portrait:
+		_map_view.refresh()
+		return
+	if _map_view == null:
+		_map_view = StoryMapView.new()
+		_map_view.name = "Map"
+		_map_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_map_view.arrived.connect(_on_arrived)
+		add_child(_map_view)
+		# Over the animated background, under the panel.
+		move_child(_map_view, mini(1, get_child_count() - 1))
+	_map_run = run
+	_map_portrait = _portrait
+	_map_view.setup(run, _portrait)
+	if _walking:
+		# The rebuilt globe stands the miniature on the run's node (the walk
+		# it was on is gone): it has arrived.
+		_on_arrived.call_deferred(run.node)
+
+
+func _drop_map_view() -> void:
+	if _map_view != null:
+		_map_view.queue_free()
+	_map_view = null
+	_map_run = null
+	_walking = false
+
+
+## The map's panel: where the run stands, the team, and what can be done
+## here (fight, shop, give, walk on), then Abandon Run / Main Menu. Beside
+## the map (landscape) or under it (upright).
+func _build_map_panel(run: StoryRun) -> void:
 	var u := UiTheme.tuning()
-	var stages := VBoxContainer.new()
-	stages.name = "Stages"
-	for i in run.stage_count():
-		var l := MenuHelpers.label(stage_line(run, i, _portrait), &"", HORIZONTAL_ALIGNMENT_LEFT)
-		if i < run.stage:
-			l.add_theme_color_override("font_color", u.color_text_dim)
-		elif i == run.stage:
-			l.add_theme_color_override("font_color", u.color_ready)
-		stages.add_child(l)
-	_col.add_child(MenuHelpers.centered(stages))
-	var health := MenuHelpers.label(health_text(run, _portrait), &"", HORIZONTAL_ALIGNMENT_CENTER)
+	_panel = PanelContainer.new()
+	_panel.name = "MapPanel"
+	_panel.add_theme_stylebox_override("panel", UiTheme.panel_box(u.color_gold, u))
+	_col.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_panel.add_child(_col)
+	# A small title (_fit_panel): the globe is the show here.
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var place := MenuHelpers.label(place_text(run), &"", HORIZONTAL_ALIGNMENT_LEFT)
+	place.name = "Place"
+	place.add_theme_color_override("font_color", u.color_gold)
+	place.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_col.add_child(place)
+	var health := MenuHelpers.label(health_text(run, true), &"", HORIZONTAL_ALIGNMENT_LEFT)
 	health.name = "Health"
 	health.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(health)
 	if run.retrying:
 		var r := MenuHelpers.label("Continue used: one more try at stage %d." % (run.stage + 1), &"",
-				HORIZONTAL_ALIGNMENT_CENTER)
+				HORIZONTAL_ALIGNMENT_LEFT)
 		r.name = "Retry"
 		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_col.add_child(r)
-	var buttons: Array = [MenuHelpers.button(("Retry: Stage %d" if run.retrying else "Fight: Stage %d") % (run.stage + 1),
-			_on_fight)]
+	if run.current_kind() == StoryMapNode.Kind.GIVE:
+		var g := MenuHelpers.label("Given back so far: %s" % (Tuning.hud.text_gold % run.given_gold), &"",
+				HORIZONTAL_ALIGNMENT_LEFT)
+		g.name = "Given"
+		g.add_theme_color_override("font_color", u.color_gold_light)
+		_col.add_child(g)
+	var buttons: Array = []
+	if run.at_fight():
+		var who := MenuHelpers.character_name(run.boss_for(run.stage))
+		var fight := MenuHelpers.button(("Retry: %s" if run.retrying else "Fight: %s") % who, _on_fight, _walking)
+		fight.name = "FightButton"
+		buttons.append(fight)
 	if run.shop_open():
-		var shop := MenuHelpers.button("Shop", open_shop)
+		var shop := MenuHelpers.button("Shop", open_shop, _walking)
 		shop.name = "ShopButton"
 		buttons.append(shop)
-	buttons.append(MenuHelpers.button("Abandon Run", _on_abandon))
-	buttons.append(MenuHelpers.button("Main Menu", _on_main_menu))
-	_list = MenuHelpers.vlist(buttons)
+	if run.current_kind() == StoryMapNode.Kind.GIVE:
+		var amount := give_amount(run)
+		var give := MenuHelpers.button("Give %s" % (Tuning.hud.text_gold % amount), _on_give,
+				_walking or run.can_give(int(run.players[0]["slot"]), amount) != "")
+		give.name = "GiveButton"
+		buttons.append(give)
+	for j in run.exits():
+		var go := MenuHelpers.button(exit_text(run, j), _on_go.bind(j), _walking)
+		go.name = "Go%d" % j
+		go.focus_entered.connect(func() -> void:
+			if _map_view != null and not _walking:
+				_map_view.pick(j))
+		buttons.append(go)
+	var abandon := MenuHelpers.button("Abandon", _on_abandon, _walking)
+	abandon.name = "AbandonButton"
+	var menu := MenuHelpers.button("Main Menu", _on_main_menu, _walking)
+	menu.name = "MainMenuButton"
+	for b: Button in buttons + [abandon, menu]:
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the panel's width, not the text's
+		if not String(b.name).begins_with("Go"):
+			b.focus_entered.connect(func() -> void:
+				if _map_view != null:
+					_map_view.pick(-1))
+	if _map_view != null:
+		_map_view.pick(-1)
+	# The node's actions scroll in the height left (a fork's two Go buttons
+	# on a short screen); Abandon / Main Menu share the row under them.
+	var scroll := ScrollContainer.new()
+	scroll.name = "ActionScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list = MenuHelpers.vlist(buttons, false)
 	_list.name = "Buttons"
-	_col.add_child(_list)
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_list)
+	_col.add_child(scroll)
+	_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.name = "LeaveRow"
+	for b: Button in [abandon, menu]:
+		b.autowrap_mode = TextServer.AUTOWRAP_OFF  # short labels, one line each
+		b.custom_minimum_size.x = 0.0
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	_col.add_child(row)
+	if not buttons.is_empty():
+		var last: Button = buttons.back()
+		last.focus_neighbor_bottom = last.get_path_to(abandon)
+		abandon.focus_neighbor_top = abandon.get_path_to(last)
+		menu.focus_neighbor_top = menu.get_path_to(last)
+	_prompt_label = MenuHelpers.prompt("{accept} select     {back} back")
+	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_col.add_child(_prompt_label)
+	_root = _panel
+	add_child(_root)
+	_fit()
+	if not _walking:
+		MenuHelpers.focus_first(_list)
 
 
-## "3  Taj Mahal  ·  General: Titan  ·  NEXT" (upright: the general on a
-## second line).
-static func stage_line(run: StoryRun, i: int, portrait := false) -> String:
-	var who := ("Clan leader: %s" if run.is_hq(i) else "General: %s") \
-			% MenuHelpers.character_name(run.boss_for(i))
-	var mark := "CLEARED" if i < run.stage else ("NEXT" if i == run.stage else "")
-	var rest := PackedStringArray([who])
-	if mark != "":
-		rest.append(mark)
-	var place := "%d  %s" % [i + 1, ArenaCatalog.display_name(Tuning.story.arena_for(i))]
-	return place + ("\n     " if portrait else "  ·  ") + "  ·  ".join(rest)
+## Gold one Give press hands over: Tuning.story.give_step, or what the
+## player has left.
+static func give_amount(run: StoryRun) -> int:
+	var gold := int(run.players[0]["gold"]) if not run.players.is_empty() else 0
+	return clampi(gold, 1, Tuning.story.give_step)
+
+
+## Where the run stands: "Stage 2 of 5  ·  Great Wall\nGeneral: Furnace".
+static func place_text(run: StoryRun) -> String:
+	var m := run.map()
+	var n := run.current_node()
+	if m == null or n == null:
+		return ""
+	var name := StoryMapView.node_name(m, run.node)
+	match n.kind:
+		StoryMapNode.Kind.STAGE:
+			var k := m.stage_index(run.node)
+			var who := MenuHelpers.character_name(run.boss_for(k))
+			return "Stage %d of %d  ·  %s\nGeneral: %s%s" % [k + 1, run.stage_count(), name, who,
+					"  ·  BEATEN" if k < run.stage else ""]
+		StoryMapNode.Kind.HQ:
+			return "%s  ·  Final stage\nClan leader: %s" % [name, MenuHelpers.character_name(run.boss_for(run.stage))]
+		StoryMapNode.Kind.SHOP:
+			return "%s  ·  Shop" % name
+		StoryMapNode.Kind.GIVE:
+			return "%s\nGive gold back to the people the clan robbed." % name
+	return "%s\nThe journey to the Dragon Clan HQ starts here." % name
+
+
+## An exit's button: "Go: Great Wall\nGeneral: Furnace" (a fork offers
+## two), "Go: Market (shop)", "Go: Dragon Clan HQ\nClan leader".
+static func exit_text(run: StoryRun, j: int) -> String:
+	var m := run.map()
+	var n := m.node(j)
+	var name := StoryMapView.node_name(m, j)
+	match n.kind:
+		StoryMapNode.Kind.STAGE:
+			return "Go: %s\nGeneral: %s" % [name, MenuHelpers.character_name(run.node_general(j))]
+		StoryMapNode.Kind.HQ:
+			return "Go: %s\nClan leader" % name
+		StoryMapNode.Kind.SHOP:
+			return "Go: %s (shop)" % name
+		StoryMapNode.Kind.GIVE:
+			return "Go: %s (give gold)" % name
+	return "Go: %s" % name
 
 
 ## "Brawler  ·  Health 72%  ·  150 G  (+25% at the stage start)" (upright:
@@ -301,6 +489,40 @@ func _on_fight() -> void:
 		start_stage.call(devices)
 		return
 	Game.start_story_stage(devices)
+
+
+## Walk to exit `j`: a run operation (saved: every node is a suspend
+## point), then the miniature walks there; the panel waits for it.
+func _on_go(j: int) -> void:
+	var run := Game.story_run
+	if run == null or _walking or not run.move_to(j):
+		return
+	StorySave.save(run)
+	_walking = true
+	_build()
+	if _map_view != null:
+		_map_view.walk_to(j)
+	else:
+		_on_arrived(j)
+
+
+func _on_arrived(_node: int) -> void:
+	if not _walking:
+		return
+	_walking = false
+	_build()
+
+
+func _on_give() -> void:
+	var run := Game.story_run
+	if run == null or run.players.is_empty():
+		return
+	if run.give(int(run.players[0]["slot"]), give_amount(run)):
+		StorySave.save(run)
+	_build()
+	var b := find_child("GiveButton", true, false) as Button
+	if b != null and not b.disabled:
+		b.grab_focus()
 
 
 func _on_abandon() -> void:

@@ -1,0 +1,614 @@
+class_name StoryMapView
+extends SubViewportContainer
+## The story world map (docs/SPEC_story.md §8): a low-poly globe the
+## miniature walks over, Crash Bandicoot's island map fitted onto a "real"
+## Earth. Every node stands at its real place (StoryMapNode.lat_lon: the
+## Great Wall in China, the Cristo Redentor in Rio...) on a plinth with a
+## landmark per kind (a pillar per fight, a hut per shop, a gate per give
+## node, the clan's gold mountain at the HQ); the path between them is a
+## dotted great-circle arc. A miniature of the player's fighter walks the
+## arcs (walk_to: FighterVisual.drive_walk while its anchor slides along
+## the arc), the camera following it around the globe, north up. The
+## generals waiting at the fights the run can reach next stand there as
+## dark silhouettes.
+##
+## Presentation only: it reads a StoryRun and never changes it (the screen
+## calls StoryRun.move_to, then walk_to to show it). No sim: FighterVisuals
+## without a Fighter.
+
+## The miniature reached the node walk_to sent it to.
+signal arrived(node: int)
+
+var _viewport: SubViewport
+var _camera: Camera3D
+var _world: Node3D
+var _run: StoryRun
+var _map: StoryMap
+## The miniature: an anchor moved over the globe, the visual under it.
+var _anchor: Node3D
+var _visual: FighterVisual
+## Where the miniature is (unit vector from the globe's centre) and faces
+## (a tangent).
+var _dir := Vector3.BACK
+var _facing := Vector3.UP
+## Walk: the node walked to (-1 = standing), the unit vector walked from,
+## distance done along the arc (m).
+var _walk_to := -1
+var _walk_from := Vector3.BACK
+var _walk_done := 0.0
+## node -> its ring (the picked exit pulses).
+var _rings: Dictionary = {}
+var _picked := -1
+var _time := 0.0
+## Vector2i(from, to) -> Array of the dots of that arc.
+var _segments: Dictionary = {}
+## Generals' silhouettes (node -> FighterVisual).
+var _silhouettes: Dictionary = {}
+var _portrait := false
+## Camera: smoothed aim and eye points.
+var _cam_aim := Vector3.ZERO
+var _cam_eye := Vector3.ZERO
+
+
+func _init() -> void:
+	stretch = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_viewport = SubViewport.new()
+	_viewport.own_world_3d = true
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	add_child(_viewport)
+	_world = Node3D.new()
+	_world.name = "World"
+	_viewport.add_child(_world)
+
+
+func _ready() -> void:
+	UiTheme.configure_preview(self)
+
+
+# --- globe geometry (presentation only: plain trig is fine here) -------------
+
+## Unit vector of (lat, lon) in degrees: (0, 0) faces +Z, north is +Y, east +X.
+static func lat_lon_dir(lat_lon: Vector2) -> Vector3:
+	var lat := deg_to_rad(lat_lon.x)
+	var lon := deg_to_rad(lat_lon.y)
+	return Vector3(cos(lat) * sin(lon), sin(lat), cos(lat) * cos(lon))
+
+
+## North on the surface at `n` (a tangent; poles fall back to -Z).
+static func north_at(n: Vector3) -> Vector3:
+	var t := Vector3.UP - n * n.y
+	return t.normalized() if t.length_squared() > 1e-6 else Vector3.FORWARD
+
+
+static func east_at(n: Vector3) -> Vector3:
+	return north_at(n).cross(n)
+
+
+## Basis standing on the surface at `n` (up = n), facing tangent `forward`
+## (model forward is -Z).
+static func surface_basis(n: Vector3, forward: Vector3) -> Basis:
+	var f := forward - n * n.dot(forward)
+	f = f.normalized() if f.length_squared() > 1e-6 else north_at(n)
+	var z := -f
+	return Basis(n.cross(z), n, z)
+
+
+func _radius() -> float:
+	return UiTheme.tuning().story_map_globe_radius
+
+
+func node_dir(i: int) -> Vector3:
+	var n := _map.node(i) if _map != null else null
+	return lat_lon_dir(n.lat_lon) if n != null else Vector3.BACK
+
+
+## Where the miniature stands on node `i` (on its plinth).
+func node_point(i: int) -> Vector3:
+	return node_dir(i) * (_radius() + UiTheme.tuning().story_map_node_height)
+
+
+# --- public -----------------------------------------------------------------
+
+## Show `run`'s map, the miniature on its node. Rebuilds everything.
+func setup(run: StoryRun, portrait := false) -> void:
+	_run = run
+	_portrait = portrait
+	_map = run.map() if run != null else null
+	for c in _world.get_children():
+		c.queue_free()
+	_rings.clear()
+	_segments.clear()
+	_silhouettes.clear()
+	_visual = null
+	_anchor = null
+	_walk_to = -1
+	_build_environment()
+	if _map == null:
+		return
+	_build_globe()
+	for i in _map.size():
+		_build_node(i)
+	_build_segments()
+	_build_miniature()
+	refresh()
+	_place_camera(true)
+
+
+## Recolour the path and redo the silhouettes from the run's state.
+func refresh() -> void:
+	if _run == null or _map == null:
+		return
+	var u := UiTheme.tuning()
+	var walked := {}
+	for k in range(1, _run.path.size()):
+		walked[Vector2i(_run.path[k - 1], _run.path[k])] = true
+	var open := _run.exits()
+	for key: Vector2i in _segments:
+		var col := u.story_map_path_closed
+		if walked.has(key):
+			col = u.story_map_path_walked
+		elif key.x == _run.node and open.has(key.y):
+			col = u.story_map_path_open
+		elif key.x > _run.node:
+			col = u.story_map_path_open.darkened(0.45)
+		var mat := _flat(col, true)
+		for dot: MeshInstance3D in _segments[key]:
+			dot.material_override = mat
+	_refresh_silhouettes()
+	pick(_picked)
+
+
+## Highlight exit `node` (its ring pulses), -1 for none.
+func pick(node: int) -> void:
+	_picked = node
+	for i: int in _rings:
+		(_rings[i] as Node3D).visible = i == node
+
+
+func picked() -> int:
+	return _picked
+
+
+func is_walking() -> bool:
+	return _walk_to >= 0
+
+
+## Walk the miniature from its node to `to` along their arc; arrived fires
+## on reaching it.
+func walk_to(to: int) -> void:
+	if _anchor == null or _map == null:
+		arrived.emit(to)
+		return
+	_walk_from = _dir
+	_walk_to = to
+	_walk_done = 0.0
+	pick(-1)
+	if _visual != null:
+		_visual.preview_live = false
+
+
+## Tests: jump to the end of the current walk.
+func finish_walk() -> void:
+	if _walk_to < 0:
+		return
+	_walk_done = INF
+	_step_walk(0.0)
+
+
+## Node the miniature stands on or walks to.
+func miniature_node() -> int:
+	return _walk_to if _walk_to >= 0 else (_run.node if _run != null else -1)
+
+
+func miniature() -> FighterVisual:
+	return _visual
+
+
+## Where the miniature is now (world position).
+func miniature_position() -> Vector3:
+	return _anchor.position if _anchor != null else Vector3.ZERO
+
+
+func silhouette_at(node: int) -> FighterVisual:
+	return _silhouettes.get(node)
+
+
+# --- frame --------------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if _walk_to >= 0:
+		_step_walk(delta)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	var u := UiTheme.tuning()
+	if _picked >= 0 and _rings.has(_picked):
+		var s := 1.0 + 0.12 * sin(_time * TAU * u.story_map_pulse_hz)
+		(_rings[_picked] as Node3D).scale = Vector3(s, 1.0, s)
+	if _visual != null and _walk_to >= 0:
+		# Fighter space: the anchor's scale shrinks the stride, so the legs
+		# step at the drawn speed.
+		_visual.drive_walk(Vector2(0.0, u.story_map_walk_speed / u.story_map_miniature_scale), delta)
+	_place_camera(false, delta)
+
+
+func _step_walk(delta: float) -> void:
+	var u := UiTheme.tuning()
+	var target := node_dir(_walk_to)
+	var length := _walk_from.angle_to(target) * _radius()
+	_walk_done += u.story_map_walk_speed * delta
+	if length <= 0.001 or _walk_done >= length:
+		_dir = target
+		var reached := _walk_to
+		_walk_to = -1
+		_place_anchor()
+		if _visual != null:
+			_visual.drive_walk(Vector2.ZERO, delta)
+			_visual.preview_live = true
+		refresh()
+		arrived.emit(reached)
+		return
+	_dir = _walk_from.slerp(target, _walk_done / length).normalized()
+	# Face along the arc, turning at most turn_speed.
+	var want := target - _dir * _dir.dot(target)
+	if want.length_squared() > 1e-8:
+		want = want.normalized()
+		_facing = (_facing - _dir * _dir.dot(_facing)).normalized()
+		var ang := _facing.angle_to(want)
+		var step := deg_to_rad(u.story_map_turn_speed) * delta
+		if ang > 1e-4:
+			var axis := _facing.cross(want)
+			_facing = _facing.rotated(axis.normalized(), minf(ang, step)) if axis.length_squared() > 1e-10 else want
+	_place_anchor()
+
+
+func _place_anchor() -> void:
+	if _anchor == null:
+		return
+	var u := UiTheme.tuning()
+	var b := surface_basis(_dir, _facing)
+	_facing = -b.z
+	_anchor.transform = Transform3D(b.scaled(Vector3.ONE * u.story_map_miniature_scale),
+			_dir * (_radius() + u.story_map_node_height))
+
+
+func _place_camera(snap: bool, delta := 0.0) -> void:
+	if _camera == null:
+		return
+	var u := UiTheme.tuning()
+	var r := _radius()
+	var off := u.story_map_camera_offset
+	var shift := -north_at(_dir) * off.y if _portrait else -east_at(_dir) * off.x
+	var aim_dir := (_dir * r + shift).normalized()
+	var north := north_at(aim_dir)
+	var tilt := deg_to_rad(u.story_map_camera_tilt_deg)
+	var aim := aim_dir * r
+	var eye := aim + (aim_dir * cos(tilt) - north * sin(tilt)) * u.story_map_camera_distance
+	var t := 1.0 if snap else clampf(u.story_map_camera_follow * delta, 0.0, 1.0)
+	_cam_aim = _cam_aim.lerp(aim, t)
+	_cam_eye = _cam_eye.lerp(eye, t)
+	_camera.position = _cam_eye
+	if not _cam_eye.is_equal_approx(_cam_aim):
+		_camera.look_at(_cam_aim, north_at(_cam_aim.normalized()))
+
+
+# --- building -------------------------------------------------------------------
+
+func _build_environment() -> void:
+	var u := UiTheme.tuning()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = u.story_map_sky_color
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = u.lineup_ambient
+	env.ambient_light_energy = u.lineup_ambient_energy
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_world.add_child(we)
+	_camera = Camera3D.new()
+	_camera.fov = u.story_map_camera_fov
+	_camera.current = true
+	_world.add_child(_camera)
+	# The sun rides with the camera (a lit face wherever the run is).
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(u.lineup_light_angles.x, u.lineup_light_angles.y, 0)
+	sun.light_energy = u.lineup_light_energy
+	_camera.add_child(sun)
+
+
+## The globe: lat/lon cells, flat-shaded, land / coast / sea / ice by
+## StoryGlobeLand.
+func _build_globe() -> void:
+	var u := UiTheme.tuning()
+	var cells := u.story_map_globe_cells
+	var nx := maxi(cells.x, 8)
+	var ny := maxi(cells.y, 4)
+	var land := []
+	for j in ny:
+		var row := []
+		var lat := -90.0 + (j + 0.5) * 180.0 / ny
+		for i in nx:
+			var lon := -180.0 + (i + 0.5) * 360.0 / nx
+			row.append(StoryGlobeLand.is_land(lat, lon))
+		land.append(row)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := _radius()
+	for j in ny:
+		var lat0 := -90.0 + j * 180.0 / ny
+		var lat1 := lat0 + 180.0 / ny
+		var lat_c := (lat0 + lat1) * 0.5
+		for i in nx:
+			var lon0 := -180.0 + i * 360.0 / nx
+			var lon1 := lon0 + 360.0 / nx
+			var col := u.story_map_sea_color
+			if absf(lat_c) > u.story_map_ice_lat:
+				col = u.story_map_ice_color
+			elif land[j][i]:
+				var coast := false
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var jj := clampi(j + d.y, 0, ny - 1)
+					if not land[jj][posmod(i + d.x, nx)]:
+						coast = true
+				col = u.story_map_land_dark if coast else u.story_map_land_color
+			var n := lat_lon_dir(Vector2(lat_c, (lon0 + lon1) * 0.5))
+			var a := lat_lon_dir(Vector2(lat0, lon0)) * r
+			var b := lat_lon_dir(Vector2(lat0, lon1)) * r
+			var c := lat_lon_dir(Vector2(lat1, lon1)) * r
+			var d := lat_lon_dir(Vector2(lat1, lon0)) * r
+			for v: Vector3 in [a, c, b, a, d, c]:
+				st.set_color(col)
+				st.set_normal(n)
+				st.add_vertex(v)
+	var mi := MeshInstance3D.new()
+	mi.name = "Globe"
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	_world.add_child(mi)
+
+
+func _kind_color(kind: StoryMapNode.Kind) -> Color:
+	var u := UiTheme.tuning()
+	match kind:
+		StoryMapNode.Kind.STAGE:
+			return u.color_ember
+		StoryMapNode.Kind.SHOP:
+			return u.color_jade
+		StoryMapNode.Kind.GIVE:
+			return u.color_gold_light
+		StoryMapNode.Kind.HQ:
+			return u.color_gold
+	return u.color_text_dim
+
+
+## Short name of node `i`: "Great Wall" for a fight (its arena), else its
+## place ("Havana market"); the HQ by its place name.
+static func node_name(map: StoryMap, i: int) -> String:
+	var n := map.node(i) if map != null else null
+	if n == null:
+		return ""
+	if n.kind == StoryMapNode.Kind.HQ and n.place_name != "":
+		return n.place_name
+	if n.is_fight():
+		return ArenaCatalog.display_name(n.arena_id)
+	return n.place_name
+
+
+## Label of node `i` on the globe: a fight's arena over its place.
+static func node_label(map: StoryMap, i: int) -> String:
+	var n := map.node(i) if map != null else null
+	if n == null:
+		return ""
+	var name := node_name(map, i)
+	if n.kind == StoryMapNode.Kind.STAGE and n.place_name != "" and n.place_name != name:
+		return "%s\n%s" % [name, n.place_name]
+	return name
+
+
+func _build_node(i: int) -> void:
+	var u := UiTheme.tuning()
+	var n := _map.node(i)
+	var dir := node_dir(i)
+	var root := Node3D.new()
+	root.name = "Node%d" % i
+	# Facing south, toward the camera.
+	root.transform = Transform3D(surface_basis(dir, -north_at(dir)), dir * _radius())
+	_world.add_child(root)
+	var plinth := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = u.story_map_node_radius
+	cyl.bottom_radius = u.story_map_node_radius * 1.15
+	cyl.height = u.story_map_node_height * 2.0
+	cyl.radial_segments = 6
+	cyl.rings = 1
+	plinth.mesh = cyl
+	plinth.material_override = _flat(_kind_color(n.kind).darkened(0.35))
+	root.add_child(plinth)  # half sunk into the globe
+	var top := u.story_map_node_height
+	var mark := _landmark(n.kind)
+	mark.position.y = top
+	if n.kind != StoryMapNode.Kind.HQ:
+		# At the back of the plinth, the front left to the fighters.
+		mark.position.z = -u.story_map_node_radius * 0.6
+		mark.position.x = -u.story_map_node_radius * 0.45
+	root.add_child(mark)
+	var ring := MeshInstance3D.new()
+	ring.name = "Ring"
+	var torus := TorusMesh.new()
+	torus.inner_radius = u.story_map_node_radius * 1.2
+	torus.outer_radius = u.story_map_node_radius * 1.4
+	torus.rings = 6
+	torus.ring_segments = 12
+	ring.mesh = torus
+	ring.material_override = _flat(u.color_focus, true)
+	ring.position.y = top
+	ring.visible = false
+	root.add_child(ring)
+	_rings[i] = ring
+	var label := Label3D.new()
+	label.name = "Label"
+	label.text = node_label(_map, i)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = u.story_map_label_font
+	label.pixel_size = u.story_map_label_pixel
+	label.outline_size = u.story_map_label_font / 6
+	label.modulate = _kind_color(n.kind).lightened(0.3)
+	label.outline_modulate = u.color_outline
+	label.position.y = u.story_map_label_height
+	root.add_child(label)
+
+
+## A low-poly landmark per node kind, sized to the plinth.
+func _landmark(kind: StoryMapNode.Kind) -> Node3D:
+	var u := UiTheme.tuning()
+	var s := u.story_map_node_radius
+	var root := Node3D.new()
+	match kind:
+		StoryMapNode.Kind.STAGE:
+			root.add_child(_prism(0.3 * s, 0.22 * s, 1.5 * s, 4, u.color_ember))
+		StoryMapNode.Kind.HQ:
+			# The clan's gold mountain.
+			root.add_child(_prism(0.0, 1.6 * s, 2.0 * s, 5, u.color_gold))
+		StoryMapNode.Kind.SHOP:
+			var hut := _box(Vector3(0.9, 0.6, 0.7) * s, u.color_jade_dark)
+			hut.position.y = 0.3 * s
+			root.add_child(hut)
+			var roof := _prism(0.0, 0.75 * s, 0.5 * s, 4, u.color_jade)
+			roof.position.y += 0.6 * s
+			root.add_child(roof)
+		StoryMapNode.Kind.GIVE:
+			for x: float in [-0.4, 0.4]:
+				var post := _box(Vector3(0.12, 1.0, 0.12) * s, u.color_ember.darkened(0.3))
+				post.position = Vector3(x * s, 0.5 * s, 0)
+				root.add_child(post)
+			var beam := _box(Vector3(1.15, 0.12, 0.18) * s, u.color_ember.darkened(0.3))
+			beam.position.y = 1.0 * s
+			root.add_child(beam)
+		StoryMapNode.Kind.START:
+			var pole := _box(Vector3(0.07, 1.4, 0.07) * s, u.color_text_dim)
+			pole.position.y = 0.7 * s
+			root.add_child(pole)
+			var flag := _box(Vector3(0.5, 0.3, 0.04) * s, u.color_jade)
+			flag.position = Vector3(0.25 * s, 1.25 * s, 0)
+			root.add_child(flag)
+	return root
+
+
+func _prism(top_r: float, bottom_r: float, height: float, sides: int, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = top_r
+	c.bottom_radius = bottom_r
+	c.height = height
+	c.radial_segments = sides
+	c.rings = 1
+	mi.mesh = c
+	mi.material_override = _flat(col)
+	mi.position.y = height * 0.5
+	return mi
+
+
+func _box(size3: Vector3, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = size3
+	mi.mesh = b
+	mi.material_override = _flat(col)
+	return mi
+
+
+## Each edge: dots along its great-circle arc, between the plinths.
+func _build_segments() -> void:
+	var u := UiTheme.tuning()
+	var dot_mesh := BoxMesh.new()
+	dot_mesh.size = Vector3.ONE * u.story_map_path_dot
+	var r := _radius() + u.story_map_path_dot * 0.3
+	for i in _map.size():
+		for j in _map.next_of(i):
+			var a := node_dir(i)
+			var b := node_dir(j)
+			var arc := a.angle_to(b) * r
+			var skip := u.story_map_node_radius * 1.3  # off the plinths
+			var dots: Array = []
+			var d := skip
+			while d < arc - skip:
+				var p := a.slerp(b, d / arc).normalized()
+				var mi := MeshInstance3D.new()
+				mi.mesh = dot_mesh
+				mi.transform = Transform3D(surface_basis(p, b - p * p.dot(b)), p * r)
+				_world.add_child(mi)
+				dots.append(mi)
+				d += u.story_map_path_spacing
+			_segments[Vector2i(i, j)] = dots
+
+
+func _build_miniature() -> void:
+	_anchor = Node3D.new()
+	_anchor.name = "Miniature"
+	_world.add_child(_anchor)
+	_dir = node_dir(_run.node)
+	# Facing along the path ahead (or south, at the camera, at the end).
+	var nx := _map.next_of(_run.node)
+	_facing = node_dir(nx[0]) - _dir if not nx.is_empty() else -north_at(_dir)
+	_place_anchor()
+	var p: Dictionary = _run.players[0] if not _run.players.is_empty() else {}
+	var def := CharacterRegistry.load_def(StringName(p.get("character", &"")))
+	if def == null:
+		return
+	_visual = FighterVisual.new()
+	_visual.name = "Fighter"
+	_visual.preview_def = def
+	_visual.preview_live = true
+	_visual.preview_tint = Tuning.colors.color(int(p.get("slot", 0)))
+	_anchor.add_child(_visual)
+
+
+## A dark silhouette of each general the run can fight next (the fight it
+## stands on, or the fights its exits lead to), facing the camera.
+func _refresh_silhouettes() -> void:
+	var want := {}
+	if _run.at_fight():
+		want[_run.node] = true
+	for j in _run.exits():
+		if _map.stage_index(j) >= 0:
+			want[j] = true
+	for i: int in _silhouettes.keys():
+		if not want.has(i):
+			(_silhouettes[i] as Node).get_parent().queue_free()
+			_silhouettes.erase(i)
+	var u := UiTheme.tuning()
+	for i: int in want:
+		if _silhouettes.has(i):
+			continue
+		var def := CharacterRegistry.load_def(_run.node_general(i))
+		if def == null:
+			continue
+		var dir := node_dir(i)
+		var holder := Node3D.new()
+		holder.name = "General%d" % i
+		var at := dir * (_radius() + u.story_map_node_height) + east_at(dir) * u.story_map_node_radius * 0.5
+		holder.transform = Transform3D(surface_basis(dir, -north_at(dir)).scaled(
+				Vector3.ONE * u.story_map_miniature_scale), at)
+		_world.add_child(holder)
+		var v := FighterVisual.new()
+		v.name = "Silhouette"
+		v.preview_def = def
+		v.preview_live = true
+		v.preview_tint = u.story_map_silhouette
+		holder.add_child(v)
+		_silhouettes[i] = v
+
+
+static func _flat(col: Color, unshaded := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 1.0
+	if unshaded:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m

@@ -304,17 +304,46 @@ platform.
 
 ## 8. World map
 
-- `data/story/maps/<id>.tres` (`StoryMap`): nodes (kind STAGE / SHOP /
-  GIVE / HQ, arena id, position on the miniature) and edges. A fork is a
-  node with two outgoing edges; each branch's next STAGE node offers one
-  of two undrawn generals (§4).
+- `data/story/maps/<id>.tres` (`StoryMap` of `StoryMapNode`s; the run
+  walks `StoryTuning.map_id`, `world`): nodes (kind START / STAGE / SHOP /
+  GIVE / HQ, arena id, the real place it stands for and its latitude /
+  longitude) and forward edges. Shape rules (`StoryMap.validate`): node 0
+  is the START, edges only go forward, every path ends at the one HQ and
+  meets the same number of fights, so a fight's stage index is the same
+  whichever way the run came. A fork is a node with two exits; the
+  branches' fights have different generals.
+- **Generals per node:** every STAGE node gets a general from the seed
+  (`StoryRun.node_general`: the pool shuffled over the fight nodes in
+  stage order, all different while the pool lasts; the world map has six
+  fight nodes for the six generals), so a fork always offers two generals
+  the run hasn't met. `StoryRun.generals` holds the walked path's (the
+  first branch's ahead, until the run picks one).
+- **Walking** is a run operation (§12; `StoryRun.can_move` / `move_to`,
+  saved), never sim state: only to a node's exits, never off a fight still
+  to win. `node` and the walked `path` are in the suspend file
+  (`StoryRun` format 3; `from_dict` checks the path follows the edges from
+  the START and agrees with `stage`).
+- **Shop nodes** open the shop (§6.3, `StoryRun.shop_open`): one before
+  every stage after the first.
 - **Give nodes:** a village or shrine where the player can give
-  gold away to the people the clan robbed (counts toward `given_gold`,
-  §9). The only place gold leaves the economy outside the shop.
-- The map screen (`scenes/menus/story_map.tscn`) is presentation: a
-  miniature walks the path (Crash 1 / Castle Crashers), shows the next
-  stage's general silhouette, gold, health. Moving to a node is a run
-  operation (§12), not sim state.
+  gold away to the people the clan robbed (`StoryRun.give`,
+  `StoryTuning.give_step` a press; counts toward `given_gold`, §9). The
+  only place gold leaves the economy outside the shop.
+- **The map screen is a globe** (decided 2026-12-21: Crash 1's island map
+  fitted onto a "real" Earth): `StoryMapView` inside `StoryScreen`, a
+  low-poly globe (lat / lon facets coloured by a coarse land mask,
+  `StoryGlobeLand`), every node at its real place on a plinth with a
+  landmark per kind, the path as dotted great-circle arcs, the miniature
+  of the player's fighter walking the arcs with the camera following it
+  north-up, the generals at the next fights as dark silhouettes; a panel
+  with where the run stands, health, gold and the node's actions (Fight,
+  Shop, Give, a Go per exit naming its general). Presentation only.
+  World route: San Francisco harbour, Cancún (Beach Bar), Havana market,
+  New York (Times Square) or Rio (Cristo Redentor), Cape Verde village
+  (give), Marrakesh bazaar, Paris (Eiffel Tower), Istanbul night market,
+  Agra (Taj Mahal) or Mutianyu (Great Wall), Kathmandu shrine (give), Siwa
+  oasis camp, the Dragon Clan HQ at Giza (its own arena with the final
+  boss steps).
 - Every node is a suspend-save point (§11).
 
 ## 9. Endings
@@ -569,7 +598,7 @@ step 8), the generals' names and looks, stills for story text.
 | 3 Gold and health drops (done 2026-12-18: `core/story/story_stage.gd`, `gameplay/story/pickup.gd`, `PickupVisual`, HUD gold counter + heal callout, `coin` / `heal_orb` sounds; tests `story_gold_test`, `story_health_drop_test`, `pickup_rollback_test`; boss health drops come with step 5) | budget, `pickup` entity (coins, orbs), minion health drops, stage clear window, `StoryStage` purses, HUD counter | §5, §13 |
 | 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout` (moved to `StoryBuild.loadout_def` in step 5: `CharacterDef` stays plain data the move generator loads without autoloads), `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
 | 5 Generals (done 2026-12-18: the dragonkin body (`build_fighter.py char=dragon`, from the unmerged `worktree-dragon-boss` commit) under all six generals at once, `generate_moves.gd` `_generals()` (ids by style `dragon_grappler` / `_zoner` / `_clawer` / `_warden` / `_phantom` / `_bulwark`, placeholder display names), `CharacterRegistry.GENERAL_IDS` (out of the lobby; `MatchConfig.dict_character(.., generals = true)` for boss fields), `Fighter.boss` + its own colour, the boss token rule (`EncounterDirector._grant_boss`), `CpuTuning.boss_profiles` (`for_character`), general orbs in `StoryStage`, beaten generals in `StoryUnlocks` feeding the shop; test `story_general_test`. Not yet: a model pass on the dragon body (its tail rides the pelvis rigidly and goes through the floor lying down and dips into it walking; its antlers top a crouch past the bound; so `character_model_test` floor checks, `fighter_feet_test` and `strike_gait_test` skip the generals, `walk_gait_test` covers them with a shorter-stepping shared gait), the `coop_sim` tuning pass, story pieces. Since done: per-general bodies and palettes, claw-slash strike tracks, fire ki and the zoner's breath from the mouth (§10.2 "Looks"; `tests/general_looks_test`); still open: a claw trail and fire sounds) | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
-| 6 World map | `StoryMap`, map screen, forks, give nodes | §8 |
+| 6 World map (done 2026-12-21: `StoryMap` / `StoryMapNode` + `data/story/maps/world.tres` (in `ContentHash`, less the drawing fields), `StoryRun` map layer (`node`, `path`, `node_general`, `move_to` / `can_move`, `give` / `can_give`, `goto_stage` for tools and tests, shop on shop nodes only, arenas from the map; format 3), `StoryMapView` (the globe) + `StoryGlobeLand` in the story screen's map panel; `StoryTuning.map_id` / `give_step` (replacing `stage_arenas`), `UiTuning` `story_map_*`; test `story_map_test`. Not yet: online MAP phase (§12), story text cards on the map (step 9), a look pass by eye on the globe) | `StoryMap`, map screen, forks, give nodes | §8 |
 | 7 Final boss 1-2 | phase state, def swap, HQ arena | §10.3 |
 | 8 Final boss 3 | gold dragon (its own spec section) | — |
 | 9 Story framing | pieces, endings, text cards | §4, §9, §13 |

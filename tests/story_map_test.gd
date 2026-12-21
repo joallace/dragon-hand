@@ -1,0 +1,391 @@
+extends Node
+## Story mode build step 6, the world map (docs/SPEC_story.md §8): the
+## StoryMap shape rules, the world map's data, generals per fight node from
+## the seed (a fork offers two the run hasn't met), walking (move_to /
+## can_move: no leaving a fight still to win), shop nodes as the only shop,
+## give nodes (given_gold), the path in the suspend round trip and its
+## checks, a whole run walked to the HQ, the globe's geometry and land mask,
+## and the map screen (Go -> walk -> Fight, a fork's two Go buttons, Give).
+## Run as a scene:
+##   godot --headless res://tests/story_map_test.tscn
+
+var _failures := 0
+var _save_path := ""
+
+
+func _ready() -> void:
+	_save_path = OS.get_cache_dir().path_join("dragon_hand_story_map_test_%d.dat" % OS.get_process_id())
+	StorySave.path = _save_path
+	var tests: Array[Callable] = [
+		_test_validate, _test_world_map, _test_node_generals, _test_walk, _test_fork, _test_give,
+		_test_round_trip, _test_whole_run, _test_globe,
+	]
+	for t in tests:
+		t.call()
+	await _test_screen()
+	StorySave.clear()
+	StorySave.path = StorySave.DEFAULT_PATH
+	Game.story_run = null
+	print("STORY MAP TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
+	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _check(cond: bool, label: String) -> bool:
+	print("%s %s" % ["PASS" if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+	return cond
+
+
+func _run(seed_value := 7) -> StoryRun:
+	return StoryRun.create(seed_value, [&"brawler"] as Array[StringName])
+
+
+func _node(kind: StoryMapNode.Kind, next: Array, arena := &"giza") -> StoryMapNode:
+	var n := StoryMapNode.new()
+	n.kind = kind
+	n.arena_id = arena
+	n.next = PackedInt32Array(next)
+	return n
+
+
+func _map(nodes: Array) -> StoryMap:
+	var m := StoryMap.new()
+	for n: StoryMapNode in nodes:
+		m.nodes.append(n)
+	return m
+
+
+func _test_validate() -> void:
+	var K := StoryMapNode.Kind
+	var good := _map([_node(K.START, [1]), _node(K.STAGE, [2, 3]), _node(K.STAGE, [4]), _node(K.STAGE, [4]),
+			_node(K.SHOP, [5]), _node(K.HQ, [])])
+	_check(good.validate() == "", "a fork that rejoins is a valid map (%s)" % good.validate())
+	_check(good.fight_count() == 3 and good.stage_index(2) == 1 and good.stage_index(3) == 1
+			and good.stage_index(4) == -1 and good.fights_at(1) == PackedInt32Array([2, 3]),
+			"stage indices count the fights before a node, the same on both branches")
+	var cases := {
+		"no START first": _map([_node(K.STAGE, [1]), _node(K.HQ, [])]),
+		"an edge back": _map([_node(K.START, [1]), _node(K.STAGE, [0]), _node(K.HQ, [])]),
+		"a dead end": _map([_node(K.START, [1, 2]), _node(K.SHOP, []), _node(K.HQ, [])]),
+		"no HQ": _map([_node(K.START, [1]), _node(K.STAGE, [])]),
+		"two HQs": _map([_node(K.START, [1, 2]), _node(K.HQ, []), _node(K.HQ, [])]),
+		"an unreachable node": _map([_node(K.START, [2]), _node(K.SHOP, [2]), _node(K.HQ, [])]),
+		"branches with different fight counts": _map([_node(K.START, [1, 2]), _node(K.STAGE, [3]),
+				_node(K.SHOP, [3]), _node(K.HQ, [])]),
+		"an unknown arena": _map([_node(K.START, [1]), _node(K.STAGE, [2], &"moon"), _node(K.HQ, [])]),
+	}
+	for label: String in cases:
+		_check((cases[label] as StoryMap).validate() != "", "validate refuses %s" % label)
+
+
+func _test_world_map() -> void:
+	var m := StoryMap.load_map(Tuning.story.map_id)
+	if not _check(m != null and m.validate() == "", "the world map loads and is valid"):
+		return
+	_check(m.fight_count() == Tuning.story.generals_per_run + 1, "its fights: the generals' stages plus the HQ")
+	var fights := 0
+	var forks := 0
+	var arenas := {}
+	var shops_before := true
+	for i in m.size():
+		var n := m.node(i)
+		if n.kind == StoryMapNode.Kind.STAGE:
+			fights += 1
+			arenas[n.arena_id] = true
+		if n.next.size() > 1:
+			forks += 1
+		# Every stage after the first is reached through a shop.
+		if n.is_fight() and m.stage_index(i) > 0:
+			for p in m.size():
+				if m.next_of(p).has(i) and m.node(p).kind != StoryMapNode.Kind.SHOP:
+					shops_before = false
+	_check(arenas.size() == fights, "every general's fight has its own arena")
+	_check(forks >= 1 and fights <= Tuning.story.general_pool.size(),
+			"forks, and enough generals in the pool for every fight node")
+	_check(shops_before, "a shop before every stage after the first")
+	var gives := 0
+	for n in m.nodes:
+		if n.kind == StoryMapNode.Kind.GIVE:
+			gives += 1
+	_check(gives >= 1, "give nodes on the way")
+	_check(ContentHash.data_paths().has(StoryMap.DIR + "world.tres"), "the content hash covers the maps")
+
+
+func _test_node_generals() -> void:
+	var r := _run(11)
+	var m := r.map()
+	var seen := {}
+	for i in m.size():
+		if m.node(i).kind == StoryMapNode.Kind.STAGE:
+			var g := r.node_general(i)
+			_check(g in Tuning.story.general_pool, "fight node %d gets a general from the pool" % i)
+			seen[g] = true
+	_check(seen.size() == m.fight_count() - 1 + _forks(m), "every fight node has its own general (no repeats)")
+	var hq := m.size() - 1
+	_check(r.node_general(hq) == Tuning.story.final_boss and r.node_general(0) == &"", "HQ: the clan leader; others none")
+	_check(_run(11).node_general(3) == r.node_general(3), "same seed, same generals")
+	var differs := false
+	for s in range(12, 30):
+		if _run(s).node_general(1) != r.node_general(1):
+			differs = true
+	_check(differs, "other seeds, other generals")
+	for k in r.generals.size():
+		_check(r.generals[k] == r.node_general(m.first_path_fight(0, k)), "stage %d's general: the first branch's" % k)
+
+
+## Extra fight nodes the forks add (branches past the first).
+func _forks(m: StoryMap) -> int:
+	var extra := 0
+	for k in m.fight_count() - 1:
+		extra += m.fights_at(k).size() - 1
+	return extra
+
+
+func _test_walk() -> void:
+	var r := _run()
+	_check(r.node == 0 and r.path == PackedInt32Array([0]) and not r.at_fight() and not r.shop_open(),
+			"a run starts at the START, no fight, no shop")
+	var first := r.map().next_of(0)[0]
+	_check(r.exits() == PackedInt32Array([first]) and r.can_move(first + 1) == "not next", "only the next node")
+	_check(r.move_to(first) and r.node == first and r.at_fight(), "walk onto the first fight")
+	var after := r.map().next_of(first)[0]
+	_check(r.exits().is_empty() and r.can_move(after) == "fight first" and not r.move_to(after),
+			"no walking on past a fight still to win")
+	r.begin_stage()
+	_check(r.can_move(after) == "in stage", "nor during the stage")
+	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
+	_check(not r.at_fight() and r.can_leave() and r.exits() == PackedInt32Array([after]), "beaten: the path opens")
+	_check(r.move_to(after) and r.shop_open(), "the shop node opens the shop")
+	_check(r.can_buy(0, &"drink") != "closed", "and buying works there")
+	var lost := _run()
+	lost.move_to(first)
+	lost.begin_stage()
+	lost.apply_result({"stage": 0, "cleared": false, "slots": {}})
+	_check(lost.is_over() and lost.can_move(after) == "over", "an ended run doesn't walk")
+
+
+func _test_fork() -> void:
+	var r := _run(21)
+	r.goto_stage(1)
+	var m := r.map()
+	var branches := r.exits()
+	_check(r.shop_open() and branches.size() == 2, "goto_stage(1): the shop at the first fork, two ways on")
+	if branches.size() != 2:
+		return
+	var ga := r.node_general(branches[0])
+	var gb := r.node_general(branches[1])
+	_check(ga != gb and not ga in r.generals.slice(0, 1) and not gb in r.generals.slice(0, 1),
+			"the fork offers two generals the run hasn't met")
+	_check(r.generals[1] == ga, "until it picks, stage 1's general is the first branch's")
+	_check(r.move_to(branches[1]) and r.generals[1] == gb, "taking the second branch makes its general stage 1's")
+	var c := r.stage_config()
+	_check(c.arena_id == m.node(branches[1]).arena_id and c.story.general == gb and c.coop.waves.back().boss == gb,
+			"the stage plays on that branch's arena against its general")
+	r.apply_result({"stage": 1, "cleared": true, "slots": {}})
+	var join := r.exits()
+	_check(join.size() == 1 and m.node(join[0]).kind == StoryMapNode.Kind.GIVE, "both branches meet again")
+
+
+func _test_give() -> void:
+	var r := _run()
+	r.players[0]["gold"] = 100
+	_check(r.can_give(0, 10) == "closed", "no giving away from a give node")
+	var g := _at_give(_run())
+	if not _check(g != null, "a give node on the way to stage 2"):
+		return
+	g.players[0]["gold"] = 100
+	_check(g.can_give(0, 0) == "nothing" and g.can_give(0, 101) == "not enough gold", "only gold you hold")
+	_check(g.give(0, 25) and int(g.players[0]["gold"]) == 75 and g.given_gold == 25, "giving counts toward given_gold")
+	_check(g.give(0, 75) and int(g.players[0]["gold"]) == 0 and g.given_gold == 100, "down to nothing")
+	_check(not g.shop_open() and not g.at_fight() and not g.exits().is_empty(), "a give node only gives, then walks on")
+
+
+## `r` standing on the give node met on the first exits before stage 2
+## (two fights beaten), or null.
+func _at_give(r: StoryRun) -> StoryRun:
+	r.goto_stage(2)
+	var at := -1
+	for i in r.path:
+		if r.map().node(i).kind == StoryMapNode.Kind.GIVE:
+			at = i
+	if at < 0:
+		return null
+	r.path = r.path.slice(0, r.path.find(at) + 1)
+	r.node = at
+	return StoryRun.from_dict(r.to_dict())  # checks the position is a real one
+
+
+func _test_round_trip() -> void:
+	var r := _run(31)
+	r.goto_stage(1)
+	r.move_to(r.exits()[1])
+	var d := r.to_dict()
+	var back := StoryRun.from_dict(d)
+	_check(back != null and back.to_dict() == d and back.node == r.node and back.path == r.path,
+			"the node and path survive the suspend round trip")
+	_check(StoryRun.from_dict(bytes_to_var(var_to_bytes(d))) != null, "and the file form")
+	var cases := {
+		"an unknown map": func(x: Dictionary) -> void: x["map"] = "nowhere",
+		"a path off the edges": func(x: Dictionary) -> void: x["path"] = [0, 2],
+		"a path not from the START": func(x: Dictionary) -> void: x["path"] = (x["path"] as Array).slice(1),
+		"a node off its path": func(x: Dictionary) -> void: x["node"] = 0,
+		"a stage the path doesn't agree with": func(x: Dictionary) -> void: x["stage"] = 3,
+		"no path": func(x: Dictionary) -> void: x.erase("path"),
+		"a node past the map": func(x: Dictionary) -> void: x["path"] = [0, 99],
+		"a general off its fight node": func(x: Dictionary) -> void: x["generals"][1] = r.node_general(r.exits()[0]
+				if not r.exits().is_empty() else r.map().fights_at(1)[0]),
+	}
+	for label: String in cases:
+		var x: Dictionary = d.duplicate(true)
+		(cases[label] as Callable).call(x)
+		_check(StoryRun.from_dict(x) == null, "from_dict refuses %s" % label)
+	StorySave.save(r)
+	var loaded := StorySave.load_run()
+	_check(loaded["status"] == StorySave.Status.OK and (loaded["run"] as StoryRun).path == r.path,
+			"a saved run comes back on its node")
+
+
+## Walk the whole map, always the last exit, beating every fight.
+func _test_whole_run() -> void:
+	var r := _run(41)
+	var fought: Array[StringName] = []
+	var steps := 0
+	while not r.is_over() and steps < 64:
+		steps += 1
+		if r.at_fight():
+			fought.append(r.stage_config().story.general)
+			r.begin_stage()
+			r.apply_result({"stage": r.stage, "cleared": true, "slots": {}})
+			StorySave.save(r)
+			continue
+		var ex := r.exits()
+		if not _check(not ex.is_empty(), "the path always leads on (node %d)" % r.node):
+			return
+		r.move_to(ex[ex.size() - 1])
+		var mid := StoryRun.from_dict(r.to_dict())
+		if mid == null or mid.to_dict() != r.to_dict():
+			_check(false, "every node round-trips (node %d)" % r.node)
+			return
+	_check(r.result == StoryRun.CLEARED and r.current_kind() == StoryMapNode.Kind.HQ,
+			"walking every fight to the HQ clears the run")
+	var unique := {}
+	for g in fought.slice(0, fought.size() - 1):
+		unique[g] = true
+	_check(fought.size() == r.stage_count() and unique.size() == r.stage_count() - 1
+			and fought.back() == Tuning.story.final_boss, "five fights: four different generals, then the leader")
+
+
+func _test_globe() -> void:
+	_check(StoryMapView.lat_lon_dir(Vector2(0, 0)).is_equal_approx(Vector3(0, 0, 1))
+			and StoryMapView.lat_lon_dir(Vector2(90, 0)).is_equal_approx(Vector3(0, 1, 0))
+			and StoryMapView.lat_lon_dir(Vector2(0, 90)).is_equal_approx(Vector3(1, 0, 0)),
+			"lat/lon on the globe: (0,0) at +Z, north +Y, east +X")
+	var n := StoryMapView.lat_lon_dir(Vector2(30, 40))
+	var b := StoryMapView.surface_basis(n, StoryMapView.north_at(n))
+	_check(b.y.is_equal_approx(n) and (-b.z).dot(StoryMapView.north_at(n)) > 0.999 and absf(b.determinant() - 1.0) < 1e-4,
+			"surface basis: up off the globe, facing the given tangent, no mirror")
+	_check(StoryGlobeLand.is_land(48.86, 2.29) and StoryGlobeLand.is_land(-25, 135) and StoryGlobeLand.is_land(0, 20)
+			and not StoryGlobeLand.is_land(30, -40) and not StoryGlobeLand.is_land(-10, -120)
+			and not StoryGlobeLand.is_land(43, 34), "land mask: Paris, Australia, Congo on land; oceans, Black Sea not")
+	var m := StoryMap.load_map(Tuning.story.map_id)
+	var on_land := true
+	for i in m.size():
+		var ll := m.node(i).lat_lon
+		if not StoryGlobeLand.is_land(ll.x, ll.y):
+			on_land = false
+			print("  off the land mask: node %d %s %s" % [i, m.node(i).place_name, ll])
+	_check(on_land, "every map node stands on land")
+
+
+func _spawn_screen() -> StoryScreen:
+	for c in get_children():
+		c.queue_free()
+	var s := (load(Game.SCENE_STORY) as PackedScene).instantiate() as StoryScreen
+	s.navigate = func(_p: String) -> void: pass
+	add_child(s)
+	return s
+
+
+func _btn(s: Node, name: String) -> Button:
+	return s.find_child(name, true, false) as Button
+
+
+func _test_screen() -> void:
+	StorySave.clear()
+	var r := _run(51)
+	r.players[0]["gold"] = 90
+	Game.story_run = r
+	var s := _spawn_screen()
+	await get_tree().process_frame
+	var view := s.find_child("Map", true, false) as StoryMapView
+	var first := r.map().next_of(0)[0]
+	var go := _btn(s, "Go%d" % first)
+	_check(view != null and view.miniature() != null and go != null and _btn(s, "FightButton") == null,
+			"at the START: the globe with the miniature, a Go button, no Fight")
+	if go == null or view == null:
+		return
+	_check(go.text.contains(MenuHelpers.character_name(r.node_general(first))), "Go names the general ahead")
+	_check(view.silhouette_at(first) != null, "the general waits there as a silhouette")
+	go.grab_focus()
+	_check(view.picked() == first, "focusing Go rings its node")
+	go.pressed.emit()
+	_check(r.node == first and view.is_walking() and _btn(s, "Go%d" % first) == null
+			and StorySave.load_run()["run"].node == first, "Go walks the run there (saved), the miniature walking")
+	var all_disabled := true
+	for b in s.find_children("*", "Button", true, false):
+		if (b as Button).is_visible_in_tree() and not (b as Button).disabled and s.find_child("MapPanel", true, false).is_ancestor_of(b):
+			all_disabled = false
+	_check(all_disabled, "the panel waits while it walks")
+	for i in 5:
+		await get_tree().physics_frame
+	var moved := view.miniature_position().distance_to(view.node_point(0)) > 0.001
+	view.finish_walk()
+	_check(moved and not view.is_walking() and view.miniature_position().is_equal_approx(view.node_point(first)),
+			"the miniature walks the arc and arrives on the node")
+	var fight := _btn(s, "FightButton")
+	_check(fight != null and not fight.disabled and fight.text.contains(MenuHelpers.character_name(r.generals[0])),
+			"arrived on a fight: Fight names its general")
+	# Turning the screen mid-walk rebuilds the globe: the walk ends there.
+	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
+	s._build()
+	var on := r.exits()[0]
+	_btn(s, "Go%d" % on).pressed.emit()
+	_check(s._walking, "walking again")
+	s._portrait = not s._portrait
+	s._build()
+	await get_tree().process_frame
+	var any_go := false
+	for b in s.find_children("*", "Button", true, false):
+		if String(b.name) == "ShopButton" and not (b as Button).disabled:
+			any_go = true
+	_check(not s._walking and any_go, "a rotation mid-walk lands the miniature and frees the panel")
+	# A fork: two Go buttons, one per general.
+	r.goto_stage(1)
+	var s2 := _spawn_screen()
+	await get_tree().process_frame
+	var ex := r.exits()
+	var b0 := _btn(s2, "Go%d" % ex[0])
+	var b1 := _btn(s2, "Go%d" % ex[1])
+	_check(b0 != null and b1 != null and _btn(s2, "ShopButton") != null
+			and b0.text.contains(MenuHelpers.character_name(r.node_general(ex[0])))
+			and b1.text.contains(MenuHelpers.character_name(r.node_general(ex[1]))),
+			"a fork at a shop: Shop and two Go buttons, each naming its general")
+	# Give.
+	var g := _at_give(_run(52))
+	if not _check(g != null, "a run on a give node"):
+		return
+	g.players[0]["gold"] = 90
+	Game.story_run = g
+	var s3 := _spawn_screen()
+	await get_tree().process_frame
+	var give := _btn(s3, "GiveButton")
+	_check(give != null and not give.disabled and give.text.contains(Tuning.hud.text_gold % Tuning.story.give_step),
+			"a give node: Give %d G" % Tuning.story.give_step)
+	if give != null:
+		give.pressed.emit()
+		_check(g.given_gold == Tuning.story.give_step and int(g.players[0]["gold"]) == 90 - Tuning.story.give_step
+				and s3.find_child("Given", true, false) != null, "Give hands the gold over and shows the total")
+	Game.story_run = null
+	for c in get_children():
+		c.queue_free()

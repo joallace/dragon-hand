@@ -55,6 +55,11 @@ cross_up 12, flay 20, twitch 6, tail_reaper 20).
 - Feral's lower prowl and the planted-foot tell before Crosswind passes are
   not built (the doc asks for them).
 - Web (Compatibility) renderer, gamepad feel, online, co-op crowds.
-- Balance: coop_sim only (see the report); generals aren't in matchup_sim.
+- Balance: one coop_sim pass only (story stage 0, CPU level 8, 6 runs,
+  420 s): cleared 4/6 vs the Clawer, mean 377.3 s, 48% health left; the
+  same seeds vs the Bulwark: 1/6, 368.8 s, 7%. The Clawer looks the easier
+  general for a CPU player (it dodges instead of guarding, and the CPU
+  player's guard-crush pressure doesn't apply); no matchup_sim (generals
+  aren't in it).
 
 ## Notes

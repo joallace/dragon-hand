@@ -33,8 +33,9 @@ last step of a feature, before the final report.
 2. **Capture what you can see without the user.** Pick the tools from this
    table that fit. Commands, flags and caveats are in `tools/CLAUDE.md`.
    Always use `timeout`. A fresh worktree needs `timeout 180 godot
-   --headless --import` once. Window tools need `$DISPLAY`: if there is
-   none, say so and skip them. Write the output to `builds/playtest/<slug>/`
+   --headless --import` once. Run window tools through `tools/offscreen.sh
+   -m <tool> key=value... out=<dir>` (no window on the user's desktop, no
+   hangs; look at its `sheet.png` first). Write the output to `builds/playtest/<slug>/`
    (gitignored) in the worktree.
 
    | change                      | capture                                                        |

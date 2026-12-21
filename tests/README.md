@@ -12,6 +12,12 @@ tests/run_all.sh -j 1          # serially (or JOBS=1)
 GODOT=/path/to/godot tests/run_all.sh
 ```
 
+The import before the tests (~5 s) is skipped when nothing it reads changed
+since the last run here (files added / removed, assets, class or uid lines);
+delete `.godot/run_all_import` to force it. Real gamepads are hidden from the
+tests (`SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT`), but not from a scene run by
+hand.
+
 Tests run in parallel, slowest first (durations of the last run kept in
 `.godot/test_times`). Each process gets its own `XDG_DATA_HOME`, so
 `user://` starts empty: a test never sees the user's `controls.cfg` /

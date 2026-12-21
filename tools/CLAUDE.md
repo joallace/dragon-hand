@@ -3,6 +3,17 @@
 Run every tool through `timeout` with the Godot binary from the root
 CLAUDE.md (`godot` below).
 
+**Screenshots: `tools/offscreen.sh [-s WxH] [-t secs] [-c] [-m] <tool>
+[key=value...]`** runs any tool below marked "needs a window" on the real GPU
+in a private virtual KWin: no window on the user's desktop, no hang when one
+is covered, own `user://`, no sound or real pads, several at once (each its own `out=`). It prints
+the new images (default `builds/shots/<tool>/`) and fails on a script error,
+a timeout or no image. `-s 648x1400` = a phone's window, `-c` =
+Compatibility (web) renderer, `-m` = one contact sheet (`sheet.png`) to look
+at instead of every image. A throwaway scene works too (`tools/offscreen.sh
+res://tests/_tmp/shot.tscn`, saving to its `out=`). Linux with KWin only.
+Not for timing (`frame_probe`): the virtual screen isn't real pacing.
+
 `tools/matchup_sim.tscn`: headless roster balance: CPU vs CPU rounds for every
 character pairing, sides swapped. `godot --headless res://tools/matchup_sim.tscn
 -- runs=24 levels=2,4,6,7 [seed=1 only=titan]`; a pairing needs ~50 rounds to
@@ -147,9 +158,8 @@ your own).
 screens, story's new-run fighter select (`story_select`), the story
 world map mid-run (`story`, the globe) and its shop (`story_shop`) and the web controller setup's
 views on a made-up pad (`pad_setup_pick|capture|test`; needs a window):
-`-- out=<dir> [only=main_menu,settings]` (2026-12-18, a Wayland session:
-only the main menu shot drew; settings, controls and story stopped drawing
-after 2 frames and hung at the capture, cause not found);
+`-- out=<dir> [only=main_menu,settings]` (in a desktop window it can stop
+drawing and hang at the capture: use `offscreen.sh`);
 `tests/ui_layout_test` checks the fit headless. These three and
 `arena_preview` take `pixel=<n>` (the pixel look, UI included, for that run
 only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).

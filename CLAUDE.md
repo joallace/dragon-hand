@@ -140,7 +140,7 @@ Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested
 Linux↔Windows over a real WAN; drop-in / reconnect is milestone 4
 (`docs/SPEC_online.md` §15). Headless tests
-see real gamepads plugged into the machine (net_results_test swallows
+run outside `run_all.sh` see real gamepads plugged into the machine (net_results_test swallows
 real input events for that reason). Touch controls (web, `docs/touch_controls.md`) are tested headless only,
 not yet on a real phone. The CPU only knows the moveset roles in `CharacterDef`
 (string, heavies, supers), not character-specific tricks.

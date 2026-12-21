@@ -22,7 +22,29 @@ while [[ $# -gt 0 ]]; do
 done
 cd "$(dirname "$0")/.."
 
-timeout 180 "$GODOT" --headless --import >/dev/null 2>&1
+# Real gamepads plugged into the machine are hidden from the tests.
+export SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x0000/0x0000
+
+# Import (~5 s even when there is nothing to do) only when something it reads
+# changed since the last one here: the set of files, an asset, the engine, or
+# a script's / resource's class or uid line. Script bodies don't count.
+import_state() {
+	stat -Lc '%n %Y %s' "$(command -v "$GODOT")"
+	find . \( -path ./.git -o -path ./.godot -o -path ./builds -o -path ./.claude \) -prune -o -type f \
+		\( -name '*.gd' -o -name '*.tres' -o -name '*.tscn' -o -name '*.md' -o -name '*.sh' -o -name '*.py' \) -print \
+		-o -type f -printf '%p %T@ %s\n' | LC_ALL=C sort
+	grep -rE '^(class_name|extends|@tool|@icon|@abstract|\[gd_)' --include='*.gd' --include='*.tres' --include='*.tscn' \
+		--exclude-dir=.git --exclude-dir=.godot --exclude-dir=builds --exclude-dir=.claude . | LC_ALL=C sort
+}
+# What the last import left: a manual import or the editor may redo it since.
+import_cache() { cat .godot/global_script_class_cache.cfg .godot/uid_cache.bin 2>/dev/null | sha256sum; }
+import_file=".godot/run_all_import"
+state="$(import_state | sha256sum)"
+if [[ "$state $(import_cache)" != "$(cat "$import_file" 2>/dev/null)" ]]; then
+	rm -f "$import_file"
+	# The state from before it: a file edited meanwhile is imported next time.
+	timeout 180 "$GODOT" --headless --import >/dev/null 2>&1 && echo "$state $(import_cache)" >"$import_file"
+fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/run_all.XXXXXX")"
 # Ctrl-C / abort: stop the running tests (background jobs ignore SIGINT, so

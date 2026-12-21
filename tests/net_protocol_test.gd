@@ -1,5 +1,5 @@
 extends Node
-## Protocol encode/decode (SPEC_ONLINE.md §5): every message round-trips;
+## Protocol encode/decode (docs/SPEC_online.md §5): every message round-trips;
 ## truncated, trailing, oversize, garbage, wrong-channel and out-of-range
 ## packets are rejected; bulk zstd round-trip and size cap; host-only
 ## messages from non-hosts are ignored by sessions on both sides.

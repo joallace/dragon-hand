@@ -3,7 +3,7 @@ extends Resource
 ## Co-op run setup (MatchConfig.coop, null outside Mode.COOP). Built by the
 ## join screen; defaults come from Tuning.coop. Humans and the optional CPU
 ## ally are team 0 (MatchConfig.players); enemies are team 1, created by the
-## director from this config (not listed in players). See SPEC.md.
+## director from this config (not listed in players). See docs/SPEC_coop_and_teams.md.
 
 enum Structure { BRAWL, WAVES }
 ## enemy_health_percent of an unchanged enemy.

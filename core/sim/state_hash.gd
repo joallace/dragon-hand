@@ -1,6 +1,6 @@
 class_name StateHash
 extends RefCounted
-## Checksum of a whole sim state (SPEC_ONLINE.md §6 rule 4): the hash of
+## Checksum of a whole sim state (docs/SPEC_online.md §6 rule 4): the hash of
 ## var_to_bytes(director.save_state()). Floats are compared bitwise (so -0.0
 ## and 0.0 differ, and any drift in the last bit shows), Dictionaries in
 ## insertion order: save_state must build them in a fixed order (CoopRun

@@ -1,6 +1,6 @@
 extends Node
 ## Autoload "Net": the online session's lifetime across scenes
-## (SPEC_ONLINE.md §4). Offline play never touches it (`session == null`).
+## (docs/SPEC_online.md §4). Offline play never touches it (`session == null`).
 ##
 ##   Net.host_room()          open a room with a room code (WebRTC; the code
 ##                            arrives later: room_code_changed / room_code)

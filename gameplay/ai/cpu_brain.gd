@@ -1775,7 +1775,7 @@ func _revive_wanted() -> Fighter:
 
 
 ## Enemies within revive_safety_radius of me or `mate` that are engaging:
-## holding a melee token on either of us (SPEC §5.1; a downed fighter's own
+## holding a melee token on either of us (docs/SPEC_coop_and_teams.md §5.1; a downed fighter's own
 ## tokens are released at once, so in practice the ones on me), grabbing me,
 ## or attacking me.
 func _revive_threats(mate: Fighter) -> int:

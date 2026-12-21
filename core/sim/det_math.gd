@@ -1,5 +1,5 @@
 class_name DetMath
-## Deterministic math for sim code (SPEC_ONLINE.md §6). Godot's `sin`, `cos`,
+## Deterministic math for sim code (docs/SPEC_online.md §6). Godot's `sin`, `cos`,
 ## `atan2`, `angle_to`, `rotated`, `Basis(axis, angle)` etc. call the
 ## platform's libm, whose transcendentals differ in the last bits between
 ## Linux and Windows; a rollback peer would drift. Everything here is built

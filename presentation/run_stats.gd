@@ -1,8 +1,8 @@
 class_name RunStats
 extends Node
-## Co-op run statistics for the results screen (SPEC.md §10). Presentation
+## Co-op run statistics for the results screen (docs/SPEC_coop_and_teams.md §10). Presentation
 ## side: it only listens to MatchEventHub's CONFIRMED stream (fighter events
-## and director flow; SPEC_ONLINE.md §9), so a rolled-back hit or KO is never
+## and director flow; docs/SPEC_online.md §9), so a rolled-back hit or KO is never
 ## counted, and never touches sim state, so it is not saved with the match.
 ##
 ## Per team-0 player slot (config.players):

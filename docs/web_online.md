@@ -53,7 +53,7 @@ around it:
    running coturn somewhere, or paying for a hosted TURN service. Without
    TURN, some friends simply can't play together.
 
-This overlaps with SPEC_ONLINE.md §15 milestone 6 ("rendezvous/relay
+This overlaps with docs/SPEC_online.md §15 milestone 6 ("rendezvous/relay
 server + room codes"), which planned a noray-style **UDP** hole-punch +
 relay. Browsers can't use that. If web online is wanted, WebRTC is probably
 the right choice for milestone 6 on **every** platform (one NAT-traversal
@@ -75,7 +75,7 @@ top and shouldn't need changes.
   - `RELIABLE` → ordered, reliable
   - `BULK` → ordered, reliable, a separate channel so a snapshot doesn't
     block lobby/commands (same reason ENet has channel 2)
-- **Topology**: keep the host-relayed star (SPEC_ONLINE.md §5.2). Each guest
+- **Topology**: keep the host-relayed star (docs/SPEC_online.md §5.2). Each guest
   has one connection, to the host; the host has one per guest. Peer ids keep
   the `Transport` rules (host = 1, guests = lowest free id ≥ 2). The
   signaling server only brokers the connections; it never carries game

@@ -10,7 +10,7 @@ extends CanvasLayer
 ## match scene; and "Change Setup", the results screen's button: back to the
 ## lobby in the match's mode with the same players seated (Lobby.prepare_return).
 ##
-## Online (`setup_online(driver)`, SPEC_ONLINE.md §10.3): the sim never
+## Online (`setup_online(driver)`, docs/SPEC_online.md §10.3): the sim never
 ## pauses. The menu opens / closes on the driver's `pause_pressed` (a local
 ## PAUSE edge), sets `driver.local_paused` (local slots send neutral frames)
 ## and tells the room (`{"op": "pause"}`: the "⏸ <name>" tag on the other

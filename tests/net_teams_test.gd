@@ -1,5 +1,5 @@
 extends Node
-## Team versus and couch + online end to end (SPEC_ONLINE.md §15 milestone 5,
+## Team versus and couch + online end to end (docs/SPEC_online.md §15 milestone 5,
 ## §10.2, §13, §17): a host and two guests over a LoopbackNetwork, each with
 ## its own Session + OnlineRoom, then a MatchDirector + RollbackDriver per
 ## peer in this process.

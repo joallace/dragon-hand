@@ -1,6 +1,6 @@
 class_name Protocol
 extends RefCounted
-## Wire messages (SPEC_ONLINE.md §5). Static encode/decode only; no state.
+## Wire messages (docs/SPEC_online.md §5). Static encode/decode only; no state.
 ##
 ## Every message starts with a 1-byte `Type`. Layouts:
 ## - Hot (channel 0), fixed little-endian:
@@ -64,7 +64,7 @@ enum Type {
 	RESYNC = 32, SNAPSHOT = 33,
 }
 
-## REJECT reasons (SPEC_ONLINE.md §5.3) and BYE/DROP reasons.
+## REJECT reasons (docs/SPEC_online.md §5.3) and BYE/DROP reasons.
 enum Reason {
 	NONE = 0, VERSION = 1, CONTENT = 2, ROOM_FULL = 3, IN_PROGRESS = 4,
 	BAD_NAME = 5, HOST_CLOSING = 6, PROTOCOL = 7,

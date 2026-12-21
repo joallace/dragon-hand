@@ -1,5 +1,5 @@
 extends Node
-## Replay hash stream (SPEC_ONLINE.md §6 rule 5): plays a replay back
+## Replay hash stream (docs/SPEC_online.md §6 rule 5): plays a replay back
 ## headless and prints one `<tick> <hash>` line per recorded checkpoint, then
 ## `end <tick> <hash> OK|MISMATCH (<n> of <m> checkpoints differ)`. Exits 1
 ## if any recorded hash differs (or the file is invalid). Run the same file

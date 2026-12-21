@@ -1,6 +1,6 @@
 class_name Replay
 extends RefCounted
-## A recorded match (SPEC_ONLINE.md §11): the config, every human slot's
+## A recorded match (docs/SPEC_online.md §11): the config, every human slot's
 ## input frames, the sim command log and periodic state hashes. Enough to
 ## re-simulate the match exactly (CPU slots re-think with their own seeded
 ## brains) and to check that the re-simulation matches (ReplayPlayer).

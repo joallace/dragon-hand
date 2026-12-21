@@ -1,6 +1,6 @@
 class_name OnlinePage
 extends SettingsPage
-## Settings > Online (SPEC_ONLINE.md §10.1): profile name, input delay
+## Settings > Online (docs/SPEC_online.md §10.1): profile name, input delay
 ## (Auto / fixed frames), host port (direct IP only), signaling server
 ## (room codes only; empty = default) and the debug net overlay. Edits
 ## Net.settings (OnlineSettings) directly; every valid change is saved to

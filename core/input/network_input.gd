@@ -1,6 +1,6 @@
 class_name NetworkInput
 extends InputSource
-## History-backed input source for online play (SPEC_ONLINE.md §7.2).
+## History-backed input source for online play (docs/SPEC_online.md §7.2).
 ##
 ## Online, EVERY human slot reads through one of these, local slots included:
 ## during a rollback resim a local slot must replay what was recorded for

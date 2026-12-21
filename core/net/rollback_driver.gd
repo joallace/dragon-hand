@@ -1,6 +1,6 @@
 class_name RollbackDriver
 extends Node
-## Drives a MatchDirector online with rollback (SPEC_ONLINE.md §7, §8, §13).
+## Drives a MatchDirector online with rollback (docs/SPEC_online.md §7, §8, §13).
 ## Every peer runs the whole sim; remote slots are predicted from the
 ## Session's InputHistory and re-simulated when the real frames differ.
 ##
@@ -420,7 +420,7 @@ func drop_out(peer: int) -> void:
 
 
 ## Host: the commands (without a tick) that take `peer`'s slots out of the
-## match, once per peer (SPEC_ONLINE.md §13, §17). Every slot of the peer
+## match, once per peer (docs/SPEC_online.md §13, §17). Every slot of the peer
 ## becomes a CPU (co-op: at the ally's level). Versus adds a FORFEIT when the
 ## humans still playing (other peers, still here, not out) are on fewer than
 ## two teams: one of the peer's teams other than theirs forfeits and their

@@ -12,7 +12,7 @@ extends CanvasLayer
 ## Center: timer ("∞" when infinite) and announcer text (ROUND / FIGHT! /
 ## K.O. / TIME / DRAW / winner).
 ##
-## Inputs (MatchEventHub streams, SPEC_ONLINE.md §9): callouts / ki denied
+## Inputs (MatchEventHub streams, docs/SPEC_online.md §9): callouts / ki denied
 ## flashes and FIGHT! from the immediate stream; round / match / run / wave
 ## announcements (and pips, wave counter) only from the confirmed stream, so
 ## a rolled-back KO is never announced; timer and enemies-left are read from
@@ -27,7 +27,7 @@ extends CanvasLayer
 ## it, announce each wave (WAVE n / FINAL WAVE; the first during the intro,
 ## before FIGHT!) and WAVE CLEAR! at the start of each breather.
 ##
-## Online (the match scene feeds these, SPEC_ONLINE.md §7.1, §10.3, §13):
+## Online (the match scene feeds these, docs/SPEC_online.md §7.1, §10.3, §13):
 ## a "⏸ <name>" tag under the panel of every slot whose peer has the pause
 ## overlay open (`set_paused_peers`; peers without a panel are listed under
 ## the waiting banner), the "Waiting for <name>…" banner (`set_waiting`),

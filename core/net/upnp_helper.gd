@@ -1,6 +1,6 @@
 class_name UpnpHelper
 extends RefCounted
-## Threaded UPnP port mapping for a host (SPEC_ONLINE.md §10.5). Discovery
+## Threaded UPnP port mapping for a host (docs/SPEC_online.md §10.5). Discovery
 ## takes seconds, so it runs on a Thread; `poll()` (called every frame by the
 ## Net autoload) collects the result on the main thread and emits `finished`.
 ## `stop()` removes the mapping when the room closes.

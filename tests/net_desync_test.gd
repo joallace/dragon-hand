@@ -1,5 +1,5 @@
 extends Node
-## Desync handling (SPEC_ONLINE.md §8, §16 net_desync_test): corrupting one
+## Desync handling (docs/SPEC_online.md §8, §16 net_desync_test): corrupting one
 ## guest's sim state makes the host see a checkpoint hash mismatch, write a
 ## dump and RESYNC the guest, which dumps too, loads the host's snapshot and
 ## agrees again; past max_resyncs_per_match the match is aborted.

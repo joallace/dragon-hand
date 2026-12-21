@@ -1,6 +1,6 @@
 class_name MatchEventHub
 extends Node
-## The presentation layer's single view of sim events (SPEC_ONLINE.md §9).
+## The presentation layer's single view of sim events (docs/SPEC_online.md §9).
 ## Funnels every watched fighter's `event` / `state_changed` signals and the
 ## director's flow signals into two streams, so presentation is correct when
 ## an online rollback re-simulates ticks it has already shown:

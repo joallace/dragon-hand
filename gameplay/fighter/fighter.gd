@@ -202,7 +202,7 @@ extends CombatEntity
 ## but nothing assumes target.target == self: throws, vanish battles, combos
 ## and teleports track their partner fighter by slot.
 ##
-## Targeting (SPEC §3.3, selection math in Targeting): each tick, before the
+## Targeting (docs/SPEC_coop_and_teams.md §3.3, selection math in Targeting): each tick, before the
 ## state acts, a TARGET tap (released before targeting.free_roam_hold_frames;
 ## the stick is read when it went down; in free roam a tap turns around
 ## instead) locks a new enemy: with the stick tilted, the one nearest the
@@ -2487,7 +2487,7 @@ func _release_throw() -> void:
 
 
 ## A hit from `by`, who is neither this fighter nor its lock partner, frees
-## both fighters of a throw or vanish battle (SPEC.md §4.5). This fighter
+## both fighters of a throw or vanish battle (docs/SPEC_coop_and_teams.md §4.5). This fighter
 ## then takes the hit normally; the partner returns to neutral.
 func _break_lock_by(by: Fighter) -> void:
 	if by == null or by == self:

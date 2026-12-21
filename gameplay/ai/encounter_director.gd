@@ -1,6 +1,6 @@
 class_name EncounterDirector
 extends RefCounted
-## Co-op attack coordination (SPEC.md §4.1). Owned by MatchDirector, ticked
+## Co-op attack coordination (docs/SPEC_coop_and_teams.md §4.1). Owned by MatchDirector, ticked
 ## once per non-frozen sim tick after combat, saved with it. Disabled (every
 ## request granted) outside Mode.COOP.
 ##

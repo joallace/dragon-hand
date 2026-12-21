@@ -1,6 +1,6 @@
 class_name NetTuning
 extends Resource
-## Online play (SPEC_ONLINE.md). Edit data/tuning/net.tres. Frames are sim
+## Online play (docs/SPEC_online.md). Edit data/tuning/net.tres. Frames are sim
 ## ticks at 60 Hz. Starting picks, not playtested.
 
 @export_group("Connection")

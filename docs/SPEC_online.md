@@ -1,7 +1,7 @@
 # Online play — spec
 
 Status: agreed in interview, 2026-10-19. Not implemented. Builds on the
-co-op/teams work (SPEC.md): teams of N, `EntityFactory`, director
+co-op/teams work (docs/SPEC_coop_and_teams.md): teams of N, `EntityFactory`, director
 `save_state`/`load_state`, deterministic `CpuBrain`. Numbers marked
 *(tunable)* are starting picks that will live in `Tuning.net`, not decisions.
 
@@ -348,7 +348,7 @@ The points below describe the data the cards and the options screen show.
   or "CPU Lv n"), character, team, ready. Remote slots are display-only.
   On each machine, local devices join only free slots.
 - **Mode** (host only): Versus / Co-op. Then the mode's rules (Versus:
-  rounds, timer, stage; Co-op: SPEC.md §9 rows, with `online_field_cap`
+  rounds, timer, stage; Co-op: docs/SPEC_coop_and_teams.md §9 rows, with `online_field_cap`
   limiting Enemies-on-field when online).
 - **Teams** (Versus): each slot has a Team row (A / B / FFA = own team). Players
   change their own; the host can change anyone's and toggle "Lock teams".

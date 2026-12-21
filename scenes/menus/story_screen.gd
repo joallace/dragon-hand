@@ -409,6 +409,7 @@ func _build_map_panel(run: StoryRun) -> void:
 	add_child(_root)
 	_fit()
 	_panel.visible = not _map_view.is_intro()
+	_map_view.cover = _panel
 	if not _walking and _panel.visible:
 		MenuHelpers.focus_first(_list)
 

@@ -34,6 +34,8 @@ extends CanvasLayer
 ## short notices ("<name> disconnected", `notice`), and winner texts that use
 ## the players' names.
 
+const GOLD_COIN := preload("res://assets/ui/coin.svg")
+
 const LAYER := 10
 
 var director: MatchDirector
@@ -301,8 +303,16 @@ func _build_panel(f: Fighter, right_side: bool, row: int = 0, compact: bool = fa
 		var gold := _label(t.gold_font_size, t.gold_color, true)
 		gold.name = "Gold%d" % (f.slot + 1)
 		gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if right_side else HORIZONTAL_ALIGNMENT_RIGHT
-		gold.text = t.text_gold % director.story.purse(f.slot)
+		gold.text = str(director.story.purse(f.slot))
 		root.add_child(gold)
+		var coin := TextureRect.new()
+		coin.name = "Coin"
+		coin.texture = GOLD_COIN
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		coin.size = Vector2.ONE * t.gold_coin_size
+		gold.add_child(coin)  # pops with the number
 		p["gold"] = gold
 		p["gold_shown"] = director.story.purse(f.slot)
 		p["gold_tween"] = null
@@ -426,6 +436,7 @@ func _layout() -> void:
 			gl.size = Vector2(bar_w * 0.4, name_h)
 			gl.position = Vector2(x0 if right else x0 + bar_w - gl.size.x, row_y - 4.0)
 			gl.pivot_offset = Vector2(0.0 if right else gl.size.x, gl.size.y * 0.5)
+			_place_coin(gl)
 		var kg: HudKiGauge = p["ki"]
 		kg.size = Vector2(ki_w, ki_h)
 		kg.position = Vector2(x0 + bar_w - ki_w if right else x0, ki_y)
@@ -590,6 +601,17 @@ func _sync_state() -> void:
 			(p["heat"] as HudHeatBar).set_heat(f.heat_ratio(), f.is_venting(), f.boss_phase_index() >= 1)
 
 
+## The coin sits at the number's inner end (its width changes with the gold).
+func _place_coin(gl: Label) -> void:
+	var t := Tuning.hud
+	var ls := gl.label_settings
+	var w := ls.font.get_string_size(gl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x
+	var coin := gl.get_node("Coin") as TextureRect
+	var x := w + t.gold_coin_gap if gl.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT \
+			else gl.size.x - w - t.gold_coin_gap - coin.size.x
+	coin.position = Vector2(x, (gl.get_line_height() - coin.size.y) * 0.5)
+
+
 ## Story gold counters follow the purses (StoryStage state, right after any
 ## rollback); a rise pops the counter.
 func _sync_gold() -> void:
@@ -604,7 +626,8 @@ func _sync_gold() -> void:
 		var rose := v > int(p["gold_shown"])
 		p["gold_shown"] = v
 		var gl: Label = p["gold"]
-		gl.text = t.text_gold % v
+		gl.text = str(v)
+		_place_coin(gl)
 		if not rose:
 			continue
 		var old: Variant = p["gold_tween"]

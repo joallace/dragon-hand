@@ -33,6 +33,8 @@ var unlocked_override: Variant = null
 var persist := true
 
 var _header: Label
+## Under the header: the coins held and the health.
+var _purse: HBoxContainer
 var _panel: PanelContainer
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
@@ -62,6 +64,11 @@ func _ready() -> void:
 	_header.name = "Header"
 	_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_header)
+	_purse = HBoxContainer.new()
+	_purse.name = "Purse"
+	_purse.alignment = BoxContainer.ALIGNMENT_CENTER
+	_purse.add_theme_constant_override("separation", u.story_select_body_separation)
+	add_child(_purse)
 	_panel = PanelContainer.new()
 	_panel.theme_type_variation = &"PanelBox"
 	_panel.custom_minimum_size = u.story_shop_list_size_portrait if _portrait else u.story_shop_list_size
@@ -102,7 +109,7 @@ func fit_to(avail_w: float, avail_h: float) -> void:
 	_done.custom_minimum_size.x = minf(u.button_min_size.x, w)
 	var lines := maxi(_header.text.count("\n") + 1, 1)
 	var header_h := _header.get_theme_font(&"font").get_height(_header.get_theme_font_size(&"font_size")) * lines
-	var reserve := header_h + u.button_min_size.y + u.font_body * 3.0 + u.list_separation * 6.0 + u.font_title
+	var reserve := header_h + u.button_min_size.y + u.font_body * 4.5 + u.list_separation * 7.0 + u.font_title
 	var h := clampf(avail_h - reserve, u.story_shop_min_height, target.y) if avail_h > 0.0 else target.y
 	_panel.custom_minimum_size = Vector2(w, h)
 
@@ -135,9 +142,12 @@ func refresh() -> void:
 		c.queue_free()
 	_row_items.clear()
 	var p := run.player(slot)
-	var sep := "\n" if _portrait else "  ·  "
-	_header.text = "SHOP  ·  %s%s%s  ·  Health %d%%" % [MenuHelpers.character_name(StringName(p["character"])),
-			sep, Tuning.hud.text_gold % int(p["gold"]), roundi(int(p["health_permille"]) / 10.0)]
+	_header.text = "SHOP  ·  %s" % MenuHelpers.character_name(StringName(p["character"]))
+	for c in _purse.get_children():
+		_purse.remove_child(c)
+		c.queue_free()
+	_purse.add_child(StoryCard.coin_label(int(p["gold"]), "Gold"))
+	_purse.add_child(MenuHelpers.label("Health %d%%" % roundi(int(p["health_permille"]) / 10.0)))
 	if _avail_w > 0.0:
 		fit_to(_avail_w, _avail_h)
 	var have := unlocked()
@@ -176,8 +186,7 @@ func _count_text(item: StoryItem) -> String:
 
 func _add_row(item: StoryItem, arg: String, label: String) -> void:
 	var why := run.can_buy(slot, item.id, arg, unlocked(), generals())
-	var price := Tuning.hud.text_gold % run.price(slot, item)
-	var b := MenuHelpers.button("%s   %s" % [label, price])
+	var b := MenuHelpers.button(label)
 	b.name = "Row%d" % _row_items.size()
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -193,6 +202,32 @@ func _add_row(item: StoryItem, arg: String, label: String) -> void:
 	b.pressed.connect(func() -> void: buy_row(index))
 	b.focus_entered.connect(func() -> void: _status.text = _describe(item, arg, why))
 	_rows.add_child(b)
+	_add_price(b, run.price(slot, item), why != "")
+
+
+## The price at `b`'s right end: a coin and a number, the label kept clear.
+func _add_price(b: Button, price: int, dim: bool) -> void:
+	var u := UiTheme.tuning()
+	var pad := 0.0
+	for st: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"focus", &"disabled"]:
+		var box := b.get_theme_stylebox(st).duplicate() as StyleBox
+		pad = maxf(pad, box.content_margin_right)
+		box.content_margin_right += u.story_shop_price_width
+		b.add_theme_stylebox_override(st, box)
+	var row := StoryCard.coin_label(price, "Price")
+	row.name = "PriceRow"
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_right = -pad
+	b.add_child(row)
+	var number := row.get_node("Price") as Label
+	var plain := u.color_text_dim if dim else u.color_gold_light
+	number.add_theme_constant_override("outline_size", 0)  # it blots dark digits on the focused row
+	number.add_theme_color_override("font_color", plain)
+	b.focus_entered.connect(func() -> void:
+		number.add_theme_color_override("font_color", u.color_text_dim if dim else u.color_text_on_jade))
+	b.focus_exited.connect(func() -> void: number.add_theme_color_override("font_color", plain))
 
 
 func _describe(item: StoryItem, arg: String, why: String) -> String:

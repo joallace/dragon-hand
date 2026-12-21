@@ -299,6 +299,10 @@ func _test_screen() -> void:
 	for i in shop.row_count():
 		if shop.row_item(i)[0] == &"drink":
 			drink_row = i
+	var price := shop.find_child("Row%d" % drink_row, true, false).get_node("PriceRow/Price") as Label
+	_check(price.text == str(StoryItems.get_item(&"drink").price)
+			and (shop.find_child("Gold", true, false) as Label).text == str(r.players[0]["gold"]),
+			"prices and the gold held are a coin and a number")
 	var gold := int(r.players[0]["gold"])
 	_check(shop.buy_row(drink_row) and int(r.players[0]["gold"]) == gold - StoryItems.get_item(&"drink").price,
 			"pressing a row buys it")

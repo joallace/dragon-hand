@@ -17,6 +17,8 @@ then Story (Abandon a saved run first to see the opening). Screenshots:
       and the feet settle on arrival. Try a long arc (Havana to Rio).
 - [ ] The card: moving between two Go buttons swaps the stage picture; the
       health bar, coin and portrait read at a glance.
+- [ ] Gold is a coin and a number in the shop (held, and each row's price) and
+      beside the health bar in a stage, popping as coins are picked up.
 - [ ] Upright window: the same card along the bottom.
 
 ## Not verified by the agent

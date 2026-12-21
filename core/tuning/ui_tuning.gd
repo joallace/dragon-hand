@@ -521,6 +521,8 @@ extends Resource
 @export var story_shop_list_size: Vector2 = Vector2(820, 420)
 @export var story_shop_list_size_portrait: Vector2 = Vector2(600, 640)
 @export var story_shop_min_height: float = 160.0
+## Shop rows: room kept at the right end for the price (coin + number).
+@export var story_shop_price_width: float = 84.0
 ## Story world map (StoryMapView): a globe the miniature walks over. Its
 ## radius (m), the miniature's (and the generals') scale on it, and the
 ## globe's facets (longitude x latitude cells).

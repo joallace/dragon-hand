@@ -237,6 +237,11 @@ const PRESETS := {
 			"env_decay": 0.14, "hpf_freq": 0.15},
 	"ui_confirm": {"wave_type": SQUARE, "base_freq": 0.45, "env_sustain": 0.08,
 			"env_decay": 0.25, "env_punch": 0.3, "arp_speed": 0.6, "arp_mod": 0.4, "hpf_freq": 0.1},
+	# Starting a run: a long rising fanfare step, far bigger than ui_confirm.
+	"ui_start": {"wave_type": SAW, "base_freq": 0.27, "freq_ramp": 0.06, "env_sustain": 0.34,
+			"env_decay": 0.55, "env_punch": 0.55, "vib_strength": 0.08, "vib_speed": 0.5,
+			"arp_speed": 0.52, "arp_mod": 0.42, "pha_offset": 0.12, "pha_ramp": -0.06,
+			"lpf_freq": 0.6, "lpf_ramp": 0.12, "hpf_freq": 0.05},
 	"ui_back": {"wave_type": SQUARE, "base_freq": 0.4, "freq_ramp": -0.3,
 			"env_sustain": 0.06, "env_decay": 0.2, "hpf_freq": 0.1},
 	"pause": {"wave_type": SINE, "base_freq": 0.4, "env_sustain": 0.1, "env_decay": 0.3,

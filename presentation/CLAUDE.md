@@ -39,7 +39,7 @@ nodes) needs a reset there (`tests/rematch_flow_test`); the match may also
 sit out of the tree behind the results screen, so `_exit_tree` undoes
 must be redone in `_enter_tree` (`Arena`, `TouchControls`).
 
-Observes signals only, through `MatchEventHub` (SPEC_ONLINE.md §9): the
+Observes signals only, through `MatchEventHub` (`docs/SPEC_online.md` §9): the
 immediate stream (`fighter_event`, `fighter_state`, `director_event`; keyed
 by tick/sim_id/kind, muted during a rollback resim) drives VFX, SFX, shakes,
 flashes; the confirmed stream (`confirmed_event`; instant offline,
@@ -136,3 +136,14 @@ The pause is the exception: `Music` itself ducks and low-passes every track
 on the `paused` signal (`Tuning.music.pause_*`; desktop: player volume + a
 low-pass it adds to the Music bus; web: `set_output_gain` +
 `set_output_lowpass`, a BiquadFilter in `music_web.js`), never the songs.
+
+Known gaps. Music: Linux and web so far (no Windows library: `Music` is a no-op
+there). Web song workers lose network/storage APIs but are not a true
+sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesized drums
+only (sample names warn; editor widgets like `slider()` aren't there);
+the synth approximates Strudel's sound, it is not its audio engine.
+Eiffel Tower, Giza, Taj Mahal, Beach Bar and Cristo Redentor went
+through the music pipeline; the other tracks predate it. Every stage
+track (the match theme too) reacts to the fight's big moments
+(docs/music_hooks.md), checked note by note through a scripted match
+render, not yet by ear in a real match.

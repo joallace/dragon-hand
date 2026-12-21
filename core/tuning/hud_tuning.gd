@@ -199,6 +199,9 @@ extends Resource
 ## Gold picked up this stage, beside each player's name (story stages).
 @export var gold_font_size: int = 24
 @export var gold_color: Color = Color(1.0, 0.8, 0.25)
+## The coin beside the number: its side and the gap between them (px).
+@export var gold_coin_size: float = 26.0
+@export var gold_coin_gap: float = 6.0
 ## The counter pops to this scale when it rises, back over gold_pop_time (s).
 @export var gold_pop_scale: float = 1.35
 @export var gold_pop_time: float = 0.18
@@ -238,8 +241,7 @@ extends Resource
 ## Tag for enemy fighters (they have no player slot config).
 @export var text_enemy_tag: String = "ENEMY"
 @export var text_enemies_left: String = "ENEMIES  %d"
-## Story: the gold counter and the health orb callout.
-@export var text_gold: String = "%d G"
+## Story: the health orb callout.
 @export var text_heal: String = "+%d%% HEALTH"
 @export var text_run_cleared: String = "CLEARED!"
 @export var text_run_failed: String = "WIPED OUT"

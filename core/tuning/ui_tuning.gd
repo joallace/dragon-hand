@@ -521,6 +521,8 @@ extends Resource
 @export var story_shop_list_size: Vector2 = Vector2(820, 420)
 @export var story_shop_list_size_portrait: Vector2 = Vector2(600, 640)
 @export var story_shop_min_height: float = 160.0
+## Shop rows: room kept at the right end for the price (coin + number).
+@export var story_shop_price_width: float = 84.0
 ## Story world map (StoryMapView): a globe the miniature walks over. Its
 ## radius (m), the miniature's (and the generals') scale on it, and the
 ## globe's facets (longitude x latitude cells).
@@ -538,6 +540,26 @@ extends Resource
 ## surface, x), so it stands clear of the side panel; upright: how far
 ## south (y).
 @export var story_map_camera_offset: Vector2 = Vector2(3.2, 2.4)
+## Spinning the globe (mouse / finger drag, right stick): stick speed at full
+## tilt (deg/s) and its dead zone, how far north / south the view may go
+## (deg of latitude), how fast a flicked globe slows down (per second), how
+## fast the view returns to the miniature (per second), and how much farther
+## the camera stands while the view is away from it (ratio of its distance).
+@export var story_map_spin_stick_speed: float = 110.0
+@export var story_map_spin_deadzone: float = 0.2
+@export var story_map_spin_max_lat: float = 72.0
+@export var story_map_spin_friction: float = 4.0
+@export var story_map_spin_max_flick: float = 360.0
+@export var story_map_spin_return: float = 4.0
+@export var story_map_spin_zoom_out: float = 1.35
+## A new run's opening: the camera starts story_map_intro_distance times as
+## far, story_map_intro_turn_deg of longitude away and over the equator, and
+## swings in on the miniature; then the panel slides in from its edge (s, px).
+@export var story_map_intro_seconds: float = 2.8
+@export var story_map_intro_distance: float = 3.2
+@export var story_map_intro_turn_deg: float = 200.0
+@export var story_map_panel_in_seconds: float = 0.35
+@export var story_map_panel_in_slide: float = 60.0
 ## Walking speed of the miniature (m/s on the globe) and how fast it turns
 ## (deg/s).
 @export var story_map_walk_speed: float = 3.0
@@ -572,9 +594,29 @@ extends Resource
 @export var story_map_panel_width: float = 440.0
 @export var story_map_panel_margin: Vector2 = Vector2(28, 24)
 @export var story_map_panel_portrait_ratio: float = 0.5
-## The panel's title size (it shrinks to fit), and the panel's inner
-## padding on each side (its stylebox's), for that fit.
-@export var story_map_title_font: int = 34
+## The panel's card: the stage picture's height (landscape / upright), its
+## name (shrinks to fit) and the small line over it, the portrait's side, the
+## health bar's height, the coin and its number, and the portrait on a
+## fight / go button.
+@export var story_map_banner_height: float = 120.0
+@export var story_map_banner_height_portrait: float = 112.0
+## Which part of the picture a banner too low for it keeps (0 top .. 1 bottom).
+@export var story_map_banner_crop: float = 0.3
+@export var story_map_banner_shade: float = 0.85
+@export var story_map_banner_emblem: float = 52.0
+@export var story_map_name_font: int = 26
+@export var story_map_name_min_font: int = 14
+@export var story_map_kicker_font: int = 16
+@export var story_map_portrait_size: float = 76.0
+@export var story_map_health_height: float = 18.0
+@export var story_map_coin_size: float = 24.0
+@export var story_map_button_icon: int = 44
+@export var story_map_button_font: int = 18
+@export var story_map_button_line_spacing: int = -6
+@export var story_map_button_separation: int = 5
+@export var story_map_text_outline: int = 6
+@export var story_map_card_separation: int = 8
+## Inner padding on each side of the panel.
 @export var story_map_panel_padding: float = 18.0
 ## Status / error line colours.
 @export var color_error: Color = Color(1.0, 0.4, 0.35)

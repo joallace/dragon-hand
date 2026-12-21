@@ -338,8 +338,12 @@ platform.
   landmark per kind, the path as dotted great-circle arcs, the miniature
   of the player's fighter walking the arcs with the camera following it
   north-up, the generals at the next fights as dark silhouettes; a panel
-  with where the run stands, health, gold and the node's actions (Fight,
-  Shop, Give, a Go per exit naming its general). Presentation only.
+  with the picture of the stage under the cursor (else where the run
+  stands), the player's portrait, health bar and gold (`StoryCard`) and the
+  node's actions (Fight, Shop, Give, a Go per exit naming its general).
+  Mouse / finger drag and the right stick spin the globe; moving the cursor
+  or walking brings the view back. A new run opens with the camera swinging
+  in from far off (any press skips it). Presentation only.
   World route: Cancún (Beach Bar, where the run begins), Havana market,
   New York (Times Square) or Rio (Cristo Redentor), Cape Verde village
   (give), Marrakesh bazaar, Paris (Eiffel Tower), Istanbul night market,

@@ -245,7 +245,7 @@ func _test_hud() -> void:
 	var d := Util.director(self, 21, chars, 0, Callable(), hud)
 	var t := Tuning.hud
 	var gold: Label = hud.panels[0].get("gold") if hud.panels.has(0) else null
-	_check(gold != null and gold.text == t.text_gold % 0, "the HUD shows the player's gold (0 at the start)")
+	_check(gold != null and gold.text == "0" and gold.has_node("Coin"), "the HUD shows the player's gold (0 at the start)")
 	var enemy_panel := false
 	for slot: int in hud.panels:
 		if slot != 0 and hud.panels[slot].has("gold"):
@@ -256,7 +256,7 @@ func _test_hud() -> void:
 	_lone_coin(d, 7, f.global_position + Vector3.UP * Tuning.story.pickup_rest_height)
 	d.step()
 	hud._process(0.0)
-	_check(gold != null and gold.text == t.text_gold % 7, "the counter follows the purse (7)")
+	_check(gold != null and gold.text == "7", "the counter follows the purse (7)")
 	for i in 2:
 		d.step()  # the emptied wave's breather heals now
 	f.health = f.tuning.max_health * 0.5

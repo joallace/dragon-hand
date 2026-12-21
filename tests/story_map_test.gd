@@ -22,7 +22,10 @@ func _ready() -> void:
 	]
 	for t in tests:
 		t.call()
+	await _test_walk_feet()
 	await _test_screen()
+	await _test_card_and_spin()
+	await _test_intro()
 	StorySave.clear()
 	StorySave.path = StorySave.DEFAULT_PATH
 	Game.story_run = null
@@ -306,6 +309,67 @@ func _test_globe() -> void:
 	_check(on_land, "every map node stands on land")
 
 
+## The miniature walks on the globe, not on world y = 0: all along the walk
+## each ankle stays in reach of its own floor (fighter space, m), one boot is
+## always near it, and the two alternate; stopping, the legs ease back to
+## the stance instead of snapping to it.
+func _test_walk_feet() -> void:
+	var r := _run(61)
+	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
+	var view := StoryMapView.new()
+	view.size = Vector2(640, 360)
+	add_child(view)
+	view.setup(r)
+	var to := r.exits()[0]
+	r.move_to(to)
+	for i in 5:
+		await get_tree().process_frame
+	view.walk_to(to)
+	var v := view.miniature()
+	var worst_low := INF
+	var worst_high := -INF
+	var worst_out := 0.0
+	var lead_min := INF
+	var lead_max := -INF
+	var jump := 0.0
+	var last: Array[Vector3] = []
+	var t := 0.0
+	while t < 4.0:
+		# The signal comes before the frame's _process: what is measured was
+		# drawn with the last frame's delta.
+		var dt := get_process_delta_time()
+		await get_tree().process_frame
+		t += dt
+		var a := _ankles(v)
+		worst_low = minf(worst_low, minf(a[0].y, a[1].y))
+		worst_high = maxf(worst_high, minf(a[0].y, a[1].y))
+		for p: Vector3 in a:
+			worst_out = maxf(worst_out, Vector2(p.x, p.z).length())
+		lead_min = minf(lead_min, a[0].z - a[1].z)
+		lead_max = maxf(lead_max, a[0].z - a[1].z)
+		if not last.is_empty():
+			# Per 60 Hz frame: a slow frame moves a foot farther.
+			jump = maxf(jump, maxf(a[0].distance_to(last[0]), a[1].distance_to(last[1])) / maxf(dt * 60.0, 1.0))
+		last = a
+	_check(not view.is_walking(), "the walk ended")
+	_check(worst_low > 0.0 and worst_high < 0.3, "walking the globe: a boot near its floor (ankle %.2f..%.2f m)" % [worst_low, worst_high])
+	_check(worst_out < 1.0, "and the feet under the body (%.2f m out)" % worst_out)
+	_check(lead_min < -0.2 and lead_max > 0.2, "the feet take turns in front (%.2f..%.2f)" % [lead_min, lead_max])
+	_check(jump < 0.35, "no foot jumps between frames (%.2f m)" % jump)
+	_check(v.preview_live and v.gait().weight <= 0.0, "standing again, it breathes")
+	view.queue_free()
+	await get_tree().process_frame
+
+
+## Both ankles in the visual's own space (left, right).
+func _ankles(v: FighterVisual) -> Array[Vector3]:
+	var inv := v.global_transform.affine_inverse()
+	var out: Array[Vector3] = []
+	for j: StringName in [&"an_l", &"an_r"]:
+		out.append(inv * (v._joints[j] as Node3D).global_position)
+	return out
+
+
 func _spawn_screen() -> StoryScreen:
 	for c in get_children():
 		c.queue_free()
@@ -395,12 +459,112 @@ func _test_screen() -> void:
 	var s3 := _spawn_screen()
 	await get_tree().process_frame
 	var give := _btn(s3, "GiveButton")
-	_check(give != null and not give.disabled and give.text.contains(Tuning.hud.text_gold % Tuning.story.give_step),
-			"a give node: Give %d G" % Tuning.story.give_step)
+	_check(give != null and not give.disabled and give.text == "Give %d" % Tuning.story.give_step
+			and give.icon != null, "a give node: Give %d and a coin" % Tuning.story.give_step)
 	if give != null:
 		give.pressed.emit()
 		_check(g.given_gold == Tuning.story.give_step and int(g.players[0]["gold"]) == 90 - Tuning.story.give_step
 				and s3.find_child("Given", true, false) != null, "Give hands the gold over and shows the total")
 	Game.story_run = null
+	for c in get_children():
+		c.queue_free()
+
+
+## Wait until `done` holds (10 s at most).
+func _until(done: Callable) -> void:
+	var t := 0.0
+	while t < 10.0 and not done.call():
+		await get_tree().process_frame
+		t += get_process_delta_time()
+
+
+func _mouse(view: StoryMapView, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	view._gui_input(e)
+
+
+func _drag(view: StoryMapView, by: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.relative = by
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT
+	view._gui_input(e)
+
+
+func _test_card_and_spin() -> void:
+	var r := _run(71)
+	r.goto_stage(1)
+	r.players[0]["gold"] = 135
+	r.players[0]["health_permille"] = 640
+	Game.story_run = r
+	var s := _spawn_screen()
+	await get_tree().process_frame
+	var card := s.find_child("Card", true, false) as StoryCard
+	if not _check(card != null, "the panel has its card"):
+		return
+	var bar := card.find_child("HealthBar", true, false) as HudHealthBar
+	_check(bar != null and is_equal_approx(bar.ratio, 0.64), "a health bar at the carried health")
+	_check((card.find_child("Gold", true, false) as Label).text == "135" and card.find_child("Coin", true, false) != null,
+			"the gold: a coin and a number")
+	_check(card.find_child("Portrait", true, false) != null, "the fighter's portrait")
+	_check(card.stage_picture() == null, "a shop has no stage picture")
+	var ex := r.exits()
+	for j in ex:
+		_btn(s, "Go%d" % j).grab_focus()
+		_check(card.shown_node() == j and card.stage_picture() == ArenaCatalog.preview(r.map().node(j).arena_id),
+				"the cursor on Go %d: its stage's picture" % j)
+	_btn(s, "ShopButton").grab_focus()
+	_btn(s, "Go%d" % ex[0]).mouse_entered.emit()
+	var hovered := card.shown_node() == ex[0]
+	_btn(s, "Go%d" % ex[0]).mouse_exited.emit()
+	_check(hovered and card.shown_node() == r.node, "the mouse over a Go shows its stage, until it leaves")
+	_check(card.shown_node() == r.node, "off the exits: where the run stands")
+	# Spin.
+	var view := s.find_child("Map", true, false) as StoryMapView
+	_drag(view, Vector2(50, 0))
+	_check(view.spin() == Vector2.ZERO, "moving without a press doesn't spin")
+	_mouse(view, true)
+	_drag(view, Vector2(100, 40))
+	var at := view.spin()
+	_check(at.x < 0.0 and at.y > 0.0, "dragging right / down turns the view west / north")
+	_drag(view, Vector2(0, 100000))
+	var lat := asin(view._cam_dir.y) + view.spin().y
+	_check(absf(lat) <= deg_to_rad(UiTheme.tuning().story_map_spin_max_lat) + 0.001, "never over the pole")
+	_mouse(view, false)
+	view.recenter()
+	await _until(func() -> bool: return view.spin() == Vector2.ZERO)
+	_check(view.spin() == Vector2.ZERO, "recenter comes back to the miniature")
+	s.open_shop()
+	_mouse(view, true)
+	_drag(view, Vector2(100, 0))
+	_check(view.spin() == Vector2.ZERO, "no spinning under the shop")
+	Game.story_run = null
+
+
+func _test_intro() -> void:
+	for skip: bool in [false, true]:
+		StorySave.clear()
+		Game.story_run = null
+		var s := _spawn_screen()
+		await get_tree().process_frame
+		s._on_start_run()
+		var view := s.find_child("Map", true, false) as StoryMapView
+		var panel := s.find_child("MapPanel", true, false) as Control
+		_check(view.is_intro() and not panel.visible, "a new run opens on the globe, no panel yet")
+		var far := view._camera.position.length()
+		if skip:
+			var e := InputEventAction.new()
+			e.action = &"ui_accept"
+			e.pressed = true
+			s._input(e)
+		else:
+			await _until(func() -> bool: return not view.is_intro())
+		await get_tree().process_frame  # the focus is deferred
+		_check(not view.is_intro() and panel.visible and view._camera.position.length() < far * 0.7
+				and get_viewport().gui_get_focus_owner() == _btn(s, "FightButton"),
+				"%s: the camera is in, the panel up with Fight focused" % ("skipped" if skip else "played out"))
+	Game.story_run = null
+	StorySave.clear()
 	for c in get_children():
 		c.queue_free()

@@ -12,12 +12,19 @@ extends SubViewportContainer
 ## generals waiting at the fights the run can reach next stand there as
 ## dark silhouettes.
 ##
+## The view spins around the globe: drag with the mouse or a finger (the
+## surface follows it, a flick carries on), or the right stick; recenter()
+## and every walk bring it back to the miniature. play_intro() swings the
+## camera in from far off (a new run).
+##
 ## Presentation only: it reads a StoryRun and never changes it (the screen
 ## calls StoryRun.move_to, then walk_to to show it). No sim: FighterVisuals
 ## without a Fighter.
 
 ## The miniature reached the node walk_to sent it to.
 signal arrived(node: int)
+## play_intro ended (or was skipped).
+signal intro_finished
 
 var _viewport: SubViewport
 var _camera: Camera3D
@@ -45,15 +52,35 @@ var _segments: Dictionary = {}
 ## Generals' silhouettes (node -> FighterVisual).
 var _silhouettes: Dictionary = {}
 var _portrait := false
-## Camera: smoothed aim and eye points.
-var _cam_aim := Vector3.ZERO
-var _cam_eye := Vector3.ZERO
+## Camera: the smoothed point (unit vector) it follows, beside the
+## miniature.
+var _cam_dir := Vector3.BACK
+## The player's spin off it: longitude, latitude (rad), its speed after a
+## flick (rad/s), and the camera pulled out (0..1).
+var _spin := Vector2.ZERO
+var _spin_vel := Vector2.ZERO
+var _spin_out := 0.0
+var _dragging := false
+## Drag moved since the last frame (rad), for the flick's speed.
+var _drag_moved := Vector2.ZERO
+var _returning := false
+## The view can be spun (the screen turns it off under the shop).
+var spin_enabled := true:
+	set(v):
+		spin_enabled = v
+		mouse_filter = Control.MOUSE_FILTER_STOP if v else Control.MOUSE_FILTER_IGNORE
+		mouse_default_cursor_shape = Control.CURSOR_DRAG if v else Control.CURSOR_ARROW
+		_dragging = false
+## Seconds into the intro (< 0 = none).
+var _intro := -1.0
 
 
 func _init() -> void:
 	stretch = true
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mouse_target = true  # the drag cursor is this container's
+	spin_enabled = true
 	_viewport = SubViewport.new()
+	_viewport.gui_disable_input = true
 	_viewport.own_world_3d = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	add_child(_viewport)
@@ -184,8 +211,48 @@ func walk_to(to: int) -> void:
 	_walk_to = to
 	_walk_done = 0.0
 	pick(-1)
+	recenter()
 	if _visual != null:
 		_visual.preview_live = false
+
+
+## Bring the view back to the miniature.
+func recenter() -> void:
+	_dragging = false
+	_spin_vel = Vector2.ZERO
+	_returning = not _spin.is_zero_approx()
+
+
+## The player's spin (longitude, latitude; rad).
+func spin() -> Vector2:
+	return _spin
+
+
+## Turn the view by `by` (longitude, latitude; rad).
+func spin_by(by: Vector2) -> void:
+	_returning = false
+	var lat := asin(clampf(_cam_dir.y, -1.0, 1.0))
+	var top := deg_to_rad(UiTheme.tuning().story_map_spin_max_lat)
+	_spin = Vector2(wrapf(_spin.x + by.x, -PI, PI), clampf(_spin.y + by.y, minf(-top - lat, 0.0), maxf(top - lat, 0.0)))
+
+
+## Swing the camera in from far around the globe (a new run).
+func play_intro() -> void:
+	recenter()
+	_spin = Vector2.ZERO
+	_intro = 0.0
+	_place_camera(true)
+
+
+func skip_intro() -> void:
+	if _intro >= 0.0:
+		_intro = -1.0
+		_place_camera(true)
+		intro_finished.emit()
+
+
+func is_intro() -> bool:
+	return _intro >= 0.0
 
 
 ## Tests: jump to the end of the current walk.
@@ -231,7 +298,81 @@ func _process(delta: float) -> void:
 		# Fighter space: the anchor's scale shrinks the stride, so the legs
 		# step at the drawn speed.
 		_visual.drive_walk(Vector2(0.0, u.story_map_walk_speed / u.story_map_miniature_scale), delta)
+	elif _visual != null and not _visual.preview_live:
+		# Arrived: the feet settle into the stance, then it breathes again.
+		_visual.drive_walk(Vector2.ZERO, delta)
+		_visual.preview_live = _visual.gait().weight <= 0.0
+	if _intro >= 0.0:
+		_intro += delta
+		if _intro >= u.story_map_intro_seconds:
+			skip_intro()
+	_step_spin(delta)
 	_place_camera(false, delta)
+
+
+# --- spinning the globe -------------------------------------------------------
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed and spin_enabled and not is_walking() and not is_intro()
+		if _dragging:
+			_spin_vel = Vector2.ZERO
+			_drag_moved = Vector2.ZERO
+			_returning = false
+		accept_event()
+	elif event is InputEventMouseMotion and _dragging:
+		if not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_dragging = false  # let go outside the window
+			return
+		var by: Vector2 = event.relative * _drag_rate()
+		by.x = -by.x
+		spin_by(by)
+		_drag_moved += by
+		accept_event()
+
+
+## Radians the globe turns per pixel dragged, so the surface in the middle
+## of the view follows the pointer.
+func _drag_rate() -> float:
+	var u := UiTheme.tuning()
+	var dist := u.story_map_camera_distance * lerpf(1.0, u.story_map_spin_zoom_out, _spin_out)
+	return 2.0 * dist * tan(deg_to_rad(u.story_map_camera_fov) * 0.5) / maxf(size.y, 1.0) / _radius()
+
+
+## The right stick of whichever pad pushes it farthest (x = east, y = north).
+func _stick() -> Vector2:
+	var best := Vector2.ZERO
+	for d in Input.get_connected_joypads():
+		var s := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), -Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
+		if s.length_squared() > best.length_squared():
+			best = s
+	var dead := UiTheme.tuning().story_map_spin_deadzone
+	var l := best.length()
+	return best / l * clampf((l - dead) / (1.0 - dead), 0.0, 1.0) if l > dead else Vector2.ZERO
+
+
+func _step_spin(delta: float) -> void:
+	var u := UiTheme.tuning()
+	if _dragging:
+		if delta > 0.0:
+			var top := deg_to_rad(u.story_map_spin_max_flick)
+			_spin_vel = _spin_vel.lerp((_drag_moved / delta).limit_length(top), 0.5)
+		_drag_moved = Vector2.ZERO
+	elif spin_enabled and not is_walking() and not is_intro():
+		var s := _stick() if is_visible_in_tree() else Vector2.ZERO
+		if s != Vector2.ZERO:
+			_spin_vel = Vector2.ZERO
+			spin_by(s * deg_to_rad(u.story_map_spin_stick_speed) * delta)
+		elif not _spin_vel.is_zero_approx():
+			spin_by(_spin_vel * delta)
+			_spin_vel *= exp(-u.story_map_spin_friction * delta)
+	if _returning:
+		_spin *= exp(-u.story_map_spin_return * delta)
+		if _spin.length() < 0.001:
+			_spin = Vector2.ZERO
+			_returning = false
+	var want := 0.0 if _returning or _spin.is_zero_approx() else 1.0
+	_spin_out = lerpf(_spin_out, want, 1.0 - exp(-u.story_map_spin_return * delta))
 
 
 func _step_walk(delta: float) -> void:
@@ -244,9 +385,6 @@ func _step_walk(delta: float) -> void:
 		var reached := _walk_to
 		_walk_to = -1
 		_place_anchor()
-		if _visual != null:
-			_visual.drive_walk(Vector2.ZERO, delta)
-			_visual.preview_live = true
 		refresh()
 		arrived.emit(reached)
 		return
@@ -274,6 +412,8 @@ func _place_anchor() -> void:
 			_dir * (_radius() + u.story_map_node_height))
 
 
+## The camera over its followed point, plus the player's spin and the intro's
+## swing; north stays up.
 func _place_camera(snap: bool, delta := 0.0) -> void:
 	if _camera == null:
 		return
@@ -281,17 +421,23 @@ func _place_camera(snap: bool, delta := 0.0) -> void:
 	var r := _radius()
 	var off := u.story_map_camera_offset
 	var shift := -north_at(_dir) * off.y if _portrait else -east_at(_dir) * off.x
-	var aim_dir := (_dir * r + shift).normalized()
+	var want := (_dir * r + shift).normalized()
+	_cam_dir = want if snap else _cam_dir.slerp(want, 1.0 - exp(-u.story_map_camera_follow * delta)).normalized()
+	var lat := asin(clampf(_cam_dir.y, -1.0, 1.0)) + _spin.y
+	var lon := atan2(_cam_dir.x, _cam_dir.z) + _spin.x
+	var dist := u.story_map_camera_distance * lerpf(1.0, u.story_map_spin_zoom_out, _spin_out)
+	if _intro >= 0.0:
+		# Fast out of the far view, easing to rest on the miniature.
+		var left := pow(1.0 - clampf(_intro / maxf(u.story_map_intro_seconds, 0.001), 0.0, 1.0), 3.0)
+		lon -= deg_to_rad(u.story_map_intro_turn_deg) * left
+		lat *= 1.0 - left
+		dist *= lerpf(1.0, u.story_map_intro_distance, left)
+	var aim_dir := lat_lon_dir(Vector2(rad_to_deg(lat), rad_to_deg(lon)))
 	var north := north_at(aim_dir)
 	var tilt := deg_to_rad(u.story_map_camera_tilt_deg)
 	var aim := aim_dir * r
-	var eye := aim + (aim_dir * cos(tilt) - north * sin(tilt)) * u.story_map_camera_distance
-	var t := 1.0 if snap else clampf(u.story_map_camera_follow * delta, 0.0, 1.0)
-	_cam_aim = _cam_aim.lerp(aim, t)
-	_cam_eye = _cam_eye.lerp(eye, t)
-	_camera.position = _cam_eye
-	if not _cam_eye.is_equal_approx(_cam_aim):
-		_camera.look_at(_cam_aim, north_at(_cam_aim.normalized()))
+	_camera.position = aim + (aim_dir * cos(tilt) - north * sin(tilt)) * dist
+	_camera.look_at(aim, north)
 
 
 # --- building -------------------------------------------------------------------
@@ -373,7 +519,7 @@ func _build_globe() -> void:
 	_world.add_child(mi)
 
 
-func _kind_color(kind: StoryMapNode.Kind) -> Color:
+static func kind_color(kind: StoryMapNode.Kind) -> Color:
 	var u := UiTheme.tuning()
 	match kind:
 		StoryMapNode.Kind.STAGE:
@@ -428,7 +574,7 @@ func _build_node(i: int) -> void:
 	cyl.radial_segments = 6
 	cyl.rings = 1
 	plinth.mesh = cyl
-	plinth.material_override = _flat(_kind_color(n.kind).darkened(0.35))
+	plinth.material_override = _flat(kind_color(n.kind).darkened(0.35))
 	root.add_child(plinth)  # half sunk into the globe
 	var top := u.story_map_node_height
 	var mark := _landmark(n.kind)
@@ -458,7 +604,7 @@ func _build_node(i: int) -> void:
 	label.font_size = u.story_map_label_font
 	label.pixel_size = u.story_map_label_pixel
 	label.outline_size = u.story_map_label_font / 6
-	label.modulate = _kind_color(n.kind).lightened(0.3)
+	label.modulate = kind_color(n.kind).lightened(0.3)
 	label.outline_modulate = u.color_outline
 	label.position.y = u.story_map_label_height
 	root.add_child(label)
@@ -566,6 +712,7 @@ func _build_miniature() -> void:
 	_visual.preview_def = def
 	_visual.preview_live = true
 	_visual.preview_tint = def.color
+	_visual.own_floor = true
 	_anchor.add_child(_visual)
 
 
@@ -601,6 +748,7 @@ func _refresh_silhouettes() -> void:
 		v.preview_def = def
 		v.preview_live = true
 		v.preview_tint = u.story_map_silhouette
+		v.own_floor = true
 		holder.add_child(v)
 		_silhouettes[i] = v
 

@@ -33,7 +33,7 @@ for the player: clear rate, stage length, when the general came in, health
 left; `general=<id>` (e.g. `dragon_bulwark`) swaps in that general for the
 drawn one. The stand-in plays crowds worse than a person (bounds, not targets).
 
-`tools/net_bench.tscn`: headless rollback cost bench (SPEC_ONLINE.md §12).
+`tools/net_bench.tscn`: headless rollback cost bench (`docs/SPEC_online.md` §12).
 CPU-only match, then mean/p50/p95/max of `step`, `save_state`, `load_state`,
 snapshot `var_to_bytes`+hash and an N-tick rollback, the per-frame budget
 estimate vs 8 ms, a determinism check (OK/MISMATCH, non-zero exit on
@@ -44,7 +44,7 @@ the same match through real `RollbackDriver`s over a `LoopbackNetwork`
 rollback frames) and a `NET_BENCH_DRIVER ...` line. `godot --headless
 res://tools/net_bench.tscn -- humans=2 enemies=6 [mode=coop|versus ticks=1800
 warmup=600 rollback=8 seed=7 coop.field_cap=10]`; the field is humans +
-enemies, clamped by `coop.field_cap`. Record results in SPEC_ONLINE.md §12.1.
+enemies, clamped by `coop.field_cap`. Record results in `docs/SPEC_online.md` §12.1.
 
 `tools/frame_probe.tscn`: presentation hitch probe on the real match scene
 (what a player sees; the headless benches only time the sim). `mode=fight`
@@ -212,5 +212,4 @@ build in headless Chrome and prints its console lines; `tools/crossplay_e2e.sh`
 plays desktop <-> browser WebRTC matches through the real signaling server and
 compares confirmed hashes (docs/web_online.md "Cross-play end-to-end check").
 
-Reference-game scripts (`tools/reference/`): see "Design references" in the
-root CLAUDE.md.
+Reference-game scripts: `tools/reference/CLAUDE.md`.

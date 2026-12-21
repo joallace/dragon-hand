@@ -64,11 +64,14 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
   pass"), worktree path, branch, commit hash, and follow-ups noticed but
   left out of scope.
 - **Plan before cross-cutting changes** (sim + net, save_state shape, a new
-  spawnable type, protocol): read the relevant SPEC.md / SPEC_ONLINE.md
-  section first and ask when the intent is ambiguous instead of guessing.
+  spawnable type, protocol): read the relevant section of
+  `docs/SPEC_coop_and_teams.md` / `docs/SPEC_online.md` / `docs/SPEC_story.md`
+  first and ask when the intent is ambiguous instead of guessing.
 - **Independent review** for non-trivial diffs before the final commit:
   `/code-review` or a subagent that didn't write the code, against the spec
-  it was built from; fix correctness findings, skip style.
+  it was built from; fix correctness findings, skip style. Run that subagent
+  with `model: sonnet` for UI, docs, tooling and presentation-only diffs;
+  keep the session's model for sim, net, `save_state` or rollback.
 - **Keep this file lean:** only cross-cutting rules here; what one area
   needs goes in that folder's `CLAUDE.md` (loaded when you work there).
   When the user corrects the same thing twice, add a line; a rule that must
@@ -76,17 +79,8 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
 
 ## Layout
 
-Each area's details live in its own `CLAUDE.md`, read it before working there:
-
-- `core/` — mode-agnostic foundation: input, match director, sim
-  entities/hash, net + rollback + replays, tuning, settings, platform caps.
-- `gameplay/` — `Fighter`, combat, moves, characters, `FighterVisual` +
-  model + animation, `CpuBrain`.
-- `presentation/` — match scene, arenas, camera, HUD, VFX, SFX, music.
-- `native/strudel/` — the JS runtime + synth GDExtension.
-- `scenes/menus/` (screens) and `ui/` (widgets, skin, button legends).
-- `tools/` — sims, benches, probes, previews (index below).
-- `docs/` — specs, references, roadmaps; `docs/export.md` for builds.
+Each area's details live in its own `CLAUDE.md`, read it before working there.
+`docs/` has specs, references and roadmaps; `docs/export.md` covers builds.
 
 ## Rules
 
@@ -109,7 +103,7 @@ Each area's details live in its own `CLAUDE.md`, read it before working there:
   `tools/blender/build_fighter.py` (`gameplay/CLAUDE.md`).
 - Gameplay runs only in `sim_tick` (never `_process`/`_physics_process`), must
   be deterministic, and every sim variable must round-trip through
-  `save_state`/`load_state` (future rollback netcode).
+  `save_state`/`load_state` (rollback netcode).
 - Sim code never calls libm-backed math (`sin`, `atan2`, `angle_to`,
   `rotated`, `Basis(axis, angle)`, `pow`...), the global RNG or the clock: use
   `DetMath` (`core/sim/det_math.gd`) and a seeded `RandomNumberGenerator`.
@@ -124,66 +118,28 @@ Each area's details live in its own `CLAUDE.md`, read it before working there:
 
 ## Tools
 
-Usage, flags and caveats: `tools/CLAUDE.md`. Headless unless noted.
-
-- `matchup_sim` — CPU vs CPU roster balance per pairing.
-- `frame_data_sheet` — frame data for every move (md/csv).
-- `coop_sim` — CPU-only co-op batches.
-- `net_bench` — rollback cost + determinism check.
-- `frame_probe` — presentation hitches on the real match scene (desktop/web).
-- `pose_fit`, `pose_sheet` (window), `anim_viewer` (window), `dodge_sheet`
-  (window) — animation.
-- `vfx_preview`, `arena_preview`, `stage_thumbnails` (window) — effects /
-  stage screenshots, stage picker thumbnails; `stage_shots` — every stage
-  in WebGL, headless, to diff a rendering change.
-- `character_portraits`, `lobby_shot`, `results_shot`, `touch_shot`
-  (window) — lobby portraits, lobby / results / touch controls screenshots.
-- `compat_light_fit` (window), `shader_probe` — web (Compatibility) light
-  correction per stage, renderer feature check for the effect shaders.
-- `music_render`, `music_check` — Strudel songs offline (also through a
-  scripted match) / engine end to end.
-- `music_moments_probe` — how often each music moment happens in CPU
-  matches.
-- `music/pipeline.sh` — writing a song: renders, mood/style analysis,
-  harmony check, match story, listening page (`docs/music/pipeline.md`;
-  rules in `docs/music/style.md`: fight first, stage colour second).
-- `replay_hash` — replay determinism check, CPU match recording.
-- `web_tools.sh`, `crossplay_e2e.sh` — tools in the WASM build, cross-play.
+Before writing a sim, benchmark, probe or screenshot script, read
+`tools/CLAUDE.md`: one probably exists. Songs: `docs/music/style.md` (fight
+first, stage colour second) and `docs/music/pipeline.md`.
 
 ## Design references
 
 `docs/bt3_reference.md` and `docs/god_hand_reference.md` hold mechanics and
-numbers from the two games' decompilations, converted to 60 Hz (God Hand
-also from the God Hand: Rearmed recompilation and the retail ELF:
-`tools/reference/gh_disasm.py` disassembles a function by name), with ideas
+numbers from the two games' decompilations, converted to 60 Hz, with ideas
 for steering toward each; `docs/reference_mechanics.md` compares them with
 ours. `docs/bt3_sauce.md` / `docs/god_hand_sauce.md` explain why they feel
-good (BT3 per-move tables read from your own disc data with
-`tools/reference/bt3_data.py`; `tools/reference/bt3_script.py` plays a
-scripted two-pad fight in the BT3 port headless and prints health per frame,
-`--probe` adds ki, action id, stun and smash charge through gdb:
-test a BT3 rule there before copying it, code reading alone was wrong once;
-`tools/reference/ghr_script.py` does the same for God Hand through
-Rearmed's headless test mode, from an F5 save state);
-`docs/gameplay_roadmap.md` is the staged plan that follows (proposal). Describe mechanics in our own words; never copy decomp code.
+good; `docs/gameplay_roadmap.md` is the staged plan that follows (proposal).
+Before copying a BT3 rule, test it with `tools/reference/bt3_script.py`: code
+reading alone was wrong once (scripts for both games:
+`tools/reference/CLAUDE.md`). Describe mechanics in our own words; never copy
+decomp code.
 
 ## Known gaps
-
-Music: Linux and web so far (no Windows library: `Music` is a no-op
-there). Web song workers lose network/storage APIs but are not a true
-sandbox like `JsRuntime` (dynamic `import()` still works). Synths and synthesized drums
-only (sample names warn; editor widgets like `slider()` aren't there);
-the synth approximates Strudel's sound, it is not its audio engine.
-Eiffel Tower, Giza, Taj Mahal, Beach Bar and Cristo Redentor went
-through the music pipeline; the other tracks predate it. Every stage
-track (the match theme too) reacts to the fight's big moments
-(docs/music_hooks.md), checked note by note through a scripted match
-render, not yet by ear in a real match.
 
 Online 1v1, co-op and team versus / couch + online (milestones 2, 3, 5)
 are implemented and tested headless, but not yet play-tested
 Linux↔Windows over a real WAN; drop-in / reconnect is milestone 4
-(SPEC_ONLINE.md §15). Headless tests
+(`docs/SPEC_online.md` §15). Headless tests
 see real gamepads plugged into the machine (net_results_test swallows
 real input events for that reason). Touch controls (web, `docs/touch_controls.md`) are tested headless only,
 not yet on a real phone. The CPU only knows the moveset roles in `CharacterDef`

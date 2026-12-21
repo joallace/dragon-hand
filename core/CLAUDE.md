@@ -37,7 +37,7 @@
   config, human frames, commands, hashes; `save_auto` keeps
   `user://replays/last_<n>.ghr`, `save_copy`), `ReplayRecorder` (added by
   the match scene; no auto-keep headless), `ReplayPlayer` (playback with
-  `ReplayInput`, verifies hashes). Online plan: SPEC_ONLINE.md.
+  `ReplayInput`, verifies hashes). Online plan: `docs/SPEC_online.md`.
 - `sim/SimEntity`: base for everything ticked by the director (stable
   `sim_id`, `spawn_desc()`). `sim/EntityFactory` rebuilds entities from
   those descriptors: `MatchDirector.load_state` frees/recreates projectiles
@@ -53,8 +53,8 @@
   `wave_started`/`wave_cleared`) inside the director, `EncounterDirector`
   attack tokens + grab lock (CpuBrain asks before attacking; the CPU ally
   revives downed teammates), DOWNED/OUT/REVIVE and ENTERING fighter
-  states. Plan and milestones: SPEC.md.
-- `net/` (SPEC_ONLINE.md): `Transport` (packets on 3 channels: unreliable,
+  states. Plan and milestones: `docs/SPEC_coop_and_teams.md`.
+- `net/` (`docs/SPEC_online.md`): `Transport` (packets on 3 channels: unreliable,
   reliable, bulk; host = peer 1) with `EnetTransport` (raw ENetConnection,
   `parse_address`) and `LoopbackTransport` on a `LoopbackNetwork`
   (deterministic in-process latency/jitter/loss, silence, link drops; tests).
@@ -153,6 +153,7 @@
   is asked again on a session's first one; headless a flag in memory).
 - `platform/PlatformCaps`: what the platform can do (window control, quit,
   UPnP, FSR, `net_backend()`, `fullscreen_toggle()` = web with the
-  Fullscreen API, `WebPage.fullscreen_supported`); web = browser owns the window, no online
-  yet (`Net.online_available()` gates every online menu entry). Read by
+  Fullscreen API, `WebPage.fullscreen_supported`); web = browser owns the window, online
+  by room code (WebRTC, `docs/web_online.md`; `Net.online_available()` gates
+  every online menu entry). Read by
   Settings, menus and Net, never the sim.

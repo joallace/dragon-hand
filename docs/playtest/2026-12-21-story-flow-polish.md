@@ -21,6 +21,10 @@ then Story (Abandon a saved run first to see the opening). Screenshots:
       beside the health bar in a stage, popping as coins are picked up.
 - [ ] Globe labels never overlap each other or the fighter, on every stop and
       while spinning; they slide / fade without flicker. A crowded one hides.
+- [ ] At a fight the fighter and the general stand on opposite sides of the
+      plinth, facing each other; walking in, the fighter stops on the near
+      side and turns to the general. Far enough apart
+      (`story_map_face_off_gap`)? Look at Cancún, Paris and the HQ.
 - [ ] Upright window: the same card along the bottom.
 
 ## Not verified by the agent

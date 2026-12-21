@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_intro,story_walk,story_fork,story_spin,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_intro,story_walk,story_fork,story_start,story_fight,story_hq,story_spin,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1); `pick=<id>` picks that fighter on
@@ -25,6 +25,10 @@ const SCREENS := {
 	"story_walk": Game.SCENE_STORY,
 	"story_fork": Game.SCENE_STORY,
 	"story_spin": Game.SCENE_STORY,
+	# Facing the general of a new run's first stage, of the third stage, and the clan leader at the HQ.
+	"story_start": Game.SCENE_STORY,
+	"story_fight": Game.SCENE_STORY,
+	"story_hq": Game.SCENE_STORY,
 	# The same run with the shop open (StoryShopPanel), some gold to spend.
 	"story_shop": Game.SCENE_STORY,
 	# Built in code (the lobby shows it once everyone is ready).
@@ -105,8 +109,13 @@ func _ready() -> void:
 			elif key.begins_with("story"):
 				var chars: Array[StringName] = [&"brawler"]
 				Game.story_run = StoryRun.create(1, chars)
-				if key != "story_intro":
+				if not key in ["story_intro", "story_start"]:
 					Game.story_run.goto_stage(1 if key in ["story_fork", "story_walk"] else 2)
+				if key == "story_hq":
+					Game.story_run.goto_stage(Game.story_run.stage_count() - 1)
+				if key in ["story_fight", "story_hq"]:
+					while not Game.story_run.at_fight():
+						Game.story_run.move_to(Game.story_run.exits()[0])
 				Game.story_run.players[0]["health_permille"] = 640
 				Game.story_run.players[0]["gold"] = 260
 			screen = (load(SCREENS[key]) as PackedScene).instantiate()

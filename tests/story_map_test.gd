@@ -23,6 +23,7 @@ func _ready() -> void:
 	for t in tests:
 		t.call()
 	await _test_walk_feet()
+	await _test_face_off()
 	await _test_screen()
 	await _test_card_and_spin()
 	await _test_intro()
@@ -360,6 +361,51 @@ func _test_walk_feet() -> void:
 	_check(v.preview_live and v.gait().weight <= 0.0, "standing again, it breathes")
 	view.queue_free()
 	await get_tree().process_frame
+
+
+## At every fight still to win the miniature and the general stand apart
+## across the node, each facing the other: on setup, and after walking in.
+func _test_face_off() -> void:
+	var gap := UiTheme.tuning().story_map_face_off_gap
+	for last_exit: bool in [false, true]:
+		var r := _run(71)
+		var view := StoryMapView.new()
+		view.size = Vector2(640, 360)
+		add_child(view)
+		view.setup(r)
+		var fights := 0
+		for step in 40:
+			if r.at_fight():
+				fights += 1
+				for rebuilt: bool in [false, true]:
+					if rebuilt:
+						view.setup(r)
+					else:
+						for i in 40:  # it turns to the general on arriving
+							await get_tree().physics_frame
+					var me := (view.miniature().get_parent() as Node3D).global_transform
+					var foe := (view.silhouette_at(r.node).get_parent() as Node3D).global_transform
+					var to := (foe.origin - me.origin).normalized()
+					var apart := me.origin.distance_to(foe.origin)
+					_check(absf(apart - gap) < 0.05 and (-me.basis.z).normalized().dot(to) > 0.98
+							and foe.basis.z.normalized().dot(to) > 0.98,
+							"node %d, %s: face to face, %.2f m apart" % [r.node, "set up" if rebuilt else "arrived", apart])
+				r.begin_stage()
+				r.apply_result({"stage": r.stage, "cleared": true, "slots": {}})
+				if r.is_over():
+					break
+				view.setup(r)
+				continue
+			var ex := r.exits()
+			var to_node := ex[ex.size() - 1 if last_exit else 0]
+			r.move_to(to_node)
+			view.refresh()
+			view.walk_to(to_node)
+			await get_tree().physics_frame
+			view.finish_walk()
+		_check(fights == r.stage_count(), "a face-off at every fight (%d)" % fights)
+		view.queue_free()
+		await get_tree().process_frame
 
 
 ## Both ankles in the visual's own space (left, right).

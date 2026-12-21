@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_svhs0"]
+
+[resource]
+script = ExtResource("1_svhs0")
+id = &"dragon_warden_shield_bash"
+button = 2
+pose = &"shield_bash"
+startup = 8
+recovery = 20
+damage = 12.5
+hitstun = 26
+guard_stun = 14
+guard_ki_cost = 20.0
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+hitstop = 12
+shake = 0.35
+hitbox_offset = Vector3(0, 1.3, 0.85)
+hitbox_radius = 0.55
+lunge_speed = 6.0
+lunge_frames = 6
+armor_hits = 1
+cancel_start = 11
+cancel_end = 26
+cancel_into = Array[StringName]([&"dragon_warden_jab1"])
+cancel_requires_hit = true
+exclusive = true
+guard_cancel = true
+frost_on_hit = 20

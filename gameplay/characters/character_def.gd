@@ -30,7 +30,7 @@ extends Resource
 @export var palette: Dictionary = {}
 ## How its ki draws (presentation only): &"" = ki energy, &"fire" = flames
 ## (blasts, beams and the beam supers: FxMaterials fx_fire, from the mouth
-## for a beam; the dragon generals).
+## for a beam; the dragon generals), &"ice" = frost (the Warden).
 @export var ki_fx: StringName = &""
 ## Render Slot.GOLD with the metallic Gold material (presentation only; the
 ## story's dragon generals).

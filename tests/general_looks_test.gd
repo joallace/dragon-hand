@@ -51,7 +51,9 @@ func _test_bodies() -> void:
 			all_set = all_set and slot > 0 and p[slot] == d.palette[key]
 		_check(all_set and p[FighterModel.Slot.PRIMARY] == d.color,
 			"%s's palette overrides its slots, primary = its colour" % id)
-		_check(FxMaterials.is_fire(d), "%s's ki is fire" % id)
+		var ice := id == &"dragon_warden"
+		_check(FxMaterials.is_ice(d) == ice and FxMaterials.is_fire(d) != ice,
+			"%s's ki is %s" % [id, "ice" if ice else "fire"])
 		_check(FxMaterials.is_breath(d) == (id == &"dragon_zoner"), "%s breathes its beams: %s" % [id,
 			FxMaterials.is_breath(d)])
 	_check(models.size() == CharacterRegistry.GENERAL_IDS.size() and palettes.size() == models.size(),

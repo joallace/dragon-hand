@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_xve6c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_frost_ring.tres" id="2_sjlqd"]
+
+[resource]
+script = ExtResource("1_xve6c")
+id = &"dragon_warden_judgement"
+pose = &"judgement"
+startup = 98
+active = 0
+recovery = 50
+damage = 0.0
+grants_hit_ki = false
+spawn_kind = &"frost_ring"
+spawn_frame = 98
+spawn_move = ExtResource("2_sjlqd")
+exclusive = true
+stance_from = 8
+stance_move = &"dragon_warden_judgement_bash"

@@ -19,7 +19,7 @@ var _tail_length := 1.0
 var _tail_alpha := 0.9
 var _flare_alpha := 0.9
 var _tint := Color.WHITE
-var _fire := false
+var _elem := FxMaterials.Element.KI
 var _tail_color := Color.WHITE
 var _flare_color := Color.WHITE
 var _core_scale := Vector3.ONE
@@ -34,17 +34,18 @@ var _fade_t := -1.0
 static var _ball: SphereMesh
 
 
-## `fire`: drawn as a fireball (CharacterDef.ki_fx; FxMaterials.set_fire):
+## `elem`: ki, or drawn as a fireball (CharacterDef.ki_fx; FxMaterials.set_fire):
 ## flame-coloured, a bigger licking shell, a fire tail and a hot glint.
-func setup(blast: KiBlast, radius: float, tint: Color, fire: bool = false) -> void:
+func setup(blast: KiBlast, radius: float, tint: Color, elem: FxMaterials.Element = FxMaterials.Element.KI) -> void:
 	var v := Tuning.vfx
 	name = "KiBlastVisual"
 	_blast = blast
-	_fire = fire
+	_elem = elem
+	var fire := elem != FxMaterials.Element.KI  # fire or ice: flame shaped
 	if fire:
-		tint = FxMaterials.fire_color(tint)
-		_tail_color = v.fire_tail_color
-		_flare_color = v.fire_flare_color
+		tint = FxMaterials.element_color(elem, tint)
+		_tail_color = v.ice_tail_color if elem == FxMaterials.Element.ICE else v.fire_tail_color
+		_flare_color = v.ice_flare_color if elem == FxMaterials.Element.ICE else v.fire_flare_color
 	else:
 		_tail_color = Color(tint.lightened(0.2), _tail_alpha)
 		_flare_color = Color(tint.lightened(0.5), _flare_alpha)
@@ -58,8 +59,8 @@ func setup(blast: KiBlast, radius: float, tint: Color, fire: bool = false) -> vo
 	FxMaterials.param(_shell,&"fx_wobble", v.energy_wobble)
 	FxMaterials.param(_shell,&"fx_freq", v.energy_freq)
 	if fire:
-		FxMaterials.set_fire(_core)
-		FxMaterials.set_fire(_shell)
+		FxMaterials.set_fire(_core, elem)
+		FxMaterials.set_fire(_shell, elem)
 	_core_scale = _core.scale
 	_shell_scale = _shell.scale
 	_tail_length = radius * v.blast_tail_length

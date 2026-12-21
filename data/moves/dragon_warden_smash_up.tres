@@ -35,3 +35,5 @@ charge_max_frames = 45
 charge_damage_mult = 2.2
 charge_guard_mult = 1.4
 charge_knockdown_ratio = 0.3
+exclusive = true
+frost_on_hit = 15

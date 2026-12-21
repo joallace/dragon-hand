@@ -648,19 +648,20 @@ func _generals() -> Array[Dictionary]:
 				"knockback_taken_mult": 1.0},
 			"moves": {},
 		},
-		{  # Counter-guard specialist: waits, catches your string, punishes hard.
+		{  # Warden ("the wall", docs/story_generals_kits.md §4.4): a shield that
+			# guards every height and sends ki back until it cracks, counters, a
+			# thrown shield, an absorbing ward, Judgement; frost on every hit; Unbound.
 			"id": &"dragon_warden", "name": "Ward General", "color": Color(0.25, 0.4, 0.8),
+			"skills": [&"aegis", &"frost"], "ki_fx": &"ice",
 			# Blue scales, pale plates, saffron monk's cloth, a white sage's beard.
 			"palette": {"skin": Color(0.8, 0.86, 0.95), "cloth": Color(0.9, 0.55, 0.15),
 				"trim": Color(0.95, 0.95, 0.98), "hair": Color(0.92, 0.92, 0.95)},
-			"tagline": "Counter-guard specialist", "traits": ["Catches strings with counter guards",
-				"Hard-hitting counters"],
+			"tagline": "Frozen wall", "traits": ["Shield stops strikes and returns ki: flank or crack it",
+				"Its chill builds up until you freeze"],
 			"scale": 1.2, "damage": 1.05, "frames": 1.05, "reach": 1.08, "height": 1.05, "guard_ki": 1.15,
 			"stats": {"max_health": 1450.0, "walk_speed": 5.2, "dash_speed": 14.0, "knockback_taken_mult": 0.75,
 				"counter_guard_window_frames": 4},
-			"moves": {
-				"counter": {"damage": 100.0 * DAMAGE_SCALE, "startup": 2},
-			},
+			"moves": {},
 		},
 		{  # Teleporter: cheap teleports and vanishes, chases every launch.
 			"id": &"dragon_phantom", "name": "Phantom General", "color": Color(0.5, 0.25, 0.65),
@@ -768,6 +769,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 		_apply_bulwark_kit(d)
 	elif d.id == &"dragon_clawer":
 		_apply_clawer_kit(d)
+	elif d.id == &"dragon_warden":
+		_apply_warden_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
@@ -1332,6 +1335,168 @@ func _apply_clawer_kit(d: Resource) -> void:
 	d.super1 = &"dragon_clawer_raptor_rake"
 	d.super2 = &"dragon_clawer_crosswind"
 	d.ultimate = &"dragon_clawer_flay"
+
+
+## Warden kit ("the wall", docs/story_generals_kits.md §4.4):
+## - Shop teaches ONLY Turn the tide (counter) and Shield charge (dash_attack).
+## - Exclusive: Shield bash (heavy: quick, opens its string, also out of guard
+##   stun), Rim strike (heavy_high: crushes a low guard), Shield skid
+##   (heavy_low), Pin and palm (throw), Shield throw (super1), Absorbing ward
+##   (super2), Judgement (ultimate: a counter stance and its three-hit answer).
+## - Every hit it lands chills (frost_on_hit; Tuning.boss "Frost (Warden)").
+## Shield guard, reflect, cracks and Unbound are the `aegis` skill (Fighter).
+const WARDEN_FROST_LIGHT := 8  # frost of an inherited light hit
+const WARDEN_FROST_HEAVY := 15  # and of an inherited heavy one
+
+
+func _apply_warden_kit(d: Resource) -> void:
+	for m: Resource in d.moves:
+		m.exclusive = true
+		m.frost_on_hit = WARDEN_FROST_HEAVY if m.is_heavy else WARDEN_FROST_LIGHT
+		if m.is_throw:  # Pin and palm
+			m.frost_on_hit = 40
+		if m.spawn_move != null:  # its ki blasts
+			m.spawn_move.frost_on_hit = 12
+			_save_move(m.spawn_move)
+		_save_move(m)
+	# Shield bash (heavy): quick and short, stops you dead, opens the string.
+	var bash := _mk({}, {
+		"id": &"dragon_warden_shield_bash", "button": HEAVY, "pose": &"shield_bash", "is_heavy": true,
+		"armor_hits": 1, "guard_cancel": true, "startup": 8, "active": 3, "recovery": 20,
+		"damage": 50.0, "hitstun": 26, "hitstop": 12, "knockback": Vector3(0, 0, 1.5),
+		"guard_results": G_HEAVY_MID, "guard_stun": 14, "guard_ki_cost": 20.0,
+		"hitbox_offset": Vector3(0, 1.3, 0.85), "hitbox_radius": 0.55, "lunge_speed": 6.0, "lunge_frames": 6,
+		"cancel_into": [&"dragon_warden_jab1"], "cancel_start": 11, "cancel_end": 26, "cancel_requires_hit": true,
+		"frost_on_hit": 20, "shake": 0.35, "exclusive": true,
+	})
+	# Rim strike (heavy_high): the shield's rim overhead; a low guard doesn't hold it.
+	var rim := _mk({}, {
+		"id": &"dragon_warden_rim_strike", "button": HEAVY, "pose": &"rim_strike", "height": HIGH,
+		"is_heavy": true, "z_counterable": true, "armor_hits": 1, "startup": 22, "active": 4, "recovery": 28,
+		"damage": 95.0, "hitstun": 34, "knockback": Vector3(0, 0, 3.0), "stagger_frames": 34,
+		"guard_results": G_HEAVY_HIGH, "guard_stun": 16, "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 1.4, 1.0), "hitbox_radius": 0.65, "lunge_speed": 5.0, "lunge_start": 14,
+		"lunge_frames": 8, "frost_on_hit": 25, "shake": 0.45, "exclusive": true,
+	})
+	# Shield skid (heavy_low): the shield's edge along the floor at the shins.
+	var skid := _mk({}, {
+		"id": &"dragon_warden_shield_skid", "button": HEAVY, "pose": &"shield_skid", "height": LOW,
+		"is_heavy": true, "armor_hits": 1, "startup": 15, "active": 5, "recovery": 26, "damage": 65.0,
+		"hitstun": 24, "knockback": Vector3(0, 3.0, 3.0), "knockdown": true, "loop_group": &"trip",
+		"guard_results": G_HEAVY_LOW, "guard_stun": 12, "guard_ki_cost": 20.0,
+		"hitbox_offset": Vector3(0, 0.35, 1.0), "hitbox_radius": 0.6, "lunge_speed": 7.0, "lunge_start": 9,
+		"lunge_frames": 10, "frost_on_hit": 20, "shake": 0.35, "exclusive": true,
+	})
+	# Shield charge (dash_attack, shop-taught): guards its front all the way
+	# in; the skid out of it is open from every side.
+	var charge := _mk({}, {
+		"id": &"dragon_warden_shield_charge", "button": LIGHT, "pose": &"shield_charge", "is_heavy": true,
+		"z_counterable": true, "startup": 12, "active": 20, "recovery": 34, "damage": 85.0, "hitstun": 28,
+		"knockback": Vector3(0, 3.5, 8.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 1.15, 0.8), "hitbox_radius": 0.65,
+		"lunge_speed": 12.0, "lunge_start": 6, "lunge_frames": 26, "track_frames": 10,
+		"shield_from": 1, "shield_until": 32, "frost_on_hit": 30, "shake": 0.45, "exclusive": false,
+	})
+	# Turn the tide (counter, shop-taught): the bash, then the palm that launches.
+	var palm := _mk({}, {
+		"id": &"dragon_warden_turn_the_tide_palm", "pose": &"claw_finisher", "is_heavy": true,
+		"startup": 9, "active": 4, "recovery": 24, "damage": 75.0, "hitstun": 30,
+		"knockback": Vector3(0, 7.0, 4.0), "knockdown": true, "guard_results": G_HEAVY_MID, "guard_stun": 16,
+		"guard_ki_cost": KI_GUARD_COST, "hitbox_offset": Vector3(0, 1.35, 0.95), "hitbox_radius": 0.6,
+		"lunge_speed": 6.0, "lunge_frames": 8, "frost_on_hit": 25, "shake": 0.5, "exclusive": true,
+	})
+	var tide := _mk({}, {
+		"id": &"dragon_warden_turn_the_tide", "pose": &"shield_bash", "is_heavy": true, "armor_hits": 1,
+		"startup": 2, "active": 4, "recovery": 22, "damage": 45.0, "hitstun": 34, "knockback": Vector3(0, 0, 1.0),
+		"guard_results": G_HEAVY_MID, "guard_stun": 16, "guard_ki_cost": KI_GUARD_COST,
+		"hitbox_offset": Vector3(0, 1.35, 0.95), "hitbox_radius": 0.6, "lunge_speed": 4.0, "lunge_frames": 5,
+		"auto_next_on_hit": palm.id, "frost_on_hit": 15, "shake": 0.35, "exclusive": false,
+	})
+	# Super 1: Shield throw. The disc hits once out, once back.
+	var disc := _mk({}, {
+		"id": &"dragon_warden_shield_disc", "active": 1, "damage": 70.0, "hitstun": 34, "hitstop": 6,
+		"knockback": Vector3(0, 0, 2.0), "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 25.0,
+		"grants_hit_ki": false, "is_heavy": true, "hitbox_radius": 0.55, "frost_on_hit": 25, "shake": 0.3,
+		"exclusive": true,
+	})
+	_save_move(disc)
+	var shield_throw := _mk({}, {
+		"id": &"dragon_warden_shield_throw", "pose": &"shield_throw", "startup": 20, "active": 0, "recovery": 26,
+		"damage": 0.0, "spawn_kind": &"shield_throw", "spawn_frame": 20, "spawn_move": load(disc.resource_path),
+		"needs_shield": true, "grants_hit_ki": false, "exclusive": true,
+	})
+	# Super 2: Absorbing ward. Faces one way; what it swallowed comes back as a beam.
+	var ward_beam := _mk({}, {
+		"id": &"dragon_warden_ward_beam", "active": 46, "damage": 18.0, "hitstun": 18, "guard_stun": 12,
+		"hitstop": 1, "knockback": Vector3(0, 0, 1.0), "guard_results": G_KI, "guard_ki_cost": 10.0,
+		"grants_hit_ki": false, "is_heavy": true, "multi_hit_interval": 6,
+		"hitbox_offset": Vector3(0, 1.35, 0.7), "hitbox_radius": 0.7, "hitbox_length": 18.0,
+		"travel_speed": 28.0, "ki_power": KI_POWER_BEAM, "beam_homing_deg": 1.0,
+		"beam_homing_stop_distance": 4.0, "frost_on_hit": 8, "exclusive": true,
+	})
+	_save_move(ward_beam)
+	var ward_wave := _mk({}, {
+		"id": &"dragon_warden_ward_wave", "active": 1, "damage": 35.0, "hitstun": 20, "guard_stun": 10,
+		"hitstop": 3, "knockback": Vector3(0, 0, 3.0), "guard_ki_cost": 8.0, "grants_hit_ki": false,
+		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.5, "travel_speed": 14.0, "lifetime_frames": 40,
+		"ki_power": KI_POWER_BLAST, "frost_on_hit": 25, "exclusive": true,
+	})
+	_save_move(ward_wave)
+	var ward := _mk({}, {
+		"id": &"dragon_warden_absorbing_ward", "pose": &"absorbing_ward", "startup": 72, "active": 0,
+		"recovery": 54, "damage": 0.0, "spawn_kind": &"ward_beam", "spawn_frame": 72,
+		"spawn_move": load(ward_beam.resource_path), "weak_spawn_move": load(ward_wave.resource_path),
+		"track_frames": 0, "shield_from": 8, "shield_until": 72, "absorbs_ki": true, "needs_shield": true,
+		"grants_hit_ki": false, "exclusive": true,
+	})
+	# Ultimate: Judgement. Struck in the stance: bash -> antler toss -> the
+	# shield dropped on you as you fall. Untouched: a frost ring, then open.
+	var drop := _mk({}, {
+		"id": &"dragon_warden_judgement_drop", "pose": &"hammer", "is_heavy": true, "startup": 16, "active": 5,
+		"recovery": 34, "damage": 160.0, "hitstun": 40, "knockback": Vector3(0, -9.0, 2.0), "knockdown": true,
+		"ground_bounce": true, "loop_group": &"slam", "hitstop": 14, "shake": 0.8,
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 40.0,
+		"hitbox_offset": Vector3(0, 1.4, 0.9), "hitbox_radius": 1.0, "lunge_speed": 7.0, "lunge_frames": 16,
+		"grants_hit_ki": false, "frost_on_hit": 30, "exclusive": true,
+	})
+	var toss := _mk({}, {
+		"id": &"dragon_warden_judgement_toss", "pose": &"antler_toss", "is_heavy": true, "startup": 8,
+		"active": 4, "recovery": 26, "damage": 70.0, "hitstun": 40, "knockback": Vector3(0, 9.0, 1.0),
+		"knockdown": true, "loop_group": &"launch", "hitstop": 8, "shake": 0.5,
+		"guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.75, "lunge_speed": 6.0, "lunge_frames": 8,
+		"auto_next_on_hit": drop.id, "grants_hit_ki": false, "frost_on_hit": 15, "exclusive": true,
+	})
+	var answer := _mk({}, {
+		"id": &"dragon_warden_judgement_bash", "pose": &"shield_bash", "is_heavy": true, "startup": 5,
+		"active": 14, "recovery": 26, "damage": 60.0, "hitstun": 40, "knockback": Vector3(0, 0, 1.0),
+		"hitstop": 10, "shake": 0.5, "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.7, "lunge_speed": 20.0, "lunge_frames": 18,
+		"auto_next_on_hit": toss.id, "grants_hit_ki": false, "frost_on_hit": 15, "exclusive": true,
+	})
+	var ring := _mk({}, {
+		"id": &"dragon_warden_frost_ring", "height": LOW, "active": 1, "damage": 45.0, "hitstun": 20,
+		"hitstop": 4, "knockback": Vector3(0, 0, 3.0), "guard_results": [UNBL, UNBL, KI], "guard_stun": 12,
+		"guard_ki_cost": 18.0, "grants_hit_ki": false, "frost_on_hit": 35, "shake": 0.3, "exclusive": true,
+	})
+	_save_move(ring)
+	var judgement := _mk({}, {
+		"id": &"dragon_warden_judgement", "pose": &"judgement", "startup": 98, "active": 0, "recovery": 50,
+		"damage": 0.0, "stance_from": 8, "stance_move": answer.id, "spawn_kind": &"frost_ring",
+		"spawn_frame": 98, "spawn_move": load(ring.resource_path), "grants_hit_ki": false, "exclusive": true,
+	})
+	for m: Resource in [bash, rim, skid, charge, tide, palm, shield_throw, ward, judgement, answer, toss, drop]:
+		_save_move(m)
+		d.moves.append(load(m.resource_path))
+	d.heavy = bash.id
+	d.heavy_high = rim.id
+	d.heavy_low = skid.id
+	d.dash_attack = charge.id
+	d.counter = tide.id
+	d.super1 = shield_throw.id
+	d.super2 = ward.id
+	d.ultimate = judgement.id
 
 
 ## `payload` = a projectile / beam hit: only its damage and hitbox scale.

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_o41kc"]
+
+[resource]
+script = ExtResource("1_o41kc")
+id = &"dragon_warden_judgement_drop"
+pose = &"hammer"
+startup = 16
+active = 5
+recovery = 34
+damage = 40.0
+hitstun = 40
+guard_stun = 18
+knockback = Vector3(0, -9, 2)
+knockdown = true
+loop_group = &"slam"
+guard_ki_cost = 40.0
+guard_results = Array[int]([1, 1, 1])
+ground_bounce = true
+is_heavy = true
+hitstop = 14
+shake = 0.8
+grants_hit_ki = false
+hitbox_radius = 1.0
+lunge_speed = 7.0
+lunge_frames = 16
+exclusive = true
+frost_on_hit = 30

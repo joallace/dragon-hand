@@ -21,3 +21,5 @@ grants_hit_ki = false
 single_target = true
 hitbox_offset = Vector3(0, 1.365, 0.91800004)
 hitbox_radius = 0.5940000000000001
+exclusive = true
+frost_on_hit = 15

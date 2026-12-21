@@ -3,8 +3,8 @@
 Status: proposal, 2026-12-18, for the user to pick from (§7). Builds on
 `docs/SPEC_story.md` §10 (boss rules, the six generals) and the looks
 already built (§10.2 "Looks"). Built: the Zoner (§4.2), the Grappler
-(§4.1), the Bulwark (§4.6) and the Clawer (§4.3), notes at the end of
-the last two; the Warden and the Phantom are not yet.
+(§4.1), the Bulwark (§4.6), the Clawer (§4.3) and the Warden (§4.4, with
+frost added), notes at the end of the last three; the Phantom is not yet.
 
 ## 1. Why
 
@@ -431,6 +431,44 @@ reflect, shield bash, Shield throw, Absorbing ward, Judgement.
 
 **Story angle:** the clan's priest: preaches the hoard's doctrine and
 turns every argument back on you.
+
+**As built (2026-12-21).** Skill bits `aegis` and `frost` (`Fighter`
+"Aegis" / "Frost" sections, numbers in `Tuning.boss`), the thrown /
+dropped / planted shield is `WardenShield`, moves in `generate_moves.gd`
+`_apply_warden_kit`, CPU verbs `shield_advance_*`, `guard_bash_chance`,
+`ward_*_chance`, `stance_ultimate_range`, `fetch_shield_chance`
+(`Tuning.cpu`), test `tests/warden_kit_test`.
+
+**Added: frost.** The wall is cold. Every hit of the Warden's, and every
+strike of yours on its raised shield, fills a frost gauge on *you* (0-100:
+20 per strike on the shield, 8 a palm, 15-40 a heavy or throw).
+- The fuller it is the slower you walk (up to 30 %) and the bluer you
+  look. After 90 frames without more it thaws (15 a second); charging ki
+  melts it much faster.
+- Full, you freeze on the ground as soon as you flinch: 80 frames in a
+  block of ice, 6 fewer per button mashed. The next hit shatters it for
+  20 % more damage. Afterwards no frost sticks for 5 s, so it can't loop.
+- Guarding takes 40 % of a hit's frost and never the last point: a guard
+  can't be frozen.
+- Its ki is ice instead of fire (`ki_fx = &"ice"`): the ward's "fire beam"
+  is an ice beam, Judgement's closing shockwave a frost ring.
+
+Choices the text above left open:
+- The shield covers 60° to each side and holds any height in one pose. It
+  can walk while guarding (55 % speed) and turns at a quarter speed.
+- One super cracks the shield once (75 frames between cracks). Ki from a
+  super (a beam) cracks it; a plain ki blast is reflected.
+- Wide counter: any strike of a string or a heavy, in the stance's window.
+- The Shield bash out of a block comes from guard stun frame 4, so strings
+  into the shield are punished in reach. The CPU does it 15-60 % of the time.
+- Shield throw needs the shield; Unbound it throws a disc of ice instead,
+  which is gone once home. The disc's bow closes at the target's spot.
+- Absorbing ward stores up to 4 (a blast 1, a beam 2), +40 % power each past
+  the first;
+  it is open while it winds up and after the release.
+- Not built: the shield stuck in the floor has no collision, no sound of
+  its own for any of this (existing sounds are reused), cracks or frost on
+  the boss bar.
 
 ### 4.5 Phantom, "the shell game" (`dragon_phantom`)
 

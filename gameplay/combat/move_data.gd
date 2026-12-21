@@ -296,3 +296,24 @@ func hitstop_frames(t: FighterTuning) -> int:
 @export var whiff_punish: bool = false
 ## Starts automatically when this move ends, hit or not (Crosswind's passes).
 @export var chain_next: StringName = &""
+## Aegis (Warden): frames [shield_from, shield_until) in which the shield
+## guards the front while this move runs (Shield charge, Absorbing ward);
+## shield_until 0 = never.
+@export var shield_from: int = 0
+@export var shield_until: int = 0
+## Absorbing ward: ki meeting the shield window is stored (Fighter.ward_stored)
+## instead of reflected / guarded, with or without the shield on the arm.
+@export var absorbs_ki: bool = false
+## What a ward that stored nothing releases instead of `spawn_move` (a blast).
+@export var weak_spawn_move: MoveData
+## Can't start while the shield is in the air or lying on the floor.
+@export var needs_shield: bool = false
+## Comes out of guard stun behind a raised shield (Shield bash).
+@export var guard_cancel: bool = false
+## Counter stance (Judgement): any strike or ki from `stance_from` until
+## `startup` starts `stance_move` instead of hitting; &"" = not a stance.
+@export var stance_from: int = 0
+@export var stance_move: StringName = &""
+## Frost points a hit builds on the victim when the attacker has the
+## `frost` skill (BossTuning "Frost (Warden)"): full = frozen.
+@export var frost_on_hit: int = 0

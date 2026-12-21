@@ -33,6 +33,19 @@ func launch(p_caster: Fighter, p_move: MoveData, from: Vector3, toward: Vector3)
 	_build_visual()
 
 
+## Sent back by `by`'s shield (Aegis): it is `by`'s now, flying back along its
+## path (a lobbed one arcs back at whoever threw it), its lifetime renewed.
+func reflect(by: Fighter) -> void:
+	var from := caster
+	var back := -_vel
+	_drop_visual()  # tinted by its owner
+	_frame = 0
+	if move.projectile_gravity > 0.0 and from != null:
+		launch(by, move, global_position, Vector3(from.global_position.x, 0.0, from.global_position.z))
+		return
+	launch(by, move, global_position, global_position + back)
+
+
 ## Flight velocity (m/s), read by the visual.
 func velocity() -> Vector3:
 	return _vel
@@ -113,7 +126,7 @@ func on_hitbox_contact(hb: Hitbox, victim: Fighter, outcome: Contact) -> void:
 
 func save_state() -> Dictionary:
 	var s := super.save_state()
-	s.merge({"vel": _vel, "frame": _frame, "dead": sim_dead})
+	s.merge({"vel": _vel, "frame": _frame, "dead": sim_dead, "caster": spawn_init["caster"]})
 	save_contacts(s)
 	return s
 
@@ -124,6 +137,21 @@ func load_state(s: Dictionary) -> void:
 	_frame = s["frame"]
 	load_contacts(s)
 	sim_dead = s["dead"]
+	if s["caster"] != spawn_init["caster"]:  # reflected since (or not yet)
+		spawn_init = spawn_init.duplicate()  # snapshots may hold the old one
+		spawn_init["caster"] = s["caster"]
+		caster = director.entity_by_id(s["caster"]) as Fighter
+		_drop_visual()
+		_build_visual()
+
+
+func _drop_visual() -> void:
+	if _visual == null:
+		return
+	var smoothed := _visual.get_parent()
+	remove_child(smoothed)
+	smoothed.queue_free()
+	_visual = null
 
 
 func _build_visual() -> void:
@@ -133,5 +161,5 @@ func _build_visual() -> void:
 	var look := KiBlastVisual.new()
 	smoothed.add_child(look)
 	look.setup(self, move.hitbox_radius, (caster.tint() if caster else Color.WHITE).lightened(Tuning.vfx.energy_lighten),
-			FxMaterials.is_fire(caster.def if caster else null))
+			FxMaterials.element(caster.def if caster else null))
 	_visual = look

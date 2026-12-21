@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ddcl4"]
+
+[resource]
+script = ExtResource("1_ddcl4")
+id = &"dragon_warden_judgement_bash"
+pose = &"shield_bash"
+active = 14
+recovery = 26
+damage = 15.0
+hitstun = 40
+guard_stun = 16
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 10
+shake = 0.5
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.3, 0.9)
+hitbox_radius = 0.7
+lunge_speed = 20.0
+lunge_frames = 18
+auto_next_on_hit = &"dragon_warden_judgement_toss"
+exclusive = true
+frost_on_hit = 15

@@ -206,3 +206,81 @@ extends Resource
 ## Feral (phase 1): a whiffed `MoveData.whiff_punish` move (Pounce,
 ## Cross-up) recovers this many times as long.
 @export_range(1.0, 4.0) var feral_whiff_recovery_mult: float = 2.0
+
+@export_group("Aegis (Warden)")
+## The raised shield covers this far to each side of the front (deg; 60 =
+## a 120-degree front). Past it the guard fails: sides and back are open.
+@export_range(10.0, 90.0) var shield_half_angle_deg: float = 60.0
+## Guarding behind the shield it can walk (share of its walk speed) but turns
+## slowly (share of its turn speed), so a flanker gets round it.
+@export_range(0.0, 1.0) var shield_walk_mult: float = 0.55
+@export_range(0.0, 1.0) var shield_turn_mult: float = 0.25
+## Cracks that break the shield (which brings on the turn), the charge a
+## smash needs to crack it (a smash at the wrong height needs only
+## FighterTuning.charge_break_ratio), and the frames between two cracks (one
+## super = one crack).
+@export_range(1, 10) var shield_cracks_to_break: int = 3
+@export_range(0.0, 1.0) var shield_crack_charge_ratio: float = 0.95
+@export_range(0, 300) var shield_crack_cooldown_frames: int = 75
+## Earliest guard stun frame the Shield bash (MoveData.guard_cancel) comes
+## out of. With its startup it beats a push-off's recoil in reach: a string
+## into the shield is punished.
+@export_range(0, 30) var shield_bash_from_frame: int = 4
+## Shield throw (super1): how far past the target it flies (m), its longest
+## reach (m), frames out, sideways bow of the way out (m), flight height (m),
+## return speed (m/s), and how long it chases the warden before it drops.
+@export_range(0.0, 8.0) var shield_throw_past: float = 2.5
+@export_range(2.0, 20.0) var shield_throw_range: float = 10.0
+@export_range(5, 120) var shield_throw_out_frames: int = 32
+@export_range(0.0, 6.0) var shield_throw_curve: float = 1.2
+@export_range(0.2, 2.5) var shield_throw_height: float = 1.05
+@export_range(2.0, 40.0) var shield_return_speed: float = 14.0
+@export_range(30, 900) var shield_return_max_frames: int = 240
+## A guard faces where the shield comes from: this far (m) behind it along
+## its flight.
+@export_range(0.0, 5.0) var shield_throw_origin_back: float = 1.5
+## Distances (m) at which the returning shield is caught and a dropped one is
+## picked up, and how fast a dropped one falls (m/s).
+@export_range(0.2, 4.0) var shield_catch_radius: float = 0.9
+@export_range(0.2, 4.0) var shield_pickup_radius: float = 1.1
+@export_range(1.0, 30.0) var shield_drop_speed: float = 6.0
+## Absorbing ward (super2): what a ki blast / a beam stores, the most it
+## holds, and the released beam's extra damage per stored thing past the first.
+@export_range(1, 10) var ward_blast_value: int = 1
+@export_range(1, 10) var ward_beam_value: int = 2
+@export_range(1, 20) var ward_max_stored: int = 4
+@export_range(0.0, 2.0) var ward_power_per_stored: float = 0.4
+## Judgement (ultimate): recoil of whoever struck the stance (frames), the
+## warden's invulnerable frames as it answers, and the size (lifetime factor)
+## of the frost ring that ends an untouched stance.
+@export_range(0, 120) var judgement_recoil_frames: int = 44
+@export_range(0, 120) var judgement_invuln_frames: int = 24
+@export_range(0.1, 3.0) var judgement_ring_scale: float = 0.6
+## Unbound (phase 1): light string startup / recovery speed, frames added to
+## the counter guard window, and where the shield is driven in (m to its left).
+@export_range(1.0, 2.0) var unbound_attack_speed: float = 1.2
+@export_range(0, 20) var unbound_counter_window_bonus: int = 3
+@export_range(0.0, 4.0) var unbound_plant_offset: float = 1.1
+
+@export_group("Frost (Warden)")
+## Frost gauge of a fighter hit by the `frost` skill's moves
+## (MoveData.frost_on_hit): at the cap the next flinch freezes it.
+@export_range(10, 1000) var frost_max: int = 100
+## Frost taken by striking the raised shield, and the share a guarded frost
+## hit gives (guarding never freezes: it stops one point short).
+@export_range(0, 200) var frost_on_shield: int = 20
+@export_range(0.0, 1.0) var frost_guard_ratio: float = 0.4
+## Thaw: after this many frames without new frost, a point every
+## `frost_thaw_per_frames`; charging ki melts `frost_charge_thaw` a frame at once.
+@export_range(0, 600) var frost_thaw_delay_frames: int = 90
+@export_range(1, 60) var frost_thaw_per_frames: int = 4
+@export_range(0, 20) var frost_charge_thaw: int = 2
+## Walk speed lost at a full gauge (share).
+@export_range(0.0, 0.9) var frost_walk_slow: float = 0.3
+## Frozen: frames held, frames each mashed button takes off, frames after
+## the freeze ends in which no frost sticks (no freeze loops), and the damage of
+## the hit that shatters the ice.
+@export_range(1, 300) var frozen_frames: int = 80
+@export_range(0, 60) var frozen_mash_frames: int = 6
+@export_range(0, 1200) var frozen_immune_frames: int = 300
+@export_range(1.0, 3.0) var frozen_damage_mult: float = 1.2

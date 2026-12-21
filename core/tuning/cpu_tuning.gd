@@ -371,6 +371,22 @@ extends Resource
 ## stands guarding while it waits (wary, after a blocked string, at your
 ## get-up, against a counter stance): it moves instead.
 @export var no_guard: bool = false
+## Shield (Warden; all need the shield on the arm, Fighter.shield_up): chance,
+## out of its reach and inside the range (m), to walk in behind the raised
+## shield for that many frames; and to bash out of a blocked hit's guard stun
+## (a MoveData.guard_cancel heavy).
+@export var shield_advance_chance: Vector2 = Vector2(0.0, 0.0)
+@export_range(1.0, 20.0) var shield_advance_range: float = 7.0
+@export_range(5, 180) var shield_advance_frames: int = 45
+@export var guard_bash_chance: Vector2 = Vector2(0.0, 0.0)
+## Chance to raise a ki-absorbing super2 (MoveData.absorbs_ki) at a ki shot
+## seen in time, and (each think) at a target seen charging ki.
+@export var ward_shot_chance: Vector2 = Vector2(0.0, 0.0)
+@export var ward_charge_chance: Vector2 = Vector2(0.0, 0.0)
+## Farthest target (m) at which a counter-stance ultimate (Judgement) starts.
+@export_range(0.5, 20.0) var stance_ultimate_range: float = 4.0
+## Chance (each think) to go and pick up its shield off the floor.
+@export var fetch_shield_chance: Vector2 = Vector2(0.0, 0.0)
 
 
 @export_group("Boss profiles")
@@ -414,8 +430,14 @@ extends Resource
 		"tokenless_guard_share": 0.0,
 	},
 	&"dragon_warden": {
+		# Walks in behind the shield, answers what you commit to, sends ki back,
+		# bashes out of a block, goes and gets its shield.
 		"counter_guard_chance": Vector2(0.2, 0.55), "defend_chance": Vector2(0.3, 0.95),
-		"close_guard_share": 0.75, "habit_counter_guard_weight": 2.0,
+		"projectile_defend_chance": Vector2(0.4, 0.95),
+		"close_guard_share": 0.6, "habit_counter_guard_weight": 2.0, "dodge_preference": Vector2(0.1, 0.2),
+		"shield_advance_chance": Vector2(0.35, 0.6), "guard_bash_chance": Vector2(0.15, 0.6),
+		"ward_shot_chance": Vector2(0.15, 0.5), "ward_charge_chance": Vector2(0.05, 0.2),
+		"fetch_shield_chance": Vector2(0.6, 0.95), "blast_chance": Vector2(0.05, 0.12),
 	},
 	&"dragon_phantom": {
 		"teleport_chase_chance": Vector2(0.4, 0.95), "vanish_escape_chance": Vector2(0.2, 0.7),

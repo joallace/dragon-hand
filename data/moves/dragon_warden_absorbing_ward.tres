@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_rw7ug"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_ward_beam.tres" id="2_8mwf8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_ward_wave.tres" id="3_icu8e"]
+
+[resource]
+script = ExtResource("1_rw7ug")
+id = &"dragon_warden_absorbing_ward"
+pose = &"absorbing_ward"
+startup = 72
+active = 0
+recovery = 54
+damage = 0.0
+grants_hit_ki = false
+track_frames = 0
+spawn_kind = &"ward_beam"
+spawn_frame = 72
+spawn_move = ExtResource("2_8mwf8")
+exclusive = true
+shield_from = 8
+shield_until = 72
+absorbs_ki = true
+weak_spawn_move = ExtResource("3_icu8e")
+needs_shield = true

@@ -25,3 +25,5 @@ radial = true
 track_frames = 0
 armor_hits = 1
 low_profile = true
+exclusive = true
+frost_on_hit = 15

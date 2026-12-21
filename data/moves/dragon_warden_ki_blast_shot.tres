@@ -18,3 +18,4 @@ hitbox_radius = 0.324
 travel_speed = 22.0
 lifetime_frames = 70
 ki_power = 1
+frost_on_hit = 12

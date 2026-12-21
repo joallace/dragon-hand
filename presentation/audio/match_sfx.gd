@@ -261,6 +261,26 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"dash", 1.1)
 		&"ki_torn":
 			Sfx.play_varied(&"ki_guard", 0.8)
+		&"ki_reflect":
+			Sfx.play_varied(&"push_off", 1.25)
+		&"shield_crack":
+			Sfx.play_varied(&"guard_break", 1.2)
+		&"shield_broken":
+			Sfx.play_varied(&"guard_break", 0.7)
+		&"shield_throw":
+			Sfx.play_varied(&"swing_heavy", 1.3)
+		&"shield_caught":
+			Sfx.play_varied(&"hit_block", 1.2)
+		&"shield_dropped", &"shield_planted":
+			Sfx.play_varied(&"ground_bounce", 1.2)
+		&"ward_absorb":
+			Sfx.play_varied(&"ki_guard", 1.3)
+		&"judgement":
+			Sfx.play_varied(&"counter_guard", 0.7)
+		&"frozen":
+			Sfx.play_varied(&"stagger", 1.5)
+		&"thaw", &"ice_shatter":
+			Sfx.play_varied(&"guard_break", 1.6)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":

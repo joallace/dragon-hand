@@ -113,6 +113,19 @@ extends CombatEntity
 ##   &"feint"          {position}                     (Twitch: slash -> sway)
 ##   &"dash_through"   {position, to}                 (Cross-up / Crosswind run)
 ##   &"ki_torn"        {victim_slot, position}        (Flay tore ki on a hit)
+##   &"shield_block"   {attacker_slot, position}      (Aegis: the shield took it)
+##   &"ki_reflect"     {attacker_slot, position}      (a ki blast sent back)
+##   &"shield_crack"   {cracks, position}
+##   &"shield_broken"  {position}                     (the turn follows)
+##   &"shield_throw"   {position, ice: bool}
+##   &"shield_caught" | &"shield_dropped"  {position}
+##   &"shield_planted" {position}                     (Unbound)
+##   &"ward_absorb"    {stored, position}
+##   &"ward_release"   {stored, position}
+##   &"judgement"      {attacker_slot, position}      (the stance was struck)
+##   &"frozen"         {position}                     (frost gauge full)
+##   &"thaw"           {position}                     (the ice let go)
+##   &"ice_shatter"    {position}                     (hit while frozen)
 ##
 ## Strikes (BT3 X / Y): LIGHT chains the rush string (CharacterDef.light_string,
 ## jab .. ender). HEAVY mid-string is the finisher of that string position
@@ -278,7 +291,7 @@ enum State {
 	CHARGE, HITSTUN, KNOCKDOWN, WAKEUP, TELEPORT, VANISH_WAIT, KO,
 	THROW, THROWN, TAUNT, COUNTER, RECOIL,
 	DOWNED, OUT, ENTERING, REVIVE, CHARGE_END,
-	PHASE_TURN, VENT,
+	PHASE_TURN, VENT, FROZEN,
 }
 ## AIR_SMASH: reappears on top of an airborne anchor into CharacterDef.air_smash.
 enum TeleportKind { OFFENSE, ESCAPE, AIR_SMASH }
@@ -291,7 +304,7 @@ const STATE_NAMES: Array[StringName] = [
 	&"wakeup", &"teleport", &"vanish_wait", &"ko",
 	&"throw", &"thrown", &"taunt", &"counter_guard", &"recoil",
 	&"downed", &"out", &"entering", &"revive", &"charge_end",
-	&"phase_turn", &"vent",
+	&"phase_turn", &"vent", &"frozen",
 ]
 const GUARD_POSE_NAMES: Array[StringName] = [&"guard", &"guard_high", &"guard_low"]
 const SMASH_DIR_NAMES: Array[StringName] = [&"forward", &"back", &"left", &"right"]
@@ -303,6 +316,9 @@ const PIECE_BREAST := 1
 const PIECE_GREAVES := 2
 ## What a plate did with a hit (`_try_plate`).
 enum PlateResult { NONE, HELD, BROKE }
+## Where the Warden's shield is (Aegis): on the arm, thrown (OUT), lying on the
+## floor, or driven into it for good (Unbound). NONE without the skill.
+enum Shield { NONE, HELD, OUT, DROPPED, PLANTED }
 const MASH_BUTTONS: Array[int] = [InputFrame.Btn.LIGHT, InputFrame.Btn.HEAVY, InputFrame.Btn.GUARD, InputFrame.Btn.JUMP]
 const DODGE_NAMES: Array[StringName] = [&"none", &"duck", &"backflip", &"sway_l", &"sway_r"]
 const DODGE_KIND_NAMES: Array[StringName] = [&"dodge", &"air_tech", &"roll"]
@@ -520,6 +536,19 @@ var _frenzy: int = 0
 var _frenzy_idle: int = 0
 var _frenzy_cool_tick: int = 0
 var _recovery_extra: int = 0
+## Aegis (Warden) state: where the shield is, its cracks, frames until it can
+## crack again, and the ki stored by the Absorbing ward being held.
+var _shield: int = Shield.NONE
+var _shield_cracks: int = 0
+var _shield_crack_wait: int = 0
+var _ward_stored: int = 0
+## Frost on this fighter (any fighter; the Warden's `frost` skill puts it
+## there): points, frames until it thaws, the thaw tick, and frames left in
+## which no frost sticks (after a freeze).
+var _frost: int = 0
+var _frost_wait: int = 0
+var _frost_tick: int = 0
+var _frost_immune: int = 0
 ## Guard pose (MoveData.Height) and a pending stick pose with its hold time.
 var _guard_pose: int = MoveData.Height.MID
 var _guard_pose_want: int = MoveData.Height.MID
@@ -559,6 +588,7 @@ func _ready() -> void:
 	if not story_build.is_empty():
 		_apply_story_build()
 	_reset_plates()
+	_reset_aegis()
 	health = tuning.max_health
 	ki = tuning.ki_start
 
@@ -651,6 +681,7 @@ func sim_tick(_tick: int) -> void:
 	_check_boss_phase()
 	_tick_heat()
 	_tick_frenzy()
+	_tick_frost()
 	_tick_targeting()
 	match state:
 		State.IDLE, State.WALK: _tick_neutral()
@@ -678,6 +709,7 @@ func sim_tick(_tick: int) -> void:
 		State.ENTERING: _tick_entering()
 		State.PHASE_TURN: _tick_phase_turn()
 		State.VENT: _tick_vent()
+		State.FROZEN: _tick_frozen()
 	_apply_motion()
 	_age_buffer()
 
@@ -719,6 +751,11 @@ func reset_for_round(xform: Transform3D) -> void:
 	_hurled_by_slot = -1
 	_hurled_frames = 0
 	_reset_plates()
+	_reset_aegis()
+	_frost = 0
+	_frost_wait = 0
+	_frost_tick = 0
+	_frost_immune = 0
 	_shrug_frames = 0
 	_speed_carry = 0.0
 	_frenzy = 0
@@ -951,18 +988,21 @@ func _tick_entering() -> void:
 ## Mid-fight turn (SPEC_story §10.1, story_generals_kits.md §2): a general with
 ## skills hits phase 1 once its health drops to Tuning.story.general_health_drop_at
 ## (never on a KO, never on a timer). Enters State.PHASE_TURN: unhittable and
-## unable to act for Tuning.boss.boss_phase_transition_frames.
+## unable to act for Tuning.boss.boss_phase_transition_frames. A broken shield
+## (Aegis) brings the turn on whatever the health.
 func _check_boss_phase() -> void:
 	if boss_phase > 0 or not has_turn() or is_ko() or state == State.ENTERING:
 		return
 	var left := clampi(ceili(health_ratio() * StoryStageConfig.FULL_PERMILLE), 0, StoryStageConfig.FULL_PERMILLE)
-	if left > Tuning.story.general_health_drop_at:
+	if left > Tuning.story.general_health_drop_at and not _shield_broken():
 		return
 	boss_phase = 1
 	_phase_frames = Tuning.boss.boss_phase_transition_frames
 	hitstop = 0
 	if has_skill(&"plates"):
 		_shed_plates()
+	if has_skill(&"aegis"):
+		_plant_shield()
 	if _vanish_battle != null:
 		_end_vanish_battle(-1)
 	if state == State.THROW:
@@ -1245,9 +1285,63 @@ func is_dashing_through() -> bool:
 	return _state_frame >= _move.lunge_start and _state_frame < _move.lunge_start + _move.lunge_frames
 
 
-## Walk speed, Stripped's boost included.
+## Walk speed, Stripped's boost and the frost's drag included.
 func walk_speed() -> float:
-	return tuning.walk_speed * (Tuning.boss.stripped_walk_speed_mult if is_stripped() else 1.0)
+	return tuning.walk_speed * (Tuning.boss.stripped_walk_speed_mult if is_stripped() else 1.0) \
+			* (1.0 - Tuning.boss.frost_walk_slow * frost_ratio())
+
+
+## Aegis (Warden): where its shield is.
+func shield_place() -> Shield:
+	return _shield as Shield
+
+
+## The shield is on the arm: it guards and reflects.
+func shield_up() -> bool:
+	return _shield == Shield.HELD
+
+
+func shield_cracks() -> int:
+	return _shield_cracks
+
+
+## Unbound (Warden's turn): no shield, faster palms, ice in its place.
+func is_unbound() -> bool:
+	return has_skill(&"aegis") and boss_phase >= 1
+
+
+## Ki stored by the Absorbing ward so far (0 outside it).
+func ward_stored() -> int:
+	return _ward_stored if state == State.ATTACK else 0
+
+
+## The Absorbing ward is up right now (ki meeting its front is stored).
+func is_warding() -> bool:
+	return state == State.ATTACK and _move != null and _move.absorbs_ki and _in_shield_window()
+
+
+## In a stance where a strike only sets off the answer: the counter stance, or
+## Judgement.
+func in_counter_stance() -> bool:
+	return state == State.COUNTER or _in_judgement()
+
+
+## Frost gauge (0..1), whoever the fighter is.
+func frost_ratio() -> float:
+	return clampf(float(_frost) / float(maxi(Tuning.boss.frost_max, 1)), 0.0, 1.0)
+
+
+func frost() -> int:
+	return _frost
+
+
+func is_frozen() -> bool:
+	return state == State.FROZEN
+
+
+## No frost sticks for now (frozen, or just out of the ice).
+func is_frost_immune() -> bool:
+	return _frost_immune > 0
 
 
 func armor_left() -> int:
@@ -1304,7 +1398,7 @@ func is_regenerating_ki() -> bool:
 		return false
 	match state:
 		State.CHARGE, State.HITSTUN, State.KNOCKDOWN, State.KO, State.OUT, \
-		State.DOWNED, State.THROWN, State.GUARD_BREAK, State.ENTERING:
+		State.DOWNED, State.THROWN, State.GUARD_BREAK, State.ENTERING, State.FROZEN:
 			return false
 	return true
 
@@ -1603,6 +1697,10 @@ func receive_hit(hb: Hitbox) -> Contact:
 	_break_lock_by(hb.attacker)
 	if state == State.THROW:
 		_release_throw()
+	if _try_judgement(hb):
+		return Contact.BLOCKED
+	if _try_shield_ki(hb):
+		return Contact.NONE  # stored by the ward, or on its way back
 	if _try_counter_guard(hb):
 		return Contact.BLOCKED
 	var res := _guard_result_for(hb)
@@ -2082,6 +2180,7 @@ func _start_move(m: MoveData) -> void:
 	_charging = false
 	_charge = 0.0
 	_recovery_extra = 0
+	_ward_stored = 0
 	_move_btn = m.button
 	var base_armor := m.armor_hits
 	if m.is_throw and has_skill(&"iron_grip") and boss_phase >= 1:
@@ -2262,7 +2361,8 @@ func _update_guard_pose() -> void:
 
 
 func _tick_guard() -> void:
-	_face_target(_turn_step())
+	# Behind the shield it turns slowly: a flanker gets round it.
+	_face_target(_turn_step() * (Tuning.boss.shield_turn_mult if shield_up() else 1.0))
 	if not _input.is_held(InputFrame.Btn.GUARD):
 		_enter(State.CHARGE_END if _charge_lag > 0 else State.IDLE)
 		return
@@ -2270,11 +2370,16 @@ func _tick_guard() -> void:
 	if _charge_lag == 0 and def.counter != &"" and _input.move().y > tuning.strike_dir_threshold and _consume(InputFrame.Btn.LIGHT):
 		_enter(State.COUNTER)
 		return
-	_try_actions(false)
+	if _try_actions(false):
+		return
+	if shield_up():  # steps forward behind the shield
+		_set_ground_velocity(_to_world2(_input.move()) * walk_speed() * Tuning.boss.shield_walk_mult)
 
 
 func _tick_guard_stun() -> void:
 	_update_guard_pose()
+	if _try_shield_reversal():
+		return
 	if _state_frame >= _state_len:
 		if _input.is_held(InputFrame.Btn.GUARD):
 			_enter(State.GUARD)  # keeps the pose
@@ -2688,7 +2793,7 @@ func _lackey_candidate() -> Fighter:
 		if f == self or f.team != team or f.boss or f.is_ko() or f.is_airborne():
 			continue
 		if f.state in [State.THROWN, State.THROW, State.ENTERING, State.TELEPORT,
-				State.KNOCKDOWN, State.HITSTUN, State.VANISH_WAIT, State.REVIVE]:
+				State.KNOCKDOWN, State.HITSTUN, State.VANISH_WAIT, State.REVIVE, State.FROZEN]:
 			continue
 		var d := Vector2(f.global_position.x - global_position.x, f.global_position.z - global_position.z).length()
 		if d <= best_d:
@@ -2991,6 +3096,8 @@ func _try_vanish_escape() -> bool:
 func _try_guard_vanish(hb: Hitbox) -> bool:
 	if state == State.COUNTER or (not hb.is_melee and not hb.is_throw) or not hb.z_counterable or hb.attacker == null:
 		return false
+	if state == State.ATTACK:
+		return false  # behind the shield in a move (Aegis): it blocks, no vanish
 	if not _guard_press_armed or _since_guard_press >= guard_vanish_window():
 		return false
 	if ki < VanishBattle.cost_from(tuning, tuning.guard_vanish_cost_bars, 0):
@@ -3188,7 +3295,7 @@ func _try_special() -> bool:
 		cost = t.ultimate_cost_bars
 		kind = &"ultimate"
 	var sm := def.move(move_id)
-	if sm == null or sm.min_frenzy > _frenzy:
+	if sm == null or sm.min_frenzy > _frenzy or not can_use_shield_move(sm):
 		return false
 	if not _spend_ki(cost * t.ki_bar_size):
 		return false
@@ -3256,6 +3363,321 @@ func _spawn_from(m: MoveData) -> void:
 			var from := global_position + _fwd() * Tuning.boss.crack_start
 			Hazard.spawn_crack(director, self, m.spawn_move, from, _fwd())
 			event.emit(&"stomp", {"slot": slot, "position": global_position, "big": true})
+		&"shield_throw":
+			_throw_shield(m)
+		&"ward_beam":
+			_release_ward(m)
+		&"frost_ring":
+			Hazard.spawn_ring(director, self, m.spawn_move, global_position, Tuning.boss.judgement_ring_scale)
+			event.emit(&"stomp", {"slot": slot, "position": global_position, "big": false})
+
+
+# =============================================================================
+# Aegis (Warden, docs/story_generals_kits.md §4.4)
+# =============================================================================
+
+func _reset_aegis() -> void:
+	_shield = Shield.HELD if has_skill(&"aegis") else Shield.NONE
+	_shield_cracks = 0
+	_shield_crack_wait = 0
+	_ward_stored = 0
+
+
+func _shield_broken() -> bool:
+	return has_skill(&"aegis") and _shield_cracks >= Tuning.boss.shield_cracks_to_break
+
+
+## In the current move's shield window (Shield charge, Absorbing ward).
+func _in_shield_window() -> bool:
+	return _move != null and _state_frame >= _move.shield_from and _state_frame < _move.shield_until
+
+
+## The raised shield (or the ward) stands between this fighter and `hb`: any
+## height, shield_half_angle_deg to each side of the front.
+func _shield_covers(hb: Hitbox) -> bool:
+	var raised := false
+	match state:
+		State.GUARD, State.GUARD_STUN:
+			raised = shield_up()
+		State.ATTACK:
+			raised = is_warding() or (shield_up() and _in_shield_window())
+	return raised and _is_within(hb.origin, Tuning.boss.shield_half_angle_deg)
+
+
+## What cracks the shield: a full-charge smash, a smash at the wrong height, a
+## guard crusher, or a super (melee, or a beam).
+func _cracks_shield(hb: Hitbox) -> bool:
+	if hb.source is Beam:
+		return true
+	if not hb.is_melee:
+		return false
+	return hb.charge >= Tuning.boss.shield_crack_charge_ratio or hb.move.crushes_guard \
+			or (hb.breaks_wrong_guard and guard_pose() != hb.move.height) or not hb.move.grants_hit_ki
+
+
+## Ki meeting the shield: the ward stores blasts and beams, the guarding shield
+## sends blasts back (a beam it takes, and cracks). True = the hit is dealt with.
+func _try_shield_ki(hb: Hitbox) -> bool:
+	if not (hb.source is KiBlast or hb.source is Beam) or hb.source.sim_dead or not _shield_covers(hb):
+		return false
+	var bt := Tuning.boss
+	var where := global_position + _fwd() * tuning.body_radius + Vector3.UP * tuning.body_height * 0.6
+	var from := hb.attacker.slot if hb.attacker != null else -1
+	if is_warding():
+		_ward_stored = mini(_ward_stored + (bt.ward_beam_value if hb.source is Beam else bt.ward_blast_value),
+				bt.ward_max_stored)
+		hb.source.sim_dead = true
+		event.emit(&"ward_absorb", {"slot": slot, "stored": _ward_stored, "position": where})
+		return true
+	if hb.source is KiBlast:
+		(hb.source as KiBlast).reflect(self)
+		event.emit(&"ki_reflect", {"slot": slot, "attacker_slot": from, "position": where})
+		return true
+	return false
+
+
+## The shield took a hit in place of the usual guard: strings are pushed off,
+## nothing drains ki or crashes it, and whoever struck it gets a chill. A move
+## behind it (Shield charge, the ward) goes on unless the hit cracked it.
+func _take_shielded(hb: Hitbox, res: int) -> void:
+	var m := hb.move
+	var chip := m.damage * hb.damage_mult * tuning.guard_chip_ratio * damage_taken_mult
+	_set_health(maxf(health - chip, minf(health, tuning.chip_min_health)))  # chip can't KO
+	var cracked := shield_up() and _cracks_shield(hb) and _shield_crack_wait == 0
+	if hb.is_melee and hb.attacker != null and not cracked:
+		hb.attacker._recoil(tuning.push_off_recoil_frames,
+				hb.forward_at(global_position) * -tuning.push_off_recoil_speed)
+		event.emit(&"push_off", {"slot": slot, "attacker_slot": hb.attacker.slot,
+			"position": global_position, "stop": false})
+		if has_skill(&"frost"):
+			hb.attacker._add_frost(Tuning.boss.frost_on_shield)
+	if state != State.ATTACK or cracked:
+		_enter(State.GUARD_STUN)
+		_state_len = m.guard_stun
+		var push := hb.world_knockback(global_position) * tuning.guard_pushback_ratio \
+				* tuning.knockback_taken_mult * tuning.ki_guard_push_ratio
+		_vel.x = push.x
+		_vel.z = push.z
+	_emit_hit(hb, chip, true, res)
+	event.emit(&"shield_block", {"slot": slot, "attacker_slot": hb.attacker.slot if hb.attacker else -1,
+		"position": global_position})
+	if cracked:
+		_crack_shield()
+
+
+func _crack_shield() -> void:
+	_shield_cracks += 1
+	_shield_crack_wait = Tuning.boss.shield_crack_cooldown_frames
+	var where := global_position + _fwd() * tuning.body_radius + Vector3.UP * tuning.body_height * 0.6
+	event.emit(&"shield_crack", {"slot": slot, "cracks": _shield_cracks, "position": where})
+	if _shield_broken():
+		event.emit(&"shield_broken", {"slot": slot, "position": where})
+		_check_boss_phase()
+
+
+## Shield bash out of guard stun: HEAVY, once the stun is far enough along.
+func _try_shield_reversal() -> bool:
+	if not shield_up() or _state_frame < Tuning.boss.shield_bash_from_frame \
+			or not _buffered(InputFrame.Btn.HEAVY):
+		return false
+	var m := def.move(def.heavy)
+	if m == null or not m.guard_cancel:
+		return false
+	_consume(InputFrame.Btn.HEAVY)
+	_start_move(m)
+	return true
+
+
+## A shield move needs the shield in hand; Unbound makes its own out of ice.
+func can_use_shield_move(m: MoveData) -> bool:
+	return not m.needs_shield or not has_skill(&"aegis") or shield_up() or is_unbound()
+
+
+## Shield throw: the shield itself, or a disc of ice once Unbound.
+func _throw_shield(m: MoveData) -> void:
+	var at := aim_target()
+	var aim := at.global_position if at != null \
+			else global_position + _fwd() * Tuning.boss.shield_throw_range
+	var ice := not shield_up()
+	var disc := WardenShield.new()
+	director.spawn_entity(disc)
+	disc.launch(self, m.spawn_move, aim, ice)
+	if not ice:
+		_shield = Shield.OUT
+	event.emit(&"shield_throw", {"slot": slot, "position": global_position, "ice": ice})
+
+
+## This fighter's live WardenShields.
+func _shield_bodies() -> Array[WardenShield]:
+	var out: Array[WardenShield] = []
+	if director == null:
+		return out
+	for e in director.entities:
+		var ws := e as WardenShield
+		if ws != null and not ws.sim_dead and ws.caster == self:
+			out.append(ws)
+	return out
+
+
+## Hit (or out of reach) while the shield flies: it falls where it is.
+func drop_shield() -> void:
+	for ws in _shield_bodies():
+		if not ws.is_flying():
+			continue
+		ws.drop()
+		if not ws.ice:
+			_shield = Shield.DROPPED
+			event.emit(&"shield_dropped", {"slot": slot, "position": ws.global_position})
+
+
+## The shield is back on the arm; false when nobody is there to take it.
+func catch_shield() -> bool:
+	if _is_down() or is_unbound() or state == State.THROWN:
+		return false
+	_shield = Shield.HELD
+	event.emit(&"shield_caught", {"slot": slot, "position": global_position})
+	return true
+
+
+## Free to bend down for the shield it is standing over.
+func can_pick_up_shield() -> bool:
+	return state in [State.IDLE, State.WALK, State.GUARD, State.DASH] and _shield == Shield.DROPPED
+
+
+## Floor position of the dropped shield (its own when there is none).
+func dropped_shield_position() -> Vector3:
+	for ws in _shield_bodies():
+		if ws.mode == WardenShield.Mode.DROPPED:
+			return ws.global_position
+	return global_position
+
+
+## Unbound: the shield goes into the floor, from the arm or where it lies.
+func _plant_shield() -> void:
+	var where := _inside_ring(global_position - _right() * Tuning.boss.unbound_plant_offset)
+	if _shield == Shield.HELD and director != null:
+		var body := WardenShield.new()
+		director.spawn_entity(body)
+		body.plant_at(self, where)
+	for ws in _shield_bodies():
+		if not ws.ice:
+			ws.plant()
+			where = ws.global_position
+	_shield = Shield.PLANTED
+	event.emit(&"shield_planted", {"slot": slot, "position": where})
+
+
+## Absorbing ward's end: a beam as strong as what it took in, or a weak wave.
+func _release_ward(m: MoveData) -> void:
+	if _ward_stored <= 0:
+		var wave := m.weak_spawn_move
+		if wave == null:
+			return
+		var from := global_position + _to_world3(wave.hitbox_offset)
+		var blast := KiBlast.new()
+		director.spawn_entity(blast)
+		blast.launch(self, wave, from, from + _fwd())
+	else:
+		var beam := Beam.new()
+		director.spawn_entity(beam)
+		beam.fire(self, m.spawn_move, _move_serial, _beam_aim(m.spawn_move), false,
+				1.0 + Tuning.boss.ward_power_per_stored * (_ward_stored - 1))
+		event.emit(&"beam", {"slot": slot, "position": global_position})
+	event.emit(&"ward_release", {"slot": slot, "stored": _ward_stored, "position": global_position})
+
+
+func _in_judgement() -> bool:
+	return state == State.ATTACK and _move != null and _move.stance_move != &"" \
+			and _state_frame >= _move.stance_from and _state_frame < _move.startup
+
+
+## Judgement: any strike or ki (from any side; grabs go through) sets off the
+## retaliation at whoever sent it.
+func _try_judgement(hb: Hitbox) -> bool:
+	if not _in_judgement() or hb.attacker == null or hb.attacker == self:
+		return false
+	var by := hb.attacker
+	var bt := Tuning.boss
+	if hb.source is KiBlast or hb.source is Beam:
+		hb.source.sim_dead = true
+	elif hb.is_melee:
+		by._recoil(bt.judgement_recoil_frames, Vector3.ZERO)
+	event.emit(&"judgement", {"slot": slot, "attacker_slot": by.slot, "position": global_position})
+	if by.team != team:
+		target = by
+	_face_toward(by, PI)
+	_start_move_id(_move.stance_move)
+	_invuln_frames = maxi(_invuln_frames, bt.judgement_invuln_frames)
+	if director != null:
+		director.request_world_freeze(tuning.counter_guard_freeze_frames)
+	return true
+
+
+# =============================================================================
+# Frost (Warden's cold, on anyone it fights; story_generals_kits.md §4.4)
+# =============================================================================
+
+## Chill this fighter by `points`. A guarded chill stops one point short of
+## the cap, so guarding never freezes.
+func _add_frost(points: int, guarded: bool = false) -> void:
+	if points <= 0 or _frost_immune > 0 or is_ko():
+		return
+	var cap := Tuning.boss.frost_max
+	_frost = maxi(mini(_frost + points, cap - 1), _frost) if guarded else mini(_frost + points, cap)
+	_frost_wait = Tuning.boss.frost_thaw_delay_frames
+	_frost_tick = 0
+
+
+## At the cap, a fighter reeling on its feet (a flinch, a stagger, a push-off)
+## freezes. Otherwise the frost thaws, slowly by itself, fast while charging ki.
+func _tick_frost() -> void:
+	if _frost_immune > 0:
+		_frost_immune -= 1
+	if _frost <= 0 or is_ko():
+		return
+	var bt := Tuning.boss
+	if _frost >= bt.frost_max and not is_airborne() \
+			and state in [State.HITSTUN, State.GUARD_BREAK, State.RECOIL]:
+		_freeze()
+		return
+	if state == State.CHARGE and is_gaining_ki():
+		_frost = maxi(_frost - bt.frost_charge_thaw, 0)
+		return
+	if _frost_wait > 0:
+		_frost_wait -= 1
+		return
+	_frost_tick += 1
+	if _frost_tick >= bt.frost_thaw_per_frames:
+		_frost_tick = 0
+		_frost -= 1
+
+
+func _freeze() -> void:
+	var bt := Tuning.boss
+	if not _in_combo_state():  # froze off the shield: no combo behind it
+		_clear_combo_segment()
+		_combo_hits_taken = 0
+	_frost = 0
+	_frost_wait = 0
+	_frost_tick = 0
+	_frost_immune = bt.frozen_frames + bt.frozen_immune_frames
+	_vel = Vector3.ZERO
+	_clear_buffer()
+	_enter(State.FROZEN)
+	_state_len = bt.frozen_frames
+	event.emit(&"frozen", {"slot": slot, "position": global_position})
+
+
+## Held in the ice; mashing breaks it early.
+func _tick_frozen() -> void:
+	_set_ground_velocity(Vector3.ZERO)
+	for btn in MASH_BUTTONS:
+		if _consume(btn):
+			_state_len -= Tuning.boss.frozen_mash_frames
+	if _state_frame >= _state_len:
+		_end_attacker_combo()
+		_enter(State.IDLE)
+		event.emit(&"thaw", {"slot": slot, "position": global_position})
 
 
 # =============================================================================
@@ -3358,23 +3780,28 @@ func _try_shrug_cancel() -> bool:
 
 
 ## Faster attacks (an extra frame now and then): Stripped runs startups and
-## recoveries faster, Frenzy (Rend) startups only, by its points. The active
+## recoveries faster, Unbound (Aegis) those of its light string, Frenzy
+## (Rend) startups only, by its points. The active
 ## frames, spawns, leaps, dash-throughs, throws and charges keep time.
 func _tick_attack_speed() -> void:
 	if state != State.ATTACK or _move == null or _charging:
 		return
 	var stripped := is_stripped()
-	if not stripped and _frenzy <= 0:
+	var palms := is_unbound() and _move.id in def.light_string
+	if not stripped and not palms and _frenzy <= 0:
 		return
 	var m := _move
 	if m.spawn_kind != &"" or m.leap_height > 0.0 or m.dash_through > 0.0 or m.is_throw or m.hold_gate:
 		return
 	var f := _state_frame
 	var in_startup := f + 1 < m.startup
-	if not (in_startup or (stripped and f > m.startup + m.active)):
+	if not (in_startup or ((stripped or palms) and f > m.startup + m.active)):
 		return
-	var speed := Tuning.boss.stripped_attack_speed if stripped \
-		else 1.0 + Tuning.boss.frenzy_startup_speed_per_point * _frenzy
+	var speed := 1.0 + Tuning.boss.frenzy_startup_speed_per_point * _frenzy
+	if stripped:
+		speed = Tuning.boss.stripped_attack_speed
+	elif palms:
+		speed = Tuning.boss.unbound_attack_speed
 	_speed_carry += speed - 1.0
 	if _speed_carry >= 1.0:
 		_speed_carry -= 1.0
@@ -3567,16 +3994,27 @@ func _beam_aim(shot: MoveData) -> Vector3:
 
 ## Within guard_half_angle_deg of facing `from` (ground plane).
 func _is_facing(from: Vector3) -> bool:
+	return _is_within(from, tuning.guard_half_angle_deg)
+
+
+## `from` lies within `half_angle_deg` of the facing (ground plane).
+func _is_within(from: Vector3, half_angle_deg: float) -> bool:
 	var to := from - global_position
 	to.y = 0.0
 	if to.length_squared() < 0.0001:
 		return true
-	return DetMath.rad_to_deg(DetMath.angle_to(_fwd(), to.normalized())) <= tuning.guard_half_angle_deg
+	return DetMath.rad_to_deg(DetMath.angle_to(_fwd(), to.normalized())) <= half_angle_deg
 
 
 ## The guard's GuardResult against `hb`, or -1 when not guarding at all
 ## (not in a guard state, or hit from behind).
 func _guard_result_for(hb: Hitbox) -> int:
+	if _shield_covers(hb):  # Aegis: every height, no ki, strikes pushed off
+		if hb.move.is_unblockable:
+			return MoveData.GuardResult.UNBLOCKABLE
+		return MoveData.GuardResult.PUSH_OFF if hb.is_melee else MoveData.GuardResult.PLAIN
+	if shield_up() and (state == State.GUARD or state == State.GUARD_STUN):
+		return -1  # past the shield's edge: open
 	if not (state == State.GUARD or state == State.GUARD_STUN or state == State.COUNTER):
 		return -1
 	if not _is_facing(hb.origin):
@@ -3584,13 +4022,20 @@ func _guard_result_for(hb: Hitbox) -> int:
 	return hb.move.guard_result(guard_pose())
 
 
+## Opening frames of the counter stance that catch a hit (wider Unbound).
+func counter_window() -> int:
+	return tuning.counter_guard_window_frames + (Tuning.boss.unbound_counter_window_bonus if is_unbound() else 0)
+
+
 ## Counter stance catching the first hit of a string in its opening frames.
 ## If def.counter is a throw/hold (Grappler's Reversal), grabs the attacker
 ## directly into the arm-lock hold instead of swinging.
 func _try_counter_guard(hb: Hitbox) -> bool:
-	if state != State.COUNTER or _state_frame >= tuning.counter_guard_window_frames:
+	if state != State.COUNTER or _state_frame >= counter_window():
 		return false
-	if not hb.is_melee or not hb.opens_string or hb.attacker == null or not _is_facing(hb.origin):
+	# (Aegis catches any hit of a string, not only the first.)
+	if not hb.is_melee or not (hb.opens_string or has_skill(&"aegis")) \
+			or hb.attacker == null or not _is_facing(hb.origin):
 		return false
 	event.emit(&"counter_guard", {"slot": slot, "attacker_slot": hb.attacker.slot, "position": global_position})
 	if director:
@@ -3630,6 +4075,11 @@ func _try_armor(hb: Hitbox) -> bool:
 
 
 func _take_blocked(hb: Hitbox, res: int) -> void:
+	if hb.attacker != null and hb.attacker.has_skill(&"frost"):
+		_add_frost(roundi(hb.move.frost_on_hit * Tuning.boss.frost_guard_ratio), true)
+	if _shield_covers(hb):
+		_take_shielded(hb, res)
+		return
 	var m := hb.move
 	var chip := m.damage * hb.damage_mult * tuning.guard_chip_ratio * damage_taken_mult
 	_set_health(maxf(health - chip, minf(health, tuning.chip_min_health)))  # chip can't KO
@@ -3693,6 +4143,11 @@ func _take_hit(hb: Hitbox) -> void:
 		dmg *= tuning.taunt_counter_damage_mult
 	elif state == State.VENT:
 		dmg *= Tuning.boss.vent_damage_mult
+	elif state == State.FROZEN:
+		dmg *= Tuning.boss.frozen_damage_mult
+		event.emit(&"ice_shatter", {"slot": slot, "position": global_position})
+	if _shield == Shield.OUT or is_unbound():
+		drop_shield()  # it won't be there to catch it
 	dmg *= damage_taken_mult
 	var second_wind := _try_second_wind(dmg)
 	if second_wind:
@@ -3753,7 +4208,8 @@ func _try_second_wind(dmg: float) -> bool:
 
 
 func _in_combo_state() -> bool:
-	return state == State.HITSTUN or state == State.KNOCKDOWN or state == State.GUARD_BREAK
+	return state == State.HITSTUN or state == State.KNOCKDOWN or state == State.GUARD_BREAK \
+			or state == State.FROZEN
 
 
 ## Another fighter (not `except`) is still reeling from a combo this fighter
@@ -3914,6 +4370,9 @@ func _finish_revive(reviver_slot: int, health_ratio: float) -> void:
 	_revive_done = 0
 	_down_frames = 0
 	_vel = Vector3.ZERO
+	_frost = 0  # up again, warm
+	_frost_wait = 0
+	_frost_tick = 0
 	_set_health(tuning.max_health * health_ratio)
 	ki = 0.0
 	ki_changed.emit(ki, ki_max())
@@ -3958,6 +4417,8 @@ func _on_hit_dealt(m: MoveData, victim: Fighter) -> void:
 		_add_ki(StoryBuild.passive_amount(&"ki_thief"))
 	if has_skill(&"rend"):
 		_add_frenzy(1 + m.frenzy_on_hit)
+	if has_skill(&"frost"):
+		victim._add_frost(m.frost_on_hit)
 	if m.ki_drain_bars_on_hit > 0.0:
 		victim._add_ki(-m.ki_drain_bars_on_hit * victim.tuning.ki_bar_size)
 		event.emit(&"ki_torn", {"slot": slot, "victim_slot": victim.slot,
@@ -4005,6 +4466,8 @@ func _tick_timers() -> void:
 		_invuln_frames -= 1
 	if _shrug_frames > 0:
 		_shrug_frames -= 1
+	if _shield_crack_wait > 0:
+		_shield_crack_wait -= 1
 	if _hurled_frames > 0:
 		_hurled_frames -= 1
 		if _hurled_frames == 0:
@@ -4397,6 +4860,9 @@ func save_state() -> Dictionary:
 		"leap_from": _leap_from, "leap_to": _leap_to,
 		"frenzy": _frenzy, "frenzy_idle": _frenzy_idle, "frenzy_cool_tick": _frenzy_cool_tick,
 		"recovery_extra": _recovery_extra,
+		"shield": _shield, "shield_cracks": _shield_cracks, "shield_crack_wait": _shield_crack_wait,
+		"ward_stored": _ward_stored,
+		"frost": _frost, "frost_wait": _frost_wait, "frost_tick": _frost_tick, "frost_immune": _frost_immune,
 	})
 	save_contacts(s)
 	return s
@@ -4524,6 +4990,14 @@ func load_state(s: Dictionary) -> void:
 	_frenzy_idle = s["frenzy_idle"]
 	_frenzy_cool_tick = s["frenzy_cool_tick"]
 	_recovery_extra = s["recovery_extra"]
+	_shield = s["shield"]
+	_shield_cracks = s["shield_cracks"]
+	_shield_crack_wait = s["shield_crack_wait"]
+	_ward_stored = s["ward_stored"]
+	_frost = s["frost"]
+	_frost_wait = s["frost_wait"]
+	_frost_tick = s["frost_tick"]
+	_frost_immune = s["frost_immune"]
 	health_changed.emit(health, tuning.max_health)
 	ki_changed.emit(ki, ki_max())
 	combo_changed.emit(combo_hits)

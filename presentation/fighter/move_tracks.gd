@@ -702,6 +702,58 @@ const BASE_KEY_POSES := {
 		&"hip_r": Vector3(-15, 0, 5), &"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.086, -0.02),
 		&"tail_1": Vector3(-22, 40, 0), &"tail_2": Vector3(-12, 24, 0), &"tail_3": Vector3(-6, 14, 0),
 		&"tail_4": Vector3(6, 8, 0), &"tail_5": Vector3(16, 6, 0)},
+	# --- Warden ("the wall"): the round shield sits on the outside of the left
+	# forearm, so its arm poses aim that face (elbow twist = where it looks).
+	# Shield bash / charge: the arm cocked back, the face driven forward.
+	&"shield_bash_load": {&"torso": Vector3(-2, 28, 0), &"head": Vector3(2, -24, 0),
+		&"sh_l": Vector3(-5, 0, -35), &"el_l": Vector3(17, 90, 170), &"sh_r": Vector3(50, 0, 5),
+		&"el_r": Vector3(110, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"shield_bash_hit": {&"torso": Vector3(-14, -38, 0), &"head": Vector3(10, 32, 0),
+		&"sh_l": Vector3(88, 0, 14), &"el_l": Vector3(23, 2, 27), &"sh_r": Vector3(5, 0, 25),
+		&"el_r": Vector3(105, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"shield_brace": {&"torso": Vector3(-26, -18, 0), &"head": Vector3(16, 14, 0),
+		&"sh_l": Vector3(60, 0, -4), &"el_l": Vector3(46, 57, 112), &"sh_r": Vector3(-20, 0, 30),
+		&"el_r": Vector3(80, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	# Rim strike: the shield edge-on, high overhead (the tell), chopped down.
+	&"rim_load": {&"torso": Vector3(12, 18, 0), &"head": Vector3(-6, -14, 0),
+		&"sh_l": Vector3(165, 0, -14), &"el_l": Vector3(17, 23, 23), &"sh_r": Vector3(60, 0, 5),
+		&"el_r": Vector3(95, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"rim_hit": {&"torso": Vector3(-24, -26, 0), &"head": Vector3(16, 20, 0),
+		&"sh_l": Vector3(78, 0, 6), &"el_l": Vector3(19, 7, -20), &"sh_r": Vector3(-10, 0, 30),
+		&"el_r": Vector3(90, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	# Shield skid: down on bent knees, the shield flat, swept along the floor.
+	&"skid_load": {&"torso": Vector3(-35, 30, 0), &"head": Vector3(24, -24, 0),
+		&"sh_l": Vector3(20, 0, -30), &"el_l": Vector3(-11, 161, -54), &"sh_r": Vector3(35, 0, -12),
+		&"el_r": Vector3(80, 0, 0), &"hip_l": Vector3(75, 0, -8), &"kn_l": Vector3(-105, 0, 0),
+		&"hip_r": Vector3(40, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.257, 0)},
+	&"skid_hit": {&"torso": Vector3(-62, -24, 0), &"head": Vector3(44, 18, 0),
+		&"sh_l": Vector3(62, 0, 4), &"el_l": Vector3(11, -56, -47), &"sh_r": Vector3(-10, 0, 35),
+		&"el_r": Vector3(60, 0, 0), &"hip_l": Vector3(75, 0, -8), &"kn_l": Vector3(-105, 0, 0),
+		&"hip_r": Vector3(40, 0, 8), &"kn_r": Vector3(-95, 0, 0), &"root": Vector3(0, -0.257, 0)},
+	# Shield throw: wound up across the body, flung flat off the back of the arm.
+	&"disc_load": {&"torso": Vector3(-6, -48, 0), &"head": Vector3(4, 42, 0),
+		&"sh_l": Vector3(75, 0, 45), &"el_l": Vector3(70, 60, 60), &"sh_r": Vector3(-5, 0, 25),
+		&"el_r": Vector3(100, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"disc_hit": {&"torso": Vector3(-10, 30, 0), &"head": Vector3(8, -26, 0),
+		&"sh_l": Vector3(88, 0, -40), &"el_l": Vector3(5, 0, 0), &"sh_r": Vector3(20, 0, 10),
+		&"el_r": Vector3(100, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Absorbing ward: the shield raised at the sky before it, palm behind it.
+	&"ward_hold": {&"torso": Vector3(-4, -14, 0), &"head": Vector3(8, 10, 0),
+		&"sh_l": Vector3(112, 0, 4), &"el_l": Vector3(8, 63, 63), &"sh_r": Vector3(80, 0, -18),
+		&"el_r": Vector3(75, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	# Judgement: upright and still, shield before the belt, a palm raised.
+	&"judgement_hold": {&"torso": Vector3(4, -10, 0), &"head": Vector3(-8, 8, 0),
+		&"sh_l": Vector3(40, 0, -14), &"el_l": Vector3(45, 9, 77), &"sh_r": Vector3(62, 0, 14),
+		&"el_r": Vector3(118, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -1010,6 +1062,46 @@ const BASE_TRACKS := {
 		[1.0, &"hammer_hit", EASE_IN], [1.3, &"hammer_over", EASE_OUT], [2.0, &"hammer_over", LINEAR],
 		[2.6, &"hammer_over", LINEAR], [2.85, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# --- Warden ("the wall") ---
+	&"shield_bash": [
+		[0.0, &"shield_bash_load", EASE_OUT], [0.5, &"shield_bash_load", LINEAR],
+		[1.0, &"shield_bash_hit", EASE_IN], [2.0, &"shield_bash_hit", LINEAR],
+		[2.5, &"shield_brace", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"rim_strike": [
+		[0.0, &"rim_load", EASE_OUT], [0.8, &"rim_load", LINEAR],
+		[1.0, &"rim_hit", EASE_IN], [2.0, &"rim_hit", LINEAR],
+		[2.5, &"shield_brace", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"shield_skid": [
+		[0.0, &"skid_load", EASE_OUT], [0.65, &"skid_load", LINEAR],
+		[1.0, &"skid_hit", EASE_IN], [2.0, &"skid_hit", LINEAR],
+		[2.4, &"skid_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Braced behind the shield all the way in, then skidding to a stop, open.
+	&"shield_charge": [
+		[0.0, &"shield_brace", EASE_OUT], [1.0, &"shield_brace", LINEAR],
+		[1.9, &"shield_brace", LINEAR], [2.1, &"shield_bash_hit", EASE_OUT],
+		[2.6, &"shield_bash_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"shield_throw": [
+		[0.0, &"disc_load", EASE_OUT], [0.8, &"disc_load", LINEAR],
+		[1.0, &"disc_hit", EASE_IN], [2.0, &"disc_hit", LINEAR],
+		[2.4, &"disc_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"absorbing_ward": [
+		[0.0, &"ward_hold", EASE_OUT], [0.9, &"ward_hold", LINEAR],
+		[1.0, &"shield_bash_hit", EASE_IN], [2.7, &"shield_bash_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"judgement": [
+		[0.0, &"judgement_hold", EASE_OUT], [0.92, &"judgement_hold", LINEAR],
+		[1.0, &"hammer_hit", EASE_IN], [2.4, &"hammer_over", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Antler toss: hooked under with the head and thrown up.
+	&"antler_toss": [
+		[0.0, &"spear_hit", EASE_OUT], [0.5, &"spear_hit", LINEAR],
+		[1.0, &"bull_catch_hit", EASE_IN], [2.0, &"bull_catch_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -1053,6 +1145,8 @@ const NO_CONTACT: Array[StringName] = [
 	&"lackey_toss", &"mountain_carry", &"giant_swing", &"title_match",
 	&"helm_butt", &"siege_ram", &"quake_rise", &"avalanche",
 	&"club_tail", &"tail_reaper", &"whip_tail", &"twitch",
+	&"shield_bash", &"rim_strike", &"shield_skid", &"shield_charge", &"shield_throw",
+	&"absorbing_ward", &"antler_toss",
 ]
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",

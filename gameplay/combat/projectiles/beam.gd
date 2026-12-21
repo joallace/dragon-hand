@@ -35,6 +35,8 @@ var _trail: PackedVector3Array = PackedVector3Array()
 var _y_off: float = 0.0
 var _low_sweep: bool = false
 var _patch_cd: int = 0
+## Damage multiplier of this one shot (Absorbing ward: by what it stored).
+var _power: float = 1.0
 var _visual: BeamVisual
 
 
@@ -42,7 +44,8 @@ var _visual: BeamVisual
 ## `low_sweep`: for sweeping beams (move.beam_sweep_deg > 0), true = low
 ## ground-burning sweep (jumpable), false = high sweep (duckable).
 func fire(p_caster: Fighter, p_move: MoveData, caster_move_serial: int, aim: Vector3 = Vector3.ZERO,
-		low_sweep: bool = false) -> void:
+		low_sweep: bool = false, power: float = 1.0) -> void:
+	_power = power
 	caster = p_caster
 	move = p_move
 	_caster_move_serial = caster_move_serial
@@ -225,7 +228,7 @@ func get_active_hitboxes() -> Array[Hitbox]:
 		hb.is_melee = false
 		hb.single_target = move.single_target
 		if caster != null:
-			hb.damage_mult = caster.damage_dealt_mult
+			hb.damage_mult = caster.damage_dealt_mult * _power
 		if move.beam_sweep_deg > 0.0 and _low_sweep:
 			hb.max_y = Tuning.boss.furnace_low_max_y
 		out.append(hb)
@@ -236,7 +239,8 @@ func save_state() -> Dictionary:
 	var s := super.save_state()
 	s.merge({"frame": _frame, "dir": _dir, "caster_serial": _caster_move_serial, "dead": sim_dead,
 		"head": _head, "head_dir": _head_dir, "travel": _travel, "homing": _homing, "bent": _bent,
-		"trail": _trail.duplicate(), "y_off": _y_off, "low_sweep": _low_sweep, "patch_cd": _patch_cd})
+		"trail": _trail.duplicate(), "y_off": _y_off, "low_sweep": _low_sweep, "patch_cd": _patch_cd,
+		"power": _power})
 	save_contacts(s)
 	return s
 
@@ -257,6 +261,7 @@ func load_state(s: Dictionary) -> void:
 	_y_off = s["y_off"]
 	_low_sweep = s["low_sweep"]
 	_patch_cd = s["patch_cd"]
+	_power = s["power"]
 
 
 func _build_visual() -> void:
@@ -265,7 +270,7 @@ func _build_visual() -> void:
 	var mouth: FighterVisual = null
 	if FxMaterials.is_breath(caster.def):
 		mouth = SmoothedVisual.of(caster) as FighterVisual
-	_visual.setup(self, move.hitbox_radius, c.lightened(Tuning.vfx.energy_lighten), FxMaterials.is_fire(caster.def),
+	_visual.setup(self, move.hitbox_radius, c.lightened(Tuning.vfx.energy_lighten), FxMaterials.element(caster.def),
 			mouth)
 	var smoothed := SmoothedVisual.new()
 	smoothed.name = "Visual"

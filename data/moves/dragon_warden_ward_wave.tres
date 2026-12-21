@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_8yi7f"]
+
+[resource]
+script = ExtResource("1_8yi7f")
+id = &"dragon_warden_ward_wave"
+active = 1
+damage = 8.75
+hitstun = 20
+knockback = Vector3(0, 0, 3)
+guard_ki_cost = 8.0
+hitstop = 3
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.3, 0.9)
+hitbox_radius = 0.5
+travel_speed = 14.0
+lifetime_frames = 40
+ki_power = 1
+exclusive = true
+frost_on_hit = 25

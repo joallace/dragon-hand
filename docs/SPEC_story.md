@@ -428,7 +428,7 @@ cloth, horns/talons, hair). They strike with their claws: their ground
 hand strikes play `MoveTracks`' claw tracks (`claw_<punch>`, the punch's
 body and timing with the arm swung through an arc; the air smash and the
 rush keep their air tracks), set by `generate_moves.gd` (`claws`). Their
-ki is fire (`CharacterDef.ki_fx`: blasts, beams and beam supers drawn as
+ki is fire, the warden's ice (`CharacterDef.ki_fx`: blasts, beams and beam supers drawn as
 flames, `fx_fire` on the energy shaders); the zoner breathes its beams
 from the drawn mouth (`fire_breath`; the sim's beam starts at the hands
 as any beam's, only the drawing differs).

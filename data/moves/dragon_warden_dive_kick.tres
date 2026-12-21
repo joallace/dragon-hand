@@ -24,3 +24,5 @@ lunge_start = 6
 lunge_frames = 14
 armor_hits = 1
 land_cancel = true
+exclusive = true
+frost_on_hit = 15

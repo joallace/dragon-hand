@@ -32,3 +32,5 @@ cancel_requires_hit = true
 special_cancelable = true
 charge_move = &"dragon_warden_finisher_4_charged"
 hold_gate = true
+exclusive = true
+frost_on_hit = 15

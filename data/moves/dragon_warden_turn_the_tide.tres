@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_cbb23"]
+
+[resource]
+script = ExtResource("1_cbb23")
+id = &"dragon_warden_turn_the_tide"
+pose = &"shield_bash"
+startup = 2
+active = 4
+recovery = 22
+damage = 11.25
+hitstun = 34
+guard_stun = 16
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 45.0
+guard_results = Array[int]([2, 1, 1])
+is_heavy = true
+shake = 0.35
+hitbox_offset = Vector3(0, 1.35, 0.95)
+hitbox_radius = 0.6
+lunge_speed = 4.0
+lunge_frames = 5
+armor_hits = 1
+auto_next_on_hit = &"dragon_warden_turn_the_tide_palm"
+frost_on_hit = 15

@@ -92,10 +92,10 @@ const CAN_SMASH: Array[int] = [S.IDLE, S.WALK, S.GUARD]
 ## Entering these drops every plan: whatever was queued no longer applies.
 const INTERRUPTED: Array[int] = [
 	S.HITSTUN, S.KNOCKDOWN, S.GUARD_BREAK, S.KO, S.WAKEUP, S.VANISH_WAIT, S.THROWN, S.RECOIL,
-	S.PHASE_TURN, S.VENT,
+	S.PHASE_TURN, S.VENT, S.FROZEN,
 ]
 ## Opponent states that leave it open to a punish.
-const OPEN_STATES: Array[int] = [S.GUARD_BREAK, S.HITSTUN, S.RECOIL, S.TAUNT]
+const OPEN_STATES: Array[int] = [S.GUARD_BREAK, S.HITSTUN, S.RECOIL, S.TAUNT, S.FROZEN]
 ## Opponent states a throw goes through (a guard can't stop it).
 const GUARDING: Array[int] = [S.GUARD, S.GUARD_STUN, S.COUNTER]
 ## How good each MoveData.GuardResult is for the defender (higher = better).
@@ -422,7 +422,7 @@ func _decide() -> void:
 			_vanish_reflex()
 		S.THROWN:
 			_throw_reflex()
-		S.GUARD_BREAK:
+		S.GUARD_BREAK, S.FROZEN:
 			_mash_reflex()
 		S.DODGE:
 			_dodge_counter()
@@ -432,6 +432,7 @@ func _decide() -> void:
 			if not _reflex_done:
 				_reflex_done = true
 				_on_blocked()
+				_bash_out()
 			_defend()
 			_keep_wary(true)
 		S.REVIVE:
@@ -632,13 +633,14 @@ func _defend_melee(m: MoveData, a: Fighter, side: bool = false) -> void:
 	var hit_in := m.startup - a.state_frame() - 1  # ticks until its first active frame
 	var can_dodge := me.state in CAN_DODGE or me.state == S.CHARGE
 	var pose := _guard_pose_for(m)
-	var res := m.guard_result(pose)
+	var shield := me.shield_up() and not m.is_unblockable
+	var res := MoveData.GuardResult.PUSH_OFF as int if shield else m.guard_result(pose)
 	var can_guard := res != MoveData.GuardResult.UNBLOCKABLE and not (side and _is_behind(a))
 	# A ki guard with too little ki left crashes the guard: rather dodge.
 	var crashes := res == MoveData.GuardResult.KI_GUARD and me.ki <= m.guard_ki_cost
 	var stick := _pose_stick(pose)
 	var window := me.guard_vanish_window()
-	var opener := a.move_opens_string()
+	var opener := a.move_opens_string() or me.has_skill(&"aegis")  # (Aegis catches any hit)
 	# Only a smash / finisher (MoveData.z_counterable) can be vanished, and
 	# only with a clean (unmashed) press; string hits are guarded.
 	var can_vanish := m.z_counterable and me.ki >= VanishBattle.cost_from(t, t.guard_vanish_cost_bars, 0)
@@ -656,7 +658,7 @@ func _defend_melee(m: MoveData, a: Fighter, side: bool = false) -> void:
 			and _roll(cfg.counter_guard_chance):
 		# Stick forward + LIGHT from the held guard, timed so the hit lands
 		# in the counter stance's opening frames.
-		var lead := rng.randi_range(0, maxi(t.counter_guard_window_frames - 1, 0))
+		var lead := rng.randi_range(0, maxi(me.counter_window() - 1, 0))
 		_hold(B.GUARD, _clock, hit_in + m.active + m.guard_stun, stick)
 		_tap(B.LIGHT, maxi(_clock + hit_in - lead, _clock + 1), 1.0)
 		return
@@ -704,7 +706,9 @@ func _defend_blast(m: MoveData, a: Fighter) -> void:
 	if hit_in > cfg.blast_look_ahead_frames + m.spawn_frame:
 		return  # too far to bother; it may not even reach
 	_clear_plan()
-	if me.state in CAN_DODGE and _roll(cfg.dodge_preference):
+	if _ward_shot(hit_in):
+		return
+	if me.state in CAN_DODGE and not me.shield_up() and _roll(cfg.dodge_preference):
 		_dodge(D.LEFT if rng.randf() < 0.5 else D.RIGHT, _clock + hit_in)
 	else:
 		_hold(B.GUARD, _clock, maxi(hit_in, 0) + m.spawn_move.guard_stun + cfg.guard_tail_frames,
@@ -725,6 +729,8 @@ func _defend_beam(m: MoveData, a: Fighter) -> void:
 		var gap := minf(maxf(_dist_to(a) - shot.hitbox_offset.z - shot.hitbox_radius, 0.0), shot.hitbox_length)
 		hit_in += ceili(gap / speed)
 	_clear_plan()
+	if _ward_shot(hit_in):
+		return
 	if not (me.state in CAN_DODGE or me.state == S.CHARGE) or not _roll(cfg.smart_dodge_chance):
 		_hold(B.GUARD, _clock, maxi(fire_in, 0) + shot.active, _pose_stick(_guard_pose_for(shot)))
 		return
@@ -732,6 +738,58 @@ func _defend_beam(m: MoveData, a: Fighter) -> void:
 	_dodge(dir, _clock + hit_in)
 	_walk = Vector2(-1.0 if dir == D.LEFT else 1.0, 0.0)
 	_walk_until = _clock + maxi(hit_in, 0) + cfg.beam_strafe_frames
+
+
+## A super2 that swallows ki (Absorbing ward), affordable and usable now.
+func _ward_ready() -> bool:
+	var m := me.def.move(me.def.super2)
+	return allow_specials and m != null and m.absorbs_ki and me.can_use_shield_move(m) \
+			and me.state in [S.IDLE, S.WALK, S.GUARD] and me.ki >= me.tuning.super2_cost_bars * me.tuning.ki_bar_size
+
+
+## Raise the ward at a ki shot landing in `hit_in` ticks, if it can be up by then.
+func _ward_shot(hit_in: int) -> bool:
+	if cfg.ward_shot_chance.y <= 0.0 or not _ward_ready():
+		return false
+	# The press goes in a tick after CHARGE (_special) and is read the next.
+	if hit_in < me.def.move(me.def.super2).shield_from + 2 or not _roll(cfg.ward_shot_chance) \
+			or not _may_attack(K.RANGED):
+		return false
+	_special(_clock, 0.0)
+	return true
+
+
+## Blocked behind the shield: bash straight out of the guard stun.
+func _bash_out() -> void:
+	if cfg.guard_bash_chance.y <= 0.0 or not me.shield_up() or opp == null:
+		return
+	var m := me.def.move(me.def.heavy)
+	if m == null or not m.guard_cancel or _dist() > _reach(m) + cfg.reach_margin \
+			or not _roll(cfg.guard_bash_chance) or not _may_attack(K.MELEE):
+		return
+	_tap(B.HEAVY, _clock + maxi(Tuning.boss.shield_bash_from_frame - me.state_frame(), _reaction()))
+
+
+## Shield play in neutral (Warden): fetch it off the floor, ward against a
+## target charging ki, walk in behind it.
+func _shield_neutral(d: float) -> bool:
+	if me.shield_place() == Fighter.Shield.DROPPED:
+		if _roll(cfg.fetch_shield_chance):
+			_walk_for(_stick_toward(me.dropped_shield_position()))
+			return true
+		return false
+	if cfg.ward_charge_chance.y > 0.0 and _seen() and _opp_seen_state == S.CHARGE \
+			and d > me.tuning.close_combat_range and _ward_ready() and _roll(cfg.ward_charge_chance) \
+			and _may_attack(K.RANGED):
+		_special(_clock, 0.0)
+		return true
+	if cfg.shield_advance_chance.y > 0.0 and me.shield_up() and d > _reach(_jab()) \
+			and d <= cfg.shield_advance_range and _roll(cfg.shield_advance_chance):
+		_hold(B.GUARD, _clock, cfg.shield_advance_frames)
+		_walk = Vector2(0.0, 1.0)
+		_walk_until = _clock + cfg.shield_advance_frames
+		return true
+	return false
 
 
 ## Fire a dodge aimed at the perfect-dodge window of a hit landing at `hit_at`.
@@ -1013,7 +1071,7 @@ func _neutral() -> void:
 			and _may_attack(K.RANGED) and _roll(cfg.lackey_toss_chance):
 		_tap(B.BLAST, _clock)
 		return
-	if _floored_neutral(d) or _contest_charge(d):
+	if _shield_neutral(d) or _floored_neutral(d) or _contest_charge(d):
 		return
 	if cfg.pounce_chance.y > 0.0 and d >= cfg.pounce_min_range and _seen() and not opp.is_airborne():
 		var hh := me.def.move(me.def.heavy_high)
@@ -1169,6 +1227,8 @@ func _neutral_options(d: float) -> Dictionary:
 			s2_ok = d <= _reach(s2) + 1.0
 		elif s2.dash_through > 0.0:
 			s2_ok = d <= _reach(s2)
+		elif s2.absorbs_ki:
+			s2_ok = false  # a ward answers ki (_ward_shot, _shield_neutral)
 		if s2_ok:
 			options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
 	var ult := me.def.move(me.def.ultimate)
@@ -1177,10 +1237,13 @@ func _neutral_options(d: float) -> Dictionary:
 		var ult_ok := d <= _reach(ult) + 2.5 if ult.is_throw else true
 		if not ult.is_throw and ult.spawn_kind == &"" and ult.leap_height <= 0.0:
 			ult_ok = d <= _reach(ult) + 1.0  # a melee ultimate (Flay): get in reach first
+		elif ult.stance_move != &"":
+			ult_ok = d <= cfg.stance_ultimate_range  # Judgement: near enough to be struck
 		if ult_ok:
 			options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
 	var s1 := me.def.move(me.def.super1)
-	if me.ki >= t.super1_cost_bars * bar and s1 != null and not (cool and s1.heat_gain > 0):
+	if me.ki >= t.super1_cost_bars * bar and s1 != null and not (cool and s1.heat_gain > 0) \
+			and me.can_use_shield_move(s1):
 		var s1_ranged := s1.spawn_kind != &""
 		if (s1_ranged and d > t.close_combat_range) or (not s1_ranged and d <= _reach(s1)):
 			options[&"rush"] = _p(cfg.special_chance) * cfg.rush_weight

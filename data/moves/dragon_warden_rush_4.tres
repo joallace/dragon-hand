@@ -23,3 +23,5 @@ hitbox_radius = 0.5940000000000001
 lunge_speed = 2.0
 lunge_frames = 4
 auto_next_on_hit = &"dragon_warden_rush_finish"
+exclusive = true
+frost_on_hit = 8

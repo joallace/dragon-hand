@@ -21,3 +21,5 @@ charge_max_frames = 30
 spawn_kind = &"ki_blast"
 spawn_frame = 11
 spawn_move = ExtResource("2_001df")
+exclusive = true
+frost_on_hit = 8

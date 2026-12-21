@@ -106,6 +106,8 @@ def gd(v):
 # the sim says is broken. Keep in sync with Fighter.PIECE_* (+ 1).
 PIECE_UV_STEP = 0.1
 PIECE_HELM, PIECE_BREAST, PIECE_GREAVES = 1, 2, 3
+# The Warden's body (FighterVisual._update_shield): its shield and two cracks.
+PIECE_SHIELD, PIECE_CRACK_1, PIECE_CRACK_2 = 1, 2, 3
 
 
 class armour:
@@ -782,9 +784,17 @@ def build_dragon(style=""):
             f.cone((0.06 * side, -0.16, 0.06), (0.04 * side, 0.12, 0.20), 0.04, TRIM)
             f.cone((0.06 * side, -0.08, 0.06), (0.05 * side, 0.08, 0.15), 0.03, TRIM)
         elif style == "warden" and side < 0:  # round shield on the guard arm
-            f.prism((-0.13, -0.12, 0.0), (-0.17, -0.12, 0.0), 0.24, 0.22, GOLD, sides=10)
-            f.prism((-0.17, -0.12, 0.0), (-0.19, -0.12, 0.0), 0.10, 0.07, TRIM, sides=10)  # shield boss
-            f.prism((-0.155, -0.12, 0.0), (-0.165, -0.12, 0.0), 0.255, 0.255, PRIMARY_DARK, sides=10)  # rim
+            with armour(f, PIECE_SHIELD):  # off the arm once thrown / broken
+                f.prism((-0.13, -0.12, 0.0), (-0.17, -0.12, 0.0), 0.24, 0.22, GOLD, sides=10)
+                f.prism((-0.17, -0.12, 0.0), (-0.19, -0.12, 0.0), 0.10, 0.07, TRIM, sides=10)  # shield boss
+                f.prism((-0.155, -0.12, 0.0), (-0.165, -0.12, 0.0), 0.255, 0.255, PRIMARY_DARK, sides=10)  # rim
+            # Cracks across its face, one zig-zag per piece (hidden until cracked).
+            for piece, line in ((PIECE_CRACK_1, ((0.09, 0.03), (0.13, 0.08), (0.16, 0.05), (0.215, 0.09))),
+                                (PIECE_CRACK_2, ((-0.05, -0.08), (-0.10, -0.10), (-0.11, -0.15), (-0.17, -0.14)))):
+                with armour(f, piece):
+                    for (y0, z0), (y1, z1) in zip(line, line[1:]):
+                        f.prism((-0.172, -0.12 + y0, z0), (-0.172, -0.12 + y1, z1), 0.013, 0.013, SOLE, sides=4,
+                                smooth=False)
         elif style != "phantom":
             f.cone((0.0, -0.06, 0.08), (0.0, -0.02, 0.20), 0.035, PRIMARY_DARK)         # forearm fin
         w = parts["wr" + sfx]

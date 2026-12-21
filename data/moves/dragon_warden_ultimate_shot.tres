@@ -22,3 +22,4 @@ travel_speed = 20.0
 ki_power = 4
 beam_homing_deg = 1.0
 beam_homing_stop_distance = 5.0
+frost_on_hit = 12

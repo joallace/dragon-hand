@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_1ofu6"]
+
+[resource]
+script = ExtResource("1_1ofu6")
+id = &"dragon_warden_shield_charge"
+button = 1
+pose = &"shield_charge"
+startup = 12
+active = 20
+recovery = 34
+damage = 21.25
+hitstun = 28
+guard_stun = 16
+knockback = Vector3(0, 3.5, 8)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.45
+z_counterable = true
+hitbox_offset = Vector3(0, 1.15, 0.8)
+hitbox_radius = 0.65
+lunge_speed = 12.0
+lunge_start = 6
+lunge_frames = 26
+track_frames = 10
+shield_from = 1
+shield_until = 32
+frost_on_hit = 30

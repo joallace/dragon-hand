@@ -178,6 +178,25 @@ extends Resource
 @export var fire_rise: float = 2.5
 @export var fire_tail_color: Color = Color(1.0, 0.55, 0.12, 0.85)
 @export var fire_flare_color: Color = Color(1.0, 0.9, 0.5, 0.9)
+## Ice ki (CharacterDef.ki_fx &"ice", the Warden): body colour, white heart,
+## deep blue edge, noise rise (m/s, slow: it drifts), tail and glints; also
+## what frost looks like on a chilled fighter.
+@export var ice_color: Color = Color(0.42, 0.8, 1.0)
+@export var ice_hot: Color = Color(0.93, 0.99, 1.0)
+@export var ice_edge: Color = Color(0.1, 0.35, 0.85)
+@export var ice_rise: float = 0.6
+@export var ice_tail_color: Color = Color(0.6, 0.88, 1.0, 0.85)
+@export var ice_flare_color: Color = Color(0.85, 0.97, 1.0, 0.9)
+## Chill on a fighter: glow energy at a full gauge, and frozen solid.
+@export_range(0.0, 2.0) var frost_glow: float = 0.55
+@export_range(0.0, 3.0) var frozen_glow: float = 1.1
+## Judgement: size (m) of each glowing eye. Absorbing ward: size (m) of the
+## glow on the shield, empty and full.
+@export var judgement_eye_size: float = 0.3
+@export var ward_glow_size: Vector2 = Vector2(0.9, 1.9)
+## Thrown shield spin (turns/s) and trail flare size (m).
+@export var shield_spin_turns: float = 2.5
+@export var shield_flare_size: float = 1.1
 ## Rend (Clawer): talon glow from a little frenzy to the cap (the tell: bright
 ## talons = dodge, don't guard), its size range (m) on each hand, and the
 ## body glow it adds at the cap.

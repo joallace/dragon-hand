@@ -51,6 +51,8 @@ enum Fx {
 enum Shape { RING, STREAK, PUFF, SWIRL, FLARE, TAIL }
 ## Sprite facing: FACE_* in shaders/fx_sprite.gdshaderinc.
 enum Facing { CAMERA, NODE, AXIS }
+## What a character's ki is drawn as (CharacterDef.ki_fx).
+enum Element { KI, FIRE, ICE }
 
 const SHADER_PATHS := {
 	Fx.SPRITE: "res://presentation/vfx/shaders/fx_sprite.gdshader",
@@ -139,14 +141,15 @@ static func make_gold(base_color: Color = Color(-1, -1, -1), glow_boost: float =
 	return m
 
 
-## Turn ki energy mesh `gi` (ENERGY_CORE / ENERGY_SHELL) to fire
+## Turn ki energy mesh `gi` (ENERGY_CORE / ENERGY_SHELL) to fire, or to ice
 ## (ki_energy.gdshaderinc fx_fire; colours and rise from Tuning.vfx).
-static func set_fire(gi: GeometryInstance3D) -> void:
+static func set_fire(gi: GeometryInstance3D, elem: Element = Element.FIRE) -> void:
 	var v := Tuning.vfx
+	var ice := elem == Element.ICE
 	param(gi, &"fx_fire", 1.0)
-	param(gi, &"fx_fire_hot", v.fire_hot)
-	param(gi, &"fx_fire_edge", v.fire_edge)
-	param(gi, &"fx_fire_rise", v.fire_rise)
+	param(gi, &"fx_fire_hot", v.ice_hot if ice else v.fire_hot)
+	param(gi, &"fx_fire_edge", v.ice_edge if ice else v.fire_edge)
+	param(gi, &"fx_fire_rise", v.ice_rise if ice else v.fire_rise)
 
 
 ## The flame colour of a fire caster drawn in `tint` (its body colour).
@@ -158,6 +161,26 @@ static func fire_color(tint: Color) -> Color:
 ## Whether `def` draws its ki as fire / breathes its beams (CharacterDef.ki_fx).
 static func is_fire(def: CharacterDef) -> bool:
 	return def != null and (def.ki_fx == &"fire" or def.ki_fx == &"fire_breath")
+
+
+## Whether `def`'s ki draws as frost (the Warden).
+static func is_ice(def: CharacterDef) -> bool:
+	return def != null and def.ki_fx == &"ice"
+
+
+## What `def`'s ki is made of.
+static func element(def: CharacterDef) -> Element:
+	if is_ice(def):
+		return Element.ICE
+	return Element.FIRE if is_fire(def) else Element.KI
+
+
+## Body colour of ki of `elem` for a caster drawn in `tint`.
+static func element_color(elem: Element, tint: Color) -> Color:
+	match elem:
+		Element.FIRE: return fire_color(tint)
+		Element.ICE: return Tuning.vfx.ice_color
+	return tint
 
 
 static func is_breath(def: CharacterDef) -> bool:

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_rtiwy"]
+
+[resource]
+script = ExtResource("1_rtiwy")
+id = &"dragon_warden_frost_ring"
+height = 2
+active = 1
+damage = 11.25
+hitstun = 20
+guard_stun = 12
+knockback = Vector3(0, 0, 3)
+guard_ki_cost = 18.0
+guard_results = Array[int]([4, 4, 1])
+hitstop = 4
+shake = 0.3
+grants_hit_ki = false
+exclusive = true
+frost_on_hit = 35

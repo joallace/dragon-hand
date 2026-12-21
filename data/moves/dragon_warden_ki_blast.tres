@@ -21,3 +21,5 @@ hold_gate = true
 spawn_kind = &"ki_blast"
 spawn_frame = 8
 spawn_move = ExtResource("2_1j44m")
+exclusive = true
+frost_on_hit = 8

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_g0ypb"]
+
+[resource]
+script = ExtResource("1_g0ypb")
+id = &"dragon_warden_shield_skid"
+button = 2
+pose = &"shield_skid"
+height = 2
+startup = 15
+active = 5
+recovery = 26
+damage = 16.25
+hitstun = 24
+guard_stun = 12
+knockback = Vector3(0, 3, 3)
+knockdown = true
+loop_group = &"trip"
+guard_ki_cost = 20.0
+guard_results = Array[int]([1, 4, 2])
+is_heavy = true
+shake = 0.35
+hitbox_offset = Vector3(0, 0.35, 1)
+hitbox_radius = 0.6
+lunge_speed = 7.0
+lunge_start = 9
+lunge_frames = 10
+armor_hits = 1
+exclusive = true
+frost_on_hit = 20

@@ -31,3 +31,5 @@ cancel_into = Array[StringName]([&"dragon_warden_finisher", &"dragon_warden_uppe
 cancel_requires_hit = true
 special_cancelable = true
 charge_move = &"dragon_warden_charge_punch"
+exclusive = true
+frost_on_hit = 15

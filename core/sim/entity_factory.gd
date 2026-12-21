@@ -13,6 +13,7 @@ extends RefCounted
 ##   &"ki_blast": {caster: caster sim_id, move: MoveData resource_path}
 ##   &"beam":     same as ki_blast
 ##   &"pickup":   {kind: Pickup.Kind, value: int} (story coins / orbs; no links)
+##   &"warden_shield": {caster, move (MoveData path, "" = planted), ice: bool}
 ## Two phases: create() builds the node from `init` alone; links to other
 ## entities (a projectile's caster) are restored by SimEntity.resolve_links()
 ## once every entity of the snapshot exists.
@@ -22,6 +23,7 @@ const KI_BLAST := &"ki_blast"
 const BEAM := &"beam"
 const PICKUP := &"pickup"
 const HAZARD := &"hazard"
+const WARDEN_SHIELD := &"warden_shield"
 
 
 static func create(desc: Dictionary) -> SimEntity:
@@ -38,6 +40,8 @@ static func create(desc: Dictionary) -> SimEntity:
 			e = Pickup.new()
 		HAZARD:
 			e = Hazard.new()
+		WARDEN_SHIELD:
+			e = WardenShield.new()
 		_:
 			push_error("EntityFactory: unknown entity type %s" % desc["type"])
 			return null

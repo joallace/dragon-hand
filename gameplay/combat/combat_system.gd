@@ -71,13 +71,19 @@ func resolve(_tick: int) -> void:
 				if overlaps:
 					contacts.append([hb, victim])
 
+	# Ki a victim swallowed or sent back this tick (Aegis): its other contacts,
+	# found before that (a bent beam's segments, a neighbour), no longer count.
+	var taken: Array[CombatEntity] = []
 	for c: Array in contacts:
 		var hb: Hitbox = c[0]
 		var victim: Fighter = c[1]
-		if hb.source.has_contacted(hb, victim):
+		if hb.source in taken or hb.source.has_contacted(hb, victim):
 			continue
 		var outcome := victim.receive_hit(hb)
 		if outcome == CombatEntity.Contact.NONE:
+			if not hb.is_melee and (hb.source.sim_dead or (hb.source is KiBlast
+					and (hb.source as KiBlast).caster != hb.attacker)):
+				taken.append(hb.source)
 			continue
 		hb.source.on_hitbox_contact(hb, victim, outcome)
 		director.request_hitstop([hb.attacker, victim, hb.source], _hitstop_for(hb, victim, outcome))

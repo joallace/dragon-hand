@@ -24,3 +24,5 @@ lunge_speed = 14.0
 lunge_frames = 14
 track_frames = 14
 auto_next_on_hit = &"dragon_warden_rush_2"
+exclusive = true
+frost_on_hit = 8

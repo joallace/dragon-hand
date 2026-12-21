@@ -273,6 +273,44 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"ki_torn":  # Flay: ki ripped out of the victim
 			var p := hub.event_position(f, data, v.fallback_hit_height)
 			sparks(p, v.taunt_ki_color, v.spark_count_heavy, v.push_off_duration * 1.5)
+		&"shield_block", &"ki_reflect":  # Aegis: it rings off the shield
+			var p := hub.event_position(f, data, 0.0)
+			if kind == &"shield_block":
+				p += up
+			else:
+				ring(p, v.ice_color, v.push_off_size, v.push_off_duration)
+				glint(p, v.ice_flare_color, v.counter_size, v.counter_duration)
+			sparks(p, v.gold_color, v.spark_count_light, v.push_off_duration)
+		&"shield_crack", &"shield_broken":
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			var broken := kind == &"shield_broken"
+			hit_spark(p, v.guard_break_color, v.guard_break_size * 0.5, v.guard_break_duration, v.spark_count_heavy, true)
+			sparks(p, v.gold_color, v.spark_count_heavy, v.guard_break_duration * (1.5 if broken else 1.0))
+			if broken:
+				ring(p, v.guard_break_color, v.guard_break_size, v.guard_break_duration)
+		&"shield_dropped", &"shield_planted":
+			var p := hub.event_position(f, data, 0.0)
+			p.y = 0.0
+			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * 0.8, v.ground_bounce_duration)
+			dust(p, 5, 0.35, 0.6)
+		&"shield_caught":
+			glint(f.global_position + up, v.ice_flare_color, v.counter_size, v.counter_duration)
+		&"ward_absorb":
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			ring(p, v.ice_color, v.muzzle_size * 2.0, v.muzzle_duration * 1.5)
+			glint(p, v.ice_flare_color, v.counter_size, v.counter_duration)
+		&"judgement":
+			var p := hub.event_position(f, data, 0.0) + up
+			glint(p, v.ice_hot, v.counter_size * 1.5, v.counter_duration)
+			ring(p, v.ice_color, v.ultimate_size, v.counter_duration * 1.5)
+		&"frozen":
+			var p := hub.event_position(f, data, 0.0)
+			ground_ring(p, v.ice_color, v.ground_bounce_size, v.ground_bounce_duration)
+			flash(p + up, v.ice_hot, v.guard_break_size * 0.6, v.push_off_duration, v.hit_pull)
+		&"thaw", &"ice_shatter":
+			var p := hub.event_position(f, data, 0.0) + up
+			sparks(p, v.ice_hot, v.spark_count_heavy, v.guard_break_duration * 1.5)
+			sparks(p, v.ice_color, v.spark_count_heavy, v.guard_break_duration)
 		&"leap_target":  # Fortress fall: its shadow grows where it will land
 			var p := hub.event_position(f, data, 0.0)
 			p.y = 0.0
@@ -307,10 +345,11 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			dust(p, 8, 0.45, 0.9)
 		&"boss_phase_changed":
 			var p := hub.event_position(f, data, 0.0)
-			var c := FxMaterials.fire_color(f.tint()) if FxMaterials.is_fire(f.def) else v.ultimate_color
+			var elem := FxMaterials.element(f.def)
+			var c := ki_color(f) if elem != FxMaterials.Element.KI else v.ultimate_color
 			ring(p + up, c, v.ultimate_size, v.ultimate_duration)
 			ground_ring(p, c, v.ultimate_size * 1.15, v.ultimate_duration)
-			flash(p + up, v.fire_hot, v.ultimate_size * 0.45, v.ultimate_duration * 0.5)
+			flash(p + up, v.ice_hot if elem == FxMaterials.Element.ICE else v.fire_hot, v.ultimate_size * 0.45, v.ultimate_duration * 0.5)
 		&"ki_blast":
 			var p := hub.event_position(f, data, v.fallback_hit_height)
 			glint(p, ki_color(f), v.muzzle_size, v.muzzle_duration)
@@ -345,8 +384,9 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 ## Colour of `f`'s ki flashes (muzzle, beam rings, clashes): its body colour
 ## lightened, or its flame colour when its ki is fire (CharacterDef.ki_fx).
 func ki_color(f: Fighter) -> Color:
-	if FxMaterials.is_fire(f.def):
-		return FxMaterials.fire_color(f.tint())
+	var elem := FxMaterials.element(f.def)
+	if elem != FxMaterials.Element.KI:
+		return FxMaterials.element_color(elem, f.tint())
 	return f.tint().lightened(Tuning.vfx.aura_lighten)
 
 

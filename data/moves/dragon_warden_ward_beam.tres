@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_herf7"]
+
+[resource]
+script = ExtResource("1_herf7")
+id = &"dragon_warden_ward_beam"
+active = 46
+damage = 4.5
+guard_stun = 12
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 10.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 1
+grants_hit_ki = false
+multi_hit_interval = 6
+hitbox_offset = Vector3(0, 1.35, 0.7)
+hitbox_radius = 0.7
+hitbox_length = 18.0
+travel_speed = 28.0
+ki_power = 3
+beam_homing_deg = 1.0
+beam_homing_stop_distance = 4.0
+exclusive = true
+frost_on_hit = 8

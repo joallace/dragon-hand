@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_c7ysw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_warden_shield_disc.tres" id="2_qanj4"]
+
+[resource]
+script = ExtResource("1_c7ysw")
+id = &"dragon_warden_shield_throw"
+pose = &"shield_throw"
+startup = 20
+active = 0
+recovery = 26
+damage = 0.0
+grants_hit_ki = false
+spawn_kind = &"shield_throw"
+spawn_frame = 20
+spawn_move = ExtResource("2_qanj4")
+exclusive = true
+needs_shield = true

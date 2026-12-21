@@ -25,7 +25,7 @@ var _beam: Beam
 var _radius: float = 0.5
 var _tint := Color.WHITE
 var _seed := 0.0
-var _fire := false
+var _elem := FxMaterials.Element.KI
 ## Breathing caster's visual (null: from the hands).
 var _mouth: FighterVisual
 var _flare_color := Color.WHITE
@@ -53,16 +53,17 @@ static var _cone: CylinderMesh
 static var _cone_tube: CylinderMesh
 
 
-## `fire`: drawn as flames; `mouth`: a breathing caster's visual (the beam
+## `elem`: ki, or drawn as flames; `mouth`: a breathing caster's visual (the beam
 ## is drawn from its mouth), null for a beam from the hands.
-func setup(beam: Beam, radius: float, tint: Color, fire: bool = false, mouth: FighterVisual = null) -> void:
+func setup(beam: Beam, radius: float, tint: Color, elem: FxMaterials.Element = FxMaterials.Element.KI, mouth: FighterVisual = null) -> void:
 	var v := Tuning.vfx
 	_beam = beam
 	_radius = radius
-	_fire = fire
+	_elem = elem
+	var fire := elem != FxMaterials.Element.KI  # fire or ice: flame shaped
 	_mouth = mouth
-	_tint = FxMaterials.fire_color(tint) if fire else tint
-	_flare_color = v.fire_flare_color if fire else Color(_tint.lightened(0.5), 0.95)
+	_tint = FxMaterials.element_color(elem, tint) if fire else tint
+	_flare_color = v.ice_flare_color if elem == FxMaterials.Element.ICE else v.fire_flare_color if fire else Color(_tint.lightened(0.5), 0.95)
 	_seed = float(get_instance_id() % 97) / 97.0
 	if _cone == null:
 		_cone = CylinderMesh.new()
@@ -241,7 +242,7 @@ func refresh() -> void:
 		_cores.append(_part(_cyl, FxMaterials.Fx.ENERGY_CORE))
 		_shells.append(_part(_tube, FxMaterials.Fx.ENERGY_SHELL))
 	var last_dir := -_beam.global_basis.z
-	var grow := v.fire_shell_grow if _fire else 1.0
+	var grow := v.fire_shell_grow if _elem != FxMaterials.Element.KI else 1.0
 	for i in _cores.size():
 		var core := _cores[i]
 		var shell := _shells[i]
@@ -312,8 +313,8 @@ func _part(mesh: Mesh, fx: FxMaterials.Fx) -> MeshInstance3D:
 	FxMaterials.param(mi, &"fx_seed", _seed)
 	FxMaterials.param(mi, &"fx_wobble", _radius * v.beam_wobble)
 	FxMaterials.param(mi, &"fx_freq", v.energy_freq / maxf(_radius * 2.0, 0.25))
-	if _fire:
-		FxMaterials.set_fire(mi)
+	if _elem != FxMaterials.Element.KI:
+		FxMaterials.set_fire(mi, _elem)
 	add_child(mi)
 	return mi
 

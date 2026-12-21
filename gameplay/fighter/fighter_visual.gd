@@ -109,6 +109,19 @@ const CHARGE_GLOW_FULL_COLOR := Color(1.0, 1.0, 0.85)
 const CHARGE_GLOW_ENERGY := 1.6
 ## How far the belly sphere sits ahead of the torso, in belly radii.
 const BELLY_FORWARD := 0.45
+## Drawn speed (m/s) over which a shield guard counts as walking.
+const SHIELD_STEP_MIN := 0.3
+## The Warden's pieces on the model (build_fighter.py PIECE_*): its shield,
+## then one crack per crack taken (the last breaks it).
+const SHIELD_PIECE_BIT := 1
+const SHIELD_CRACK_BITS: Array[int] = [2, 4]
+## Eyes in head space, the shield's middle in forearm space (m).
+const EYE_AT := Vector3(0.075, 0.24, -0.2)
+const SHIELD_AT := Vector3(-0.2, -0.12, 0.0)
+## Ice block: size over the body (width, height share) and how clear it is.
+const ICE_BLOCK_RADIUS := 0.62
+const ICE_BLOCK_HEIGHT := 1.12
+const ICE_BLOCK_ALPHA := 0.4
 ## Meta on meshes VfxManager.afterimage() must not copy (the blob shadow).
 const NO_AFTERIMAGE := &"no_afterimage"
 
@@ -328,6 +341,17 @@ const POSES := {
 		&"hip_r": Vector3(18, 0, 8), &"kn_r": Vector3(-32, 0, 0), &"root": Vector3(0, -0.085, 0),
 		&"tail_1": Vector3(-6, 12, 0), &"tail_2": Vector3(-10, 10, 0), &"tail_3": Vector3(-10, 12, 0),
 		&"tail_4": Vector3(8, 10, 0), &"tail_5": Vector3(24, 8, 0)},
+	# Warden: guarding behind the raised shield, whatever the height (in place
+	# of the guard poses while the shield is on the arm).
+	&"guard_shield": {&"torso": Vector3(-10, -18, 0), &"head": Vector3(8, 14, 0),
+		&"sh_l": Vector3(48, 0, -4), &"el_l": Vector3(46, 57, 112),
+		&"sh_r": Vector3(25, 0, 15), &"el_r": Vector3(110, 0, 0)},
+	# Caught in the ice: hunched, arms half up, one knee giving.
+	&"frozen": {&"torso": Vector3(-14, 10, 4), &"head": Vector3(-4, -8, 6),
+		&"sh_l": Vector3(38, 0, 8), &"el_l": Vector3(110, 0, 0),
+		&"sh_r": Vector3(44, 0, -8), &"el_r": Vector3(100, 0, 0),
+		&"hip_l": Vector3(24, 0, -8), &"kn_l": Vector3(-36, 0, 0),
+		&"hip_r": Vector3(18, 0, 8), &"kn_r": Vector3(-32, 0, 0), &"root": Vector3(0, -0.085, 0)},
 	# --- throws ----------------------------------------------------------------
 	# THROW state: holding the victim (break window), then the toss.
 	&"throw_hold": {&"torso": Vector3(-10, 0, 0), &"sh_l": Vector3(80, 0, 12), &"el_l": Vector3(50, 0, 0),
@@ -663,6 +687,11 @@ var _charge_mix := 0.0
 var _hurt := false
 var _hurt_mix := 0.0
 var _body: Node3D
+## Aegis (Warden): Judgement's two eye glows and the ward's glow on the shield.
+var _eye_glows: Array[MeshInstance3D] = []
+var _ward_glow: MeshInstance3D
+## Block of ice round a frozen fighter (built the first time it freezes).
+var _ice_block: MeshInstance3D
 ## Glowing material: the model's toon material or the primitives' body colour.
 var _mat: Material
 ## Armour pieces currently hidden on the model (FighterModel.set_hidden_pieces).
@@ -853,6 +882,8 @@ func _target_pose() -> Dictionary:
 		pose_id = HITSTUN_POSES[_hit_zone]
 	elif pose_id == &"idle" and _hurt and f.current_state_name() in HURT_STATES:
 		pose_id = &"idle_hurt"
+	elif pose_id in Fighter.GUARD_POSE_NAMES and f.shield_up():
+		pose_id = &"guard_shield"
 	return POSES.get(pose_id, POSES[&"idle"])
 
 
@@ -1406,7 +1437,9 @@ func _update_walk(delta: float) -> void:
 			var v := maxf(m.lunge_speed - fric * maxf(at - end, 0.0) / rate, 0.0)
 			lunge_ahead = maxf(frames, 0.0) * m.lunge_speed / rate + _braking_distance(v, fric, 1.0 / rate)
 			lunge_ahead = minf(lunge_ahead, _lunge_room(m))
-	_drive_gait(moved, turned, delta, st == &"walk" or dash == 0 or dash == 1, st == &"idle", dash == 2,
+	# (Behind its shield the Warden walks while guarding.)
+	var stepping := st == &"guard" and _fighter.shield_up() and moved.length() > SHIELD_STEP_MIN * delta
+	_drive_gait(moved, turned, delta, st == &"walk" or stepping or dash == 0 or dash == 1, st == &"idle", dash == 2,
 		dash >= 0, strike, lunge_ahead)
 
 
@@ -1942,6 +1975,11 @@ func _update_flash(delta: float) -> void:
 		var invuln := _fighter.is_invulnerable() and _fighter.current_state_name() != &"ko"
 		if invuln:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.4)
+		elif _fighter.is_frozen():
+			_set_glow(Tuning.vfx.ice_color, Tuning.vfx.frozen_glow)
+		elif _fighter.frost() > 0:
+			# Chilled (Warden's frost): paler and bluer as the gauge fills.
+			_set_glow(Tuning.vfx.ice_color, Tuning.vfx.frost_glow * _fighter.frost_ratio())
 		elif _fighter.has_skill(&"furnace") and _fighter.heat_ratio() > 0.45:
 			var hr := clampf((_fighter.heat_ratio() - 0.45) / 0.55, 0.0, 1.0)
 			_set_glow(Tuning.vfx.fire_color.lerp(Tuning.vfx.fire_hot, hr), hr * 0.85)
@@ -1965,6 +2003,59 @@ func _update_flash(delta: float) -> void:
 	_update_heat_glow()
 	_update_talon_glows()
 	_update_plates()
+	_update_shield()
+	_update_ice_block()
+
+
+## Aegis (Warden): the shield and its cracks on the model, Judgement's eyes and
+## the ward's glow (all read from the sim).
+func _update_shield() -> void:
+	if not _fighter.has_skill(&"aegis"):
+		return
+	var v := Tuning.vfx
+	if _mat is ShaderMaterial:
+		var mask := 0
+		if not _fighter.shield_up():
+			mask = SHIELD_PIECE_BIT
+		for i in SHIELD_CRACK_BITS.size():
+			if mask != 0 or _fighter.shield_cracks() <= i:
+				mask |= SHIELD_CRACK_BITS[i]
+		if mask != _plate_mask:
+			_plate_mask = mask
+			FighterModel.set_hidden_pieces(_mat, mask)
+	var judging := _body.visible and _fighter.in_counter_stance() and _fighter.current_state_name() == &"attack"
+	var pulse := 1.0 + 0.2 * sin(_time * 18.0)
+	for g in _eye_glows:
+		g.visible = judging
+		g.scale = Vector3.ONE * v.judgement_eye_size * pulse
+	if _ward_glow != null:
+		_ward_glow.visible = _body.visible and _fighter.is_warding()
+		var full := float(_fighter.ward_stored()) / float(maxi(Tuning.boss.ward_max_stored, 1))
+		_ward_glow.scale = Vector3.ONE * lerpf(v.ward_glow_size.x, v.ward_glow_size.y, full) * pulse
+
+
+func _update_ice_block() -> void:
+	var frozen := _fighter.is_frozen() and _body.visible
+	if _ice_block == null:
+		if not frozen:
+			return
+		var mesh := CylinderMesh.new()
+		mesh.radial_segments = 6
+		mesh.rings = 0
+		var h := _fighter.tuning.body_height * ICE_BLOCK_HEIGHT
+		mesh.height = h
+		mesh.top_radius = ICE_BLOCK_RADIUS * 0.75 * _body.scale.x
+		mesh.bottom_radius = ICE_BLOCK_RADIUS * _body.scale.x
+		_ice_block = MeshInstance3D.new()
+		_ice_block.name = "IceBlock"
+		_ice_block.mesh = mesh
+		_ice_block.position.y = h * 0.5
+		_ice_block.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ice_block.material_override = FxMaterials.make(FxMaterials.Kind.TRANSLUCENT,
+				Color(Tuning.vfx.ice_color.lightened(0.35), ICE_BLOCK_ALPHA))
+		_ice_block.set_meta(NO_AFTERIMAGE, true)
+		add_child(_ice_block)
+	_ice_block.visible = frozen
 
 
 ## Talon glow tell for the Rend skill: bigger and hotter with frenzy
@@ -2374,6 +2465,10 @@ func _build() -> void:
 			FxMaterials.param(g, &"fx_progress", 0.35)
 			(_joints[wr] as Node3D).add_child(g)
 			_talon_glows.append(g)
+	if d != null and d.has_skill(&"aegis"):
+		for side: float in [-1.0, 1.0]:
+			_eye_glows.append(_add_glow(&"head", Vector3(EYE_AT.x * side, EYE_AT.y, EYE_AT.z), "EyeGlow"))
+		_ward_glow = _add_glow(&"el_l", SHIELD_AT, "WardGlow")
 
 	_rest = rest_pose()
 	var rest := _rest
@@ -2383,6 +2478,19 @@ func _build() -> void:
 	_idle_phase = randf() / maxf(Tuning.anim.breath_hz, 0.01)
 	_breath_phase = randf()
 	_tail_phase = randf()
+
+
+## A hidden icy flare on `joint` (the Warden's tells).
+func _add_glow(joint: StringName, at: Vector3, glow_name: String) -> MeshInstance3D:
+	var g := FxMaterials.sprite(FxMaterials.Shape.FLARE, Tuning.vfx.ice_flare_color)
+	g.name = glow_name
+	g.position = at
+	g.set_meta(NO_AFTERIMAGE, true)
+	g.visible = false
+	FxMaterials.param(g, &"fx_spin", 1.6)
+	FxMaterials.param(g, &"fx_progress", 0.35)
+	(_joints[joint] as Node3D).add_child(g, true)
+	return g
 
 
 ## The walk for this character: its GaitStyle, walk speed (a Fighter's is

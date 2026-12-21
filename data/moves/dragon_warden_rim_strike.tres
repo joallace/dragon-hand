@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_2pe8r"]
+
+[resource]
+script = ExtResource("1_2pe8r")
+id = &"dragon_warden_rim_strike"
+button = 2
+pose = &"rim_strike"
+height = 1
+startup = 22
+active = 4
+recovery = 28
+damage = 23.75
+hitstun = 34
+guard_stun = 16
+knockback = Vector3(0, 0, 3)
+stagger_frames = 34
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 2, 4])
+is_heavy = true
+shake = 0.45
+z_counterable = true
+hitbox_offset = Vector3(0, 1.4, 1)
+hitbox_radius = 0.65
+lunge_speed = 5.0
+lunge_start = 14
+lunge_frames = 8
+armor_hits = 1
+exclusive = true
+frost_on_hit = 25

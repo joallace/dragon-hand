@@ -5,6 +5,7 @@ extends Node
 ## can_move: no leaving a fight still to win), shop nodes as the only shop,
 ## give nodes (given_gold), the path in the suspend round trip and its
 ## checks, a whole run walked to the HQ, the globe's geometry and land mask,
+## the map's music (from starting a run to abandoning it),
 ## and the map screen (Go -> walk -> Fight, a fork's two Go buttons, Give).
 ## Run as a scene:
 ##   godot --headless res://tests/story_map_test.tscn
@@ -24,6 +25,7 @@ func _ready() -> void:
 		t.call()
 	await _test_walk_feet()
 	await _test_screen()
+	await _test_music()
 	await _test_card_and_spin()
 	await _test_intro()
 	StorySave.clear()
@@ -377,6 +379,37 @@ func _spawn_screen() -> StoryScreen:
 	s.navigate = func(_p: String) -> void: pass
 	add_child(s)
 	return s
+
+
+## The map has a track of its own while there is a run; picking a fighter
+## keeps the menus'.
+func _test_music() -> void:
+	Game.story_run = null
+	StorySave.clear()
+	var t := Tuning.music
+	_check(Music.track_path(t.story_map_track) != "", "the story map's track exists")
+	var s := _spawn_screen()
+	await get_tree().process_frame
+	_check(s.music_track() == &"", "picking a fighter: no track of its own (the menus')")
+	if not Music.available():
+		return
+	# Music follows the current scene: make the screen that one.
+	remove_child(s)
+	get_tree().root.add_child(s)
+	get_tree().current_scene = s
+	Music.auto_play = true
+	Music.follow_scene()
+	_check(Music.current_track == &"menu", "picking a fighter plays the menu track (%s)" % Music.current_track)
+	s._on_start_run()
+	_check(Game.story_run != null and Music.current_track == t.story_map_track,
+			"starting a run brings in the map's track (%s)" % Music.current_track)
+	s._on_abandon_resolved(true)
+	_check(Game.story_run == null and Music.current_track == &"menu",
+			"abandoning it goes back to the menu track (%s)" % Music.current_track)
+	Music.auto_play = false
+	Music.stop()
+	get_tree().current_scene = self
+	s.queue_free()
 
 
 func _btn(s: Node, name: String) -> Button:

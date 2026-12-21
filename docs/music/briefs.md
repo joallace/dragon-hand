@@ -147,6 +147,29 @@ that track, kept note for note, with the fight added under it.
   deep hit and a B7 stab ring out, an atabaque heartbeat. Final KO: E
   minor. With no game state: the same 3044 notes over 70 s.
 
+## story_map: the clan's march, the fighter's answer (new, awaiting a listen)
+
+Story mode's world map (not a fight: the walk between two). The user asked
+for more tension than the menu, "battling against a powerful wrongdoing
+group", and a little epic. D minor at 116 BPM.
+
+- **Idea:** one four-note shape (D A D F, the match theme's opening) makes
+  both themes. The clan: trombones and tuba, sinking (Eb leaning on D, the
+  slide to Bb minor). The fighter: horns two octaves up, climbing. They
+  take turns, then sound together.
+- **Around them:** war drums and a 3-3-2 kick, a military snare, a string
+  ostinato in 16ths, orchestra stabs on the drums' accents, a wide choir,
+  an anvil (the clan's gold being hammered).
+- **Form:** A the march (Dm Dm Bbm/Db A7 | Dm Dm Eb A7b9), B the fighter's
+  theme (Dm Bb F C | Gm Dm/F Eb A7b9), break (the march far away, a bell, a
+  heartbeat), build (the motif climbing A Bb B C#), A' both at once.
+- **Menu theme -> take 6:** relaxed 0.93 -> 0.67, aggressive 0.01 -> 0.13,
+  arousal 0.38 -> 0.53, arc 0.5 -> 4.7 dB, -16.6 -> -15.8 LUFS (rustel
+  reference: relaxed 0.47, aggressive 0.32). Short of the fight targets.
+- **The arc** is a `.velocity()` per section in `form`: with single layers
+  turned up, the master compressor levelled the march with the climax.
+- **Reacts:** to nothing (no fight on the map).
+
 ## Not reworked yet (old versions, judged "platformer")
 
 Use the ones above as the model; write each as a 32-bar fight form. The

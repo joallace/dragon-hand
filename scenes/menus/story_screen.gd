@@ -103,6 +103,13 @@ func _restore_run() -> void:
 		Game.story_run = null
 
 
+## The world map's track while there is a run; "" (the menus' track) while
+## picking a fighter. Music picks this up on the scene change, and when a
+## run starts or ends here (follow_scene).
+func music_track() -> StringName:
+	return Tuning.music.story_map_track if Game.story_run != null else &""
+
+
 static func outcome_text(run: StoryRun) -> String:
 	if run.result == StoryRun.CLEARED:
 		return "RUN CLEARED! The clan's leader has fallen."
@@ -491,6 +498,7 @@ func _on_start_run() -> void:
 	_build()
 	_panel.visible = false
 	_map_view.play_intro()
+	Music.follow_scene()
 
 
 func _on_fight() -> void:
@@ -552,6 +560,7 @@ func _on_abandon_resolved(yes: bool) -> void:
 	StorySave.clear()
 	Game.story_run = null
 	_build()
+	Music.follow_scene()
 
 
 func _on_main_menu() -> void:

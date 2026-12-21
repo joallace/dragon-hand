@@ -16,6 +16,7 @@ extends Resource
 ## Track name -> song file (Strudel code as plain text).
 @export var tracks: Dictionary[StringName, String] = {
 	&"menu": "res://data/music/menu.strudel",
+	&"story_map": "res://data/music/story_map.strudel",
 	&"match": "res://data/music/match.strudel",
 	&"beach_bar": "res://data/music/beach_bar.strudel",
 	&"times_square": "res://data/music/times_square.strudel",
@@ -47,6 +48,9 @@ extends Resource
 }
 ## Track for a match on a stage with no entry in arena_tracks.
 @export var match_track: StringName = &"match"
+## Track for the story screen while a run is on the world map (choosing a
+## fighter for a new run keeps the menu's).
+@export var story_map_track: StringName = &"story_map"
 ## Follow scene_tracks automatically (never headless; see Music.auto_play).
 @export var auto_play: bool = true
 

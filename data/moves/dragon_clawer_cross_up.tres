@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_rmnjh"]
+
+[resource]
+script = ExtResource("1_rmnjh")
+id = &"dragon_clawer_cross_up"
+button = 1
+pose = &"claw_dash_punch"
+startup = 12
+active = 4
+recovery = 30
+damage = 17.5
+hitstun = 26
+guard_stun = 14
+knockback = Vector3(0, 3, 6)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.4
+z_counterable = true
+hitbox_offset = Vector3(0, 1.2, 0.9)
+hitbox_radius = 0.6
+lunge_start = 2
+lunge_frames = 9
+track_frames = 1
+exclusive = true
+leap_range = 6.0
+dash_through = 1.5
+whiff_punish = true

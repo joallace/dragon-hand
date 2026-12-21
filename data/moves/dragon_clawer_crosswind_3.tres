@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_12xgh"]
+
+[resource]
+script = ExtResource("1_12xgh")
+id = &"dragon_clawer_crosswind_3"
+pose = &"claw_dash_punch"
+startup = 12
+active = 12
+recovery = 34
+damage = 11.25
+hitstun = 30
+guard_stun = 12
+knockback = Vector3(0, 4, 6)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 25.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.45
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.1, 0)
+hitbox_radius = 1.0
+radial = true
+lunge_start = 12
+lunge_frames = 12
+track_frames = 11
+exclusive = true
+leap_range = 9.0
+dash_through = 2.2

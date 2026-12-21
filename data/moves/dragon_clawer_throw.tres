@@ -19,3 +19,4 @@ is_heavy = true
 hitbox_offset = Vector3(0, 1.1, 0.686)
 hitbox_radius = 0.441
 track_frames = 3
+exclusive = true

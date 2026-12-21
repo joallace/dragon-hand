@@ -187,3 +187,22 @@ extends Resource
 ## Fortress fall (ultimate): the farthest it lands from where it jumped (m);
 ## it lands where its target stood at take-off (apex: MoveData.leap_height).
 @export_range(2.0, 30.0) var fortress_fall_max_range: float = 12.0
+
+@export_group("Rend (Clawer)")
+## Frenzy: +1 per clean hit it lands (Flay adds MoveData.frenzy_on_hit), up
+## to this cap; a perfect dodge on it or a knockdown resets it to 0.
+@export_range(1, 20) var frenzy_max: int = 6
+## Frenzy cools when it stops landing: after this many frames without a
+## clean hit, one point every `frenzy_cool_per_frames` (not while Feral).
+@export_range(0, 600) var frenzy_cool_delay_frames: int = 75
+@export_range(1, 300) var frenzy_cool_per_frames: int = 30
+## Attack startups run this much faster per frenzy point (0.07 = 7 %; at
+## the cap of 6, startups take ~70 % as long). Active frames, recoveries,
+## spawns, leaps, dash-throughs and throws keep their timing.
+@export_range(0.0, 0.2) var frenzy_startup_speed_per_point: float = 0.07
+## Thin skin: a perfect dodge (any direction) on one of its strikes leaves
+## it reeling this long (God Hand's open stance).
+@export_range(0, 120) var rend_perfect_dodge_stagger_frames: int = 44
+## Feral (phase 1): a whiffed `MoveData.whiff_punish` move (Pounce,
+## Cross-up) recovers this many times as long.
+@export_range(1.0, 4.0) var feral_whiff_recovery_mult: float = 2.0

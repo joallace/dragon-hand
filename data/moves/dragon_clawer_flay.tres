@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_hyu67"]
+
+[resource]
+script = ExtResource("1_hyu67")
+id = &"dragon_clawer_flay"
+pose = &"claw_hook"
+startup = 16
+active = 15
+recovery = 40
+damage = 10.0
+hitstun = 30
+guard_stun = 14
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.5
+grants_hit_ki = false
+multi_hit_interval = 5
+hitbox_offset = Vector3(0, 1.2, 0.95)
+hitbox_radius = 0.75
+lunge_speed = 12.0
+lunge_start = 12
+lunge_frames = 12
+track_frames = 14
+exclusive = true
+min_frenzy = 3
+frenzy_on_hit = 2
+ki_drain_bars_on_hit = 0.7

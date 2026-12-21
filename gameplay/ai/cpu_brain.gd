@@ -642,7 +642,8 @@ func _defend_melee(m: MoveData, a: Fighter, side: bool = false) -> void:
 	# Only a smash / finisher (MoveData.z_counterable) can be vanished, and
 	# only with a clean (unmashed) press; string hits are guarded.
 	var can_vanish := m.z_counterable and me.ki >= VanishBattle.cost_from(t, t.guard_vanish_cost_bars, 0)
-	var dodge := can_dodge and not cfg.walk_through and (not can_guard or crashes or _roll(cfg.dodge_preference))
+	var dodge := can_dodge and not cfg.walk_through and (not can_guard or crashes or cfg.no_guard
+		or _roll(cfg.dodge_preference))
 	_clear_plan()
 	if not dodge and can_guard and me.state != S.GUARD_STUN and can_vanish \
 			and hit_in > 1 and _roll(cfg.guard_vanish_chance):
@@ -808,10 +809,16 @@ func _follow_up() -> void:
 		return
 	if m.cancel_into.is_empty() and not m.special_cancelable:
 		return
+	if cfg.feint_chance.y > 0.0 and not landed and _cancels_with(m, B.BLAST) and (blocked or _opp_reacting()) \
+			and _roll(cfg.feint_chance):
+		# Feint (Twitch): bait the guard / dodge / counter it sees, sway out.
+		_string_left = 0
+		_link(m, B.BLAST, 0.0)
+		return
 	if not landed:
 		if _roll(cfg.string_discipline):
 			_string_left = 0
-			if blocked:
+			if blocked and not cfg.no_guard:
 				_hold(B.GUARD, _clock + m.total() - f, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
 			return
 		if blocked and opp.ki / opp.ki_max() < cfg.guard_crush_ratio:
@@ -865,9 +872,14 @@ func _link_special(m: MoveData, stick_y: float) -> void:
 func _cancels_with(m: MoveData, btn: int) -> bool:
 	for id in m.cancel_into:
 		var next := me.def.move(id)
-		if next != null and next.button == btn:
+		if next != null and next.button == btn and next.min_frenzy <= me.frenzy():
 			return true
 	return false
+
+
+## Target seen answering the string: guarding, dodging or in a counter stance.
+func _opp_reacting() -> bool:
+	return _seen() and _opp_seen_state in [S.GUARD, S.GUARD_STUN, S.DODGE, S.COUNTER]
 
 
 ## My melee hit `m` just landed on a target now in the air: end the combo
@@ -1003,6 +1015,12 @@ func _neutral() -> void:
 		return
 	if _floored_neutral(d) or _contest_charge(d):
 		return
+	if cfg.pounce_chance.y > 0.0 and d >= cfg.pounce_min_range and _seen() and not opp.is_airborne():
+		var hh := me.def.move(me.def.heavy_high)
+		if hh != null and hh.leap_height > 0.0 and d <= _reach(hh) and _may_attack(K.MELEE) \
+				and _roll(cfg.pounce_chance):
+			_tap(B.HEAVY, _clock, 1.0)
+			return
 	if d <= _reach(_jab()):
 		if cfg.close_burst_chance.y > 0.0 and not _cooling_off_heat() and _may_attack(K.MELEE) \
 				and _roll(cfg.close_burst_chance):
@@ -1072,6 +1090,8 @@ func _floored_neutral(d: float) -> bool:
 		_walk_for(Vector2(_strafe_sign(), 0.0) if _near_wall() else Vector2(0.0, -1.0))
 	elif d > edge + 2.0 * cfg.wakeup_spacing:
 		_walk_for(Vector2(0.0, 1.0))
+	elif cfg.no_guard:
+		_walk_for(Vector2(_strafe_sign(), 0.0))  # circles the get-up instead
 	else:
 		_hold(B.GUARD, _clock, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
 	return true
@@ -1142,13 +1162,21 @@ func _neutral_options(d: float) -> Dictionary:
 	if not allow_specials:
 		return options
 	var s2 := me.def.move(me.def.super2)
-	if me.ki >= t.super2_cost_bars * bar and s2 != null and not (cool and s2.heat_gain > 0):
-		var s2_ok := d <= _reach(s2) + 1.0 if s2.is_throw else d > t.close_combat_range
+	if me.ki >= t.super2_cost_bars * bar and s2 != null and not (cool and s2.heat_gain > 0) \
+			and s2.min_frenzy <= me.frenzy():
+		var s2_ok := d > t.close_combat_range
+		if s2.is_throw:
+			s2_ok = d <= _reach(s2) + 1.0
+		elif s2.dash_through > 0.0:
+			s2_ok = d <= _reach(s2)
 		if s2_ok:
 			options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
 	var ult := me.def.move(me.def.ultimate)
-	if me.ki >= t.ultimate_cost_bars * bar and ult != null and not (cool and ult.heat_gain > 0):
+	if me.ki >= t.ultimate_cost_bars * bar and ult != null and not (cool and ult.heat_gain > 0) \
+			and ult.min_frenzy <= me.frenzy():
 		var ult_ok := d <= _reach(ult) + 2.5 if ult.is_throw else true
+		if not ult.is_throw and ult.spawn_kind == &"" and ult.leap_height <= 0.0:
+			ult_ok = d <= _reach(ult) + 1.0  # a melee ultimate (Flay): get in reach first
 		if ult_ok:
 			options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
 	var s1 := me.def.move(me.def.super1)
@@ -1224,8 +1252,11 @@ func _close_attack() -> void:
 		_throw()
 		return
 	if _opp_seen_state == S.COUNTER and _roll(cfg.counter_respect_chance):
-		# Don't swing into a counter stance: guard until it runs out.
-		_hold(B.GUARD, _clock, t.counter_guard_stance_frames + cfg.guard_tail_frames)
+		# Don't swing into a counter stance: guard (or step off) until it runs out.
+		if cfg.no_guard:
+			_dodge(InputFrame.Dodge.BACK, _clock)
+		else:
+			_hold(B.GUARD, _clock, t.counter_guard_stance_frames + cfg.guard_tail_frames)
 		return
 	if _opp_seen_state == S.GUARD and _roll(cfg.mixup_chance):
 		if rng.randf() < cfg.guard_crush_charge_share:
@@ -1414,7 +1445,7 @@ func _on_blocked() -> void:
 ## Keep the guard-first window's guard held (re-pressed after a defense that
 ## replaced it); a blocked hit (`blocked`: in guard stun) extends the window.
 func _keep_wary(blocked: bool) -> void:
-	if _clock >= _wary_until:
+	if _clock >= _wary_until or cfg.no_guard:
 		return
 	if blocked:
 		_wary_until = maxi(_wary_until, _clock + roundi(_p(cfg.wary_frames)))
@@ -2085,6 +2116,10 @@ func _reach(m: MoveData, victim: Fighter = null) -> float:
 		return 0.0
 	var v := victim if victim != null else (opp if opp != null else me)
 	var lunge := m.lunge_speed * m.lunge_frames / float(Tuning.match_rules.tick_rate)
+	if m.leap_range > 0.0 and m.leap_height > 0.0:
+		lunge = maxf(lunge, m.leap_range)  # leaps latch onto the target's spot
+	elif m.leap_range > 0.0 and m.dash_through > 0.0:
+		lunge = maxf(lunge, m.leap_range - m.dash_through)  # a dash-through must still get past
 	return m.hitbox_offset.z + m.hitbox_length + m.hitbox_radius + lunge + v.tuning.body_radius
 
 

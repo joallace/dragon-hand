@@ -3,7 +3,8 @@
 Status: proposal, 2026-12-18, for the user to pick from (§7). Builds on
 `docs/SPEC_story.md` §10 (boss rules, the six generals) and the looks
 already built (§10.2 "Looks"). Built: the Zoner (§4.2), the Grappler
-(§4.1) and the Bulwark (§4.6, notes at its end); the others are not yet.
+(§4.1), the Bulwark (§4.6) and the Clawer (§4.3), notes at the end of
+the last two; the Warden and the Phantom are not yet.
 
 ## 1. Why
 
@@ -307,6 +308,46 @@ Flay.
 
 **Story angle:** the raider: tears what it catches apart and takes the
 pieces; Flay strips your ki.
+
+**As built (2026-12-21).** Skill bit `rend` (`Fighter` "Rend" section,
+numbers in `Tuning.boss` "Rend (Clawer)"), moves in `generate_moves.gd`
+`_apply_clawer_kit`, CPU verbs `feint_chance`, `pounce_chance`, `no_guard`
+(`Tuning.cpu`), test `tests/clawer_kit_test`. Choices the text above left
+open:
+- Frenzy is 0-6 points, +1 per clean hit (Flay +2 more per slash), cooling
+  a point every 30 frames after 75 without a clean hit. Each point makes
+  startups 7 % faster (frame skips, like Stripped; active frames,
+  recoveries, leaps, dash-throughs, throws and charges keep their timing).
+- "Longer strings": rakes 4 and 5 need 3 and 5 frenzy (`MoveData.min_frenzy`,
+  also Flay's gate at 3 = half). Every landed rake adds a point, so a fresh
+  string that lands reaches the fourth rake; on guard it stops at three; the
+  fifth needs frenzy built earlier.
+- Guard shred is data: the rakes guard only as ki guards at 18-28 ki each
+  (a full string guarded costs about a bar); the 0-ki crash is the usual
+  ki-guard rule.
+- Thin skin: full knockback (`knockback_taken_mult` 1.0), and any perfect
+  dodge on its strike resets frenzy and staggers it 44 frames (a perfect
+  duck alone gives 40). This applies to every Crosswind pass, not only the
+  last.
+- Twitch is BLAST in the first three rakes' cancel window (a BLAST
+  `cancel_into` entry with `MoveData.feint_sway`): 7 frames of wind-up,
+  then a side sway (stick side, else alternating).
+- Pounce and Raptor rake reuse the Bulwark's leap (`leap_height`, with a new
+  `MoveData.leap_range`); a leap / dash-through heavy is never turned into a
+  ki blast out of close range. Cross-up and Crosswind are a new dash-through
+  (`MoveData.dash_through`): a run along the floor to that far past the
+  target's latched spot, through bodies (no separation), then a snap round
+  to face it. The Cross-up's run is short (9 frames), so the slash lands
+  before a guard (12°/frame) turns round. Crosswind's passes chain
+  unconditionally (`MoveData.chain_next`).
+- Feral: frenzy stops cooling; a whiffed `whiff_punish` move (Pounce,
+  Cross-up) recovers twice as long (drawn stretched).
+- CPU: dodges every strike it can and never stands guarding (`no_guard`),
+  feints when a rake is blocked or it sees you react, pounces from 3 m out.
+- Not built: Feral's lower prowl (gait), the planted-foot tell before each
+  Crosswind pass (they use the claw dash punch's wind-up), Flay's last slash
+  knocking down, frenzy on the boss bar. The Pounce shows the Fortress
+  fall's landing ring as its tell.
 
 ### 4.4 Warden, "the wall" (`dragon_warden`)
 

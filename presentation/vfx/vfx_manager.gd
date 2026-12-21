@@ -261,6 +261,18 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			var big := bool(data.get("big", false))
 			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * (1.6 if big else 1.1), v.ground_bounce_duration)
 			dust(p, 8 if big else 5, 0.4, 0.8, 0.7)
+		&"frenzy_reset":  # Rend: a perfect dodge or a knockdown put its frenzy out
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			sparks(p, v.frenzy_hot, v.spark_count_heavy, v.push_off_duration * 1.5)
+			ring(p, v.frenzy_color, v.counter_size * 1.4, v.counter_duration)
+		&"feint":  # Twitch: the slash that never came
+			glint(f.global_position + up, v.frenzy_color, v.counter_size * 0.7, v.counter_duration * 0.6)
+		&"dash_through":  # Cross-up / Crosswind: kicked-up dust where it set off
+			var p := hub.event_position(f, data, 0.0)
+			dust(Vector3(p.x, 0.1, p.z), 5, 0.3, 0.6, 0.5)
+		&"ki_torn":  # Flay: ki ripped out of the victim
+			var p := hub.event_position(f, data, v.fallback_hit_height)
+			sparks(p, v.taunt_ki_color, v.spark_count_heavy, v.push_off_duration * 1.5)
 		&"leap_target":  # Fortress fall: its shadow grows where it will land
 			var p := hub.event_position(f, data, 0.0)
 			p.y = 0.0

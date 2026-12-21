@@ -359,6 +359,18 @@ extends Resource
 ## Chance to answer a close, grounded opponent with `heavy_low` (a sweep /
 ## tail spin round it).
 @export var close_sweep_chance: Vector2 = Vector2(0.0, 0.0)
+## Feint (Clawer): chance, mid-string, to throw the feint (a BLAST move in
+## the cancel list, MoveData.feint_sway) instead of the next hit when the
+## target is seen guarding, dodging or in a counter stance.
+@export var feint_chance: Vector2 = Vector2(0.0, 0.0)
+## Pounce (Clawer): chance to leap in with `heavy_high` (a leap move) from at
+## least `pounce_min_range` (m) out, inside its leap reach.
+@export var pounce_chance: Vector2 = Vector2(0.0, 0.0)
+@export_range(0.0, 10.0) var pounce_min_range: float = 3.0
+## No guard (Clawer): strikes it can dodge are always dodged, and it never
+## stands guarding while it waits (wary, after a blocked string, at your
+## get-up, against a counter stance): it moves instead.
+@export var no_guard: bool = false
 
 
 @export_group("Boss profiles")
@@ -391,8 +403,15 @@ extends Resource
 		"retreat_breath_chance": Vector2(0.25, 0.75), "ground_hazard_weight": 0.75,
 	},
 	&"dragon_clawer": {
-		"mixup_chance": Vector2(0.3, 0.8), "punish_chance": Vector2(0.3, 0.98), "rush_weight": 1.0,
-		"close_rush_share": 0.5, "close_guard_share": 0.25,
+		# Always on you, dodges instead of guarding, feints a reacting target,
+		# pounces from mid range, punishes whiffs at once.
+		"mixup_chance": Vector2(0.15, 0.35), "punish_chance": Vector2(0.5, 0.98), "rush_weight": 1.2,
+		"close_rush_share": 0.5, "close_guard_share": 0.0, "aggression": Vector2(0.7, 0.95),
+		"walk_down": true, "dodge_preference": Vector2(0.75, 0.98), "smart_dodge_chance": Vector2(0.4, 0.9),
+		"blast_chance": Vector2(0.0, 0.05), "charge_strike_share": 0.15, "throw_chance": Vector2(0.05, 0.25),
+		"feint_chance": Vector2(0.2, 0.6), "pounce_chance": Vector2(0.2, 0.55),
+		"no_guard": true, "wary_chance": Vector2(0.0, 0.0), "habit_guard_weight": 0.0,
+		"tokenless_guard_share": 0.0,
 	},
 	&"dragon_warden": {
 		"counter_guard_chance": Vector2(0.2, 0.55), "defend_chance": Vector2(0.3, 0.95),

@@ -673,6 +673,8 @@ var _shadow_fade := -1.0
 static var _shadow_mesh: PlaneMesh
 var _aura: KiAura
 var _heat_glow: MeshInstance3D
+## Rend (Clawer): one glow per hand, brighter with frenzy.
+var _talon_glows: Array[MeshInstance3D] = []
 var _flash_left: float = 0.0
 var _time: float = 0.0
 ## Seconds this fighter has been KO'd (co-op enemy fade-out).
@@ -884,7 +886,13 @@ func _track_pose(m: MoveData, pose_key: StringName = &"") -> Dictionary:
 	# landing during recovery blends into the grounded track through the springs).
 	var key := pose_key if pose_key != &"" else m.pose
 	_move_track = MoveTracks.track_for(key, _fighter.is_airborne())
-	return MoveTracks.sample(_move_track, MoveTracks.timeline_u(m, _anim_frame), POSES[&"idle"])
+	var frame := _anim_frame
+	var extra := _fighter.recovery_extra()
+	var hit_end := float(m.startup + m.active)
+	if extra > 0 and m.recovery > 0 and frame > hit_end:
+		# Feral whiff: the recovery is drawn stretched over its extra frames.
+		frame = hit_end + (frame - hit_end) * float(m.recovery) / float(m.recovery + extra)
+	return MoveTracks.sample(_move_track, MoveTracks.timeline_u(m, frame), POSES[&"idle"])
 
 
 ## Idle life added to the target: breathing (chest, shoulders, a small bob)
@@ -1933,10 +1941,34 @@ func _update_flash(delta: float) -> void:
 			_set_glow(Color(1.0, 0.85, 0.55), 0.55)
 		elif _fighter.is_stripped():
 			_set_glow(Color(0.9, 0.25, 0.15), 0.2)
+		elif _fighter.has_skill(&"rend") and _fighter.frenzy_ratio() > 0.5:
+			# Frenzy past half (Flay is open): the body runs hot too.
+			var fr := (_fighter.frenzy_ratio() - 0.5) / 0.5
+			_set_glow(Tuning.vfx.frenzy_color.lerp(Tuning.vfx.frenzy_hot, fr), Tuning.vfx.frenzy_body_glow * fr)
 		else:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.0)
 	_update_heat_glow()
+	_update_talon_glows()
 	_update_plates()
+
+
+## Talon glow tell for the Rend skill: bigger and hotter with frenzy
+## (read-only).
+func _update_talon_glows() -> void:
+	if _talon_glows.is_empty() or _fighter == null:
+		return
+	var r := _fighter.frenzy_ratio()
+	var active := _body.visible and r > 0.0 and not _fighter.is_ko()
+	var v := Tuning.vfx
+	var pulse := 1.0 + 0.18 * sin(_time * (10.0 + 14.0 * r))
+	var s := lerpf(v.frenzy_talon_size.x, v.frenzy_talon_size.y, r) * pulse
+	var col := v.frenzy_color.lerp(v.frenzy_hot, r)
+	col.a = clampf(0.35 + r * 0.6, 0.0, 0.95)
+	for g in _talon_glows:
+		g.visible = active
+		if active:
+			g.scale = Vector3(s, s, 1.0)
+			FxMaterials.param(g, &"fx_color", col)
 
 
 ## Plate (Bulwark): broken pieces are hidden on the model (sim state read).
@@ -2308,6 +2340,19 @@ func _build() -> void:
 		FxMaterials.param(_heat_glow, &"fx_spin", 1.8)
 		FxMaterials.param(_heat_glow, &"fx_progress", 0.35)
 		(_joints[&"chest"] as Node3D).add_child(_heat_glow)
+	if d != null and d.has_skill(&"rend"):
+		for wr: StringName in [&"wr_l", &"wr_r"]:
+			if not _joints.has(wr):
+				continue
+			var g := FxMaterials.sprite(FxMaterials.Shape.FLARE, Tuning.vfx.frenzy_color)
+			g.name = "TalonGlow_" + String(wr)
+			g.position = MoveTracks.FIST_OFFSET
+			g.set_meta(NO_AFTERIMAGE, true)
+			g.visible = false
+			FxMaterials.param(g, &"fx_spin", 2.4)
+			FxMaterials.param(g, &"fx_progress", 0.35)
+			(_joints[wr] as Node3D).add_child(g)
+			_talon_glows.append(g)
 
 	_rest = rest_pose()
 	var rest := _rest

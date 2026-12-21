@@ -178,6 +178,13 @@ extends Resource
 @export var fire_rise: float = 2.5
 @export var fire_tail_color: Color = Color(1.0, 0.55, 0.12, 0.85)
 @export var fire_flare_color: Color = Color(1.0, 0.9, 0.5, 0.9)
+## Rend (Clawer): talon glow from a little frenzy to the cap (the tell: bright
+## talons = dodge, don't guard), its size range (m) on each hand, and the
+## body glow it adds at the cap.
+@export var frenzy_color: Color = Color(0.75, 1.0, 0.3)
+@export var frenzy_hot: Color = Color(1.0, 0.35, 0.15)
+@export var frenzy_talon_size: Vector2 = Vector2(0.12, 0.42)
+@export_range(0.0, 2.0) var frenzy_body_glow: float = 0.55
 ## Fire's shell flames lick farther out than ki's (multiple of the shell size).
 @export var fire_shell_grow: float = 1.15
 ## Fire breath (&"fire_breath"): the beam is drawn from the drawn mouth

@@ -274,3 +274,25 @@ func hitstop_frames(t: FighterTuning) -> int:
 ## frames (`lunge_start`, `lunge_frames`) onto the spot the target stood on
 ## at take-off; 0 = not a leap.
 @export var leap_height: float = 0.0
+## Leaps and dash-throughs: farthest the latched end may be from the start
+## (m); 0 = Tuning.boss.fortress_fall_max_range. The CPU reads it as reach.
+@export var leap_range: float = 0.0
+## Dash-through (Clawer's Cross-up, Crosswind): through the lunge frames it
+## runs on the ground to this far (m) past where its target stood at
+## lunge_start, passing through bodies, then snaps round to face it.
+@export var dash_through: float = 0.0
+## Rend (Clawer): frenzy needed for this move to come out (a cancel_into
+## entry or a super below it is skipped); 0 = always.
+@export var min_frenzy: int = 0
+## Rend: frenzy added on each clean hit on top of the usual one (Flay).
+@export var frenzy_on_hit: int = 0
+## Ki bars torn out of the victim on each clean hit (Flay).
+@export var ki_drain_bars_on_hit: float = 0.0
+## Feint (Clawer's Twitch): no hitbox; at `startup` it turns into a side
+## sway (stick side, else alternating).
+@export var feint_sway: bool = false
+## Feral (Clawer's turn): whiffed, its recovery lasts
+## Tuning.boss.feral_whiff_recovery_mult times as long.
+@export var whiff_punish: bool = false
+## Starts automatically when this move ends, hit or not (Crosswind's passes).
+@export var chain_next: StringName = &""

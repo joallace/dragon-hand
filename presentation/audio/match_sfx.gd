@@ -253,6 +253,14 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"ground_bounce", 0.7 if data.get("big", false) else 0.85)
 		&"leap_target":
 			Sfx.play_varied(&"jump", 0.7)
+		&"frenzy_reset":
+			Sfx.play_varied(&"stagger", 1.15)
+		&"feint":
+			Sfx.play_varied(&"swing_light", 1.25)
+		&"dash_through":
+			Sfx.play_varied(&"dash", 1.1)
+		&"ki_torn":
+			Sfx.play_varied(&"ki_guard", 0.8)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":

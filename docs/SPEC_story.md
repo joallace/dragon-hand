@@ -376,8 +376,9 @@ Kits (proposal, 2026-12-18): `docs/story_generals_kits.md`
 gives each general an exclusive skill, its own specials, a turn at the
 mid-fight orb and a CPU personality, with the shared building blocks and
 a build order; its §7 lists the decisions still open. Built so far: the
-zoner, the grappler and the bulwark (each with a `tests/<style>_kit_test`);
-the clawer, warden and phantom keep their scaled Brawler kits.
+zoner, the grappler, the bulwark and the clawer (each with a
+`tests/<style>_kit_test`); the warden and phantom keep their scaled Brawler
+kits.
 
 Looks (after step 5): each general has its own body on the shared
 dragonkin one (`build_fighter.py char=dragon_<style>`,

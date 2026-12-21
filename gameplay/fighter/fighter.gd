@@ -108,6 +108,11 @@ extends CombatEntity
 ##   &"revive_start"   {reviver_slot}                 (slot = the downed fighter)
 ##   &"revive_cancel"  {reviver_slot}
 ##   &"revived"        {reviver_slot}                 (-1 = revive_now)
+##   &"frenzy_up"      {frenzy, max}                  (Rend: a clean hit landed)
+##   &"frenzy_reset"   {why: &"perfect_dodge"|&"knockdown", position}
+##   &"feint"          {position}                     (Twitch: slash -> sway)
+##   &"dash_through"   {position, to}                 (Cross-up / Crosswind run)
+##   &"ki_torn"        {victim_slot, position}        (Flay tore ki on a hit)
 ##
 ## Strikes (BT3 X / Y): LIGHT chains the rush string (CharacterDef.light_string,
 ## jab .. ender). HEAVY mid-string is the finisher of that string position
@@ -509,6 +514,12 @@ var _shrug_frames: int = 0
 var _speed_carry: float = 0.0
 var _leap_from: Vector3 = Vector3.ZERO
 var _leap_to: Vector3 = Vector3.ZERO
+## Rend (Clawer) state: frenzy points, frames since it last landed a clean
+## hit and the cooling tick; extra recovery frames of a whiff (Feral).
+var _frenzy: int = 0
+var _frenzy_idle: int = 0
+var _frenzy_cool_tick: int = 0
+var _recovery_extra: int = 0
 ## Guard pose (MoveData.Height) and a pending stick pose with its hold time.
 var _guard_pose: int = MoveData.Height.MID
 var _guard_pose_want: int = MoveData.Height.MID
@@ -632,13 +643,14 @@ func feed_input(frame: InputFrame) -> void:
 
 func sim_tick(_tick: int) -> void:
 	_state_frame += 1
-	_tick_stripped_speed()
+	_tick_attack_speed()
 	_driven = false
 	_floating = false
 	_tick_timers()
 	_tick_ki_regen()
 	_check_boss_phase()
 	_tick_heat()
+	_tick_frenzy()
 	_tick_targeting()
 	match state:
 		State.IDLE, State.WALK: _tick_neutral()
@@ -709,6 +721,10 @@ func reset_for_round(xform: Transform3D) -> void:
 	_reset_plates()
 	_shrug_frames = 0
 	_speed_carry = 0.0
+	_frenzy = 0
+	_frenzy_idle = 0
+	_frenzy_cool_tick = 0
+	_recovery_extra = 0
 	_leap_from = Vector3.ZERO
 	_leap_to = Vector3.ZERO
 	_heavy_height = MoveData.Height.MID
@@ -1196,6 +1212,37 @@ func is_stripped() -> bool:
 ## Frames left in which HEAVY cancels into the heavy (Shrug).
 func shrug_window() -> int:
 	return _shrug_frames
+
+
+## Rend (Clawer): frenzy points (0 without the skill) and their cap.
+func frenzy() -> int:
+	return _frenzy
+
+
+func frenzy_max() -> int:
+	return Tuning.boss.frenzy_max if has_skill(&"rend") else 0
+
+
+func frenzy_ratio() -> float:
+	var top := frenzy_max()
+	return clampf(float(_frenzy) / float(top), 0.0, 1.0) if top > 0 else 0.0
+
+
+## Feral (Clawer's turn): frenzy no longer cools, whiffs cost more.
+func is_feral() -> bool:
+	return has_skill(&"rend") and boss_phase >= 1
+
+
+## Extra recovery frames of the current move (a Feral whiff), for the visual.
+func recovery_extra() -> int:
+	return _recovery_extra if state == State.ATTACK else 0
+
+
+## Mid dash-through (Cross-up, Crosswind): bodies don't push it apart.
+func is_dashing_through() -> bool:
+	if state != State.ATTACK or _move == null or _move.dash_through <= 0.0:
+		return false
+	return _state_frame >= _move.lunge_start and _state_frame < _move.lunge_start + _move.lunge_frames
 
 
 ## Walk speed, Stripped's boost included.
@@ -1697,7 +1744,8 @@ func _try_actions(allow_guard: bool) -> bool:
 			return true
 		var h_id := _heavy_for_stick()
 		var h_move := def.move(h_id)
-		var ranged_heavy := h_move != null and (h_move.spawn_kind != &"" or h_move.is_throw)
+		var ranged_heavy := h_move != null and (h_move.spawn_kind != &"" or h_move.is_throw
+				or h_move.leap_height > 0.0 or h_move.dash_through > 0.0)
 		if not ranged_heavy and not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
 			return true
 		return _start_move_id(h_id)
@@ -1789,6 +1837,8 @@ func _tick_attack() -> void:
 		and f < m.startup + m.active
 	if lunging and m.leap_height > 0.0:
 		_tick_leap(m, f)
+	elif lunging and m.dash_through > 0.0:
+		_tick_dash_through(m, f)
 	elif riding and _ride_anchor():
 		pass
 	elif lunging and is_airborne():
@@ -1801,8 +1851,13 @@ func _tick_attack() -> void:
 		_set_ground_velocity(Vector3.ZERO)
 		_vel.y = 0.0
 		_floating = true
+	if m.feint_sway and f >= m.startup:
+		_feint_sway()
+		return
 	if _try_charge_strike(m):
 		return
+	if f == m.startup + m.active and m.whiff_punish and is_feral() and not _move_connected:
+		_recovery_extra = roundi(m.recovery * (Tuning.boss.feral_whiff_recovery_mult - 1.0))
 	if m.spawn_kind != &"" and not _spawned and f >= m.spawn_frame:
 		_spawned = true
 		_spawn_from(m)
@@ -1827,9 +1882,14 @@ func _tick_attack() -> void:
 	if f >= m.cancel_start and f <= m.cancel_end and (_move_hit or not m.cancel_requires_hit):
 		if _try_cancel_into(m):
 			return
-	if f >= m.total() - tuning.dodge_cancel_recovery_frames and _try_dodge():
+	var end := m.total() + _recovery_extra
+	# (No dodge out of a dash-through's run or a chain still to come: Crosswind.)
+	if f >= end - tuning.dodge_cancel_recovery_frames and m.chain_next == &"" and not is_dashing_through() \
+			and _try_dodge():
 		return
-	if f >= m.total():
+	if f >= end:
+		if m.chain_next != &"" and _start_move_id(m.chain_next):
+			return
 		if has_skill(&"furnace") and _heat >= heat_max():
 			_enter_vent()
 		else:
@@ -1975,7 +2035,7 @@ func _try_cancel_into(m: MoveData) -> bool:
 		if next_id == &"":
 			continue
 		_consume(btn)
-		if btn == InputFrame.Btn.BLAST:
+		if btn == InputFrame.Btn.BLAST and not def.move(next_id).feint_sway:
 			return _try_ki_blast()
 		return _start_move_id(next_id)
 	return false
@@ -1988,7 +2048,7 @@ func _pick_cancel(m: MoveData, btn: int) -> StringName:
 	var want: MoveData.Height = _heavy_height if btn == InputFrame.Btn.HEAVY else MoveData.Height.MID
 	for next_id in m.cancel_into:
 		var next := def.move(next_id)
-		if next == null or next.button != btn:
+		if next == null or next.button != btn or next.min_frenzy > _frenzy:
 			continue
 		if next.height == want:
 			return next_id
@@ -2021,6 +2081,7 @@ func _start_move(m: MoveData) -> void:
 	_spawned = false
 	_charging = false
 	_charge = 0.0
+	_recovery_extra = 0
 	_move_btn = m.button
 	var base_armor := m.armor_hits
 	if m.is_throw and has_skill(&"iron_grip") and boss_phase >= 1:
@@ -3126,7 +3187,10 @@ func _try_special() -> bool:
 		move_id = def.ultimate
 		cost = t.ultimate_cost_bars
 		kind = &"ultimate"
-	if def.move(move_id) == null or not _spend_ki(cost * t.ki_bar_size):
+	var sm := def.move(move_id)
+	if sm == null or sm.min_frenzy > _frenzy:
+		return false
+	if not _spend_ki(cost * t.ki_bar_size):
 		return false
 	_start_move_id(move_id)
 	event.emit(&"super_start", {"slot": slot, "kind": kind})
@@ -3293,18 +3357,25 @@ func _try_shrug_cancel() -> bool:
 	return true
 
 
-## Stripped: attack startups and recoveries run faster (an extra frame now and
-## then); the active frames, spawns, leaps, throws and charges keep time.
-func _tick_stripped_speed() -> void:
-	if state != State.ATTACK or _move == null or _charging or not is_stripped():
+## Faster attacks (an extra frame now and then): Stripped runs startups and
+## recoveries faster, Frenzy (Rend) startups only, by its points. The active
+## frames, spawns, leaps, dash-throughs, throws and charges keep time.
+func _tick_attack_speed() -> void:
+	if state != State.ATTACK or _move == null or _charging:
+		return
+	var stripped := is_stripped()
+	if not stripped and _frenzy <= 0:
 		return
 	var m := _move
-	if m.spawn_kind != &"" or m.leap_height > 0.0 or m.is_throw or m.hold_gate:
+	if m.spawn_kind != &"" or m.leap_height > 0.0 or m.dash_through > 0.0 or m.is_throw or m.hold_gate:
 		return
 	var f := _state_frame
-	if not (f + 1 < m.startup or f > m.startup + m.active):
+	var in_startup := f + 1 < m.startup
+	if not (in_startup or (stripped and f > m.startup + m.active)):
 		return
-	_speed_carry += Tuning.boss.stripped_attack_speed - 1.0
+	var speed := Tuning.boss.stripped_attack_speed if stripped \
+		else 1.0 + Tuning.boss.frenzy_startup_speed_per_point * _frenzy
+	_speed_carry += speed - 1.0
 	if _speed_carry >= 1.0:
 		_speed_carry -= 1.0
 		_state_frame += 1
@@ -3326,22 +3397,32 @@ func _tick_leap(m: MoveData, f: int) -> void:
 
 
 func _latch_leap(m: MoveData) -> void:
-	var bt := Tuning.boss
+	var reach := _leap_reach(m)
 	_leap_from = Vector3(global_position.x, 0.0, global_position.z)
 	var at := aim_target()
-	var to := at.global_position if at != null else global_position + _fwd() * bt.fortress_fall_max_range
+	var to := at.global_position if at != null else global_position + _fwd() * reach
 	var hop := Vector3(to.x - _leap_from.x, 0.0, to.z - _leap_from.z)
-	if hop.length() > bt.fortress_fall_max_range:
-		hop = hop.normalized() * bt.fortress_fall_max_range
-	var land := _leap_from + hop
-	if director != null:
-		var rim := maxf(director.arena_radius - tuning.body_radius, 0.0)
-		var flat := Vector2(land.x, land.z)
-		if flat.length() > rim:
-			flat = flat.normalized() * rim
-			land = Vector3(flat.x, 0.0, flat.y)
-	_leap_to = land
+	if hop.length() > reach:
+		hop = hop.normalized() * reach
+	_leap_to = _inside_ring(_leap_from + hop)
 	event.emit(&"leap_target", {"slot": slot, "position": _leap_to, "frames": m.lunge_frames})
+
+
+## Farthest a leap / dash-through may go (MoveData.leap_range, else Fortress
+## fall's).
+static func _leap_reach(m: MoveData) -> float:
+	return m.leap_range if m.leap_range > 0.0 else Tuning.boss.fortress_fall_max_range
+
+
+## `p` (on the floor) pulled inside the arena ring.
+func _inside_ring(p: Vector3) -> Vector3:
+	if director == null:
+		return p
+	var rim := maxf(director.arena_radius - tuning.body_radius, 0.0)
+	var flat := Vector2(p.x, p.z)
+	if flat.length() > rim:
+		flat = flat.normalized() * rim
+	return Vector3(flat.x, 0.0, flat.y)
 
 
 ## Ring `i` of a stomp move: the last of several (Avalanche) and a leap's
@@ -3355,6 +3436,117 @@ func _spawn_ring(m: MoveData, i: int) -> void:
 		scale = bt.quake_ring_scale
 	Hazard.spawn_ring(director, self, m.spawn_move, global_position, scale)
 	event.emit(&"stomp", {"slot": slot, "position": global_position, "big": scale > 1.0})
+
+
+# =============================================================================
+# Rend (Clawer, docs/story_generals_kits.md §4.3)
+# =============================================================================
+
+func _add_frenzy(points: int) -> void:
+	var top := frenzy_max()
+	_frenzy_idle = 0
+	_frenzy_cool_tick = 0
+	if points <= 0 or top <= 0 or _frenzy >= top:
+		return
+	_frenzy = mini(_frenzy + points, top)
+	event.emit(&"frenzy_up", {"slot": slot, "frenzy": _frenzy, "max": top})
+
+
+func _reset_frenzy(why: StringName) -> void:
+	_frenzy_idle = 0
+	_frenzy_cool_tick = 0
+	if _frenzy <= 0:
+		return
+	_frenzy = 0
+	event.emit(&"frenzy_reset", {"slot": slot, "why": why, "position": global_position + Vector3.UP})
+
+
+## Frenzy cools after frenzy_cool_delay_frames without a clean hit (not while
+## Feral), and is gone the moment it is knocked down.
+func _tick_frenzy() -> void:
+	if _frenzy <= 0:
+		return
+	if state == State.KNOCKDOWN or state == State.KO:
+		_reset_frenzy(&"knockdown")
+		return
+	if is_feral() or state == State.PHASE_TURN:
+		return
+	var bt := Tuning.boss
+	if _frenzy_idle < bt.frenzy_cool_delay_frames:
+		_frenzy_idle += 1
+		return
+	_frenzy_cool_tick += 1
+	if _frenzy_cool_tick >= bt.frenzy_cool_per_frames:
+		_frenzy_cool_tick = 0
+		_frenzy -= 1
+
+
+## Thin skin: a perfect dodge on one of its strikes resets its frenzy and
+## leaves it reeling (longer than a perfect duck leaves anyone).
+func _on_rend_dodged(hb: Hitbox) -> void:
+	_reset_frenzy(&"perfect_dodge")
+	if hb.is_melee:
+		_stagger(maxi(Tuning.boss.rend_perfect_dodge_stagger_frames, tuning.perfect_duck_stagger_frames))
+
+
+## Twitch: the slash's wind-up turns into a side sway (stick side, else the
+## other side from last time): no hitbox ever came out.
+func _feint_sway() -> void:
+	var sx := _input.move().x
+	var right := _move_serial % 2 == 0
+	if sx > tuning.strike_dir_threshold:
+		right = true
+	elif sx < -tuning.strike_dir_threshold:
+		right = false
+	event.emit(&"feint", {"slot": slot, "position": global_position})
+	_dodge_buf_dir = InputFrame.Dodge.RIGHT if right else InputFrame.Dodge.LEFT
+	_dodge_buf_frames = 1
+	_dodge_press_armed = false
+	_try_dodge()
+
+
+## Dash-through (Cross-up, Crosswind): from lunge_start, a run along the floor
+## through the target's spot to `dash_through` past it, then a snap round to
+## face it (the slash comes from behind).
+func _tick_dash_through(m: MoveData, f: int) -> void:
+	if f == m.lunge_start:
+		_latch_dash_through(m)
+	var t := float(f - m.lunge_start + 1) / float(maxi(m.lunge_frames, 1))
+	var p := _leap_from.lerp(_leap_to, t)
+	global_position = Vector3(p.x, global_position.y, p.z)
+	_vel = Vector3.ZERO
+	_driven = true
+	if f == m.lunge_start + m.lunge_frames - 1:
+		_face_aim(PI)
+
+
+func _latch_dash_through(m: MoveData) -> void:
+	var reach := _leap_reach(m)
+	_leap_from = Vector3(global_position.x, 0.0, global_position.z)
+	var at := aim_target()
+	var dir := _fwd()
+	var end := _leap_from + dir * reach
+	if at != null:
+		var spot := Vector3(at.global_position.x, 0.0, at.global_position.z)
+		var to := spot - _leap_from
+		if to.length() > 0.01:
+			dir = to.normalized()
+			end = _leap_from + dir * minf(to.length() + m.dash_through, reach)
+			if _inside_ring(end).distance_to(end) > 0.01:
+				# Target by the rim: past it at 45 degrees to the side the ring
+				# leaves room on, so the run still goes by it.
+				var side := Vector3(-dir.z, 0.0, dir.x)
+				var best := end
+				var best_out := INF
+				for s: float in [1.0, -1.0]:
+					var e := spot + (dir + side * s).normalized() * m.dash_through
+					var out := _inside_ring(e).distance_to(e)
+					if out < best_out:
+						best_out = out
+						best = e
+				end = best
+	_leap_to = _inside_ring(end)
+	event.emit(&"dash_through", {"slot": slot, "position": _leap_from, "to": _leap_to})
 
 
 ## Beam direction: flat along the facing, or from the air down at the
@@ -3736,7 +3928,9 @@ func _on_perfect_dodge(hb: Hitbox) -> void:
 		"slot": slot, "attacker_slot": hb.attacker.slot if hb.attacker else -1,
 		"dodge": DODGE_NAMES[_dodge_dir], "position": global_position + Vector3.UP,
 	})
-	if _dodge_dir == InputFrame.Dodge.FORWARD and hb.is_melee and hb.attacker != null:
+	if hb.attacker != null and hb.attacker.has_skill(&"rend"):
+		hb.attacker._on_rend_dodged(hb)  # its stagger covers the perfect duck's
+	elif _dodge_dir == InputFrame.Dodge.FORWARD and hb.is_melee and hb.attacker != null:
 		hb.attacker._stagger(tuning.perfect_duck_stagger_frames)
 	if has_passive(&"perfect_payout") and hb.attacker != null and director != null and director.story != null:
 		director.story.shake_loose(hb.attacker, roundi(StoryBuild.passive_amount(&"perfect_payout")))
@@ -3762,6 +3956,12 @@ func _on_hit_dealt(m: MoveData, victim: Fighter) -> void:
 		_add_ki(tuning.ki_gain_on_hit_dealt + m.ki_gain)
 	if has_passive(&"ki_thief") and _is_minion(victim):
 		_add_ki(StoryBuild.passive_amount(&"ki_thief"))
+	if has_skill(&"rend"):
+		_add_frenzy(1 + m.frenzy_on_hit)
+	if m.ki_drain_bars_on_hit > 0.0:
+		victim._add_ki(-m.ki_drain_bars_on_hit * victim.tuning.ki_bar_size)
+		event.emit(&"ki_torn", {"slot": slot, "victim_slot": victim.slot,
+			"position": victim.global_position + Vector3.UP * victim.tuning.body_height * 0.6})
 
 
 func _emit_hit(hb: Hitbox, dmg: float, blocked: bool, guard_result: int = -1) -> void:
@@ -4195,6 +4395,8 @@ func save_state() -> Dictionary:
 		"hurled_by": _hurled_by_slot, "hurled_frames": _hurled_frames,
 		"plates": _plates.duplicate(), "shrug_frames": _shrug_frames, "speed_carry": _speed_carry,
 		"leap_from": _leap_from, "leap_to": _leap_to,
+		"frenzy": _frenzy, "frenzy_idle": _frenzy_idle, "frenzy_cool_tick": _frenzy_cool_tick,
+		"recovery_extra": _recovery_extra,
 	})
 	save_contacts(s)
 	return s
@@ -4318,6 +4520,10 @@ func load_state(s: Dictionary) -> void:
 	_speed_carry = s["speed_carry"]
 	_leap_from = s["leap_from"]
 	_leap_to = s["leap_to"]
+	_frenzy = s["frenzy"]
+	_frenzy_idle = s["frenzy_idle"]
+	_frenzy_cool_tick = s["frenzy_cool_tick"]
+	_recovery_extra = s["recovery_extra"]
 	health_changed.emit(health, tuning.max_health)
 	ki_changed.emit(ki, ki_max())
 	combo_changed.emit(combo_hits)

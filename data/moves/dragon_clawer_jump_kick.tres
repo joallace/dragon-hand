@@ -18,3 +18,4 @@ guard_results = Array[int]([0, 0, 4])
 hitbox_offset = Vector3(0.1, 0.7, 0.78400004)
 hitbox_radius = 0.539
 land_cancel = true
+exclusive = true

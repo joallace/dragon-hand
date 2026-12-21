@@ -957,6 +957,20 @@ const BASE_TRACKS := {
 		[1.0, &"tail_reaper_hit", EASE_IN], [1.45, &"tail_reaper_over", EASE_OUT], [2.0, &"tail_reaper_over", LINEAR],
 		[2.45, &"tail_reaper_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# --- Clawer ("the raider") ---
+	# Pounce / Raptor rake: a crouch (the tell), the talons raised through the
+	# leap, raked down claws first on landing (the claw hammer's swing).
+	&"pounce": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.28, &"stomp_hit", LINEAR],
+		[0.4, &"claw_hammer_load", EASE_IN], [0.85, &"claw_hammer_load", LINEAR],
+		[1.0, &"claw_hammer_hit", EASE_IN], [1.3, &"claw_hammer_over", EASE_OUT], [2.0, &"claw_hammer_over", LINEAR],
+		[2.6, &"claw_hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Twitch (feint): the lead rake's wind-up, cut off (it sways out at u 1).
+	&"twitch": [
+		[0.0, &"claw_jab_load", LINEAR], [0.8, &"claw_jab_load", LINEAR],
+		[2.0, &"claw_jab_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
 	&"whip_tail": [
 		[0.0, &"whip_tail_load", EASE_OUT], [0.65, &"whip_tail_load", LINEAR],
 		[1.0, &"whip_tail_hit", EASE_IN], [1.4, &"whip_tail_over", EASE_OUT], [2.0, &"whip_tail_over", LINEAR],
@@ -1038,7 +1052,7 @@ const NO_CONTACT: Array[StringName] = [
 	&"clinch", &"leg_pick", &"bull_catch", &"spear", &"armlock",
 	&"lackey_toss", &"mountain_carry", &"giant_swing", &"title_match",
 	&"helm_butt", &"siege_ram", &"quake_rise", &"avalanche",
-	&"club_tail", &"tail_reaper", &"whip_tail",
+	&"club_tail", &"tail_reaper", &"whip_tail", &"twitch",
 ]
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",

@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ug5f1"]
+
+[resource]
+script = ExtResource("1_ug5f1")
+id = &"dragon_clawer_raptor_rake"
+pose = &"pounce"
+startup = 22
+active = 4
+recovery = 30
+damage = 12.5
+hitstun = 40
+guard_stun = 12
+knockback = Vector3(0, 0, 0.3)
+guard_ki_cost = 100.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 3
+grants_hit_ki = false
+single_target = true
+hitbox_offset = Vector3(0, 0.9, 0.7)
+hitbox_radius = 0.85
+lunge_start = 6
+lunge_frames = 16
+track_frames = 5
+auto_next_on_hit = &"dragon_clawer_raptor_rake_2"
+exclusive = true
+leap_height = 1.8
+leap_range = 8.0

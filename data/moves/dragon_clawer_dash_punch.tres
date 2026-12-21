@@ -23,3 +23,4 @@ hitbox_radius = 0.539
 lunge_speed = 10.0
 lunge_frames = 10
 armor_hits = 1
+exclusive = true

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_0ejuy"]
+
+[resource]
+script = ExtResource("1_0ejuy")
+id = &"dragon_clawer_pounce"
+button = 2
+pose = &"pounce"
+startup = 26
+active = 4
+recovery = 30
+damage = 17.5
+hitstun = 34
+guard_stun = 14
+knockback = Vector3(0, 0, 0.5)
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 4])
+is_heavy = true
+shake = 0.4
+hitbox_offset = Vector3(0, 0.9, 0.7)
+hitbox_radius = 0.8
+lunge_start = 8
+lunge_frames = 18
+track_frames = 7
+auto_next_on_hit = &"dragon_clawer_maul_1"
+leap_height = 1.6
+leap_range = 6.5
+whiff_punish = true

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_o2lic"]
+
+[resource]
+script = ExtResource("1_o2lic")
+id = &"dragon_clawer_tail_reaper"
+button = 2
+pose = &"tail_reaper"
+height = 2
+startup = 14
+active = 6
+recovery = 26
+damage = 17.5
+hitstun = 24
+guard_stun = 12
+knockback = Vector3(0, 3, 5)
+knockdown = true
+loop_group = &"trip"
+guard_ki_cost = 20.0
+guard_results = Array[int]([1, 4, 2])
+is_heavy = true
+shake = 0.35
+hitbox_offset = Vector3(0, 0.35, 0)
+hitbox_radius = 2.0
+radial = true

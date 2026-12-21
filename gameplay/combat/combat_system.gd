@@ -183,7 +183,8 @@ func _hitstop_for(hb: Hitbox, victim: Fighter, outcome: CombatEntity.Contact) ->
 
 
 ## Push overlapping fighters apart equally (horizontal only). Vanished
-## fighters are intangible; bodies at very different heights pass.
+## fighters are intangible, a dash-through passes; bodies at very different
+## heights pass.
 func _separate_fighters() -> void:
 	var fs := director.fighters
 	for i in fs.size():
@@ -192,6 +193,8 @@ func _separate_fighters() -> void:
 			var b := fs[j]
 			if a.is_vanished() or b.is_vanished() or a.is_entering() or b.is_entering():
 				continue
+			if a.is_dashing_through() or b.is_dashing_through():
+				continue  # Cross-up / Crosswind run through bodies
 			if a.grabbed_victim_slot() == b.slot or b.grabbed_victim_slot() == a.slot:
 				continue
 			var lower := a if a.global_position.y <= b.global_position.y else b

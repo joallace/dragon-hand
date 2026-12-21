@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_m2i17"]
+
+[resource]
+script = ExtResource("1_m2i17")
+id = &"dragon_clawer_maul_2"
+pose = &"claw_jab2"
+startup = 4
+active = 2
+recovery = 6
+damage = 7.5
+hitstun = 26
+knockback = Vector3(0, 0, 0.5)
+guard_ki_cost = 18.0
+guard_results = Array[int]([1, 1, 1])
+hitstop = 3
+single_target = true
+hitbox_offset = Vector3(0, 1, 0.8)
+hitbox_radius = 0.65
+auto_next_on_hit = &"dragon_clawer_maul_3"
+exclusive = true

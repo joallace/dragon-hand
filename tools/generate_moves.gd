@@ -632,15 +632,20 @@ func _generals() -> Array[Dictionary]:
 				"jab2": {"cancel_into": []},
 			},
 		},
-		{  # Rushdown clawer: fast feet and hands, short reach, always on you.
+		{  # Clawer ("the raider", docs/story_generals_kits.md §4.3): claws shred
+			# guard ki, frenzy per hit landed (faster startups, longer strings),
+			# feints, pounce, cross-ups; thin skin; Feral turn.
 			"id": &"dragon_clawer", "name": "Claw General", "color": Color(0.2, 0.55, 0.3),
+			"skills": [&"rend"],
 			# Green scales, lime plates, short brown leather pants.
 			"palette": {"skin": Color(0.78, 0.86, 0.48), "cloth": Color(0.32, 0.2, 0.12),
 				"trim": Color(0.96, 0.95, 0.86), "hair": Color(0.05, 0.16, 0.08)},
-			"tagline": "Rushdown clawer", "traits": ["Fast strings and dashes", "Short reach"],
+			"tagline": "Frenzied raider", "traits": ["Claws shred your guard: dodge",
+				"Frenzy grows with every hit it lands"],
 			"scale": 1.1, "damage": 0.95, "frames": 0.85, "reach": 0.98, "height": 1.0, "guard_ki": 0.95,
+			# Thin skin: full knockback, the only general that juggles like you.
 			"stats": {"max_health": 1300.0, "walk_speed": 6.8, "dash_speed": 18.0, "jump_velocity": 8.0,
-				"knockback_taken_mult": 0.85},
+				"knockback_taken_mult": 1.0},
 			"moves": {},
 		},
 		{  # Counter-guard specialist: waits, catches your string, punishes hard.
@@ -761,6 +766,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 		_apply_grappler_kit(d)
 	elif d.id == &"dragon_bulwark":
 		_apply_bulwark_kit(d)
+	elif d.id == &"dragon_clawer":
+		_apply_clawer_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
@@ -1151,6 +1158,180 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	d.super1 = &"dragon_bulwark_avalanche"
 	d.super2 = &"dragon_bulwark_fault_line"
 	d.ultimate = &"dragon_bulwark_fortress_fall"
+
+
+## Clawer kit ("the raider", docs/story_generals_kits.md §4.3):
+## - Shop teaches ONLY Tail reaper (heavy_low) and Pounce (heavy_high).
+## - Rakes: the light string guards only as a steep ki guard (Rend's shred);
+##   the third rake comes late (a rhythm break); the fourth and fifth need
+##   frenzy (CLAWER_KICK_FRENZY / CLAWER_ENDER_FRENZY). BLAST in the first
+##   three rakes' cancel window is Twitch (a feint into a sway).
+## - Exclusive: Twitch, Cross-up (dash_attack: runs through you, slashes your
+##   back), Raptor rake (super1: pounce into a flurry and a launching flip),
+##   Crosswind (super2: three passes through you), Flay (ultimate: tears ki,
+##   fills frenzy; needs half frenzy).
+## Frenzy, thin skin and Feral are the `rend` skill (Fighter, Tuning.boss).
+const CLAWER_RAKE_SHRED := {&"dragon_clawer_jab1": 18.0, &"dragon_clawer_jab2": 18.0,
+	&"dragon_clawer_hook": 20.0, &"dragon_clawer_kick": 24.0, &"dragon_clawer_ender": 28.0}
+const CLAWER_RAKE_LATE := 6  # frames the third rake's startup comes late
+# Each landed rake adds a point, so a fresh string that lands reaches the
+# fourth rake on its own; on guard (no points) it stops at three, and the
+# fifth always needs frenzy built before the string.
+const CLAWER_KICK_FRENZY := 3
+const CLAWER_ENDER_FRENZY := 5
+const CLAWER_FLAY_FRENZY := 3  # half of BossTuning.frenzy_max's default
+
+
+func _apply_clawer_kit(d: Resource) -> void:
+	var twitch_id := &"dragon_clawer_twitch"
+	for m: Resource in d.moves:
+		m.exclusive = true
+		if CLAWER_RAKE_SHRED.has(m.id):
+			# Fresh arrays: duplicate() may share them with the Brawler's moves.
+			var shred: Array[int] = []
+			shred.assign(G_KI)
+			m.guard_results = shred
+			m.guard_ki_cost = CLAWER_RAKE_SHRED[m.id]
+		if m.id in [&"dragon_clawer_jab1", &"dragon_clawer_jab2", &"dragon_clawer_hook"]:
+			var into: Array[StringName] = m.cancel_into.duplicate()
+			into.append(twitch_id)
+			m.cancel_into = into
+		match m.id:
+			&"dragon_clawer_hook":
+				m.startup += CLAWER_RAKE_LATE
+				m.cancel_start += CLAWER_RAKE_LATE
+				m.cancel_end += CLAWER_RAKE_LATE
+			&"dragon_clawer_kick":
+				m.min_frenzy = CLAWER_KICK_FRENZY
+			&"dragon_clawer_ender":
+				m.min_frenzy = CLAWER_ENDER_FRENZY
+		_save_move(m)
+	# Twitch (BLAST mid-string, exclusive): a slash's wind-up, no hitbox, into a sway.
+	var twitch := _mk({}, {
+		"id": twitch_id, "button": BLAST, "pose": &"twitch", "feint_sway": true,
+		"startup": 7, "active": 0, "recovery": 0, "damage": 0.0, "grants_hit_ki": false,
+		"exclusive": true,
+	})
+	_save_move(twitch)
+	# Maul (Pounce's follow-up on a hit): three rakes on top of you.
+	var maul := {"single_target": true, "guard_results": G_KI, "guard_stun": 10, "guard_ki_cost": 18.0,
+		"hitbox_offset": Vector3(0, 1.0, 0.8), "hitbox_radius": 0.65, "hitstop": 3, "exclusive": true}
+	var maul_ids: Array[StringName] = [&"dragon_clawer_maul_1", &"dragon_clawer_maul_2", &"dragon_clawer_maul_3"]
+	var maul_poses: Array[StringName] = [&"claw_jab", &"claw_jab2", &"claw_hook"]
+	var mauls: Array[Resource] = []
+	for i in maul_ids.size():
+		var last := i == maul_ids.size() - 1
+		var next_id: StringName = &"" if last else maul_ids[mini(i + 1, maul_ids.size() - 1)]
+		var mm := _mk(maul, {
+			"id": maul_ids[i], "pose": maul_poses[i], "startup": 4, "active": 2,
+			"recovery": 24 if last else 6, "damage": 45.0 if last else 30.0, "hitstun": 26,
+			"knockback": Vector3(0, 3.0, 6.0) if last else Vector3(0, 0, 0.5), "knockdown": last,
+			"loop_group": &"trip" if last else &"", "is_heavy": last, "auto_next_on_hit": next_id,
+		})
+		_save_move(mm)
+		mauls.append(mm)
+	# Pounce (heavy_high, shop-taught): leaps from 3-6 m and dives claws first;
+	# on a hit it lands on you for the maul. Overhead: a low guard fails.
+	var pounce := _mk({}, {
+		"id": &"dragon_clawer_pounce", "button": HEAVY, "pose": &"pounce", "is_heavy": true,
+		"startup": 26, "active": 4, "recovery": 30, "damage": 70.0, "hitstun": 34,
+		"knockback": Vector3(0, 0, 0.5), "guard_results": G_KI_HIGH, "guard_stun": 14, "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 0.9, 0.7), "hitbox_radius": 0.8,
+		"lunge_start": 8, "lunge_frames": 18, "leap_height": 1.6, "leap_range": 6.5, "track_frames": 7,
+		"auto_next_on_hit": maul_ids[0], "whiff_punish": true, "shake": 0.4, "exclusive": false,
+	})
+	_save_move(pounce)
+	# Tail reaper (heavy_low, shop-taught): radial low sweep with the bladed tail.
+	var tail_reaper := _mk({}, {
+		"id": &"dragon_clawer_tail_reaper", "button": HEAVY, "pose": &"tail_reaper",
+		"height": LOW, "is_heavy": true, "radial": true, "startup": 14, "active": 6, "recovery": 26,
+		"damage": 70.0, "hitstun": 24, "knockback": Vector3(0, 3.0, 5.0), "knockdown": true,
+		"loop_group": &"trip", "guard_results": G_HEAVY_LOW, "guard_stun": 12, "guard_ki_cost": 20.0,
+		"hitbox_offset": Vector3(0, 0.35, 0), "hitbox_radius": 2.0, "shake": 0.35, "exclusive": false,
+	})
+	_save_move(tail_reaper)
+	# Cross-up (dash_attack, exclusive): runs through you, turns, slashes your back.
+	# The run is short and fast so the slash lands before a guard turns round
+	# (Tuning.fighter.turn_speed_deg): sway it instead.
+	var cross_up := _mk({}, {
+		"id": &"dragon_clawer_cross_up", "button": LIGHT, "pose": &"claw_dash_punch", "is_heavy": true,
+		"z_counterable": true, "startup": 12, "active": 4, "recovery": 30, "damage": 70.0,
+		"hitstun": 26, "knockback": Vector3(0, 3.0, 6.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 1.2, 0.9), "hitbox_radius": 0.6,
+		"lunge_start": 2, "lunge_frames": 9, "dash_through": 1.5, "leap_range": 6.0, "track_frames": 1,
+		"whiff_punish": true, "shake": 0.4, "exclusive": true,
+	})
+	_save_move(cross_up)
+	# Super 1: Raptor rake — pounce into a flurry, ending in a launching flip.
+	var rake := {"single_target": true, "grants_hit_ki": false, "guard_results": G_KI, "guard_stun": 12,
+		"guard_ki_cost": 15.0, "hitbox_offset": Vector3(0, 1.1, 0.85), "hitbox_radius": 0.6, "hitstop": 3,
+		"exclusive": true}
+	var raptor := _mk(rake, {
+		"id": &"dragon_clawer_raptor_rake", "pose": &"pounce", "is_heavy": true,
+		"startup": 22, "active": 4, "recovery": 30, "damage": 50.0, "hitstun": 40,
+		"knockback": Vector3(0, 0, 0.3), "guard_ki_cost": 100.0, "hitbox_offset": Vector3(0, 0.9, 0.7),
+		"hitbox_radius": 0.85, "lunge_start": 6, "lunge_frames": 16, "leap_height": 1.8, "leap_range": 8.0,
+		"track_frames": 5, "auto_next_on_hit": &"dragon_clawer_raptor_rake_2",
+	})
+	var raptor_chain := [[&"dragon_clawer_raptor_rake_2", &"claw_jab", &"dragon_clawer_raptor_rake_3"],
+		[&"dragon_clawer_raptor_rake_3", &"claw_jab2", &"dragon_clawer_raptor_rake_4"],
+		[&"dragon_clawer_raptor_rake_4", &"claw_hook", &"dragon_clawer_raptor_rake_finish"]]
+	var raptors: Array[Resource] = [raptor]
+	for c: Array in raptor_chain:
+		raptors.append(_mk(rake, {
+			"id": c[0], "pose": c[1], "startup": 3, "active": 2, "recovery": 6, "damage": 32.0,
+			"hitstun": 30, "knockback": Vector3(0, 0, 0.5), "lunge_speed": 2.0, "lunge_frames": 4,
+			"auto_next_on_hit": c[2],
+		}))
+	raptors.append(_mk(rake, {
+		"id": &"dragon_clawer_raptor_rake_finish", "pose": &"claw_uppercut", "is_heavy": true,
+		"startup": 6, "active": 3, "recovery": 28, "damage": 110.0, "hitstun": 40,
+		"knockback": Vector3(0, 9.0, 2.0), "knockdown": true, "hitstop": 12, "shake": 0.6,
+	}))
+	for r: Resource in raptors:
+		_save_move(r)
+	# Super 2: Crosswind — three passes through you, turning between them.
+	var swoop := {"pose": &"claw_dash_punch", "is_heavy": true, "radial": true, "active": 12,
+		"damage": 45.0, "hitstun": 30, "knockback": Vector3(0, 0, 2.0), "guard_results": G_KI,
+		"guard_stun": 12, "guard_ki_cost": 25.0, "hitbox_offset": Vector3(0, 1.1, 0), "hitbox_radius": 1.0,
+		"dash_through": 2.2, "leap_range": 9.0, "lunge_frames": 12, "grants_hit_ki": false,
+		"exclusive": true}
+	var crosswinds: Array[Resource] = [
+		_mk(swoop, {"id": &"dragon_clawer_crosswind", "startup": 18, "lunge_start": 18, "track_frames": 17,
+			"recovery": 4, "chain_next": &"dragon_clawer_crosswind_2"}),
+		_mk(swoop, {"id": &"dragon_clawer_crosswind_2", "startup": 12, "lunge_start": 12, "track_frames": 11,
+			"recovery": 4, "chain_next": &"dragon_clawer_crosswind_3"}),
+		_mk(swoop, {"id": &"dragon_clawer_crosswind_3", "startup": 12, "lunge_start": 12, "track_frames": 11,
+			"recovery": 34, "knockdown": true, "knockback": Vector3(0, 4.0, 6.0), "loop_group": &"blow_away",
+			"shake": 0.45}),
+	]
+	for c: Resource in crosswinds:
+		_save_move(c)
+	# Ultimate: Flay — a lunging three-slash that tears ki out of you and fills
+	# its frenzy; only with half its frenzy up.
+	var flay := _mk({}, {
+		"id": &"dragon_clawer_flay", "pose": &"claw_hook", "is_heavy": true,
+		"startup": 16, "active": 15, "recovery": 40, "damage": 40.0, "hitstun": 30,
+		"knockback": Vector3(0, 0, 1.5), "multi_hit_interval": 5, "guard_results": G_KI,
+		"guard_stun": 14, "guard_ki_cost": 30.0, "hitbox_offset": Vector3(0, 1.2, 0.95), "hitbox_radius": 0.75,
+		"lunge_speed": 12.0, "lunge_start": 12, "lunge_frames": 12, "track_frames": 14,
+		"ki_drain_bars_on_hit": 0.7, "frenzy_on_hit": 2, "min_frenzy": CLAWER_FLAY_FRENZY,
+		"grants_hit_ki": false, "shake": 0.5, "exclusive": true,
+	})
+	_save_move(flay)
+	var extras: Array[Resource] = [twitch, pounce, tail_reaper, cross_up, flay]
+	extras.append_array(mauls)
+	extras.append_array(raptors)
+	extras.append_array(crosswinds)
+	for extra: Resource in extras:
+		d.moves.append(load(extra.resource_path))
+	d.heavy_high = &"dragon_clawer_pounce"
+	d.heavy_low = &"dragon_clawer_tail_reaper"
+	d.dash_attack = &"dragon_clawer_cross_up"
+	d.super1 = &"dragon_clawer_raptor_rake"
+	d.super2 = &"dragon_clawer_crosswind"
+	d.ultimate = &"dragon_clawer_flay"
 
 
 ## `payload` = a projectile / beam hit: only its damage and hitbox scale.

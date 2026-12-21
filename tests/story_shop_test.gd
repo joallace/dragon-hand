@@ -42,11 +42,11 @@ func _check(cond: bool, label: String) -> bool:
 	return cond
 
 
-## A run past its first stage (the shop is open) with `gold`.
+## A run past its first stage, at the shop node before the next, with `gold`.
 func _run(gold := 10000, character := &"brawler") -> StoryRun:
 	var chars: Array[StringName] = [character]
 	var r := StoryRun.create(77, chars)
-	r.stage = 1
+	r.goto_stage(1)
 	r.players[0]["gold"] = gold
 	return r
 
@@ -84,7 +84,7 @@ func _test_prices() -> void:
 	var closed := StoryRun.create(1, [&"brawler"] as Array[StringName])
 	closed.players[0]["gold"] = 10000
 	_check(closed.can_buy(0, &"drink") == "closed", "no shop before the first stage")
-	closed.stage = 1
+	closed.goto_stage(1)
 	closed.in_stage = true
 	_check(closed.can_buy(0, &"armor") == "closed", "no shop during a stage")
 
@@ -141,7 +141,7 @@ func _test_moves() -> void:
 	_check(offers.size() == Tuning.story.shop_move_offers, "the shop draws shop_move_offers moves")
 	_check(offers == _run().shop_moves(0), "the same run and stop draw the same moves")
 	var other := _run()
-	other.stage = 2
+	other.goto_stage(2)
 	var own_ok := true
 	var def := CharacterRegistry.load_def(&"brawler")
 	for ref in offers + other.shop_moves(0):
@@ -179,7 +179,7 @@ func _test_ally() -> void:
 	_check(r.given_gold == price, "gold spent on an ally counts as given (endings)")
 	_check(r.can_buy(0, &"ally", String(who)) == "ally hired", "one ally at a time")
 	var full := StoryRun.create(1, [&"brawler", &"titan", &"bulk", &"sprite"] as Array[StringName])
-	full.stage = 1
+	full.goto_stage(1)
 	full.players[0]["gold"] = 10000
 	_check(full.can_buy(0, &"ally", String(full.ally_offer())) == "team full", "no ally when the team is full")
 
@@ -206,11 +206,14 @@ func _test_continue() -> void:
 			"a wipe spends the continue: the same stage again")
 	_check(int(r.players[0]["health_permille"]) == 640 and int(r.players[0]["gold"]) == gold,
 			"with the health and gold the team had on entering it")
-	_check(r.can_buy(0, &"continue") == "sold out", "and it can't be bought again")
+	# The retry stands on the fight (no shop); at the next shop it is still gone.
+	var later := StoryRun.from_dict(r.to_dict())
+	later.goto_stage(2)
+	_check(later.shop_open() and later.can_buy(0, &"continue") == "sold out", "and it can't be bought again")
 	r.apply_result(_wipe(r))
 	_check(r.result == StoryRun.LOST, "a second wipe ends the run")
 	var team := StoryRun.create(3, [&"brawler", &"titan"] as Array[StringName])
-	team.stage = 1
+	team.goto_stage(1)
 	for p in team.players:
 		p["gold"] = 10000
 	team.buy(0, &"continue")
@@ -284,10 +287,11 @@ func _test_screen() -> void:
 	r.players[0]["health_permille"] = 400
 	Game.story_run = r
 	s = _spawn_screen()
-	_check(s.find_child("ShopButton", true, false) != null, "the ladder offers the Shop between stages")
+	_check(s.find_child("ShopButton", true, false) != null, "the map offers the Shop on a shop node")
 	s.open_shop()
 	var shop := s.find_child("Shop", true, false) as StoryShopPanel
-	if not _check(shop != null and s.find_child("Stages", true, false) == null, "Shop opens the shop in place of the ladder"):
+	if not _check(shop != null and s.find_child("MapPanel", true, false) == null,
+			"Shop opens the shop in place of the map's panel"):
 		return
 	_check(shop.row_count() >= StoryItems.all().size() - 1 + Tuning.story.shop_move_offers,
 			"a row per item and per move offer")
@@ -312,11 +316,12 @@ func _test_screen() -> void:
 	shop.refresh()
 	_check(not shop.buy_row(0), "a row the player can't afford isn't bought")
 	shop._close()
-	_check(s.find_child("Stages", true, false) != null and s.find_child("Shop", true, false) == null,
-			"Done goes back to the ladder")
+	_check(s.find_child("MapPanel", true, false) != null and s.find_child("Shop", true, false) == null,
+			"Done goes back to the map")
 	r.continues = 1
 	r.begin_stage()
 	r.apply_result(_wipe(r))
 	s = _spawn_screen()
-	_check(s.find_child("Retry", true, false) != null, "after a spent continue the ladder offers the retry")
+	_check(s.find_child("Retry", true, false) != null and s.find_child("FightButton", true, false) != null,
+			"after a spent continue the map offers the retry")
 	Game.story_run = null

@@ -1,0 +1,112 @@
+[gd_resource type="Resource" script_class="StoryMap" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://core/story/story_map.gd" id="1_map"]
+[ext_resource type="Script" path="res://core/story/story_map_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="n0"]
+script = ExtResource("2_node")
+kind = 0
+next = PackedInt32Array(1)
+place_name = "San Francisco harbour"
+lat_lon = Vector2(37.8, -122.4)
+
+[sub_resource type="Resource" id="n1"]
+script = ExtResource("2_node")
+kind = 1
+arena_id = &"beach_bar"
+next = PackedInt32Array(2)
+place_name = "Cancún"
+lat_lon = Vector2(21.16, -86.85)
+
+[sub_resource type="Resource" id="n2"]
+script = ExtResource("2_node")
+kind = 2
+next = PackedInt32Array(3, 4)
+place_name = "Havana market"
+lat_lon = Vector2(23.13, -82.38)
+
+[sub_resource type="Resource" id="n3"]
+script = ExtResource("2_node")
+kind = 1
+arena_id = &"times_square"
+next = PackedInt32Array(5)
+place_name = "New York"
+lat_lon = Vector2(40.76, -73.99)
+
+[sub_resource type="Resource" id="n4"]
+script = ExtResource("2_node")
+kind = 1
+arena_id = &"cristo_redentor"
+next = PackedInt32Array(5)
+place_name = "Rio de Janeiro"
+lat_lon = Vector2(-22.95, -43.21)
+
+[sub_resource type="Resource" id="n5"]
+script = ExtResource("2_node")
+kind = 3
+next = PackedInt32Array(6)
+place_name = "Cape Verde fishing village"
+lat_lon = Vector2(14.93, -23.51)
+
+[sub_resource type="Resource" id="n6"]
+script = ExtResource("2_node")
+kind = 2
+next = PackedInt32Array(7)
+place_name = "Marrakesh bazaar"
+lat_lon = Vector2(31.63, -7.99)
+
+[sub_resource type="Resource" id="n7"]
+script = ExtResource("2_node")
+kind = 1
+arena_id = &"eiffel_tower"
+next = PackedInt32Array(8)
+place_name = "Paris"
+lat_lon = Vector2(48.86, 2.29)
+
+[sub_resource type="Resource" id="n8"]
+script = ExtResource("2_node")
+kind = 2
+next = PackedInt32Array(9, 10)
+place_name = "Istanbul night market"
+lat_lon = Vector2(41.01, 28.97)
+
+[sub_resource type="Resource" id="n9"]
+script = ExtResource("2_node")
+kind = 1
+arena_id = &"taj_mahal"
+next = PackedInt32Array(11)
+place_name = "Agra"
+lat_lon = Vector2(27.17, 78.04)
+
+[sub_resource type="Resource" id="n10"]
+script = ExtResource("2_node")
+kind = 1
+arena_id = &"great_wall"
+next = PackedInt32Array(11)
+place_name = "Mutianyu"
+lat_lon = Vector2(40.43, 116.57)
+
+[sub_resource type="Resource" id="n11"]
+script = ExtResource("2_node")
+kind = 3
+next = PackedInt32Array(12)
+place_name = "Kathmandu shrine"
+lat_lon = Vector2(27.71, 85.32)
+
+[sub_resource type="Resource" id="n12"]
+script = ExtResource("2_node")
+kind = 2
+next = PackedInt32Array(13)
+place_name = "Siwa oasis camp"
+lat_lon = Vector2(29.2, 25.52)
+
+[sub_resource type="Resource" id="n13"]
+script = ExtResource("2_node")
+kind = 4
+arena_id = &"giza"
+place_name = "Dragon Clan HQ"
+lat_lon = Vector2(29.98, 31.13)
+
+[resource]
+script = ExtResource("1_map")
+nodes = Array[ExtResource("2_node")]([SubResource("n0"), SubResource("n1"), SubResource("n2"), SubResource("n3"), SubResource("n4"), SubResource("n5"), SubResource("n6"), SubResource("n7"), SubResource("n8"), SubResource("n9"), SubResource("n10"), SubResource("n11"), SubResource("n12"), SubResource("n13")])

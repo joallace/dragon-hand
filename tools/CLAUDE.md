@@ -145,7 +145,7 @@ otherwise, from `user://video.cfg`: isolate it with an `XDG_DATA_HOME` of
 your own).
 `tools/menu_shot.tscn` the main menu / settings / controls / join online
 screens, story's new-run fighter select (`story_select`), the story
-ladder mid-run (`story`) and its shop (`story_shop`) and the web controller setup's
+world map mid-run (`story`, the globe) and its shop (`story_shop`) and the web controller setup's
 views on a made-up pad (`pad_setup_pick|capture|test`; needs a window):
 `-- out=<dir> [only=main_menu,settings]` (2026-12-18, a Wayland session:
 only the main menu shot drew; settings, controls and story stopped drawing

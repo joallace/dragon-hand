@@ -121,7 +121,15 @@
   (mode flag: own colour, unscaled health, `EncounterDirector._grant_boss`
   token rule), `Tuning.cpu.boss_profiles` per general, two big orbs each
   in `StoryStage` (carrier slot 4 = the mid-fight orb), beaten ones in
-  `StoryUnlocks.generals()` feeding `shop_moves(.., generals)`.
+  `StoryUnlocks.generals()` feeding `shop_moves(.., generals)`. World map
+  (§8): `StoryMap` / `StoryMapNode` (`data/story/maps`, in `ContentHash`
+  less `place_name` / `lat_lon`; `validate()` shape rules, `stage_index`
+  of a fight), the run's `node` + walked `path` (`move_to` / `can_move`,
+  `node_general`: a general per fight node from the seed, so forks offer
+  two unmet ones; `give`; the shop opens on shop nodes only; arenas come
+  from the map). Tests and tools set a run's position with
+  `goto_stage(i)` (at the shop before stage i), not `stage = i`: a stage
+  without a matching path fails the suspend round trip.
 - `tuning/`: one Resource class per category, loaded by the `Tuning` autoload
   from `data/tuning/<key>.tres`.
 - `game.gd`: `Game` autoload, scene flow. Offline Restart / Rematch /

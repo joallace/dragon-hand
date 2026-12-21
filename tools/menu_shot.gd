@@ -96,7 +96,7 @@ func _ready() -> void:
 			elif key.begins_with("story"):
 				var chars: Array[StringName] = [&"brawler"]
 				Game.story_run = StoryRun.create(1, chars)
-				Game.story_run.stage = 2
+				Game.story_run.goto_stage(2)
 				Game.story_run.players[0]["health_permille"] = 640
 				Game.story_run.players[0]["gold"] = 260
 			screen = (load(SCREENS[key]) as PackedScene).instantiate()

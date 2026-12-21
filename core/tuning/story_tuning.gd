@@ -14,7 +14,9 @@ extends Resource
 ## character at a higher CPU level.
 
 @export_group("Run")
-## Generals drawn for one run (the stages before the HQ).
+## Generals met in one run (the stages before the HQ). The map's fights
+## decide it (StoryMap.fight_count() - 1); keep this equal to it
+## (tests/story_map_test checks).
 @export_range(1, 8) var generals_per_run: int = 4
 ## Characters a general can be (drawn from the run seed, no repeats): the
 ## dragon generals (CharacterRegistry.GENERAL_IDS).
@@ -23,10 +25,13 @@ extends Resource
 ]
 ## The clan leader at the HQ (the last stage).
 @export var final_boss: StringName = &"titan"
-## Arena of each stage, in order; the last one is the HQ.
-@export var stage_arenas: Array[StringName] = [
-	&"beach_bar", &"great_wall", &"taj_mahal", &"times_square", &"giza",
-]
+## The world map a run walks (data/story/maps/<id>.tres, StoryMap): its
+## fights give the stages and their arenas; its fork count must leave
+## enough generals in the pool for every fight (else some repeat).
+@export var map_id: StringName = &"world"
+## Gold one press of Give hands over at a give node (§8; less if the player
+## holds less).
+@export_range(1, 1000) var give_step: int = 25
 ## Seconds per stage (0 = no time limit).
 @export_range(0, 999) var stage_time_seconds: int = 0
 
@@ -142,10 +147,3 @@ static func pick(values: PackedInt32Array, stage: int) -> int:
 	if values.is_empty():
 		return 1
 	return values[clampi(stage, 0, values.size() - 1)]
-
-
-## Arena of `stage`: its entry, else the last one, else the default arena.
-func arena_for(stage: int) -> StringName:
-	if stage_arenas.is_empty():
-		return ArenaCatalog.DEFAULT
-	return stage_arenas[clampi(stage, 0, stage_arenas.size() - 1)]

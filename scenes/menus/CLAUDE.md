@@ -46,6 +46,10 @@ story (`StoryScreen`: with no run the `StoryFighterSelect` fills the
 screen: menu column with the Difficulty button (a button only: its pick is
 not used yet), a one-slot `LobbyLineup` as the big preview, the stat card
 (`StatBars` with `font_size` / `pip_scale`), a sideways-scrolling portrait
-strip; with a run the ladder / shop; `menu_shot only=story_select`).
+strip; with a run the world map: `StoryMapView`, a low-poly globe
+(`StoryGlobeLand` land mask) with the nodes at their real lat / lon and
+the miniature walking great-circle arcs, behind the `MapPanel` (Fight /
+Shop / Give / Go per exit; the panel waits while the miniature walks);
+or the shop; `menu_shot only=story_select`).
 
 Widgets, skin, fonts and button legends: `ui/CLAUDE.md`.

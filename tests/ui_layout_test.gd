@@ -171,17 +171,18 @@ func _check_main_menu(tag: String) -> void:
 	await frames(1)
 
 
-## The story ladder mid-run (its tallest layout) and shop, from Game.story_run
-## so the shared user:// suspend file is never read.
+## The story world map mid-run at a fork (the panel's tallest layout: two Go
+## buttons naming generals) and the shop, from Game.story_run so the shared
+## user:// suspend file is never read.
 func _check_story(tag: String) -> void:
-	var chars: Array[StringName] = [&"brawler"]
+	var chars: Array[StringName] = [MenuHelpers.character_ids()[_longest_character()]]
 	Game.story_run = StoryRun.create(1, chars)
-	Game.story_run.stage = 2
-	await _check_scene(Game.SCENE_STORY, "story ladder " + tag)
+	Game.story_run.goto_stage(1)
+	await _check_scene(Game.SCENE_STORY, "story map " + tag)
 	# Shop with the longest playable character name.
 	var shop_chars: Array[StringName] = [MenuHelpers.character_ids()[_longest_character()]]
 	Game.story_run = StoryRun.create(1, shop_chars)
-	Game.story_run.stage = 2
+	Game.story_run.goto_stage(2)
 	Game.story_run.players[0]["gold"] = 500
 	var s := (load(Game.SCENE_STORY) as PackedScene).instantiate() as StoryScreen
 	_vp.add_child(s)

@@ -2,8 +2,8 @@ class_name ContentHash
 extends RefCounted
 ## Fingerprint of the game data the sim depends on (SPEC_ONLINE.md §5.3):
 ## every tuning Resource (Tuning.REGISTRY, as loaded), every MoveData
-## (data/moves), CharacterDef (data/characters) and StoryItem
-## (data/story/items), in sorted path order.
+## (data/moves), CharacterDef (data/characters), StoryItem
+## (data/story/items) and StoryMap (data/story/maps), in sorted path order.
 ## Two machines with different hand-tuned .tres files would desync, so the
 ## handshake and replays compare this.
 ##
@@ -12,7 +12,7 @@ extends RefCounted
 ## properties, sorted by name, with sub-resources by path (or inlined when
 ## embedded) and Dictionaries as key-sorted pairs.
 
-const DATA_DIRS: Array[String] = ["res://data/moves/", "res://data/characters/", StoryItems.DIR]
+const DATA_DIRS: Array[String] = ["res://data/moves/", "res://data/characters/", StoryItems.DIR, StoryMap.DIR]
 const SKIP_PROPS: Array[String] = [
 	"script", "resource_path", "resource_name", "resource_local_to_scene", "resource_scene_unique_id",
 	# CharacterDef's lobby text (presentation only): rewording it must not
@@ -26,6 +26,8 @@ const SKIP_PROPS: Array[String] = [
 	# CharacterDef's body colours, gold material flag and ki look (the story
 	# generals'; the sim never reads them).
 	"palette", "ki_fx", "metallic_gold",
+	# StoryMapNode's drawing (the world map screen's; the run never reads it).
+	"place_name", "lat_lon",
 ]
 
 

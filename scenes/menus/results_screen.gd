@@ -324,7 +324,7 @@ func _fit_table() -> void:
 	# Control invalidates cached minimum sizes up its parents at once, so the
 	# column's minimum already counts the lineup's latest height.
 	var others := _col.get_combined_minimum_size().y - _table_scroll.get_combined_minimum_size().y
-	var room := maxf(size.y - others, u.results_table_min_height) if size.y > 0.0 else INF
+	var room := maxf(size.y - others - _pulse_room(), u.results_table_min_height) if size.y > 0.0 else INF
 	var scroll_h := minf(need.y, minf(u.results_table_max_height, room))
 	var bar_w := _table_scroll.get_v_scroll_bar().get_combined_minimum_size().x if need.y > scroll_h + 1.0 else 0.0
 	_table_scroll.custom_minimum_size = Vector2(need.x + bar_w, scroll_h)
@@ -455,7 +455,13 @@ func _size_lineup() -> void:
 	_table_scroll.custom_minimum_size = Vector2(need.x, minf(need.y, u.results_table_max_height))
 	var others := _col.get_combined_minimum_size().y - _lineup.get_combined_minimum_size().y
 	var share := size.y * u.results_coop_lineup_height_ratio
-	_lineup.custom_minimum_size.y = maxf(u.results_coop_lineup_min_height, minf(share, size.y - others))
+	_lineup.custom_minimum_size.y = maxf(u.results_coop_lineup_min_height, minf(share, size.y - others - _pulse_room()))
+
+
+## The height the headline's pulse grows it past its rect (half above, half
+## below): the column leaves it free so the peak stays on screen.
+func _pulse_room() -> float:
+	return _headline.get_combined_minimum_size().y * UiTheme.tuning().results_pulse_amount
 
 
 ## The fighters (lineup_entries) standing, idle until _start_lineup.

@@ -145,6 +145,21 @@ func _assert_fits(root: Node, what: String) -> void:
 		print("    overflow: ", b)
 
 
+## A results screen fits with its headline at the pulse's peak. The pulse
+## runs on real time, so after a few frames it sits wherever the frames' speed
+## left it (near rest on an idle machine, anywhere under load): measure the
+## worst case instead. Set and measured in one frame, as a container re-sort
+## resets the scale.
+func _assert_results_fit(r: ResultsScreen, what: String) -> void:
+	await frames(6)
+	r._headline.pivot_offset = r._headline.size * 0.5
+	r._headline.scale = Vector2.ONE * (1.0 + UiTheme.tuning().results_pulse_amount)
+	var bad := overflows(r)
+	check(bad.is_empty(), "%s fits the viewport (headline at the pulse's peak)" % what)
+	for b in bad.slice(0, 6):
+		print("    overflow: ", b)
+
+
 func _check_scene(path: String, what: String) -> void:
 	var n := (load(path) as PackedScene).instantiate()
 	_vp.add_child(n)
@@ -593,8 +608,7 @@ func _check_results(tag: String) -> void:
 		Game.last_result = res
 		var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
 		_vp.add_child(r)
-		await frames(3)
-		await _assert_fits(r, "results screen (%s) %s" % ["co-op" if res.has("stats") else "versus", tag])
+		await _assert_results_fit(r, "results screen (%s) %s" % ["co-op" if res.has("stats") else "versus", tag])
 		if r._plate_list.size() > 1:
 			var overlap := false
 			for i in r._plate_list.size() - 1:
@@ -706,8 +720,7 @@ func _check_online_coop_results(tag: String) -> void:
 	var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
 	r.navigate = func(_path: String) -> void: pass
 	_vp.add_child(r)
-	await frames(3)
-	await _assert_fits(r, "results screen (online co-op, %d players) %s" % [n, tag])
+	await _assert_results_fit(r, "results screen (online co-op, %d players) %s" % [n, tag])
 	check(r._table.columns == 1 + n, "online co-op results: a column per player " + tag)
 	var takeover := Tuning.hud.text_cpu_takeover % LONG_PLAYER_NAME
 	var tags: Array = r._table.get_children().slice(1, 1 + n).map(func(l: Node) -> String: return (l as Label).text)

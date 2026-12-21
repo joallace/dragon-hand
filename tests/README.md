@@ -6,10 +6,19 @@ failure. They run as scenes (not `godot --script`) so autoloads (`Tuning`,
 `Bindings`, `Game`) are registered.
 
 ```sh
-tests/run_all.sh               # run everything
+tests/run_all.sh               # run everything, one Godot per core
 tests/run_all.sh combat        # run tests whose name contains "combat"
+tests/run_all.sh -j 1          # serially (or JOBS=1)
 GODOT=/path/to/godot tests/run_all.sh
 ```
+
+Tests run in parallel, slowest first (durations of the last run kept in
+`.godot/test_times`). Each process gets its own `XDG_DATA_HOME`, so
+`user://` starts empty: a test never sees the user's `controls.cfg` /
+`video.cfg` or another test's files, and can't write to the real ones. Don't
+make a test depend on wall-clock time (a `_process` tween, a timer read
+after N frames): under parallel load frames are slow, and it will flake.
+Measure the worst case instead (see `ui_layout_test._assert_results_fit`).
 
 Adding a test: create `tests/<name>_test.gd` (extends Node) + a minimal
 `tests/<name>_test.tscn` pointing at it. Drive matches deterministically with

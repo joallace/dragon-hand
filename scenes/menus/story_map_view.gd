@@ -10,7 +10,8 @@ extends SubViewportContainer
 ## arcs (walk_to: FighterVisual.drive_walk while its anchor slides along
 ## the arc), the camera following it around the globe, north up. The
 ## generals waiting at the fights the run can reach next stand there as
-## dark silhouettes.
+## dark silhouettes; at the fight the run is on, the two face each other
+## across the node (stand_dir).
 ##
 ## The view spins around the globe: drag with the mouse or a finger (the
 ## surface follows it, a flick carries on), or the right stick; recenter()
@@ -137,9 +138,38 @@ func node_dir(i: int) -> Vector3:
 	return lat_lon_dir(n.lat_lon) if n != null else Vector3.BACK
 
 
-## Where the miniature stands on node `i` (on its plinth).
+## The middle of node `i`'s plinth.
 func node_point(i: int) -> Vector3:
 	return node_dir(i) * (_radius() + UiTheme.tuning().story_map_node_height)
+
+
+## A general waits at node `i`: the fight the run is on, or one its exits
+## lead to.
+func has_rival(i: int) -> bool:
+	if _run == null or _map == null:
+		return false
+	if i == _run.node:
+		return _run.at_fight()
+	return _run.exits().has(i) and _map.stage_index(i) >= 0
+
+
+## Side of node `i` the miniature takes in a face-off, the one it comes from:
+## -1 west, 1 east (east-west, so the camera to the south sees both side on).
+func _face_off_side(i: int) -> float:
+	var from := _run.node
+	if i == _run.node:
+		from = _run.path[-2] if _run.path.size() > 1 else -1
+	return 1.0 if from >= 0 and node_dir(from).dot(east_at(node_dir(i))) > 0.0 else -1.0
+
+
+## Where the miniature stands at node `i` (unit vector): its middle, or its
+## side of the face-off; `rival`: where the general stands, across from it.
+func stand_dir(i: int, rival := false) -> Vector3:
+	var dir := node_dir(i)
+	if not has_rival(i):
+		return dir
+	var side := _face_off_side(i) * (-1.0 if rival else 1.0)
+	return (dir * _radius() + east_at(dir) * side * UiTheme.tuning().story_map_face_off_gap * 0.5).normalized()
 
 
 # --- public -----------------------------------------------------------------
@@ -297,6 +327,10 @@ func silhouette_at(node: int) -> FighterVisual:
 func _physics_process(delta: float) -> void:
 	if _walk_to >= 0:
 		_step_walk(delta)
+	elif _anchor != null and has_rival(_run.node):
+		# Arrived at a fight: turn to the general.
+		_turn_to(stand_dir(_run.node, true), delta)
+		_place_anchor()
 
 
 func _process(delta: float) -> void:
@@ -389,7 +423,7 @@ func _step_spin(delta: float) -> void:
 
 func _step_walk(delta: float) -> void:
 	var u := UiTheme.tuning()
-	var target := node_dir(_walk_to)
+	var target := stand_dir(_walk_to)
 	var length := _walk_from.angle_to(target) * _radius()
 	_walk_done += u.story_map_walk_speed * delta
 	if length <= 0.001 or _walk_done >= length:
@@ -401,17 +435,26 @@ func _step_walk(delta: float) -> void:
 		arrived.emit(reached)
 		return
 	_dir = _walk_from.slerp(target, _walk_done / length).normalized()
-	# Face along the arc, turning at most turn_speed.
-	var want := target - _dir * _dir.dot(target)
-	if want.length_squared() > 1e-8:
-		want = want.normalized()
-		_facing = (_facing - _dir * _dir.dot(_facing)).normalized()
-		var ang := _facing.angle_to(want)
-		var step := deg_to_rad(u.story_map_turn_speed) * delta
-		if ang > 1e-4:
-			var axis := _facing.cross(want)
-			_facing = _facing.rotated(axis.normalized(), minf(ang, step)) if axis.length_squared() > 1e-10 else want
+	_turn_to(target, delta)
 	_place_anchor()
+
+
+## Turn the miniature toward the point `target` (unit vector), at most
+## turn_speed.
+func _turn_to(target: Vector3, delta: float) -> void:
+	var want := target - _dir * _dir.dot(target)
+	if want.length_squared() <= 1e-8:
+		return
+	want = want.normalized()
+	_facing = (_facing - _dir * _dir.dot(_facing)).normalized()
+	var ang := _facing.angle_to(want)
+	if ang <= 1e-4:
+		return
+	var step := deg_to_rad(UiTheme.tuning().story_map_turn_speed) * delta
+	# Straight behind: any way round, about the surface's up.
+	var axis := _facing.cross(want)
+	axis = axis.normalized() if axis.length_squared() > 1e-10 else _dir
+	_facing = _facing.rotated(axis, minf(ang, step))
 
 
 func _place_anchor() -> void:
@@ -716,13 +759,22 @@ func _build_node(i: int) -> void:
 	cyl.rings = 1
 	plinth.mesh = cyl
 	plinth.material_override = _flat(kind_color(n.kind).darkened(0.35))
+	if n.is_fight():
+		var stretch := u.story_map_face_off_plinth
+		plinth.scale = Vector3(stretch.x, stretch.y, 1.0)
 	root.add_child(plinth)  # half sunk into the globe
 	var top := u.story_map_node_height
 	var mark := _landmark(n.kind)
 	mark.position.y = top
-	if n.kind != StoryMapNode.Kind.HQ:
-		# At the back of the plinth, the front left to the fighters.
-		mark.position.z = -u.story_map_node_radius * 0.6
+	if n.kind == StoryMapNode.Kind.HQ:
+		# The mountain rises off the plinth, north of the face-off.
+		mark.position = Vector3(0.0, -top, u.story_map_node_radius * 2.4)
+	elif n.is_fight():
+		# Behind the two fighters (local +z = north, away from the camera).
+		mark.position.z = u.story_map_node_radius * 0.75
+	else:
+		# At the back of the plinth, the front left to the miniature.
+		mark.position.z = u.story_map_node_radius * 0.6
 		mark.position.x = -u.story_map_node_radius * 0.45
 	root.add_child(mark)
 	var ring := MeshInstance3D.new()
@@ -844,10 +896,14 @@ func _build_miniature() -> void:
 	_anchor = Node3D.new()
 	_anchor.name = "Miniature"
 	_world.add_child(_anchor)
-	_dir = node_dir(_run.node)
-	# Facing along the path ahead (or south, at the camera, at the end).
+	_dir = stand_dir(_run.node)
+	# Facing the general still to beat, else along the path ahead (or south,
+	# at the camera, at the end).
 	var nx := _map.next_of(_run.node)
-	_facing = node_dir(nx[0]) - _dir if not nx.is_empty() else -north_at(_dir)
+	if has_rival(_run.node):
+		_facing = stand_dir(_run.node, true) - _dir
+	else:
+		_facing = node_dir(nx[0]) - _dir if not nx.is_empty() else -north_at(_dir)
 	_place_anchor()
 	var p: Dictionary = _run.players[0] if not _run.players.is_empty() else {}
 	var def := CharacterRegistry.load_def(StringName(p.get("character", &"")))
@@ -863,14 +919,13 @@ func _build_miniature() -> void:
 
 
 ## A dark silhouette of each general the run can fight next (the fight it
-## stands on, or the fights its exits lead to), facing the camera.
+## stands on, or the fights its exits lead to), facing the side of the node
+## the miniature takes.
 func _refresh_silhouettes() -> void:
 	var want := {}
-	if _run.at_fight():
-		want[_run.node] = true
-	for j in _run.exits():
-		if _map.stage_index(j) >= 0:
-			want[j] = true
+	for i in _map.size():
+		if has_rival(i):
+			want[i] = true
 	for i: int in _silhouettes.keys():
 		if not want.has(i):
 			(_silhouettes[i] as Node).get_parent().queue_free()
@@ -882,12 +937,11 @@ func _refresh_silhouettes() -> void:
 		var def := CharacterRegistry.load_def(_run.node_general(i))
 		if def == null:
 			continue
-		var dir := node_dir(i)
+		var dir := stand_dir(i, true)
 		var holder := Node3D.new()
 		holder.name = "General%d" % i
-		var at := dir * (_radius() + u.story_map_node_height) + east_at(dir) * u.story_map_node_radius * 0.5
-		holder.transform = Transform3D(surface_basis(dir, -north_at(dir)).scaled(
-				Vector3.ONE * u.story_map_miniature_scale), at)
+		holder.transform = Transform3D(surface_basis(dir, stand_dir(i) - dir).scaled(
+				Vector3.ONE * u.story_map_miniature_scale), dir * (_radius() + u.story_map_node_height))
 		_world.add_child(holder)
 		var v := FighterVisual.new()
 		v.name = "Silhouette"

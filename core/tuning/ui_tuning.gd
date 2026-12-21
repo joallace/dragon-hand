@@ -598,6 +598,12 @@ extends Resource
 @export var story_map_pulse_hz: float = 1.5
 ## Generals waiting on the next fights are drawn as dark silhouettes.
 @export var story_map_silhouette: Color = Color(0.05, 0.05, 0.06)
+## At a fight still to win the miniature and the general face each other
+## across the node: distance between them (m), and a fight plinth's stretch
+## to hold both (ratio, east-west and height: a hair lower than the others,
+## which it may overlap where two stops are close).
+@export var story_map_face_off_gap: float = 1.05
+@export var story_map_face_off_plinth: Vector2 = Vector2(1.6, 0.93)
 ## The map screen's side panel: width (landscape), its margin from the
 ## screen edge, and the share of an upright screen's height it may take.
 @export var story_map_panel_width: float = 440.0

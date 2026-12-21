@@ -44,6 +44,7 @@ extends Resource
 	&"ui_move": -8.0,
 	&"ui_confirm": -4.0,
 	&"ui_back": -5.0,
+	&"ui_start": -2.0,
 	&"step_stone": -14.0,
 	&"step_sand": -13.0,
 	&"step_wood": -13.0,

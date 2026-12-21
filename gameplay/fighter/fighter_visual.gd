@@ -607,6 +607,10 @@ var preview_def: CharacterDef
 ## (the results screen's victory / defeat). Off = a still rig posed with
 ## snap_to_pose (tools).
 var preview_live := false
+## The floor is the visual's own y = 0 plane, at its own scale, instead of
+## world y = 0: a preview standing tilted, scaled or off the ground (the
+## story globe's miniatures). Off in matches.
+var own_floor := false
 ## Body colour of a preview (alpha 0 = preview_def's own); set before
 ## adding the visual to the tree (body and aura take it when built).
 var preview_tint := Color(0, 0, 0, 0)
@@ -1073,6 +1077,8 @@ func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0, dash_phase :=
 		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
 	_body.position = _springs.value(ROOT) * _body.scale.y
 	_run(dash_phase >= 0)
+	if own_floor:
+		_update_shadow()  # it travels (a floor of its own, not a treadmill)
 	_drive_gait(velocity * delta, turn_rate * delta, delta,
 		velocity != Vector2.ZERO and dash_phase != 2, dash_phase < 0, dash_phase == 2, dash_phase >= 0)
 	_walk_legs()
@@ -1176,8 +1182,7 @@ func _ground_tail() -> void:
 	if not _has_tail or _skeleton == null:
 		return
 	_ensure_tail_points()
-	var g := _body.global_transform
-	var floor_y := (g.affine_inverse() * Vector3(g.origin.x, 0.0, g.origin.z)).y + Tuning.anim.tail_floor_clearance
+	var floor_y := _floor_y() + Tuning.anim.tail_floor_clearance
 	var parent_xf := _pelvis()
 	for i in TAIL_JOINTS.size():
 		var bone: Node3D = _joints[TAIL_JOINTS[i]]
@@ -1508,7 +1513,18 @@ func _walk_legs() -> void:
 ## y = 0) under it.
 func _ground_frame() -> Transform3D:
 	var g := global_transform
+	if own_floor:
+		return g
 	return Transform3D(g.basis.orthonormalized(), Vector3(g.origin.x, 0.0, g.origin.z))
+
+
+## Height of the floor under the drawn body, in body space (world y = 0, or
+## the visual's own plane with own_floor).
+func _floor_y() -> float:
+	if own_floor:
+		return -_body.position.y / _body.scale.y
+	var g := _body.global_transform
+	return (g.affine_inverse() * Vector3(g.origin.x, 0.0, g.origin.z)).y
 
 
 ## The pelvis (the hips' parent) in body space, as the joints stand now.
@@ -1638,8 +1654,7 @@ func ground_feet(plant: bool) -> void:
 	# sweep) leaves the floor contact as it is.
 	if not (is_zero_approx(spin.rotation.x) and is_zero_approx(spin.rotation.z)):
 		return
-	var g := _body.global_transform
-	var floor_y := (g.affine_inverse() * Vector3(g.origin.x, 0.0, g.origin.z)).y
+	var floor_y := _floor_y()
 	var pelvis := _pelvis()
 	for i in 2:
 		# A pass is exact for a hinge knee; a knee with twist/roll (or a
@@ -2015,6 +2030,12 @@ func _set_glow(color: Color, energy: float) -> void:
 ## the fighter rises (a dodge's flight too: its travel and lift).
 func _update_shadow() -> void:
 	var v := Tuning.vfx
+	if own_floor:
+		var own_r := v.blob_shadow_radius * maxf(_body.scale.x, _body.scale.z)
+		_shadow.visible = _body.visible
+		_shadow.global_transform = global_transform * Transform3D(
+				Basis.from_scale(Vector3(own_r, 1.0, own_r)), Vector3(0, v.blob_shadow_lift, 0))
+		return
 	var at := global_position + _flight_offset
 	var height := maxf(at.y, 0.0) + _flight_lift
 	var k := 1.0 / (1.0 + height * v.blob_shadow_height_falloff)

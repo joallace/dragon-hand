@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_intro,story_walk,story_fork,story_spin,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1); `pick=<id>` picks that fighter on
@@ -19,6 +19,12 @@ const SCREENS := {
 	"story_select": Game.SCENE_STORY,
 	# A run at stage 3 (Game.story_run, never the suspend file).
 	"story": Game.SCENE_STORY,
+	# A new run's opening partway in, then a walk out of a fork, the fork with the
+	# cursor on its second exit, and the globe spun away.
+	"story_intro": Game.SCENE_STORY,
+	"story_walk": Game.SCENE_STORY,
+	"story_fork": Game.SCENE_STORY,
+	"story_spin": Game.SCENE_STORY,
 	# The same run with the shop open (StoryShopPanel), some gold to spend.
 	"story_shop": Game.SCENE_STORY,
 	# Built in code (the lobby shows it once everyone is ready).
@@ -99,7 +105,8 @@ func _ready() -> void:
 			elif key.begins_with("story"):
 				var chars: Array[StringName] = [&"brawler"]
 				Game.story_run = StoryRun.create(1, chars)
-				Game.story_run.goto_stage(2)
+				if key != "story_intro":
+					Game.story_run.goto_stage(1 if key in ["story_fork", "story_walk"] else 2)
 				Game.story_run.players[0]["health_permille"] = 640
 				Game.story_run.players[0]["gold"] = 260
 			screen = (load(SCREENS[key]) as PackedScene).instantiate()
@@ -107,6 +114,9 @@ func _ready() -> void:
 		if key == "story_shop":
 			await get_tree().process_frame
 			(screen as StoryScreen).open_shop()
+		if key in ["story_intro", "story_walk", "story_fork", "story_spin"]:
+			await get_tree().process_frame
+			_stage_story(screen as StoryScreen, key)
 		if key == "story_select" and pick != &"":
 			await get_tree().process_frame
 			var sel := screen.find_child("FighterSelect", true, false) as StoryFighterSelect
@@ -132,6 +142,24 @@ func _ready() -> void:
 		screen.free()
 		Game.story_run = null
 	get_tree().quit()
+
+
+## The story map in the state shot `key` shows (never through Go / Start Run:
+## they write the suspend file).
+func _stage_story(s: StoryScreen, key: String) -> void:
+	var view := s.find_child("Map", true, false) as StoryMapView
+	var ex := Game.story_run.exits()
+	match key:
+		"story_intro":
+			(s.find_child("MapPanel", true, false) as Control).visible = false
+			view.play_intro()
+		"story_walk":
+			Game.story_run.move_to(ex[-1])
+			view.walk_to(ex[-1])
+		"story_fork":
+			(s.find_child("Go%d" % ex[-1], true, false) as Control).grab_focus()
+		"story_spin":
+			view.spin_by(Vector2(1.2, -0.3))
 
 
 ## The controller setup in the state shot `key` shows.

@@ -97,7 +97,7 @@ static func prompt(template: String, variation: StringName = &"HintPrompt",
 
 ## A themed Button with press punch feedback. `on_press` may be an invalid
 ## Callable for disabled placeholders.
-static func button(text: String, on_press: Callable = Callable(), disabled := false) -> Button:
+static func button(text: String, on_press: Callable = Callable(), disabled := false, sound := &"ui_confirm") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = UiTheme.tuning().button_min_size
@@ -105,7 +105,7 @@ static func button(text: String, on_press: Callable = Callable(), disabled := fa
 	b.focus_mode = Control.FOCUS_NONE if disabled else Control.FOCUS_ALL
 	b.pressed.connect(func() -> void:
 		punch(b)
-		Sfx.play(&"ui_confirm"))
+		Sfx.play(sound))
 	if on_press.is_valid():
 		b.pressed.connect(on_press)
 	return b

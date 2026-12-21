@@ -22,6 +22,9 @@ signal start_requested
 ## Main Menu.
 signal main_menu_requested
 
+## Starting a run sounds bigger than a plain confirm.
+const START_SOUND := &"ui_start"
+
 var ids: Array[StringName] = []
 ## Index of the picked fighter in `ids`.
 var pick: int = 0
@@ -183,7 +186,7 @@ func _build_menu(p_difficulty: int) -> VBoxContainer:
 	difficulty = MenuHelpers.selector("Difficulty", u.story_difficulties,
 			clampi(p_difficulty, 0, maxi(u.story_difficulties.size() - 1, 0)))
 	difficulty.name = "Difficulty"
-	start_button = MenuHelpers.button("Start Run", func() -> void: start_requested.emit())
+	start_button = MenuHelpers.button("Start Run", func() -> void: start_requested.emit(), false, START_SOUND)
 	start_button.name = "StartRun"
 	menu_button = MenuHelpers.button("Main Menu", func() -> void: main_menu_requested.emit())
 	menu_button.name = "MainMenu"
@@ -573,6 +576,7 @@ func _on_roster_input(event: InputEvent) -> void:
 		roster.accept_event()
 	elif event.is_action_pressed("ui_accept"):
 		roster.accept_event()
+		Sfx.play(START_SOUND)
 		start_requested.emit()
 
 

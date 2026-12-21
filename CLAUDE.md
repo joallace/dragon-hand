@@ -11,6 +11,7 @@ engine); scripts default to it, `GODOT=<binary>` overrides.
 ```sh
 tests/run_all.sh            # all headless test scenes; non-zero exit on failure
 tests/run_all.sh combat     # name filter
+tests/run_all.sh -j 1       # serial (default: one process per core)
 ```
 
 Tests are scenes (`tests/*.tscn`), not `godot --script`: bare scripts run

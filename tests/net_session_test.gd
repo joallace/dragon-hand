@@ -1,5 +1,5 @@
 extends Node
-## Session over LoopbackTransport (SPEC_ONLINE.md §5, §13): handshake and
+## Session over LoopbackTransport (docs/SPEC_online.md §5, §13): handshake and
 ## rejects, host-relayed input delivery for 2 and 4 peers under latency,
 ## jitter and loss (redundancy fills every gap), acks, RTT, TimeSync,
 ## mispredictions, and disconnect detection (silence, BYE, link loss).

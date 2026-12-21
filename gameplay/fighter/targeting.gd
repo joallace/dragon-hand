@@ -1,6 +1,6 @@
 class_name Targeting
 extends RefCounted
-## Target selection among several enemies (SPEC.md §3.3). Pure, deterministic
+## Target selection among several enemies (docs/SPEC_coop_and_teams.md §3.3). Pure, deterministic
 ## and data-only: callers pass positions, forward vectors and flags, so this
 ## is testable without fighters. Only the horizontal plane (XZ) counts.
 ##

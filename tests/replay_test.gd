@@ -1,5 +1,5 @@
 extends Node
-## Replays (SPEC_ONLINE.md §11): record matches, play them back headless and
+## Replays (docs/SPEC_online.md §11): record matches, play them back headless and
 ## match the StateHash at every checkpoint and at the end; file format
 ## round-trip and rejection of bad files; version-mismatch warning; a human
 ## (scripted) slot with commands and a pause replays too; auto-keep rolling.

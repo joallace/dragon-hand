@@ -1,5 +1,5 @@
 extends Node
-## Presentation under rollback (SPEC_ONLINE.md §9) without networking: a
+## Presentation under rollback (docs/SPEC_online.md §9) without networking: a
 ## director (auto_step off) + MatchEventHub (auto_confirm off) driven like the
 ## rollback driver will: save_state, step on, hub.rollback_to + load_state,
 ## re-simulate with director.resimulating and DIFFERENT inputs, step on.

@@ -1,5 +1,5 @@
 extends Node
-## Online match presentation (SPEC_ONLINE.md §7.1, §10.3, §10.6, §13): the
+## Online match presentation (docs/SPEC_online.md §7.1, §10.3, §10.6, §13): the
 ## real match scene hosting over a LoopbackNetwork (Net autoload as host, a
 ## bare guest Session + RollbackDriver + director in-process), stepped by
 ## hand. Checks the online pause overlay (no tree / director pause, local

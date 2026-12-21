@@ -1,6 +1,6 @@
 class_name CoopViewHud
 extends Control
-## Per-view overlay for co-op runs (SPEC.md §7), one per local view, drawn on
+## Per-view overlay for co-op runs (docs/SPEC_coop_and_teams.md §7), one per local view, drawn on
 ## top of that view's SubViewport (same pixel space as its camera):
 ##   - teammates: small HP/ki panels from the bottom-left corner, with a
 ##     DOWNED / OUT status

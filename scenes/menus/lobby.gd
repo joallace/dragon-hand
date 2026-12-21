@@ -1,6 +1,6 @@
 class_name Lobby
 extends Control
-## Unified lobby (SPEC_ONLINE.md §10.2), local and online: the game mode on
+## Unified lobby (docs/SPEC_online.md §10.2), local and online: the game mode on
 ## tabs at the top, one card per slot, and the match rules on their own
 ## options screen. The data and rules live in a LobbyModel (`model`); this
 ## screen maps devices to commands and draws it.

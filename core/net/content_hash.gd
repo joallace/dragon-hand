@@ -1,6 +1,6 @@
 class_name ContentHash
 extends RefCounted
-## Fingerprint of the game data the sim depends on (SPEC_ONLINE.md §5.3):
+## Fingerprint of the game data the sim depends on (docs/SPEC_online.md §5.3):
 ## every tuning Resource (Tuning.REGISTRY, as loaded), every MoveData
 ## (data/moves), CharacterDef (data/characters), StoryItem
 ## (data/story/items) and StoryMap (data/story/maps), in sorted path order.

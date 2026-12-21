@@ -1,6 +1,6 @@
 class_name CoopTuning
 extends Resource
-## Co-op mode rules (SPEC.md). Edit data/tuning/coop.tres. Frames are sim
+## Co-op mode rules (docs/SPEC_coop_and_teams.md). Edit data/tuning/coop.tres. Frames are sim
 ## ticks at 60 Hz. Starting picks, not playtested.
 
 @export_group("Field")

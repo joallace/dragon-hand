@@ -1,5 +1,5 @@
 extends Node
-## Determinism lint (SPEC_ONLINE.md §6 rule 2):
+## Determinism lint (docs/SPEC_online.md §6 rule 2):
 ##   godot --headless res://tests/determinism_lint_test.tscn
 ## Scans sim scripts for calls whose results differ between platforms (libm
 ## transcendentals and the engine helpers built on them), the global RNG and

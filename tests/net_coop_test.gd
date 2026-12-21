@@ -1,5 +1,5 @@
 extends Node
-## Online co-op end to end (SPEC_ONLINE.md §15 milestone 3, §10.2, §13):
+## Online co-op end to end (docs/SPEC_online.md §15 milestone 3, §10.2, §13):
 ## a host and three guests over a LoopbackNetwork, each with its own Session
 ## + OnlineRoom, then a MatchDirector + RollbackDriver + MatchEventHub per
 ## peer in this process.

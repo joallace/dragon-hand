@@ -1,6 +1,6 @@
 class_name JoinOnlineScreen
 extends Control
-## Join online (SPEC_ONLINE.md §10.4, docs/web_online.md). Two ways in, each
+## Join online (docs/SPEC_online.md §10.4, docs/web_online.md). Two ways in, each
 ## shown only where the platform has it (PlatformCaps):
 ## - Room code (`room_codes()`, first): a code field (case-insensitive,
 ##   spaces/dashes ignored; an invite link with `room=` pasted works too)

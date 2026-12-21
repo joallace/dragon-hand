@@ -1,6 +1,6 @@
 class_name LobbyModel
 extends RefCounted
-## The lobby's data and rules (SPEC_ONLINE.md §10.2), without UI or input
+## The lobby's data and rules (docs/SPEC_online.md §10.2), without UI or input
 ## devices: slots, the per-player rows, the shared match / co-op rules, the
 ## start condition, and the MatchConfig they build. Three kinds of rows:
 ##   a player's own (`rows_for`: fighter, colour, team; `command` moves that
@@ -15,9 +15,9 @@ extends RefCounted
 ##
 ## Modes: `mode` picks the slot layout (configure_for_mode):
 ##   LOCAL_VERSUS and ONLINE (versus over the network): Tuning.net.max_fighters
-##   HUMAN slots (team versus, SPEC_ONLINE.md §15 milestone 5; CPUs are
+##   HUMAN slots (team versus, docs/SPEC_online.md §15 milestone 5; CPUs are
 ##   seated in empty slots); COOP min(max_humans, max_fighters)
-##   optional HUMAN slots (SPEC.md §9 rows).
+##   optional HUMAN slots (docs/SPEC_coop_and_teams.md §9 rows).
 ## `change_rule(Row.MODE, dir)` switches between `modes()` (offline:
 ## LOCAL_VERSUS and COOP; online: ONLINE and COOP). A mode the lobby doesn't
 ## list (VERSUS_CPU, still built by tools and tests) opens as the first one.
@@ -40,7 +40,7 @@ extends RefCounted
 ##
 ## Online: a slot's `owner_peer` is the peer that joined it (0 = free).
 ## A rule or seat change un-readies everyone (offline too).
-## Online co-op (SPEC_ONLINE.md §15 milestone 3) has
+## Online co-op (docs/SPEC_online.md §15 milestone 3) has
 ## min(Tuning.net.max_humans, max_fighters) optional HUMAN slots; the CPU
 ## ally takes one of the Tuning.net.max_fighters places (human_capacity), so
 ## it can't be switched on with every place taken. The ally is shown in, and

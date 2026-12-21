@@ -100,7 +100,7 @@ func is_online() -> bool:
 	return false
 
 
-## Derive each slot's input_kind as seen from peer `me` (SPEC_ONLINE.md §4),
+## Derive each slot's input_kind as seen from peer `me` (docs/SPEC_online.md §4),
 ## in place: CPU stays CPU, slots owned by `me` become LOCAL (their
 ## device_kind / device_id only mean anything on the owner), every other
 ## slot NETWORK. Call it on the shared config (e.g. a from_dict() copy) once

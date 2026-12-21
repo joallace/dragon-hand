@@ -1,5 +1,5 @@
 extends Node
-## Headless tests for co-op Waves (CoopRun, SPEC.md §6.2): wave order and
+## Headless tests for co-op Waves (CoopRun, docs/SPEC_coop_and_teams.md §6.2): wave order and
 ## per-wave counts / level / character overrides, the breather (no spawns,
 ## revives downed and out teammates, heal + ki), last wave clears the run,
 ## endless curve, wipe mid-run, save/load across a wave break. Run as a scene:

@@ -1,6 +1,6 @@
 class_name NetOverlay
 extends CanvasLayer
-## Debug net stats for online matches (SPEC_ONLINE.md §10.6), a small panel
+## Debug net stats for online matches (docs/SPEC_online.md §10.6), a small panel
 ## in the bottom-left corner: role and input delay, ping per peer (relayed
 ## peers marked), packet loss when the transport reports it, rollbacks per
 ## second and their average depth, stalls, confirmed tick and the last

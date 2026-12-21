@@ -1,6 +1,6 @@
 class_name ReplayRecorder
 extends Node
-## Records a MatchDirector into a Replay (SPEC_ONLINE.md §11): human slots'
+## Records a MatchDirector into a Replay (docs/SPEC_online.md §11): human slots'
 ## polled frames (inputs_polled; a re-simulated tick overwrites, so the
 ## rollback-corrected input wins), a StateHash every
 ## Tuning.net.replay_hash_interval ticks and at the end, the command log and

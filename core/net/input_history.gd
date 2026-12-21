@@ -1,6 +1,6 @@
 class_name InputHistory
 extends RefCounted
-## The network input log (SPEC_ONLINE.md §7.1-7.2): per slot, the confirmed
+## The network input log (docs/SPEC_online.md §7.1-7.2): per slot, the confirmed
 ## frame of every tick, and the frame the sim actually USED for each tick
 ## (a prediction, or the confirmed frame if it was known in time).
 ##

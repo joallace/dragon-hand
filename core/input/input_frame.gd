@@ -111,7 +111,7 @@ static func from_array(a: PackedInt32Array) -> InputFrame:
 	return f
 
 
-## Bytes per frame in the wire/replay format (SPEC_ONLINE.md §5.2):
+## Bytes per frame in the wire/replay format (docs/SPEC_online.md §5.2):
 ## move_x:i8, move_y:i8, held:u16 LE (PAUSE stripped), dodge:u8,
 ## target_request:i8. Edge bits aren't stored: InputSource.poll derives them.
 const WIRE_SIZE := 6

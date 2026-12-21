@@ -67,7 +67,7 @@ signal tick_completed(tick: int)
 signal slot_controller_changed(slot: int, controller: int)
 
 enum Phase { NONE, INTRO, FIGHT, OUTRO, MATCH_OVER }
-## Sim commands (SPEC_ONLINE.md §7.4), see add_command(). RESYNC_INPUTS is
+## Sim commands (docs/SPEC_online.md §7.4), see add_command(). RESYNC_INPUTS is
 ## offline-only: unpausing logs it so held buttons don't register as fresh
 ## presses on the next tick (and replays reproduce that).
 enum CommandKind { CPU_TAKEOVER, RECLAIM, JOIN, FORFEIT, RESYNC_INPUTS }
@@ -630,7 +630,7 @@ func controller_for_slot(slot: int) -> int:
 	return slot_controller[pi] if pi >= 0 and pi < slot_controller.size() else Controller.PLAYER
 
 
-# --- sim commands (SPEC_ONLINE.md §7.4) -----------------------------------------
+# --- sim commands (docs/SPEC_online.md §7.4) -----------------------------------------
 #
 # A command changes something that isn't player input at one tick on every
 # peer: {"tick": int, "kind": CommandKind, ...args}. Args per kind:

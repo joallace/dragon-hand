@@ -1,6 +1,6 @@
 class_name OnlineRoom
 extends RefCounted
-## An open online room on top of a Session (SPEC_ONLINE.md §10): the lobby
+## An open online room on top of a Session (docs/SPEC_online.md §10): the lobby
 ## (a LobbyModel, authoritative on the host, mirrored on guests), the room
 ## phase, the start countdown, who has the pause overlay open and who voted
 ## for a rematch. No UI: the lobby / results / match scenes read it and call

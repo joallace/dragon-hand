@@ -1,5 +1,5 @@
 extends Node
-## Headless test for DetMath (SPEC_ONLINE.md §6 rule 1):
+## Headless test for DetMath (docs/SPEC_online.md §6 rule 1):
 ##   godot --headless res://tests/det_math_test.tscn
 ## Checks DetMath against Godot's built-ins over sweeps (large/negative
 ## angles, every atan2 quadrant and axis), and pins the exact bit patterns of

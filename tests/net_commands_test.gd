@@ -1,5 +1,5 @@
 extends Node
-## Sim commands (SPEC_ONLINE.md §7.4) and the plain-data MatchConfig:
+## Sim commands (docs/SPEC_online.md §7.4) and the plain-data MatchConfig:
 ## CPU_TAKEOVER / RECLAIM / FORFEIT at a tick survive a rollback across that
 ## tick (identical StateHash to a straight run), slot_controller round-trips
 ## through save/load, malformed commands and configs are rejected.

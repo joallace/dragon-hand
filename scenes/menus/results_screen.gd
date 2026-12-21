@@ -24,7 +24,7 @@ extends Control
 ## Co-op: inside the stats card, each fighter over its own column; the
 ## local buttons go side by side to leave the room.
 ##
-## Online (the config is_online(); SPEC_ONLINE.md §10.6, §13) the buttons
+## Online (the config is_online(); docs/SPEC_online.md §10.6, §13) the buttons
 ## (a two-column grid; the vote / save lines show only when they say something) are
 ## Rematch (this peer's vote in Net.room; the host starts it once every human
 ## of the last match voted, and Net turns that into the match), Lobby (host

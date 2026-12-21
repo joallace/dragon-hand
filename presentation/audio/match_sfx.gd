@@ -5,7 +5,7 @@ extends Node
 ## touches gameplay state. Sounds are non-positional: with split screen there
 ## is no single listener, so both players hear everything equally.
 ##
-## Streams (MatchEventHub, SPEC_ONLINE.md §9):
+## Streams (MatchEventHub, docs/SPEC_online.md §9):
 ##   immediate — fighter events, state entries (attack swing whoosh unless the
 ##     move spawns a projectile or is a charge strike, dash, jump) and FIGHT:
 ##     deduplicated and muted while a rollback re-simulates.

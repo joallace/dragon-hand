@@ -1,6 +1,6 @@
 class_name OnlineSettings
 extends RefCounted
-## Per-user online settings (SPEC_ONLINE.md §14), not tuning: profile name,
+## Per-user online settings (docs/SPEC_online.md §14), not tuning: profile name,
 ## input delay mode, host port override, signaling server override, recent
 ## hosts (direct-IP addresses only: room codes expire), debug net overlay.
 ## Stored in `user://online.cfg`; the Net autoload owns one instance

@@ -1,6 +1,6 @@
 class_name Session
 extends RefCounted
-## One online room over any Transport (SPEC_ONLINE.md §5, §13; milestone 1
+## One online room over any Transport (docs/SPEC_online.md §5, §13; milestone 1
 ## scope). Host-relayed star: guests only talk to the host (peer 1), the host
 ## forwards. No sim knowledge: the RollbackDriver joins it to MatchDirector.
 ##

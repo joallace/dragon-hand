@@ -1,5 +1,5 @@
 extends Node
-## Unified lobby (SPEC_ONLINE.md §10.2, §16 lobby_test): LobbyModel rules and
+## Unified lobby (docs/SPEC_online.md §10.2, §16 lobby_test): LobbyModel rules and
 ## wire form, and two OnlineRooms (host + guest) over LoopbackTransport:
 ## joins, guest commands applied by the host, host-only rules, un-ready on a
 ## rule change, countdown -> MATCH_START on both, rematch, back to lobby, a

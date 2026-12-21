@@ -1,6 +1,6 @@
 class_name TimeSync
 extends RefCounted
-## GGPO-style frame advantage (SPEC_ONLINE.md §7.3). For each remote peer,
+## GGPO-style frame advantage (docs/SPEC_online.md §7.3). For each remote peer,
 ## the local advantage is `local_tick - (remote_tick + rtt_frames / 2)`: how
 ## many ticks this machine runs ahead of where that peer is right now.
 ## Samples are averaged over the last Tuning.net.timesync_window per peer.
@@ -73,7 +73,7 @@ func should_wait(frame: int) -> bool:
 
 
 ## Input delay from the worst round trip the local inputs must make
-## (SPEC_ONLINE.md §7.3): clamp(ceil(rtt/2 in frames) - rollback_comfort,
+## (docs/SPEC_online.md §7.3): clamp(ceil(rtt/2 in frames) - rollback_comfort,
 ## input_delay_min, input_delay_max).
 static func auto_input_delay(rtt_max_ms: float) -> int:
 	var frame_ms := 1000.0 / Tuning.match_rules.tick_rate

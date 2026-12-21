@@ -1,5 +1,5 @@
 extends Node
-## Headless rollback cost bench (SPEC_ONLINE.md §12): builds a CPU-only match,
+## Headless rollback cost bench (docs/SPEC_online.md §12): builds a CPU-only match,
 ## warms it up into the fight, then times step(), save_state(), load_state(),
 ## snapshot serialization (var_to_bytes + hash, the desync-check cost) and an
 ## N-tick rollback (load an N-tick-old snapshot, re-step N ticks), and checks

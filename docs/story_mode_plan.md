@@ -99,7 +99,7 @@ several endings. Notes from reviews, not our own playthrough:
 | | Single run | Long arena (Madness Project Nexus) |
 |---|---|---|
 | Story pacing | steady climb to the final boss | story lost among hundreds of waves |
-| Online co-op | one session; fine before drop-in/reconnect (SPEC_ONLINE.md §15, milestone 4) | hours long; one dropped peer ends it |
+| Online co-op | one session; fine before drop-in/reconnect (docs/SPEC_online.md §15, milestone 4) | hours long; one dropped peer ends it |
 | Save / sim scope | run state resets: small, testable | persistent character, save versioning |
 | Replay | general pool, endings, move unlocks | building up your fighter, grinding |
 | Content cost | 6-7 strong bosses | long progression curve, many waves |

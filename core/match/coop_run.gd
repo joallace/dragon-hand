@@ -1,6 +1,6 @@
 class_name CoopRun
 extends RefCounted
-## Co-op run flow (MatchConfig.Mode.COOP, SPEC.md §2/§6), owned by the
+## Co-op run flow (MatchConfig.Mode.COOP, docs/SPEC_coop_and_teams.md §2/§6), owned by the
 ## MatchDirector (`director.coop`, null in versus) and saved with it.
 ##
 ## One run, no rounds: team 0 (config.players: humans + optional CPU ally)
@@ -92,7 +92,7 @@ static func planned_field_size(config: MatchConfig) -> int:
 ## Fighter cap of the field for this config: Tuning.coop.field_cap, clamped
 ## online to config.online_field_cap (set by the host, e.g. for a browser
 ## peer) or else Tuning.coop.online_field_cap (every peer re-simulates the whole
-## field on a rollback; SPEC_ONLINE.md §12), and never so low that team 0
+## field on a rollback; docs/SPEC_online.md §12), and never so low that team 0
 ## leaves no room for an enemy. Shared config -> same on every peer.
 static func field_cap_for(config: MatchConfig) -> int:
 	if config == null:

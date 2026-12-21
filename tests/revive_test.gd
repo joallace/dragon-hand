@@ -1,5 +1,5 @@
 extends Node
-## Headless tests for co-op downed / revive / out (SPEC §5.1): a `downable`
+## Headless tests for co-op downed / revive / out (docs/SPEC_coop_and_teams.md §5.1): a `downable`
 ## fighter at 0 HP goes DOWNED (not KO), bleeds out to OUT, and a teammate
 ## tapping TAUNT nearby revives it; each down this run shortens the bleed-out
 ## and lowers the revive health. Run as a scene:

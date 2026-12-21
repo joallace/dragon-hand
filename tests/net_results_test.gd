@@ -1,5 +1,5 @@
 extends Node
-## Headless online results screen test (SPEC_ONLINE.md §10.6, §13). Run as a
+## Headless online results screen test (docs/SPEC_online.md §10.6, §13). Run as a
 ## scene (needs autoloads):
 ##   godot --headless res://tests/net_results_test.tscn
 ## A host room (Net) and a guest Session + OnlineRoom over a LoopbackNetwork

@@ -1,5 +1,5 @@
 extends Node
-## Rollback over LoopbackTransport (SPEC_ONLINE.md §7, §16 net_loopback_test):
+## Rollback over LoopbackTransport (docs/SPEC_online.md §7, §16 net_loopback_test):
 ## 2-4 directors in one process, each driven by a RollbackDriver, under
 ## latency, jitter and loss. Every peer's confirmed checkpoint hashes must
 ## equal an offline reference sim fed the same inputs (so prediction +

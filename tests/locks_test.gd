@@ -1,5 +1,5 @@
 extends Node
-## Headless tests for lock interrupts (SPEC.md §4.5: a third party hitting a
+## Headless tests for lock interrupts (docs/SPEC_coop_and_teams.md §4.5: a third party hitting a
 ## throw or vanish-battle participant frees both) and the ENTERING state of
 ## spawned enemies (§6.1). Run as a scene:
 ##   godot --headless res://tests/locks_test.tscn

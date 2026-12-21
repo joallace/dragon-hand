@@ -1,6 +1,6 @@
 class_name Transport
 extends RefCounted
-## Packet pipe between this machine and its link peers (SPEC_ONLINE.md §4, §5.1).
+## Packet pipe between this machine and its link peers (docs/SPEC_online.md §4, §5.1).
 ## Abstract: EnetTransport (UDP) and LoopbackTransport (in-process, tests).
 ##
 ## Peer ids name LINKS, and the host's session layer reuses them as session
@@ -16,7 +16,7 @@ extends RefCounted
 ## Events are Dictionaries: {"type": EventType, "peer": int, "channel": int,
 ## "data": PackedByteArray} (channel/data only meaningful for PACKET).
 
-## SPEC_ONLINE.md §5.1. UNRELIABLE may be lost, duplicated or reordered;
+## docs/SPEC_online.md §5.1. UNRELIABLE may be lost, duplicated or reordered;
 ## RELIABLE and BULK arrive once, in order (per channel), or the link drops.
 enum Channel { UNRELIABLE = 0, RELIABLE = 1, BULK = 2 }
 const CHANNEL_COUNT := 3

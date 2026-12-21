@@ -32,6 +32,7 @@ var menu_button: Button
 var roster: PanelContainer
 var _portrait := false
 var _lineup: LobbyLineup
+var _info_panel: PanelContainer
 var _roster_box: LacquerBox
 var _name: Label
 var _tagline: Label
@@ -132,6 +133,10 @@ func _apply_pixel_look() -> void:
 		t.material = m
 	for a in _arrows:
 		a.queue_redraw()
+	_fit_info_name()
+	_fit_card_labels()
+	if difficulty != null:
+		MenuHelpers.fit_row_text(difficulty)
 
 
 func _build(p_difficulty: int) -> void:
@@ -142,6 +147,7 @@ func _build(p_difficulty: int) -> void:
 
 	_lineup = LobbyLineup.new(u.story_select_view_height, u.story_select_look_y, 0.0)
 	_lineup.name = "Preview"
+	_lineup.fit_scale = fit_scale_for_roster(ids)
 	_lineup.set_slot_count(1)
 	_lineup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lineup.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -185,6 +191,7 @@ func _build_menu(p_difficulty: int) -> VBoxContainer:
 	menu.name = "Menu"
 	if not _portrait:
 		for c: Control in [difficulty, start_button, menu_button]:
+			c.custom_minimum_size.x = u.story_select_side_width
 			c.size_flags_horizontal = Control.SIZE_FILL
 	for b: Control in [start_button, menu_button]:
 		b.gui_input.connect(_on_side_input)
@@ -201,23 +208,28 @@ func _build_info() -> PanelContainer:
 	panel.name = "Info"
 	panel.add_theme_stylebox_override("panel", UiTheme.panel_box(u.color_gold, u))
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.resized.connect(_fit_info_name)
+	_info_panel = panel
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", u.story_select_info_separation)
 	panel.add_child(col)
-	var align := HORIZONTAL_ALIGNMENT_CENTER if _portrait else HORIZONTAL_ALIGNMENT_LEFT
-	_name = MenuHelpers.label("", &"", align)
+	var header := VBoxContainer.new()
+	header.add_theme_constant_override("separation", u.story_select_info_group_separation)
+	col.add_child(header)
+	_name = MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_CENTER)
 	_name.name = "FighterName"
+	_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name.add_theme_font_override("font", UiTheme.display_font())
 	_name.add_theme_font_size_override("font_size", u.story_select_name_font)
 	_name.add_theme_color_override("font_color", u.color_focus)
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	col.add_child(_name)
-	_tagline = MenuHelpers.label("", &"", align)
+	header.add_child(_name)
+	_tagline = MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_CENTER)
 	_tagline.add_theme_font_override("font", UiTheme.button_font())
 	_tagline.add_theme_font_size_override("font_size", u.story_select_tagline_font)
 	_tagline.add_theme_color_override("font_color", u.color_gold_light)
 	_tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(_tagline)
+	header.add_child(_tagline)
 	_stats = StatBars.new()
 	_stats.name = "Stats"
 	_stats.font_size = u.story_select_stat_font
@@ -225,13 +237,17 @@ func _build_info() -> PanelContainer:
 	# Beside the preview: one column; upright the card is wide.
 	_stats.max_columns = 0 if _portrait else 1
 	col.add_child(_stats)
+	var traits_box := VBoxContainer.new()
+	traits_box.add_theme_constant_override("separation", u.story_select_info_group_separation)
+	col.add_child(traits_box)
 	# Strength in jade, weakness in ember (CharacterDef.traits order).
 	for c: Color in [u.color_jade, u.color_ember]:
-		var t := MenuHelpers.label("", &"", align)
+		var t := MenuHelpers.label("", &"", HORIZONTAL_ALIGNMENT_CENTER)
+		t.add_theme_font_override("font", UiTheme.tight_font())
 		t.add_theme_color_override("font_color", c)
 		t.add_theme_font_size_override("font_size", u.story_select_trait_font)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		col.add_child(t)
+		traits_box.add_child(t)
 		_traits.append(t)
 	return panel
 
@@ -280,6 +296,7 @@ func _build_strip() -> HBoxContainer:
 		var card := _build_card(i)
 		_cards.append(card)
 		_row.add_child(card["panel"])
+	_fit_card_labels()
 	var fades := HBoxContainer.new()
 	fades.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(fades)
@@ -317,6 +334,7 @@ func _build_card(i: int) -> Dictionary:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.gui_input.connect(_on_card_input.bind(i))
 	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", u.story_select_card_label_gap)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(col)
 	var holder := Control.new()
@@ -349,7 +367,7 @@ func _build_card(i: int) -> Dictionary:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(l)
 	var label := MenuHelpers.label(MenuHelpers.character_name(id), &"", HORIZONTAL_ALIGNMENT_CENTER)
-	# Condensed, unspaced: "Grip General" fits a card.
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_override("font", UiTheme.tight_bold_font())
 	label.add_theme_font_size_override("font_size", u.story_select_card_font)
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -403,6 +421,7 @@ func _refresh_info() -> void:
 	var id := picked_id()
 	var d := CharacterRegistry.load_def(id) if id != &"" else null
 	_name.text = MenuHelpers.character_name(id).to_upper() if id != &"" else ""
+	_fit_info_name()
 	_tagline.visible = d != null and d.tagline != ""
 	_stats.visible = d != null
 	for k in _traits.size():
@@ -423,25 +442,64 @@ func _refresh_info() -> void:
 	_stats.rows = rows
 
 
+func _info_inner_width() -> float:
+	if _info_panel == null:
+		return 0.0
+	var sb := _info_panel.get_theme_stylebox("panel")
+	var pad := (sb.content_margin_left + sb.content_margin_right) if sb != null else 0.0
+	var w := _info_panel.size.x if _info_panel.size.x > 0.0 else _info_panel.custom_minimum_size.x
+	return maxf(w - pad, 0.0)
+
+
+func _fit_info_name() -> void:
+	if _name == null:
+		return
+	var u := UiTheme.tuning()
+	MenuHelpers.fit_label_width(_name, _info_inner_width(), u.story_select_name_font,
+			u.story_select_name_min_font)
+
+
+func _fit_card_labels() -> void:
+	var u := UiTheme.tuning()
+	var h := UiTheme.tight_bold_font().get_height(u.story_select_card_font)
+	for card in _cards:
+		var l: Label = card["label"]
+		MenuHelpers.fit_label_width(l, u.story_select_portrait_size.x, u.story_select_card_font,
+				u.story_select_card_min_font)
+		l.custom_minimum_size.y = h
+
+
 func _refresh_preview() -> void:
 	var id := picked_id()
 	if id == &"" or _lineup == null:
 		return
 	var ready := start_button != null and start_button.has_focus()
-	_lineup.fit_scale = fit_scale_for(id)
-	_lineup.show_slot(0, id, Tuning.colors.color(0), ready)
+	var d := CharacterRegistry.load_def(id)
+	var color := d.color if d != null else Color.WHITE
+	_lineup.show_slot(0, id, color, ready)
 
 
-## How much the preview's view grows for fighter `id`: 1 up to the framing's
-## body height, else its height over that plus headroom (Titan and the
-## generals: horns and crests stand above the body).
+## How much the preview's view grows to fit fighter `id` (1 up to the framing's
+## body height, else its height over that; horned / crested generals add
+## headroom).
 static func fit_scale_for(id: StringName) -> float:
 	var d := CharacterRegistry.load_def(id)
 	var u := UiTheme.tuning()
 	var fit := u.story_select_fit_body_scale
 	if d == null or fit <= 0.0 or d.body_scale.y <= fit:
 		return 1.0
-	return d.body_scale.y / fit * (1.0 + u.story_select_fit_headroom)
+	var headroom := u.story_select_fit_headroom if CharacterRegistry.is_general(id) else 0.0
+	return d.body_scale.y / fit * (1.0 + headroom)
+
+
+## One fixed framing scale for the whole roster `p_ids`: fits the tallest
+## fighter so it occupies 1.0 of the preview height and shorter fighters scale
+## to their true fraction ([0, 1]) without zooming the camera.
+static func fit_scale_for_roster(p_ids: Array[StringName]) -> float:
+	var best := 1.0
+	for id in p_ids:
+		best = maxf(best, fit_scale_for(id))
+	return best
 
 
 ## The strip's frame lights while it has the cursor.

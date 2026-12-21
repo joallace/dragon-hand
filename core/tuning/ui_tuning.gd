@@ -360,36 +360,42 @@ extends Resource
 ## Story mode's new-run screen (StoryFighterSelect): outer margin (x, y),
 ## the gap between the title, body, strip and prompt, and between the
 ## body's three columns (menu, big preview, info card).
-@export var story_select_margin: Vector2 = Vector2(36, 14)
+@export var story_select_margin: Vector2 = Vector2(28, 14)
 @export var story_select_separation: int = 4
-@export var story_select_body_separation: int = 20
+@export var story_select_body_separation: int = 16
 ## Width of the side columns (menu on the left, info card on the right).
-@export var story_select_side_width: float = 300.0
+@export var story_select_side_width: float = 340.0
 ## The big preview: never shorter than this; framing (world height the
 ## camera shows, m, and the height it looks at) for one fighter.
 @export var story_select_preview_min_height: float = 200.0
 @export var story_select_view_height: float = 2.15
 @export var story_select_look_y: float = 1.0
 ## The framing above fits a fighter up to this body_scale.y (CharacterDef);
-## a taller one (Titan, the generals) grows the view by its ratio over it,
-## feet kept at the bottom, so the head is never cut off; grown views get
-## this much more (ratio) for horns and crests above the body.
+## the preview scales once to the roster's tallest fighter (occupying 1.0 of
+## the preview, feet pinned at the bottom) so shorter fighters stand at their
+## true fraction ([0, 1]) without zooming per pick; horned / crested generals
+## add this headroom ratio.
 @export var story_select_fit_body_scale: float = 1.05
-@export var story_select_fit_headroom: float = 0.13
-## Info card: name, tagline and strength / weakness font sizes, the stat
-## bars' label size and pip scale (over lobby_pip_size), and the gap
-## between its lines.
-@export var story_select_name_font: int = 40
-@export var story_select_tagline_font: int = 19
-@export var story_select_trait_font: int = 17
-@export var story_select_stat_font: int = 17
-@export var story_select_pip_scale: float = 1.4
-@export var story_select_info_separation: int = 8
-## The portrait strip: card picture size, gap between cards, name font,
-## and how opaque the cards not picked are drawn.
+@export var story_select_fit_headroom: float = 0.08
+## Info card: name (steps down to min for long names), tagline and strength /
+## weakness font sizes, the stat bars' label size and pip scale (over
+## lobby_pip_size), and the gaps between its sections and paired lines.
+@export var story_select_name_font: int = 32
+@export var story_select_name_min_font: int = 14
+@export var story_select_tagline_font: int = 16
+@export var story_select_trait_font: int = 16
+@export var story_select_stat_font: int = 16
+@export var story_select_pip_scale: float = 1.3
+@export var story_select_info_separation: int = 10
+@export var story_select_info_group_separation: int = 3
+## The portrait strip: card picture size, gap between cards, picture-to-name
+## gap, name font (steps down to min for long names), and how opaque the
+## cards not picked are drawn.
 @export var story_select_portrait_size: Vector2 = Vector2(104, 88)
 @export var story_select_card_separation: int = 10
-@export var story_select_card_font: int = 16
+@export var story_select_card_label_gap: int = 3
+@export var story_select_card_font: int = 15
+@export var story_select_card_min_font: int = 10
 @export var story_select_card_dim_alpha: float = 0.55
 ## A fighter without a portrait yet shows its initial, this share of the
 ## picture's height.

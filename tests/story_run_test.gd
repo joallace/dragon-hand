@@ -134,6 +134,16 @@ func _test_stage_config() -> void:
 	var bad := c.to_dict()
 	bad["mode"] = MatchConfig.Mode.LOCAL_VERSUS
 	_check(MatchConfig.from_dict(bad) == null, "a story block outside co-op is rejected")
+	# Story mode uses character default colours, not custom slot colours (minions stay enemy_color).
+	var bulk_run := StoryRun.create(19, [&"bulk"] as Array[StringName])
+	bulk_run.ally = {"character": &"sprite", "owner": 0, "health_permille": StoryRun.FULL_PERMILLE, "revived": false}
+	var bc := bulk_run.stage_config()
+	bc.players[0].color_index = 4
+	_check(bc.color_of(0) == CharacterRegistry.load_def(&"bulk").color
+			and bc.color_of(0) != Tuning.colors.color(0)
+			and bc.color_of(1) == CharacterRegistry.load_def(&"sprite").color
+			and bc.color_of(2) == Tuning.colors.enemy_color,
+			"story stage uses character default colours for player and ally, enemy colour for minions")
 
 
 func _test_apply_result() -> void:
@@ -405,6 +415,15 @@ func _test_fighter_select(s: StoryScreen) -> void:
 	var diff := s.find_child("Difficulty", true, false) as OptionSelector
 	_check(diff != null and diff.options == UiTheme.tuning().story_difficulties \
 			and diff.index == UiTheme.tuning().story_difficulty_default, "a Difficulty button (default pick)")
+	if diff != null:
+		var u := UiTheme.tuning()
+		var room := diff.size.x - 2.0 * (2.0 * u.step_arrow_inset + u.button_point + u.step_arrow_size.x)
+		var df := diff.get_theme_font(&"font")
+		var dfs := diff.get_theme_font_size(&"font_size")
+		var dw := df.get_string_size(diff.text, HORIZONTAL_ALIGNMENT_LEFT, -1, dfs).x
+		_check(dw <= room + 1.0,
+				"Difficulty text fits between its arrows (w=%.1f room=%.1f size=%.1f fs=%d)" % [
+				dw, room, diff.size.x, dfs])
 	_check(sel.pick == 0 and sel.lineup().visual_of(0) != null \
 			and sel.lineup().visual_of(0).preview_def.id == ids[0], "the big preview shows the first fighter")
 	sel._on_roster_input(_action(&"ui_right"))
@@ -425,20 +444,43 @@ func _test_fighter_select(s: StoryScreen) -> void:
 	s._select._on_roster_input(_action(&"ui_accept"))
 
 
-## Every fighter's whole body is in the big preview: the tall ones (Titan,
-## the generals) used to lose their heads off its top.
+## Every fighter's whole body is in the big preview with one fixed framing
+## normalized to the tallest fighter (no zooming out per pick), using each
+## character's default colour, and long names fit without clipping.
 func _test_preview_fits(sel: StoryFighterSelect, ids: Array[StringName]) -> void:
+	var roster_scale := StoryFighterSelect.fit_scale_for_roster(ids)
 	_check(StoryFighterSelect.fit_scale_for(&"brawler") == 1.0 and StoryFighterSelect.fit_scale_for(&"bulk") == 1.0
-			and StoryFighterSelect.fit_scale_for(&"titan") > 1.0, "only fighters taller than the framing grow it")
+			and StoryFighterSelect.fit_scale_for(&"titan") > 1.0 and roster_scale >= StoryFighterSelect.fit_scale_for(&"titan"),
+			"roster framing scales to the tallest fighter")
+	var cam := _lineup_camera(sel.lineup())
+	var cam_size := cam.size if cam != null else 0.0
+	var cam_y := cam.position.y if cam != null else 0.0
+	var same_camera := true
+	var default_colors := true
+	var names_fit := true
 	var cut: Array[String] = []
+	var top_screen_y := {}
+	var name_l := sel.find_child("FighterName", true, false) as Label
 	for i in ids.size():
 		sel.set_pick(i)
 		await get_tree().process_frame
 		var v := sel.lineup().visual_of(0)
-		var cam := _lineup_camera(sel.lineup())
+		cam = _lineup_camera(sel.lineup())
 		if v == null or cam == null:
 			cut.append("%s (nothing drawn)" % ids[i])
 			continue
+		if not is_equal_approx(sel.lineup().fit_scale, roster_scale) \
+				or not is_equal_approx(cam.size, cam_size) or not is_equal_approx(cam.position.y, cam_y):
+			same_camera = false
+		var def := CharacterRegistry.load_def(ids[i])
+		if def != null and not v.preview_tint.is_equal_approx(def.color):
+			default_colors = false
+		if name_l != null:
+			var nfs := name_l.get_theme_font_size(&"font_size")
+			var nf := name_l.get_theme_font(&"font")
+			var room := sel._info_inner_width()
+			if room > 0.0 and nf.get_string_size(name_l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x > room + 1.0:
+				names_fit = false
 		var top := -INF
 		var at := Vector3.ZERO
 		for g: Node in v.find_children("*", "GeometryInstance3D", true, false):
@@ -449,9 +491,26 @@ func _test_preview_fits(sel: StoryFighterSelect, ids: Array[StringName]) -> void
 			if box.end.y > top:
 				top = box.end.y
 				at = Vector3(v.global_position.x, top, v.global_position.z)
-		if top == -INF or cam.unproject_position(at).y < 0.0:
+		var sy := cam.unproject_position(at).y if top != -INF else -1.0
+		top_screen_y[ids[i]] = sy
+		if top == -INF or sy < 0.0:
 			cut.append(String(ids[i]))
+	# Portrait strip card labels also fit their card width.
+	var card_w := UiTheme.tuning().story_select_portrait_size.x
+	for card in sel._cards:
+		var cl: Label = card["label"]
+		var cfs := cl.get_theme_font_size(&"font_size")
+		var cf := cl.get_theme_font(&"font")
+		if cf.get_string_size(cl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, cfs).x > card_w + 1.0:
+			names_fit = false
+	_check(same_camera, "preview camera stays fixed across every fighter (no zooming out per pick)")
 	_check(cut.is_empty(), "every fighter fits the preview, head included (cut: %s)" % ", ".join(cut))
+	_check(top_screen_y.has(&"titan") and top_screen_y.has(&"brawler") and top_screen_y.has(&"sprite")
+			and float(top_screen_y[&"titan"]) < float(top_screen_y[&"brawler"])
+			and float(top_screen_y[&"brawler"]) < float(top_screen_y[&"sprite"]),
+			"normalized heights: taller fighters reach higher in the preview than shorter ones")
+	_check(default_colors, "story fighter select shows every character in its default colour")
+	_check(names_fit, "all character names fit the info card and portrait strip without clipping")
 	sel.set_pick(ids.size() - 1)
 
 

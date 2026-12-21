@@ -231,22 +231,32 @@ static func add_step_arrows(row: Button, on_step: Callable) -> Array[StepArrow]:
 ## fits, else a step smaller per pixel over, down to
 ## UiTuning.step_row_min_font (then the ellipsis).
 static func fit_row_text(row: Button) -> void:
-	if not row.is_inside_tree() or row.size.x <= 0.0:
+	if not row.is_inside_tree() or row.size.x <= 0.0 or row.has_meta(&"_fitting_row"):
 		return
+	row.set_meta(&"_fitting_row", true)
 	var u := UiTheme.tuning()
-	if not row.has_meta(&"_base_font_size"):
-		row.set_meta(&"_base_font_size", row.get_theme_font_size(&"font_size"))
-	var base: int = row.get_meta(&"_base_font_size")
+	if not row.has_meta(&"_fit_row_managed"):
+		row.set_meta(&"_fit_row_managed", true)
+		if row.has_theme_font_size_override(&"font_size"):
+			row.set_meta(&"_base_font_size", row.get_theme_font_size(&"font_size"))
+	var base: int
+	if row.has_meta(&"_base_font_size"):
+		base = row.get_meta(&"_base_font_size")
+	else:
+		if row.has_theme_font_size_override(&"font_size"):
+			row.remove_theme_font_size_override(&"font_size")
+		base = row.get_theme_font_size(&"font_size")
 	var room := row.size.x - 2.0 * (2.0 * u.step_arrow_inset + u.button_point + u.step_arrow_size.x)
 	var font := row.get_theme_font(&"font")
 	var fs := base
 	while fs > u.step_row_min_font and font.get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
 		fs -= 1
-	if fs == base:
+	if fs == base and not row.has_meta(&"_base_font_size"):
 		if row.has_theme_font_size_override(&"font_size"):
 			row.remove_theme_font_size_override(&"font_size")
 	elif not row.has_theme_font_size_override(&"font_size") or row.get_theme_font_size(&"font_size") != fs:
 		row.add_theme_font_size_override(&"font_size", fs)
+	row.remove_meta(&"_fitting_row")
 
 
 ## The rectangle TouchUi's Back button occupies on touch screens.

@@ -63,11 +63,15 @@ func layout() -> Layout:
 	return Layout.SPLIT_SCREEN if locals >= 2 else Layout.SINGLE_VIEW
 
 
-## Colour of the fighter in `slot`: the player's pick, else the slot's palette
-## default. Slots that aren't config players are co-op enemies.
+## Colour of the fighter in `slot`: in story mode, the character's default
+## colour; otherwise the player's pick, else the slot's palette default.
+## Slots that aren't config players are co-op enemies.
 func color_of(slot: int) -> Color:
 	for p in players:
 		if p.slot == slot:
+			if story != null:
+				var d := CharacterRegistry.load_def(p.character_id)
+				return d.color if d != null else Tuning.colors.color(slot)
 			return Tuning.colors.color(p.color_index if p.color_index >= 0 else slot)
 	return Tuning.colors.enemy_color
 

@@ -331,6 +331,9 @@ func _test_screen() -> void:
 	_check(view != null and view.miniature() != null and fight != null and not fight.disabled
 			and fight.text.contains(MenuHelpers.character_name(r.generals[0])) and _btn(s, "Go%d" % 1) == null,
 			"a new run: the globe with the miniature on the first stage, Fight naming its general, no Go")
+	_check(view != null and view.miniature() != null
+			and view.miniature().preview_tint.is_equal_approx(CharacterRegistry.load_def(&"brawler").color),
+			"the map miniature wears the character's default colour")
 	if view == null:
 		return
 	r.apply_result({"stage": 0, "cleared": true, "slots": {}})

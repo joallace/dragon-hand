@@ -1,9 +1,10 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
-## stage picker choice n (default 1). The pad_setup_* shots are the web
+## stage picker choice n (default 1); `pick=<id>` picks that fighter on
+## story_select (e.g. titan, dragon_bulwark: the tall ones). The pad_setup_* shots are the web
 ## controller setup (PadSetupScreen) over the main menu, fed a made-up pad:
 ## picking one of two, a step mid-capture, the test view with a button, a
 ## stick and a Start hold read. For eyeballing the skin.
@@ -63,6 +64,7 @@ func _ready() -> void:
 	var out := "user://menu_shots"
 	var only: PackedStringArray = []
 	var stage := 1
+	var pick := &""
 	for pair in ToolArgs.pairs():
 		var kv := pair.split("=", true, 1)
 		if kv.size() != 2:
@@ -72,6 +74,7 @@ func _ready() -> void:
 			"only": only = kv[1].split(",", false)
 			"pixel": ToolArgs.set_pixel_look(int(kv[1]))
 			"stage": stage = int(kv[1])
+			"pick": pick = StringName(kv[1])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	for key: String in SCREENS:
 		if not only.is_empty() and not key in only:
@@ -104,6 +107,11 @@ func _ready() -> void:
 		if key == "story_shop":
 			await get_tree().process_frame
 			(screen as StoryScreen).open_shop()
+		if key == "story_select" and pick != &"":
+			await get_tree().process_frame
+			var sel := screen.find_child("FighterSelect", true, false) as StoryFighterSelect
+			if sel != null and sel.ids.has(pick):
+				sel.set_pick(sel.ids.find(pick))
 		var setup: PadSetupScreen = null
 		if key.begins_with("pad_setup"):
 			await get_tree().process_frame

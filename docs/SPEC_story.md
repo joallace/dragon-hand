@@ -308,7 +308,9 @@ platform.
   walks `StoryTuning.map_id`, `world`): nodes (kind START / STAGE / SHOP /
   GIVE / HQ, arena id, the real place it stands for and its latitude /
   longitude) and forward edges. Shape rules (`StoryMap.validate`): node 0
-  is the START, edges only go forward, every path ends at the one HQ and
+  is where the run sets off, a START (an empty stop) or the first STAGE
+  (the run begins standing on that fight: the world map's, Cancún), edges
+  only go forward, every path ends at the one HQ and
   meets the same number of fights, so a fight's stage index is the same
   whichever way the run came. A fork is a node with two exits; the
   branches' fights have different generals.
@@ -322,7 +324,7 @@ platform.
   saved), never sim state: only to a node's exits, never off a fight still
   to win. `node` and the walked `path` are in the suspend file
   (`StoryRun` format 3; `from_dict` checks the path follows the edges from
-  the START and agrees with `stage`).
+  node 0 and agrees with `stage`).
 - **Shop nodes** open the shop (§6.3, `StoryRun.shop_open`): one before
   every stage after the first.
 - **Give nodes:** a village or shrine where the player can give
@@ -338,7 +340,7 @@ platform.
   north-up, the generals at the next fights as dark silhouettes; a panel
   with where the run stands, health, gold and the node's actions (Fight,
   Shop, Give, a Go per exit naming its general). Presentation only.
-  World route: San Francisco harbour, Cancún (Beach Bar), Havana market,
+  World route: Cancún (Beach Bar, where the run begins), Havana market,
   New York (Times Square) or Rio (Cristo Redentor), Cape Verde village
   (give), Marrakesh bazaar, Paris (Eiffel Tower), Istanbul night market,
   Agra (Taj Mahal) or Mutianyu (Great Wall), Kathmandu shrine (give), Siwa

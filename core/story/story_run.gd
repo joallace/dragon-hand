@@ -263,8 +263,9 @@ func move_to(to: int) -> bool:
 
 
 ## Tools and tests: put the run before stage `index` as if it had walked
-## the first exits from the START (on the node just before that fight: the
-## shop for every stage after the first) with `index` stages beaten.
+## the first exits from node 0 (on the node just before that fight: the
+## shop for every stage after the first; on the fight itself when it is
+## node 0) with `index` stages beaten.
 func goto_stage(index: int) -> void:
 	stage = index
 	node = 0
@@ -273,7 +274,7 @@ func goto_stage(index: int) -> void:
 	if m == null:
 		return
 	var guard := m.size()
-	while guard > 0:
+	while guard > 0 and m.stage_index(node) != index:
 		guard -= 1
 		var nx := m.next_of(node)
 		if nx.is_empty() or m.stage_index(nx[0]) == index:

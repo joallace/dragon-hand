@@ -20,7 +20,7 @@ func _ready() -> void:
 		_test_result_from, _test_save_file, _test_game_fold, _test_screen, _test_pause_menu,
 	]
 	for t in tests:
-		t.call()
+		await t.call()
 	StorySave.clear()
 	StorySave.path = StorySave.DEFAULT_PATH
 	Game.story_run = null
@@ -359,7 +359,7 @@ func _test_screen() -> void:
 	Game.story_run = null
 	var s := _spawn_screen()
 	_check(s.find_child("Fighter", true, false) != null, "no run: the fighter picker")
-	_test_fighter_select(s)
+	await _test_fighter_select(s)
 	var run := Game.story_run
 	_check(run != null and StringName(run.players[0]["character"]) == MenuHelpers.character_ids()[1] \
 			and StorySave.exists(), "Start Run makes and saves a run with the picked fighter")
@@ -415,6 +415,7 @@ func _test_fighter_select(s: StoryScreen) -> void:
 	sel._on_roster_input(_action(&"ui_left"))
 	sel._on_roster_input(_action(&"ui_left"))
 	_check(sel.pick == ids.size() - 1, "left wraps to the last fighter")
+	await _test_preview_fits(sel, ids)
 	sel.set_pick(1)
 	diff.cycle(1)
 	# A rebuild (rotation) keeps both picks.
@@ -422,6 +423,42 @@ func _test_fighter_select(s: StoryScreen) -> void:
 	_check(s._select.pick == 1 and s._select.difficulty_index() == diff.index,
 			"a rebuild keeps the fighter and difficulty picks")
 	s._select._on_roster_input(_action(&"ui_accept"))
+
+
+## Every fighter's whole body is in the big preview: the tall ones (Titan,
+## the generals) used to lose their heads off its top.
+func _test_preview_fits(sel: StoryFighterSelect, ids: Array[StringName]) -> void:
+	_check(StoryFighterSelect.fit_scale_for(&"brawler") == 1.0 and StoryFighterSelect.fit_scale_for(&"bulk") == 1.0
+			and StoryFighterSelect.fit_scale_for(&"titan") > 1.0, "only fighters taller than the framing grow it")
+	var cut: Array[String] = []
+	for i in ids.size():
+		sel.set_pick(i)
+		await get_tree().process_frame
+		var v := sel.lineup().visual_of(0)
+		var cam := _lineup_camera(sel.lineup())
+		if v == null or cam == null:
+			cut.append("%s (nothing drawn)" % ids[i])
+			continue
+		var top := -INF
+		var at := Vector3.ZERO
+		for g: Node in v.find_children("*", "GeometryInstance3D", true, false):
+			var gi := g as GeometryInstance3D
+			if not gi.is_visible_in_tree():
+				continue
+			var box := gi.global_transform * gi.get_aabb()
+			if box.end.y > top:
+				top = box.end.y
+				at = Vector3(v.global_position.x, top, v.global_position.z)
+		if top == -INF or cam.unproject_position(at).y < 0.0:
+			cut.append(String(ids[i]))
+	_check(cut.is_empty(), "every fighter fits the preview, head included (cut: %s)" % ", ".join(cut))
+	sel.set_pick(ids.size() - 1)
+
+
+func _lineup_camera(l: LobbyLineup) -> Camera3D:
+	for c in l.find_children("*", "Camera3D", true, false):
+		return c as Camera3D
+	return null
 
 
 ## A story stage's pause menu: no restart, no Change Setup; Abandon Run asks

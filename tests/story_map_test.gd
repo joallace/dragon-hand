@@ -64,8 +64,12 @@ func _test_validate() -> void:
 	_check(good.fight_count() == 3 and good.stage_index(2) == 1 and good.stage_index(3) == 1
 			and good.stage_index(4) == -1 and good.fights_at(1) == PackedInt32Array([2, 3]),
 			"stage indices count the fights before a node, the same on both branches")
+	var fight_first := _map([_node(K.STAGE, [1]), _node(K.SHOP, [2]), _node(K.HQ, [])])
+	_check(fight_first.validate() == "" and fight_first.stage_index(0) == 0 and fight_first.fight_count() == 2,
+			"node 0 may be the first fight (%s)" % fight_first.validate())
 	var cases := {
-		"no START first": _map([_node(K.STAGE, [1]), _node(K.HQ, [])]),
+		"a shop first": _map([_node(K.SHOP, [1]), _node(K.HQ, [])]),
+		"the HQ first": _map([_node(K.HQ, [])]),
 		"an edge back": _map([_node(K.START, [1]), _node(K.STAGE, [0]), _node(K.HQ, [])]),
 		"a dead end": _map([_node(K.START, [1, 2]), _node(K.SHOP, []), _node(K.HQ, [])]),
 		"no HQ": _map([_node(K.START, [1]), _node(K.STAGE, [])]),
@@ -123,11 +127,12 @@ func _test_node_generals() -> void:
 			seen[g] = true
 	_check(seen.size() == m.fight_count() - 1 + _forks(m), "every fight node has its own general (no repeats)")
 	var hq := m.size() - 1
-	_check(r.node_general(hq) == Tuning.story.final_boss and r.node_general(0) == &"", "HQ: the clan leader; others none")
+	_check(r.node_general(hq) == Tuning.story.final_boss and r.node_general(m.next_of(0)[0]) == &"",
+			"HQ: the clan leader; non-fights none")
 	_check(_run(11).node_general(3) == r.node_general(3), "same seed, same generals")
 	var differs := false
 	for s in range(12, 30):
-		if _run(s).node_general(1) != r.node_general(1):
+		if _run(s).node_general(0) != r.node_general(0):
 			differs = true
 	_check(differs, "other seeds, other generals")
 	for k in r.generals.size():
@@ -144,11 +149,14 @@ func _forks(m: StoryMap) -> int:
 
 func _test_walk() -> void:
 	var r := _run()
-	_check(r.node == 0 and r.path == PackedInt32Array([0]) and not r.at_fight() and not r.shop_open(),
-			"a run starts at the START, no fight, no shop")
-	var first := r.map().next_of(0)[0]
-	_check(r.exits() == PackedInt32Array([first]) and r.can_move(first + 1) == "not next", "only the next node")
-	_check(r.move_to(first) and r.node == first and r.at_fight(), "walk onto the first fight")
+	var first := 0
+	_check(r.map().node(0).kind == StoryMapNode.Kind.STAGE, "the world map has no START stop: node 0 is the first stage")
+	_check(r.node == first and r.path == PackedInt32Array([0]) and r.at_fight() and not r.shop_open(),
+			"a run starts on the first fight, no shop")
+	_check(r.generals[0] == r.node_general(first), "its general is stage 0's")
+	var g0 := _run()
+	g0.goto_stage(0)
+	_check(g0.node == first and g0.at_fight(), "goto_stage(0) stays on the first fight")
 	var after := r.map().next_of(first)[0]
 	_check(r.exits().is_empty() and r.can_move(after) == "fight first" and not r.move_to(after),
 			"no walking on past a fight still to win")
@@ -156,10 +164,10 @@ func _test_walk() -> void:
 	_check(r.can_move(after) == "in stage", "nor during the stage")
 	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
 	_check(not r.at_fight() and r.can_leave() and r.exits() == PackedInt32Array([after]), "beaten: the path opens")
+	_check(r.can_move(after + 1) == "not next", "only the next node")
 	_check(r.move_to(after) and r.shop_open(), "the shop node opens the shop")
 	_check(r.can_buy(0, &"drink") != "closed", "and buying works there")
 	var lost := _run()
-	lost.move_to(first)
 	lost.begin_stage()
 	lost.apply_result({"stage": 0, "cleared": false, "slots": {}})
 	_check(lost.is_over() and lost.can_move(after) == "over", "an ended run doesn't walk")
@@ -319,19 +327,26 @@ func _test_screen() -> void:
 	var s := _spawn_screen()
 	await get_tree().process_frame
 	var view := s.find_child("Map", true, false) as StoryMapView
-	var first := r.map().next_of(0)[0]
-	var go := _btn(s, "Go%d" % first)
-	_check(view != null and view.miniature() != null and go != null and _btn(s, "FightButton") == null,
-			"at the START: the globe with the miniature, a Go button, no Fight")
-	if go == null or view == null:
+	var fight := _btn(s, "FightButton")
+	_check(view != null and view.miniature() != null and fight != null and not fight.disabled
+			and fight.text.contains(MenuHelpers.character_name(r.generals[0])) and _btn(s, "Go%d" % 1) == null,
+			"a new run: the globe with the miniature on the first stage, Fight naming its general, no Go")
+	if view == null:
 		return
-	_check(go.text.contains(MenuHelpers.character_name(r.node_general(first))), "Go names the general ahead")
-	_check(view.silhouette_at(first) != null, "the general waits there as a silhouette")
+	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
+	s._build()
+	await get_tree().process_frame
+	view = s.find_child("Map", true, false) as StoryMapView
+	var shop := r.exits()[0]
+	var go := _btn(s, "Go%d" % shop)
+	_check(go != null and _btn(s, "FightButton") == null, "beaten: a Go button, no Fight")
+	if go == null:
+		return
 	go.grab_focus()
-	_check(view.picked() == first, "focusing Go rings its node")
+	_check(view.picked() == shop, "focusing Go rings its node")
 	go.pressed.emit()
-	_check(r.node == first and view.is_walking() and _btn(s, "Go%d" % first) == null
-			and StorySave.load_run()["run"].node == first, "Go walks the run there (saved), the miniature walking")
+	_check(r.node == shop and view.is_walking() and _btn(s, "Go%d" % shop) == null
+			and StorySave.load_run()["run"].node == shop, "Go walks the run there (saved), the miniature walking")
 	var all_disabled := true
 	for b in s.find_children("*", "Button", true, false):
 		if (b as Button).is_visible_in_tree() and not (b as Button).disabled and s.find_child("MapPanel", true, false).is_ancestor_of(b):
@@ -341,25 +356,22 @@ func _test_screen() -> void:
 		await get_tree().physics_frame
 	var moved := view.miniature_position().distance_to(view.node_point(0)) > 0.001
 	view.finish_walk()
-	_check(moved and not view.is_walking() and view.miniature_position().is_equal_approx(view.node_point(first)),
+	_check(moved and not view.is_walking() and view.miniature_position().is_equal_approx(view.node_point(shop)),
 			"the miniature walks the arc and arrives on the node")
-	var fight := _btn(s, "FightButton")
-	_check(fight != null and not fight.disabled and fight.text.contains(MenuHelpers.character_name(r.generals[0])),
-			"arrived on a fight: Fight names its general")
+	var ahead := r.exits()[0]
+	var go_fight := _btn(s, "Go%d" % ahead)
+	_check(go_fight != null and go_fight.text.contains(MenuHelpers.character_name(r.node_general(ahead))),
+			"Go names the general ahead")
+	_check(view.silhouette_at(ahead) != null, "the general waits there as a silhouette")
 	# Turning the screen mid-walk rebuilds the globe: the walk ends there.
-	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
-	s._build()
-	var on := r.exits()[0]
-	_btn(s, "Go%d" % on).pressed.emit()
+	go_fight.pressed.emit()
 	_check(s._walking, "walking again")
 	s._portrait = not s._portrait
 	s._build()
 	await get_tree().process_frame
-	var any_go := false
-	for b in s.find_children("*", "Button", true, false):
-		if String(b.name) == "ShopButton" and not (b as Button).disabled:
-			any_go = true
-	_check(not s._walking and any_go, "a rotation mid-walk lands the miniature and frees the panel")
+	fight = _btn(s, "FightButton")
+	_check(not s._walking and fight != null and not fight.disabled,
+			"a rotation mid-walk lands the miniature and frees the panel")
 	# A fork: two Go buttons, one per general.
 	r.goto_stage(1)
 	var s2 := _spawn_screen()

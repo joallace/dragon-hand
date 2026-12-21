@@ -27,6 +27,13 @@ var max_height_per_column := 0.0:
 	set(v):
 		max_height_per_column = v
 		_layout()
+## Grows the view by this factor (>= 1) with the floor kept at the bottom,
+## so a fighter taller than the framing was made for still fits (the story
+## select sets it from the pick's body_scale).
+var fit_scale := 1.0:
+	set(v):
+		fit_scale = maxf(v, 1.0)
+		_layout()
 ## The camera's height when the view isn't widened.
 var _camera_y := 0.0
 var _viewport: SubViewport
@@ -237,6 +244,7 @@ func _layout() -> void:
 	# floor stays at the bottom).
 	var cap := size.x / n * max_height_per_column
 	var widen := maxf(size.y / cap, 1.0) if max_height_per_column > 0.0 and cap > 0.0 else 1.0
+	widen *= fit_scale
 	_camera.size = view_height * widen
 	_camera.position.y = _camera_y + view_height * (widen - 1.0) * 0.5
 	var aspect := size.x / size.y if size.y > 0.0 else 1.0

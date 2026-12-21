@@ -428,7 +428,20 @@ func _refresh_preview() -> void:
 	if id == &"" or _lineup == null:
 		return
 	var ready := start_button != null and start_button.has_focus()
+	_lineup.fit_scale = fit_scale_for(id)
 	_lineup.show_slot(0, id, Tuning.colors.color(0), ready)
+
+
+## How much the preview's view grows for fighter `id`: 1 up to the framing's
+## body height, else its height over that plus headroom (Titan and the
+## generals: horns and crests stand above the body).
+static func fit_scale_for(id: StringName) -> float:
+	var d := CharacterRegistry.load_def(id)
+	var u := UiTheme.tuning()
+	var fit := u.story_select_fit_body_scale
+	if d == null or fit <= 0.0 or d.body_scale.y <= fit:
+		return 1.0
+	return d.body_scale.y / fit * (1.0 + u.story_select_fit_headroom)
 
 
 ## The strip's frame lights while it has the cursor.

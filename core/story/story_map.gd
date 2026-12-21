@@ -5,7 +5,8 @@ extends Resource
 ## screen draws it (StoryMapView). In ContentHash (the run's stages and
 ## generals depend on it), except the presentation-only fields.
 ##
-## Shape rules (validate()): node 0 is the START, edges only go forward
+## Shape rules (validate()): node 0 is where the run sets off (a START, or
+## the first fight: the run then begins standing on it), edges only go forward
 ## (to higher indices, so there are no loops), every node is reachable, every
 ## path ends at the one HQ, and every path meets the same number of fights:
 ## a fight's stage index (stage_index) is the same whichever way you came.
@@ -96,8 +97,8 @@ func _build_stages() -> void:
 func validate() -> String:
 	if nodes.is_empty():
 		return "no nodes"
-	if nodes[0] == null or nodes[0].kind != StoryMapNode.Kind.START:
-		return "node 0 is not the START"
+	if nodes[0] == null or not nodes[0].kind in [StoryMapNode.Kind.START, StoryMapNode.Kind.STAGE]:
+		return "node 0 is neither a START nor a stage"
 	var reach := {0: 0}  # node -> fights before it (must agree on every path)
 	var hq := -1
 	for i in nodes.size():

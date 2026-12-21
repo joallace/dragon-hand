@@ -370,6 +370,12 @@ extends Resource
 @export var story_select_preview_min_height: float = 200.0
 @export var story_select_view_height: float = 2.15
 @export var story_select_look_y: float = 1.0
+## The framing above fits a fighter up to this body_scale.y (CharacterDef);
+## a taller one (Titan, the generals) grows the view by its ratio over it,
+## feet kept at the bottom, so the head is never cut off; grown views get
+## this much more (ratio) for horns and crests above the body.
+@export var story_select_fit_body_scale: float = 1.05
+@export var story_select_fit_headroom: float = 0.13
 ## Info card: name, tagline and strength / weakness font sizes, the stat
 ## bars' label size and pip scale (over lobby_pip_size), and the gap
 ## between its lines.

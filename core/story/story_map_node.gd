@@ -5,8 +5,9 @@ extends Resource
 ## STAGE / HQ nodes are fights (the HQ is the last one, the clan leader's);
 ## SHOP nodes open the shop (§6.3: the only place it opens); GIVE nodes let
 ## the players give gold back to the people the clan robbed (§9); START is
-## where the miniature sets off. `next` holds the indices of the nodes the
-## path leads on to: two of them make a fork.
+## a stop with nothing to do where the miniature sets off (optional: node 0
+## may be the first STAGE instead, and the world map's is). `next` holds
+## the indices of the nodes the path leads on to: two of them make a fork.
 
 enum Kind { START, STAGE, SHOP, GIVE, HQ }
 

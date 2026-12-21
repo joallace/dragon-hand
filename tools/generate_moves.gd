@@ -663,14 +663,18 @@ func _generals() -> Array[Dictionary]:
 				"counter_guard_window_frames": 4},
 			"moves": {},
 		},
-		{  # Teleporter: cheap teleports and vanishes, chases every launch.
+		{  # Phantom ("the shell game", docs/story_generals_kits.md §4.5): veils out
+			# of hits for ki, blinks behind you, illusions; Unmasked turn.
 			"id": &"dragon_phantom", "name": "Phantom General", "color": Color(0.5, 0.25, 0.65),
 			# Violet scales, lavender plates, a near-black hood and cape.
 			"palette": {"skin": Color(0.76, 0.66, 0.86), "cloth": Color(0.09, 0.07, 0.13),
 				"trim": Color(0.86, 0.83, 0.96), "hair": Color(0.16, 0.1, 0.22)},
-			"tagline": "Teleporter", "traits": ["Cheap teleports and vanishes", "Light on its feet"],
+			"skills": [&"veil"],
+			"tagline": "The shell game", "traits": ["Spends ki to vanish out of hits",
+				"Illusions cast no shadow"],
 			"scale": 1.12, "damage": 0.95, "frames": 0.92, "reach": 1.0, "height": 1.0, "guard_ki": 0.95,
 			"stats": {"max_health": 1300.0, "walk_speed": 6.2, "dash_speed": 17.0, "knockback_taken_mult": 0.9,
+				"teleport_frames": 12,
 				"teleport_cost_bars": 0.5, "teleport_max_per_combo": 4, "vanish_escape_cost_bars": 1.25},
 			"moves": {},
 		},
@@ -771,6 +775,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 		_apply_clawer_kit(d)
 	elif d.id == &"dragon_warden":
 		_apply_warden_kit(d)
+	elif d.id == &"dragon_phantom":
+		_apply_phantom_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
@@ -1497,6 +1503,113 @@ func _apply_warden_kit(d: Resource) -> void:
 	d.super1 = shield_throw.id
 	d.super2 = ward.id
 	d.ultimate = judgement.id
+
+
+## Phantom kit ("the shell game", docs/story_generals_kits.md §4.5): Veil and
+## illusions are Fighter rules (skill &"veil"); here are its tail lashes,
+## the blinks (strike from behind, Mirror step, Hall of mirrors, Vanishing
+## act), the homing wisps and Cloak drag. Shop teaches only Whip tail and
+## Blink strike.
+func _apply_phantom_kit(d: Resource) -> void:
+	for m: Resource in d.moves:
+		m.exclusive = true
+		if m.id == d.throw:
+			# Cloak drag: wrapped up, gone together, dropped from above.
+			m.hold_kind = &"cloak"
+			m.hold_frames = 30
+			m.damage = 100.0 * DAMAGE_SCALE
+			m.knockback = Vector3(0, -9.0, 1.5)
+			m.shake = 0.45
+		_save_move(m)
+	# Whip tail (heavy_high, shop-taught): a fast high lash far in front; duck it.
+	var whip_tail := _mk({}, {
+		"id": &"dragon_phantom_whip_tail", "button": HEAVY, "pose": &"whip_tail", "height": HIGH, "is_heavy": true,
+		"startup": 14, "active": 3, "recovery": 26, "damage": 62.0, "hitstun": 26,
+		"knockback": Vector3(0, 0, 3.0), "guard_results": G_HEAVY_HIGH, "guard_stun": 13, "guard_ki_cost": 24.0,
+		"hitbox_offset": Vector3(0, 1.4, 0.8), "hitbox_radius": 0.32, "hitbox_length": 2.4, "strike_range": 3.9,
+		"shake": 0.3, "exclusive": false,
+	})
+	# Tail snare (heavy_low): the same reach at the ankles; jump it.
+	var tail_snare := _mk({}, {
+		"id": &"dragon_phantom_tail_snare", "button": HEAVY, "pose": &"tail_snare", "height": LOW, "is_heavy": true,
+		"startup": 18, "active": 4, "recovery": 30, "damage": 55.0, "hitstun": 24,
+		"knockback": Vector3(0, 3.0, 2.0), "knockdown": true, "loop_group": &"trip",
+		"guard_results": G_HEAVY_LOW, "guard_stun": 13, "guard_ki_cost": 22.0,
+		"hitbox_offset": Vector3(0, 0.3, 0.8), "hitbox_radius": 0.3, "hitbox_length": 2.4, "strike_range": 3.9,
+		"shake": 0.3, "exclusive": true,
+	})
+	# Blink strike (dash_attack, shop-taught): gone, then slashing from behind.
+	var slash := {"pose": &"claw_heavy", "is_heavy": true, "guard_results": G_KI, "guard_stun": 14,
+		"guard_ki_cost": 30.0, "hitbox_offset": Vector3(0, 1.2, 0.95), "hitbox_radius": 0.65, "shake": 0.4,
+		"exclusive": true}
+	var blink_strike := _mk(slash, {
+		"id": &"dragon_phantom_blink_strike", "button": LIGHT, "z_counterable": true,
+		"startup": 24, "active": 4, "recovery": 28, "damage": 70.0, "hitstun": 26,
+		"knockback": Vector3(0, 3.0, 6.0), "knockdown": true, "loop_group": &"blow_away",
+		"lunge_start": 8, "lunge_frames": 10, "blink": true, "blink_through": 1.3, "leap_range": 7.0,
+		"track_frames": 20, "exclusive": false,
+	})
+	# Mirror step (counter): out of a caught hit, behind you, at once.
+	var mirror_step := _mk(slash, {
+		"id": &"dragon_phantom_mirror_step", "startup": 14, "active": 4, "recovery": 24, "damage": 85.0,
+		"hitstun": 30, "knockback": Vector3(0, 6.0, 4.0), "knockdown": true, "loop_group": &"blow_away",
+		"lunge_start": 1, "lunge_frames": 8, "blink": true, "blink_through": 1.2, "leap_range": 5.0,
+		"track_frames": 13,
+	})
+	# Super 1: Hall of mirrors — it and three illusions come out in a ring
+	# round you and lunge together; only the one with a shadow hits.
+	var hall := _mk({}, {
+		"id": &"dragon_phantom_hall", "pose": &"cloak_rise", "startup": 30, "active": 0, "recovery": 1,
+		"damage": 0.0, "lunge_start": 10, "lunge_frames": 18, "blink": true, "blink_ring": 3.5, "blink_latch": 10,
+		"leap_range": 14.0, "mirrors": 3, "keeps_mirrors": true, "grants_hit_ki": false,
+		"chain_next": &"dragon_phantom_hall_strike", "exclusive": true,
+	})
+	var hall_strike := _mk(slash, {
+		"id": &"dragon_phantom_hall_strike", "startup": 34, "active": 6, "recovery": 36, "damage": 190.0,
+		"hitstun": 34, "knockback": Vector3(0, 5.0, 8.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_ki_cost": 60.0, "lunge_speed": 15.0, "lunge_start": 24, "lunge_frames": 14,
+		"keeps_mirrors": true, "grants_hit_ki": false, "hitstop": 10, "shake": 0.6,
+	})
+	# Super 2: Will-o'-wisps — three slow flames homing in from the sides.
+	var wisp := _mk({}, {
+		"id": &"dragon_phantom_wisp", "pose": &"", "active": 1, "damage": 60.0, "hitstun": 22,
+		"knockback": Vector3(0, 0, 2.0), "guard_results": G_KI, "guard_stun": 12, "guard_ki_cost": 18.0,
+		"hitbox_offset": Vector3(0, 1.25, 0.8), "hitbox_radius": 0.38, "travel_speed": 4.6, "homing_deg": 75.0,
+		"lifetime_frames": 240, "grants_hit_ki": false, "ki_power": KI_POWER_CHARGED, "exclusive": true,
+	})
+	_save_move(wisp)
+	var wisps := _mk({}, {
+		"id": &"dragon_phantom_wisps", "pose": &"firestorm", "startup": 16, "active": 0, "recovery": 14,
+		"damage": 0.0, "spawn_kind": &"ki_blast", "spawn_frame": 16, "spawn_count": 3, "spawn_spread_deg": 70.0,
+		"spawn_move": load(wisp.resource_path), "grants_hit_ki": false, "air_hang_frames": 16, "exclusive": true,
+	})
+	# Ultimate: Vanishing act — gone for two seconds, then one huge slash from
+	# anywhere round you; its shadow is there first. Whiffed, it is wide open.
+	var vanishing := _mk({}, {
+		"id": &"dragon_phantom_vanishing_act", "pose": &"cloak_rise", "startup": 136, "active": 0, "recovery": 1,
+		"damage": 0.0, "lunge_start": 14, "lunge_frames": 120, "blink": true, "blink_ring": 2.6, "blink_latch": 34,
+		"leap_range": 14.0, "grants_hit_ki": false, "chain_next": &"dragon_phantom_vanishing_slash",
+		"exclusive": true,
+	})
+	var vanishing_slash := _mk({}, {
+		"id": &"dragon_phantom_vanishing_slash", "pose": &"claw_hammer", "is_heavy": true,
+		"startup": 14, "active": 5, "recovery": 62, "damage": 330.0, "hitstun": 44,
+		"knockback": Vector3(0, 8.0, 9.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
+		"hitbox_offset": Vector3(0, 1.2, 1.4), "hitbox_radius": 1.7, "hitstop": 14, "shake": 0.8,
+		"grants_hit_ki": false, "exclusive": true,
+	})
+	for m: Resource in [whip_tail, tail_snare, blink_strike, mirror_step, hall, hall_strike, wisps,
+			vanishing, vanishing_slash]:
+		_save_move(m)
+		d.moves.append(load(m.resource_path))
+	d.heavy_high = whip_tail.id
+	d.heavy_low = tail_snare.id
+	d.dash_attack = blink_strike.id
+	d.counter = mirror_step.id
+	d.super1 = hall.id
+	d.super2 = wisps.id
+	d.ultimate = vanishing.id
 
 
 ## `payload` = a projectile / beam hit: only its damage and hitbox scale.

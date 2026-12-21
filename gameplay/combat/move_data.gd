@@ -317,3 +317,25 @@ func hitstop_frames(t: FighterTuning) -> int:
 ## Frost points a hit builds on the victim when the attacker has the
 ## `frost` skill (BossTuning "Frost (Warden)"): full = frozen.
 @export var frost_on_hit: int = 0
+## Blink (Phantom): through the lunge frames the fighter is gone (no body, no
+## hurtbox), then stands at a latched spot facing its target: `blink_through`
+## m past the target (at most `leap_range` from the start), or with
+## `blink_ring` > 0 that far from it in a seeded direction. The spot is
+## latched, and its shadow shows there, `blink_latch` frames before it is
+## back (0 = as it vanishes).
+@export var blink: bool = false
+@export var blink_through: float = 0.0
+@export var blink_ring: float = 0.0
+@export var blink_latch: int = 0
+## Ring blinks: illusions coming out with it, evenly round the ring (Hall of
+## mirrors).
+@export var mirrors: int = 0
+## Those illusions last only while their phantom is in a move with this set:
+## the attack over, or the real one knocked out of it, the rest go.
+@export var keeps_mirrors: bool = false
+## A heavy that reaches past close combat range: HEAVY is this strike, not a
+## ki blast, up to this far from the target (m); 0 = close range only.
+@export var strike_range: float = 0.0
+## Projectiles: turn toward the caster's target at up to this rate (deg/s);
+## 0 = straight.
+@export var homing_deg: float = 0.0

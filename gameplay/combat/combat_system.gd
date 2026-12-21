@@ -199,6 +199,8 @@ func _separate_fighters() -> void:
 			var b := fs[j]
 			if a.is_vanished() or b.is_vanished() or a.is_entering() or b.is_entering():
 				continue
+			if a.is_illusion() or b.is_illusion():
+				continue  # hollow
 			if a.is_dashing_through() or b.is_dashing_through():
 				continue  # Cross-up / Crosswind run through bodies
 			if a.grabbed_victim_slot() == b.slot or b.grabbed_victim_slot() == a.slot:

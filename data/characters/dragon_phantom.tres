@@ -1,53 +1,62 @@
 [gd_resource type="Resource" script_class="CharacterDef" format=3]
 
-[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_e78hy"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_jab1.tres" id="2_ifvsf"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_jab2.tres" id="3_3nop5"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_hook.tres" id="4_0lhkf"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_kick.tres" id="5_xj1fb"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ender.tres" id="6_601l1"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_1.tres" id="7_mfwby"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_1_charged.tres" id="8_3bjod"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_2.tres" id="9_rd5a0"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_2_charged.tres" id="10_8r81d"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_3.tres" id="11_mvxrm"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_3_charged.tres" id="12_yv8yf"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_4.tres" id="13_p2fhc"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_4_charged.tres" id="14_4amcx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher.tres" id="15_pl4mx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_charged.tres" id="16_a0368"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_upper_hook.tres" id="17_guvtx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_upper_hook_charged.tres" id="18_1k886"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_sweep.tres" id="19_xe84y"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_sweep_charged.tres" id="20_ld38c"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_kick_mid.tres" id="21_pj24c"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_charge_punch.tres" id="22_g00y5"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_up.tres" id="23_msx6p"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_down.tres" id="24_ve3fm"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_left.tres" id="25_hkfnu"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_right.tres" id="26_22cg4"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_charge_kick.tres" id="27_rrug7"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_jump_kick.tres" id="28_ac3s4"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_dive_kick.tres" id="29_eqp8d"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_air_smash.tres" id="30_ryffn"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_duck_kick.tres" id="31_ovfao"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_getup_kick.tres" id="32_856hv"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_dash_punch.tres" id="33_jspfq"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_throw.tres" id="34_pxg2d"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_counter.tres" id="35_xctrh"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ki_blast.tres" id="36_ac6d7"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ki_blast_charged.tres" id="37_t1705"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush.tres" id="38_1x4af"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_2.tres" id="39_ismsu"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_3.tres" id="40_pg22k"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_4.tres" id="41_7mdxl"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_finish.tres" id="42_nvjp6"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_beam.tres" id="43_cqxmi"]
-[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ultimate.tres" id="44_uwnyw"]
-[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_pyb3j"]
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_8r81d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_jab1.tres" id="2_mvxrm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_jab2.tres" id="3_yv8yf"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_hook.tres" id="4_p2fhc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_kick.tres" id="5_4amcx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ender.tres" id="6_pl4mx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_1.tres" id="7_a0368"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_1_charged.tres" id="8_guvtx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_2.tres" id="9_1k886"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_2_charged.tres" id="10_xe84y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_3.tres" id="11_ld38c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_3_charged.tres" id="12_pj24c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_4.tres" id="13_g00y5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_4_charged.tres" id="14_msx6p"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher.tres" id="15_ve3fm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_finisher_charged.tres" id="16_hkfnu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_upper_hook.tres" id="17_22cg4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_upper_hook_charged.tres" id="18_rrug7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_sweep.tres" id="19_ac3s4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_sweep_charged.tres" id="20_eqp8d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_kick_mid.tres" id="21_ryffn"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_charge_punch.tres" id="22_ovfao"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_up.tres" id="23_856hv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_down.tres" id="24_jspfq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_left.tres" id="25_pxg2d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_smash_right.tres" id="26_xctrh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_charge_kick.tres" id="27_ac6d7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_jump_kick.tres" id="28_t1705"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_dive_kick.tres" id="29_1x4af"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_air_smash.tres" id="30_ismsu"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_duck_kick.tres" id="31_pg22k"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_getup_kick.tres" id="32_7mdxl"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_dash_punch.tres" id="33_nvjp6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_throw.tres" id="34_cqxmi"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_counter.tres" id="35_uwnyw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ki_blast.tres" id="36_pyb3j"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ki_blast_charged.tres" id="37_rx28c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush.tres" id="38_54b3g"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_2.tres" id="39_y1cwd"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_3.tres" id="40_km4xo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_4.tres" id="41_gd7ap"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_rush_finish.tres" id="42_u40s0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_beam.tres" id="43_6fk84"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_ultimate.tres" id="44_78qc2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_whip_tail.tres" id="45_4xdq2"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_tail_snare.tres" id="46_ponqg"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_blink_strike.tres" id="47_jrt3q"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_mirror_step.tres" id="48_3o1wv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_hall.tres" id="49_uskyn"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_hall_strike.tres" id="50_lnti7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_wisps.tres" id="51_vpie6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_vanishing_act.tres" id="52_vh0pv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_phantom_vanishing_slash.tres" id="53_ihsdo"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="54_n30id"]
 
 [resource]
-script = ExtResource("45_pyb3j")
+script = ExtResource("54_n30id")
 id = &"dragon_phantom"
 display_name = "Phantom General"
 color = Color(0.5, 0.25, 0.65, 1)
@@ -74,27 +83,27 @@ palette = {
 }
 ki_fx = &"fire"
 metallic_gold = true
-tagline = "Teleporter"
+tagline = "The shell game"
 difficulty = 3
-traits = PackedStringArray("Cheap teleports and vanishes", "Light on its feet")
-moves = Array[ExtResource("1_e78hy")]([ExtResource("2_ifvsf"), ExtResource("3_3nop5"), ExtResource("4_0lhkf"), ExtResource("5_xj1fb"), ExtResource("6_601l1"), ExtResource("7_mfwby"), ExtResource("8_3bjod"), ExtResource("9_rd5a0"), ExtResource("10_8r81d"), ExtResource("11_mvxrm"), ExtResource("12_yv8yf"), ExtResource("13_p2fhc"), ExtResource("14_4amcx"), ExtResource("15_pl4mx"), ExtResource("16_a0368"), ExtResource("17_guvtx"), ExtResource("18_1k886"), ExtResource("19_xe84y"), ExtResource("20_ld38c"), ExtResource("21_pj24c"), ExtResource("22_g00y5"), ExtResource("23_msx6p"), ExtResource("24_ve3fm"), ExtResource("25_hkfnu"), ExtResource("26_22cg4"), ExtResource("27_rrug7"), ExtResource("28_ac3s4"), ExtResource("29_eqp8d"), ExtResource("30_ryffn"), ExtResource("31_ovfao"), ExtResource("32_856hv"), ExtResource("33_jspfq"), ExtResource("34_pxg2d"), ExtResource("35_xctrh"), ExtResource("36_ac6d7"), ExtResource("37_t1705"), ExtResource("38_1x4af"), ExtResource("39_ismsu"), ExtResource("40_pg22k"), ExtResource("41_7mdxl"), ExtResource("42_nvjp6"), ExtResource("43_cqxmi"), ExtResource("44_uwnyw")])
+traits = PackedStringArray("Spends ki to vanish out of hits", "Illusions cast no shadow")
+moves = Array[ExtResource("1_8r81d")]([ExtResource("2_mvxrm"), ExtResource("3_yv8yf"), ExtResource("4_p2fhc"), ExtResource("5_4amcx"), ExtResource("6_pl4mx"), ExtResource("7_a0368"), ExtResource("8_guvtx"), ExtResource("9_1k886"), ExtResource("10_xe84y"), ExtResource("11_ld38c"), ExtResource("12_pj24c"), ExtResource("13_g00y5"), ExtResource("14_msx6p"), ExtResource("15_ve3fm"), ExtResource("16_hkfnu"), ExtResource("17_22cg4"), ExtResource("18_rrug7"), ExtResource("19_ac3s4"), ExtResource("20_eqp8d"), ExtResource("21_ryffn"), ExtResource("22_ovfao"), ExtResource("23_856hv"), ExtResource("24_jspfq"), ExtResource("25_pxg2d"), ExtResource("26_xctrh"), ExtResource("27_ac6d7"), ExtResource("28_t1705"), ExtResource("29_1x4af"), ExtResource("30_ismsu"), ExtResource("31_pg22k"), ExtResource("32_7mdxl"), ExtResource("33_nvjp6"), ExtResource("34_cqxmi"), ExtResource("35_uwnyw"), ExtResource("36_pyb3j"), ExtResource("37_rx28c"), ExtResource("38_54b3g"), ExtResource("39_y1cwd"), ExtResource("40_km4xo"), ExtResource("41_gd7ap"), ExtResource("42_u40s0"), ExtResource("43_6fk84"), ExtResource("44_78qc2"), ExtResource("45_4xdq2"), ExtResource("46_ponqg"), ExtResource("47_jrt3q"), ExtResource("48_3o1wv"), ExtResource("49_uskyn"), ExtResource("50_lnti7"), ExtResource("51_vpie6"), ExtResource("52_vh0pv"), ExtResource("53_ihsdo")])
 light_string = Array[StringName]([&"dragon_phantom_jab1", &"dragon_phantom_jab2", &"dragon_phantom_hook", &"dragon_phantom_kick", &"dragon_phantom_ender"])
 heavy = &"dragon_phantom_kick_mid"
-heavy_high = &"dragon_phantom_upper_hook"
-heavy_low = &"dragon_phantom_sweep"
+heavy_high = &"dragon_phantom_whip_tail"
+heavy_low = &"dragon_phantom_tail_snare"
 finisher = &"dragon_phantom_finisher"
 jump_attack = &"dragon_phantom_jump_kick"
 jump_heavy = &"dragon_phantom_dive_kick"
 duck_heavy = &"dragon_phantom_duck_kick"
 air_smash = &"dragon_phantom_air_smash"
 getup_attack = &"dragon_phantom_getup_kick"
-dash_attack = &"dragon_phantom_dash_punch"
+dash_attack = &"dragon_phantom_blink_strike"
 ki_blast = &"dragon_phantom_ki_blast"
 throw = &"dragon_phantom_throw"
-counter = &"dragon_phantom_counter"
-super1 = &"dragon_phantom_rush"
-super2 = &"dragon_phantom_beam"
-ultimate = &"dragon_phantom_ultimate"
+counter = &"dragon_phantom_mirror_step"
+super1 = &"dragon_phantom_hall"
+super2 = &"dragon_phantom_wisps"
+ultimate = &"dragon_phantom_vanishing_act"
 stat_overrides = {
 "backflip_distance": 2.7499999999999996,
 "body_height": 2.0160000000000005,
@@ -107,7 +116,9 @@ stat_overrides = {
 "max_health": 1300.0,
 "sway_distance": 1.5714285714285716,
 "teleport_cost_bars": 0.5,
+"teleport_frames": 12,
 "teleport_max_per_combo": 4,
 "vanish_escape_cost_bars": 1.25,
 "walk_speed": 6.2
 }
+skills = Array[StringName]([&"veil"])

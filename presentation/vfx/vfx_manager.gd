@@ -311,6 +311,19 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			var p := hub.event_position(f, data, 0.0) + up
 			sparks(p, v.ice_hot, v.spark_count_heavy, v.guard_break_duration * 1.5)
 			sparks(p, v.ice_color, v.spark_count_heavy, v.guard_break_duration)
+		&"veil", &"blink", &"cloak_drag":  # Phantom: gone in a swirl of cloak
+			var p := hub.event_position(f, data, 0.0)
+			zip(p + Vector3.UP, v.veil_color, v.teleport_flash_size, v.teleport_duration)
+			dust(p, 5, 0.3, 0.6, 0.5)
+			if kind == &"veil":
+				ring(p + Vector3.UP, v.veil_color, v.vanish_ring_size, v.teleport_duration * 1.5)
+		&"illusion_pop":
+			var p := hub.event_position(f, data, 0.0)
+			sparks(p + up, v.veil_color, v.spark_count_heavy, v.push_off_duration * 1.5)
+			ring(p + up, v.veil_color, v.vanish_ring_size, v.teleport_duration * 1.5)
+			dust(p, 6, 0.35, 0.7, 0.6)
+		&"illusion_fade":
+			dust(hub.event_position(f, data, 0.0), 5, 0.3, 0.6, 0.4)
 		&"leap_target":  # Fortress fall: its shadow grows where it will land
 			var p := hub.event_position(f, data, 0.0)
 			p.y = 0.0

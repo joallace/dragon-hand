@@ -94,7 +94,7 @@ func teammates() -> Array[Fighter]:
 	if director == null or not _valid(fighter):
 		return out
 	for f in director.fighters:
-		if _valid(f) and f != fighter and f.team == fighter.team:
+		if _valid(f) and f != fighter and f.team == fighter.team and not f.is_illusion():
 			out.append(f)
 	return out
 
@@ -263,7 +263,8 @@ func _draw() -> void:
 func _draw_pip(at: Vector2, e: Fighter) -> void:
 	var t := Tuning.hud
 	var w := t.enemy_pip_width
-	var total_h := t.enemy_pip_height + t.enemy_pip_ki_gap + t.enemy_pip_ki_height
+	var ki_h := t.enemy_pip_veil_ki_height if e.has_skill(&"veil") else t.enemy_pip_ki_height
+	var total_h := t.enemy_pip_height + t.enemy_pip_ki_gap + ki_h
 	var box := Rect2(at - Vector2(w * 0.5, total_h), Vector2(w, total_h))
 	draw_rect(box.grow(1.0), t.outline_color)
 	if e == fighter.target:
@@ -279,7 +280,7 @@ func _draw_pip(at: Vector2, e: Fighter) -> void:
 	if fill.size.x > 0.0:
 		draw_rect(fill, HudHealthBar.layer_color(layer))
 
-	var ki := Rect2(box.position + Vector2(0.0, t.enemy_pip_height + t.enemy_pip_ki_gap), Vector2(w, t.enemy_pip_ki_height))
+	var ki := Rect2(box.position + Vector2(0.0, t.enemy_pip_height + t.enemy_pip_ki_gap), Vector2(w, ki_h))
 	draw_rect(ki, t.ki_empty_color)
 	var bars := maxi(Tuning.fighter.ki_bars, 1)
 	var ki_ratio := clampf(e.ki / maxf(_ki_max(e), 0.0001), 0.0, 1.0)

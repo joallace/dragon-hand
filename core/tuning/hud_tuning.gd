@@ -169,6 +169,8 @@ extends Resource
 @export var enemy_pip_width: float = 54.0
 @export var enemy_pip_height: float = 6.0
 @export var enemy_pip_ki_height: float = 3.0
+## Over a Phantom (and its illusions): its ki is what saves it (Veil).
+@export var enemy_pip_veil_ki_height: float = 6.0
 @export var enemy_pip_ki_gap: float = 1.0
 @export var enemy_pip_bg_color: Color = Color(0.043, 0.078, 0.071, 0.85)
 ## HP fills use the health layers (health_layer_colors); the pip of this

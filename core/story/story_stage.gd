@@ -232,7 +232,7 @@ func _alive_coins() -> int:
 ## Can `f` take pickup `p` now: a standing team-0 fighter, not reeling from
 ## a hit; a health orb only when hurt.
 static func can_take(f: Fighter, p: Pickup) -> bool:
-	if f.team != CoopRun.HUMAN_TEAM or f.is_ko() or f.is_entering():
+	if f.team != CoopRun.HUMAN_TEAM or f.is_ko() or f.is_entering() or f.is_illusion():
 		return false
 	var s := f.current_state_name()
 	if s == &"hitstun" or s == &"knockdown" or s == &"guard_break" or s == &"thrown":
@@ -266,7 +266,7 @@ func nearest_teammate(at: Vector3) -> Fighter:
 	var best: Fighter = null
 	var best_d := INF
 	for f in director.fighters:
-		if f.team != CoopRun.HUMAN_TEAM:
+		if f.team != CoopRun.HUMAN_TEAM or f.is_illusion():
 			continue
 		var d := _flat_dist2(f.global_position, at)
 		if best == null or d < best_d or (d == best_d and f.slot < best.slot):

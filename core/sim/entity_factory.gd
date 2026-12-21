@@ -9,7 +9,9 @@ extends RefCounted
 ## Types and their init:
 ##   &"fighter":  {slot, character_id, team (-1 = slot), cpu_level
 ##                (-1 = from the MatchConfig; >= 0 = spawned mid-match with
-##                its own CpuInput, see MatchDirector.spawn_fighter)}
+##                its own CpuInput, see MatchDirector.spawn_fighter),
+##                illusion_of (only on an illusion: the phantom's slot, see
+##                MatchDirector.spawn_illusion)}
 ##   &"ki_blast": {caster: caster sim_id, move: MoveData resource_path}
 ##   &"beam":     same as ki_blast
 ##   &"pickup":   {kind: Pickup.Kind, value: int} (story coins / orbs; no links)
@@ -32,6 +34,7 @@ static func create(desc: Dictionary) -> SimEntity:
 	match desc["type"]:
 		FIGHTER:
 			e = create_fighter(init["slot"], init["character_id"], init.get("team", -1), init.get("cpu_level", -1))
+			(e as Fighter).illusion_of = init.get("illusion_of", -1)
 		KI_BLAST:
 			e = KiBlast.new()
 		BEAM:

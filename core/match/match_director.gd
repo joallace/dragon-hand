@@ -236,6 +236,7 @@ func step() -> void:
 		encounter.sim_tick(tick)
 		if story != null:
 			story.sim_tick(tick)
+		_tick_illusions()
 		_reap_entities()
 
 	phase_frames += 1
@@ -304,6 +305,9 @@ func _start_round() -> void:
 	for e in entities:
 		_free_node(e)
 	entities.clear()
+	for f in fighters.duplicate():
+		if f.is_illusion():
+			remove_fighter(f)
 	round_frames_left = config.round_time_seconds * Tuning.match_rules.tick_rate
 	for i in fighters.size():
 		fighters[i].reset_for_round(spawn_transform(i))
@@ -448,7 +452,7 @@ func _teams() -> Array[int]:
 func _standing_teams() -> Array[int]:
 	var out: Array[int] = []
 	for f in fighters:
-		if not f.is_ko() and not f.team in out:
+		if not f.is_ko() and not f.is_illusion() and not f.team in out:
 			out.append(f.team)
 	out.sort()
 	return out
@@ -463,7 +467,7 @@ func _best_health_team() -> int:
 		var sum := 0.0
 		var n := 0
 		for f in fighters:
-			if f.team == team:
+			if f.team == team and not f.is_illusion():
 				sum += f.health_ratio()
 				n += 1
 		var r := sum / n
@@ -566,6 +570,76 @@ func spawn_fighter(slot: int, character_id: StringName, cpu_level: int, team: in
 	return f
 
 
+## Illusions (a Phantom's hollow copies) are fighters with
+## Fighter.illusion_of set, on slots of their own: nothing else is numbered
+## from here (CoopRun skips the range) and they still fit the online target
+## request byte.
+const ILLUSION_SLOT_BASE := 64
+const ILLUSION_SLOT_END := 128
+
+
+static func is_illusion_slot(slot: int) -> bool:
+	return slot >= ILLUSION_SLOT_BASE and slot < ILLUSION_SLOT_END
+
+
+## Fighters that count toward the field cap (illusions don't).
+func field_size() -> int:
+	var n := 0
+	for f in fighters:
+		if not f.is_illusion():
+			n += 1
+	return n
+
+
+## Add an illusion of `owner` at `at`. Past Tuning.boss.illusion_max the
+## owner's oldest one makes room.
+func spawn_illusion(owner_f: Fighter, at: Vector3, yaw: float, mirror: bool) -> Fighter:
+	var mine: Array[Fighter] = []
+	for f in fighters:
+		if f.illusion_of == owner_f.slot:
+			mine.append(f)  # in spawn order
+	if mine.size() >= maxi(Tuning.boss.illusion_max, 1):
+		remove_fighter(mine[0])
+	var slot := ILLUSION_SLOT_BASE
+	while fighter_for_slot(slot) != null:
+		slot += 1
+	if slot >= ILLUSION_SLOT_END:
+		return null
+	var desc := EntityFactory.fighter_desc(slot, owner_f.def.id, owner_f.team)
+	desc["init"]["illusion_of"] = owner_f.slot
+	var f := EntityFactory.create(desc) as Fighter
+	f.sim_id = _take_sim_id()
+	_apply_mode_flags(f)
+	_add_fighter(f, _source_for(f))
+	f.begin_illusion(at, yaw, mirror)
+	entity_spawned.emit(f)
+	return f
+
+
+## End of a tick: illusions popped, run out or left without their phantom go,
+## then the ones asked for this tick appear and the phantom's hunters may
+## find themselves locked on one.
+func _tick_illusions() -> void:
+	for f in fighters.duplicate():
+		if not f.is_illusion():
+			continue
+		var o := fighter_for_slot(f.illusion_of)
+		if f.sim_dead or o == null or o.is_ko():
+			remove_fighter(f)
+	for o in fighters.duplicate():
+		var queue: Array = o.take_illusion_queue()
+		if queue.is_empty() or o.is_ko():
+			continue
+		var fresh: Array[Fighter] = []
+		for q: Array in queue:
+			var f := spawn_illusion(o, q[0], q[1], q[2])
+			if f != null:
+				fresh.append(f)
+		for e in fighters:
+			if e.target == o and e.team != o.team:
+				e.be_fooled_by(fresh)
+
+
 ## Take a fighter (and its input source) out of the match. Projectiles it
 ## cast go with it; nobody keeps a reference to it.
 func remove_fighter(f: Fighter) -> void:
@@ -591,6 +665,8 @@ func _add_fighter(f: Fighter, src: InputSource) -> void:
 
 
 func _source_for(f: Fighter) -> InputSource:
+	if f.is_illusion():
+		return InputSource.new()  # nobody plays it (Fighter._tick_illusion)
 	var level: int = f.spawn_init.get("cpu_level", -1)
 	if level >= 0:
 		var cpu := CpuInput.new(level)
@@ -783,7 +859,7 @@ func _team_health_ratio(team: int) -> float:
 	var sum := 0.0
 	var n := 0
 	for f in fighters:
-		if f.team == team:
+		if f.team == team and not f.is_illusion():
 			sum += f.health_ratio()
 			n += 1
 	return sum / n if n > 0 else 0.0
@@ -816,6 +892,14 @@ func _config_team(p: PlayerSlotConfig) -> int:
 
 ## Mode-derived fighter flags (not saved; reapplied to rebuilt fighters).
 func _apply_mode_flags(f: Fighter) -> void:
+	if f.is_illusion():
+		# Its phantom's look and health bar, none of its standing.
+		f.balanced_general = not config.boss_stats and not (coop != null and coop.is_boss_slot(f.illusion_of))
+		f.body_color = f.def.color if coop != null and coop.is_boss_slot(f.illusion_of) \
+				else config.color_of(f.illusion_of)
+		if _is_coop_enemy(f) and not coop.is_boss_slot(f.illusion_of):
+			f.health_scale = config.coop.enemy_health_scale()  # the same bar as its phantom's
+		return
 	f.downable = coop != null and f.team == CoopRun.HUMAN_TEAM
 	f.boss = _is_coop_enemy(f) and coop.is_boss_slot(f.slot)
 	# Playable generals in Balanced mode (MatchConfig.boss_stats = false);

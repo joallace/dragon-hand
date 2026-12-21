@@ -387,6 +387,13 @@ extends Resource
 @export_range(0.5, 20.0) var stance_ultimate_range: float = 4.0
 ## Chance (each think) to go and pick up its shield off the floor.
 @export var fetch_shield_chance: Vector2 = Vector2(0.0, 0.0)
+## Recharge when dry (Phantom): under `recharge_below_bars` ki bars (0 =
+## never), chance to back off and charge instead of attacking.
+@export_range(0.0, 5.0) var recharge_below_bars: float = 0.0
+@export var recharge_chance: Vector2 = Vector2(0.0, 0.0)
+## Pokes (Phantom): chance, out of jab reach, to throw a heavy_high /
+## heavy_low that reaches the target from there (MoveData.strike_range).
+@export var poke_chance: Vector2 = Vector2(0.0, 0.0)
 
 
 @export_group("Boss profiles")
@@ -443,6 +450,12 @@ extends Resource
 		"teleport_chase_chance": Vector2(0.4, 0.95), "vanish_escape_chance": Vector2(0.2, 0.7),
 		"vanish_respond_chance": Vector2(0.3, 0.95), "guard_vanish_chance": Vector2(0.15, 0.5),
 		"teleport_flank_share": 0.6,
+		# Runs its ki dry teleporting and veiling, then backs off to recharge
+		# (rush it); lashes with the tail from mid range, blinks in to strike.
+		"recharge_below_bars": 1.0, "recharge_chance": Vector2(0.3, 0.6),
+		"poke_chance": Vector2(0.2, 0.45), "mixup_chance": Vector2(0.2, 0.45),
+		"special_chance": Vector2(0.3, 0.75), "beam_weight": 1.3, "rush_weight": 1.3,
+		"blast_chance": Vector2(0.0, 0.1), "throw_chance": Vector2(0.1, 0.35),
 	},
 	&"dragon_bulwark": {
 		"charge_strike_share": 0.6, "guard_crush_charge_share": 0.8, "close_guard_share": 0.05,

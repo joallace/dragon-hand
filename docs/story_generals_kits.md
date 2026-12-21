@@ -3,8 +3,8 @@
 Status: proposal, 2026-12-18, for the user to pick from (§7). Builds on
 `docs/SPEC_story.md` §10 (boss rules, the six generals) and the looks
 already built (§10.2 "Looks"). Built: the Zoner (§4.2), the Grappler
-(§4.1), the Bulwark (§4.6), the Clawer (§4.3) and the Warden (§4.4, with
-frost added), notes at the end of the last three; the Phantom is not yet.
+(§4.1), the Bulwark (§4.6), the Clawer (§4.3), the Warden (§4.4, with
+frost added) and the Phantom (§4.5), notes at the end of the last four.
 
 ## 1. Why
 
@@ -542,6 +542,29 @@ Cloak drag, Mirror step, the three specials.
 
 **Story angle:** the shell company: never where the money is; only the
 one with a shadow is real.
+
+**As built (2026-12-21).** Skill bit `veil` (`Fighter._try_veil`, numbers
+in `Tuning.boss` "Veil (Phantom)"), moves in `generate_moves.gd`
+`_apply_phantom_kit`, CPU knobs `recharge_*`, `poke_chance`
+(`Tuning.cpu`), test `tests/phantom_kit_test`. Choices the text above
+left open:
+- A veil costs 1 bar with a 150-frame cooldown; Unmasked, half a bar, but
+  every reappearance takes 8 frames longer. It can't veil during any part
+  of its own attacks, recovery included.
+- An illusion is a real `Fighter` with `illusion_of` set, in slots of its
+  own (`MatchDirector.ILLUSION_SLOT_BASE`, never a player's or a crowd
+  enemy's). It copies the phantom's state each tick and isn't counted for
+  round ends, waves, the field cap or revives. At most 4 at once, 5 s
+  each; popping one gives the phantom a quarter bar. "On the side it isn't
+  attacking from" is where they are placed, not a CPU choice.
+- Moves that teleport are data: `MoveData.blink*` (vanish for the lunge,
+  come out past / behind / in a ring round the target). Hall of mirrors
+  and Vanishing act are two moves chained, the second one the strike.
+- The lock may pass to an illusion by a seeded pick when they appear.
+- Cloak drag is the usual throw up to its break window, then both are gone
+  16 frames and you drop from 2.8 m, 4 m away.
+- Not built: a dedicated ki bar on the boss bar (the ki strip on it is
+  drawn thicker), a crack animation (the left half of the mask just goes).
 
 ### 4.6 Bulwark, "the fortress" (`dragon_bulwark`)
 

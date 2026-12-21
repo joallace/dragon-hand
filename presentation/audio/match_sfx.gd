@@ -144,7 +144,7 @@ func _play(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> void:
 ## during a resim, so the loop is also checked against the state each frame.
 func _sync_charge_loops() -> void:
 	for f in director.fighters:
-		if is_instance_valid(f):
+		if is_instance_valid(f) and not f.is_illusion():
 			_set_charge_loop(f, f.current_state_name() == &"charge")
 
 
@@ -281,6 +281,10 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"stagger", 1.5)
 		&"thaw", &"ice_shatter":
 			Sfx.play_varied(&"guard_break", 1.6)
+		&"veil", &"blink", &"cloak_drag":
+			Sfx.play_varied(&"vanish", 0.8)
+		&"illusion_pop":
+			Sfx.play_varied(&"stagger", 1.4)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":
@@ -310,6 +314,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 
 
 func _on_state_changed(f: Fighter, state_name: StringName) -> void:
+	if f.is_illusion():
+		return  # it copies the Phantom: one whoosh is enough
 	_set_charge_loop(f, state_name == &"charge")
 	match state_name:
 		&"attack":

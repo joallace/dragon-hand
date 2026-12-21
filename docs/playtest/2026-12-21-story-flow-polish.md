@@ -19,6 +19,8 @@ then Story (Abandon a saved run first to see the opening). Screenshots:
       health bar, coin and portrait read at a glance.
 - [ ] Gold is a coin and a number in the shop (held, and each row's price) and
       beside the health bar in a stage, popping as coins are picked up.
+- [ ] Globe labels never overlap each other or the fighter, on every stop and
+      while spinning; they slide / fade without flicker. A crowded one hides.
 - [ ] Upright window: the same card along the bottom.
 
 ## Not verified by the agent

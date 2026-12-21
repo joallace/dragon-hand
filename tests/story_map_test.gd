@@ -26,6 +26,7 @@ func _ready() -> void:
 	await _test_screen()
 	await _test_card_and_spin()
 	await _test_intro()
+	await _test_labels()
 	StorySave.clear()
 	StorySave.path = StorySave.DEFAULT_PATH
 	Game.story_run = null
@@ -568,3 +569,40 @@ func _test_intro() -> void:
 	StorySave.clear()
 	for c in get_children():
 		c.queue_free()
+
+
+## At every stop of the map no two labels on show overlap, nor cover the
+## miniature; where the run stands and its exits in view keep theirs.
+func _test_labels() -> void:
+	var clash := PackedStringArray()
+	var missing := PackedStringArray()
+	for portrait: bool in [false, true]:
+		var r := _run(81)
+		var view := StoryMapView.new()
+		view.size = Vector2(648, 576) if portrait else Vector2(1152, 648)
+		add_child(view)
+		for step in 40:
+			view.setup(r, portrait)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var rects := view.label_rects()
+			if not rects.has(r.node):
+				missing.append(str(r.node))
+			var ids := rects.keys()
+			for a in ids.size():
+				for b in range(a + 1, ids.size()):
+					var over := (rects[ids[a]] as Rect2).intersection(rects[ids[b]])
+					if over.get_area() > 1.0:
+						clash.append("%d/%d at %d" % [ids[a], ids[b], r.node])
+			if r.at_fight():
+				r.begin_stage()
+				r.apply_result({"stage": r.stage, "cleared": true, "slots": {}})
+				if r.is_over():
+					break
+				continue
+			var ex := r.exits()
+			r.move_to(ex[ex.size() - 1 if portrait else 0])
+		view.queue_free()
+		await get_tree().process_frame
+	_check(clash.is_empty(), "no two labels overlap at any stop (%s)" % ", ".join(clash))
+	_check(missing.is_empty(), "the stop the run is on is always named (%s)" % ", ".join(missing))

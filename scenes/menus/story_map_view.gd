@@ -46,6 +46,13 @@ var _walk_done := 0.0
 ## node -> its ring (the picked exit pulses).
 var _rings: Dictionary = {}
 var _picked := -1
+## node -> its Label3D, and per node the spot it last took (LABEL_SPOTS).
+var _labels: Dictionary = {}
+var _label_spot: Dictionary = {}
+## node -> Rect2 (viewport px) of each label placed last frame.
+var _label_rects: Dictionary = {}
+## A panel over the view: labels keep clear of it while it shows.
+var cover: Control
 var _time := 0.0
 ## Vector2i(from, to) -> Array of the dots of that arc.
 var _segments: Dictionary = {}
@@ -145,6 +152,9 @@ func setup(run: StoryRun, portrait := false) -> void:
 	for c in _world.get_children():
 		c.queue_free()
 	_rings.clear()
+	_labels.clear()
+	_label_spot.clear()
+	_label_rects.clear()
 	_segments.clear()
 	_silhouettes.clear()
 	_visual = null
@@ -160,6 +170,7 @@ func setup(run: StoryRun, portrait := false) -> void:
 	_build_miniature()
 	refresh()
 	_place_camera(true)
+	_place_labels(true)
 
 
 ## Recolour the path and redo the silhouettes from the run's state.
@@ -308,6 +319,7 @@ func _process(delta: float) -> void:
 			skip_intro()
 	_step_spin(delta)
 	_place_camera(false, delta)
+	_place_labels(false, delta)
 
 
 # --- spinning the globe -------------------------------------------------------
@@ -438,6 +450,135 @@ func _place_camera(snap: bool, delta := 0.0) -> void:
 	var aim := aim_dir * r
 	_camera.position = aim + (aim_dir * cos(tilt) - north * sin(tilt)) * dist
 	_camera.look_at(aim, north)
+
+
+# --- labels -------------------------------------------------------------------
+
+## Where a label may sit around its node, best first: over it, then beside,
+## under and at the corners (x right, y down; (0, -1) = over the landmark).
+const LABEL_SPOTS: Array[Vector2] = [Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1),
+	Vector2(1, -1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]
+
+
+## Rects (viewport px) of the labels on show.
+func label_rects() -> Dictionary:
+	return _label_rects
+
+
+## Nodes in the order their labels get a spot: the picked exit, where the run
+## stands, its exits, the way on, then the stops behind.
+func _label_order() -> Array[int]:
+	var out: Array[int] = []
+	var add := func(i: int) -> void:
+		if i >= 0 and i < _map.size() and not out.has(i):
+			out.append(i)
+	add.call(_picked)
+	add.call(_run.node)
+	for j in _run.exits():
+		add.call(j)
+	for i in range(_run.node, _map.size()):
+		add.call(i)
+	for i in range(_run.node - 1, -1, -1):
+		add.call(i)
+	return out
+
+
+## Past the horizon as the camera sees it.
+func _is_behind(dir: Vector3) -> bool:
+	return dir.dot(_camera.position) <= _radius()
+
+
+## Viewport pixels per metre at `at`.
+func _px_per_m(at: Vector3) -> float:
+	var depth := maxf(-(_camera.global_transform.affine_inverse() * at).z, 0.01)
+	return _viewport.size.y / (2.0 * depth * tan(deg_to_rad(_camera.fov) * 0.5))
+
+
+## Viewport rect of a fighter standing at `at`, up along `up`.
+func _fighter_rect(at: Vector3, up: Vector3) -> Rect2:
+	var u := UiTheme.tuning()
+	var room := u.story_map_fighter_room * u.story_map_miniature_scale
+	var half := room.x * 0.5 * _px_per_m(at)
+	var r := Rect2(_camera.unproject_position(at), Vector2.ZERO).expand(_camera.unproject_position(at + up * room.y))
+	return r.grow_individual(half, 0.0, half, 0.0)
+
+
+## Give every label in view a spot clear of the ones placed before it, the
+## fighters and the panel. One that fits nowhere hides, except the stop the
+## run is on and its exits (they take the least crowded spot).
+func _place_labels(snap: bool, delta := 0.0) -> void:
+	_label_rects.clear()
+	if _map == null or _camera == null or not is_inside_tree() or _viewport.size.y < 8:
+		return
+	var u := UiTheme.tuning()
+	var ease_t := 1.0 if snap else 1.0 - exp(-u.story_map_label_ease * delta)
+	var taken: Array[Rect2] = []
+	var covered := Rect2()
+	if cover != null and is_instance_valid(cover) and cover.is_visible_in_tree() and size.x > 0.0:
+		var k := Vector2(_viewport.size) / size
+		var c := get_global_transform().affine_inverse() * cover.get_global_rect()
+		covered = Rect2(c.position * k, c.size * k)
+		taken.append(covered)
+	if _anchor != null and not _is_behind(_dir):
+		taken.append(_fighter_rect(_anchor.position, _dir))
+	for i: int in _silhouettes:
+		if not _is_behind(node_dir(i)):
+			taken.append(_fighter_rect(((_silhouettes[i] as Node).get_parent() as Node3D).position, node_dir(i)))
+	var view := Rect2(Vector2.ZERO, _viewport.size)
+	var must := _run.exits().duplicate()  # exits() may be the map's own array
+	must.append(_run.node)
+	must.append(_picked)
+	for i in _label_order():
+		var label := _labels[i] as Label3D
+		var dir := node_dir(i)
+		var placed := false
+		if not _is_behind(dir):
+			var at := label.global_position
+			var anchor := _camera.unproject_position(at)
+			var ppm := _px_per_m(at)
+			var text_px := ppm * label.pixel_size
+			var extent: Vector2 = label.get_meta(&"extent")
+			var box := extent * text_px
+			var gap := u.story_map_label_gap * u.story_map_label_font * text_px
+			var base := _camera.unproject_position(dir * _radius())
+			var best := -1
+			var best_cost := INF
+			var best_rect := Rect2()
+			var last: int = _label_spot.get(i, 0)
+			# Its last spot first: a label only moves when it has to.
+			for n in LABEL_SPOTS.size() + 1:
+				var s := last if n == 0 else n - 1
+				var spot := LABEL_SPOTS[s]
+				var mid := anchor
+				if s > 0:
+					mid = base + spot * (Vector2.ONE * u.story_map_label_reach * ppm + box * 0.5)
+				else:
+					# Seen from above the landmark is short: still clear the plinth.
+					mid.y = minf(mid.y, base.y - u.story_map_label_reach * ppm - box.y * 0.5)
+				var r := Rect2(mid - box * 0.5, box)
+				var cost := 0.0
+				for t in taken:
+					cost += r.grow(gap).intersection(t).get_area()
+				cost += maxf(box.x * box.y - r.intersection(view).get_area(), 0.0)
+				if cost < best_cost - 0.5:
+					best = s
+					best_cost = cost
+					best_rect = r
+				if cost <= 0.5:
+					break
+			placed = best >= 0 and (best_cost <= 0.5 or (must.has(i) and not covered.has_point(base)))
+			if placed:
+				var shown := label.visible and label.modulate.a > 0.01
+				_label_spot[i] = best
+				var want := (best_rect.get_center() - anchor) / text_px
+				want.y = -want.y
+				label.offset = label.offset.lerp(want, ease_t if shown else 1.0)
+				taken.append(best_rect)
+				_label_rects[i] = best_rect
+		var a := lerpf(label.modulate.a, 1.0 if placed else 0.0, ease_t)
+		label.modulate.a = a
+		label.outline_modulate.a = a
+		label.visible = a > 0.01
 
 
 # --- building -------------------------------------------------------------------
@@ -601,13 +742,18 @@ func _build_node(i: int) -> void:
 	label.name = "Label"
 	label.text = node_label(_map, i)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font = UiTheme.tight_bold_font()
 	label.font_size = u.story_map_label_font
+	label.no_depth_test = true  # _place_labels hides those past the horizon
 	label.pixel_size = u.story_map_label_pixel
 	label.outline_size = u.story_map_label_font / 6
 	label.modulate = kind_color(n.kind).lightened(0.3)
 	label.outline_modulate = u.color_outline
 	label.position.y = u.story_map_label_height
+	label.set_meta(&"extent", label.font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			label.font_size))
 	root.add_child(label)
+	_labels[i] = label
 
 
 ## A low-poly landmark per node kind, sized to the plinth.

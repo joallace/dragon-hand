@@ -586,6 +586,15 @@ extends Resource
 @export var story_map_label_height: float = 1.25
 @export var story_map_label_font: int = 40
 @export var story_map_label_pixel: float = 0.0065
+## Labels keep off each other, the fighters and the panel (StoryMapView
+## tries spots around the node): gap kept between them (share of the label's
+## line height), distance from the node of the spots beside and under it (m),
+## and how fast a label slides to its spot and fades (per second).
+@export var story_map_label_gap: float = 0.15
+@export var story_map_label_reach: float = 0.65
+@export var story_map_label_ease: float = 10.0
+## Room a fighter on the globe takes up (m, at its scale 1): width, height.
+@export var story_map_fighter_room: Vector2 = Vector2(1.1, 2.0)
 @export var story_map_pulse_hz: float = 1.5
 ## Generals waiting on the next fights are drawn as dark silhouettes.
 @export var story_map_silhouette: Color = Color(0.05, 0.05, 0.06)

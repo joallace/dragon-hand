@@ -1,11 +1,15 @@
 class_name KiBlast
 extends CombatEntity
 ## Straight-flying ki ball. Hit payload = a MoveData (radius, damage, speed,
-## lifetime). Dies on hit or block; passes through dodges.
+## lifetime). Dies on hit or block; passes through dodges. With
+## MoveData.homing_deg it bends toward the fighter its caster aimed at
+## (straight on while that one is gone or can't be targeted).
 
 var caster: Fighter
 var move: MoveData
 var _vel: Vector3 = Vector3.ZERO
+## Slot a homing blast turns toward (-1 = none).
+var _home_slot: int = -1
 var _frame: int = 0
 var _visual: KiBlastVisual
 
@@ -28,6 +32,8 @@ func launch(p_caster: Fighter, p_move: MoveData, from: Vector3, toward: Vector3)
 		if dir.length_squared() < 0.0001:
 			dir = -p_caster.global_basis.z
 		_vel = dir.normalized() * move.travel_speed
+	if move.homing_deg > 0.0 and p_caster.aim_target() != null:
+		_home_slot = p_caster.aim_target().slot
 	clear_contacts()
 	spawn_init = {"caster": p_caster.sim_id, "move": EntityFactory.move_ref(p_move)}
 	_build_visual()
@@ -55,6 +61,8 @@ func sim_tick(_tick: int) -> void:
 	var rate := float(Tuning.match_rules.tick_rate)
 	if move.projectile_gravity > 0.0:
 		_vel.y -= move.projectile_gravity / rate
+	elif move.homing_deg > 0.0:
+		_home(DetMath.deg_to_rad(move.homing_deg) / rate)
 	global_position += _vel / rate
 	var limit := director.arena_radius * 1.5
 	var flat_len := Vector2(global_position.x, global_position.z).length()
@@ -66,6 +74,22 @@ func sim_tick(_tick: int) -> void:
 		if _frame >= move.lifetime_frames and flat_len <= director.arena_radius:
 			_maybe_spawn_hazard(global_position)
 		sim_dead = true
+
+
+## Turn the flight toward the homing target, at most `step` rad, on the
+## ground plane (the height it was fired at stays).
+func _home(step: float) -> void:
+	var at := director.fighter_for_slot(_home_slot) if _home_slot >= 0 else null
+	if at == null or not at.is_targetable() or (caster != null and at.team == caster.team):
+		return  # (its own side: a popped illusion's slot was taken again)
+	var flat := Vector3(_vel.x, 0.0, _vel.z)
+	var to := at.global_position - global_position
+	to.y = 0.0
+	if to.length_squared() < 0.0001 or flat.length_squared() < 0.0001:
+		return
+	var diff := wrapf(DetMath.yaw_of(to) - DetMath.yaw_of(flat), -PI, PI)
+	var turned := DetMath.rotate_y(flat, clampf(diff, -step, step))
+	_vel = Vector3(turned.x, _vel.y, turned.z)
 
 
 func _maybe_spawn_hazard(at: Vector3) -> void:
@@ -113,7 +137,7 @@ func on_hitbox_contact(hb: Hitbox, victim: Fighter, outcome: Contact) -> void:
 
 func save_state() -> Dictionary:
 	var s := super.save_state()
-	s.merge({"vel": _vel, "frame": _frame, "dead": sim_dead})
+	s.merge({"vel": _vel, "frame": _frame, "dead": sim_dead, "home": _home_slot})
 	save_contacts(s)
 	return s
 
@@ -122,6 +146,7 @@ func load_state(s: Dictionary) -> void:
 	super.load_state(s)
 	_vel = s["vel"]
 	_frame = s["frame"]
+	_home_slot = s["home"]
 	load_contacts(s)
 	sim_dead = s["dead"]
 

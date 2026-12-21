@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_81suh"]
+
+[resource]
+script = ExtResource("1_81suh")
+id = &"dragon_phantom_vanishing_slash"
+pose = &"claw_hammer"
+startup = 14
+active = 5
+recovery = 62
+damage = 82.5
+hitstun = 44
+guard_stun = 20
+knockback = Vector3(0, 8, 9)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 100.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 14
+shake = 0.8
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.2, 1.4)
+hitbox_radius = 1.7
+exclusive = true

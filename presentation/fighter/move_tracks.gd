@@ -976,6 +976,23 @@ const BASE_TRACKS := {
 		[1.0, &"whip_tail_hit", EASE_IN], [1.4, &"whip_tail_over", EASE_OUT], [2.0, &"whip_tail_over", LINEAR],
 		[2.45, &"whip_tail_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# Whip tail on a body without a tail (shop-taught): a long high kick.
+	&"whip_kick": [
+		[0.0, &"kick_load", EASE_OUT], [0.65, &"kick_load", LINEAR],
+		[1.0, &"kick_hit", EASE_IN], [1.4, &"kick_over", EASE_OUT], [2.0, &"kick_over", LINEAR],
+		[2.45, &"kick_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Tail snare: the body whips round and the tail lashes out low in front.
+	&"tail_snare": [
+		[0.0, &"club_tail_load", EASE_OUT], [0.7, &"club_tail_load", LINEAR],
+		[1.0, &"club_tail_hit", EASE_IN], [1.5, &"club_tail_over", EASE_OUT], [2.0, &"club_tail_over", LINEAR],
+		[2.45, &"club_tail_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Claws raised as it goes (the Phantom's long blinks); no strike of its own.
+	&"cloak_rise": [
+		[0.0, &"claw_hammer_load", EASE_OUT], [2.0, &"claw_hammer_load", LINEAR],
+		[3.0, &"idle", EASE_IN_OUT],
+	],
 	# Two floor scrapes (the tell), then the shoulder charge.
 	&"siege_ram": [
 		[0.0, &"stomp_lift", EASE_OUT], [0.22, &"stomp_hit", EASE_IN], [0.44, &"stomp_lift", EASE_OUT],
@@ -1053,7 +1070,10 @@ const NO_CONTACT: Array[StringName] = [
 	&"lackey_toss", &"mountain_carry", &"giant_swing", &"title_match",
 	&"helm_butt", &"siege_ram", &"quake_rise", &"avalanche",
 	&"club_tail", &"tail_reaper", &"whip_tail", &"twitch",
+	&"tail_snare", &"cloak_rise",
 ]
+## Tail tracks drawn as another one on a body that has no tail.
+const TAILLESS := {&"whip_tail": &"whip_kick"}
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
 	&"air_dash_punch"]

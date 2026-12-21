@@ -113,6 +113,14 @@ extends CombatEntity
 ##   &"feint"          {position}                     (Twitch: slash -> sway)
 ##   &"dash_through"   {position, to}                 (Cross-up / Crosswind run)
 ##   &"ki_torn"        {victim_slot, position}        (Flay tore ki on a hit)
+##   &"veil"           {attacker_slot, position}      (Veil: a clean hit found
+##                                                     nobody; &"reappear" ends it)
+##   &"blink"          {position}                     (gone mid-move; ends with
+##                                                     &"reappear")
+##   &"cloak_drag"     {target_slot, position}        (Cloak drag: both gone)
+##   &"illusion_pop"   {attacker_slot, position}      (an illusion was hit;
+##                                                     emitted by the illusion)
+##   &"illusion_fade"  {position}                     (an illusion ran out)
 ##
 ## Strikes (BT3 X / Y): LIGHT chains the rush string (CharacterDef.light_string,
 ## jab .. ender). HEAVY mid-string is the finisher of that string position
@@ -281,7 +289,8 @@ enum State {
 	PHASE_TURN, VENT,
 }
 ## AIR_SMASH: reappears on top of an airborne anchor into CharacterDef.air_smash.
-enum TeleportKind { OFFENSE, ESCAPE, AIR_SMASH }
+## VEIL: the Phantom vanishing out of a clean hit, around whoever swung.
+enum TeleportKind { OFFENSE, ESCAPE, AIR_SMASH, VEIL }
 ## DODGE state flavors: a normal dodge, an air recovery flip, a get-up roll.
 enum DodgeKind { DODGE, AIR_TECH, ROLL }
 
@@ -301,6 +310,8 @@ const SMASH_DIR_NAMES: Array[StringName] = [&"forward", &"back", &"left", &"righ
 const PIECE_HELM := 0
 const PIECE_BREAST := 1
 const PIECE_GREAVES := 2
+## Directions a ring blink (MoveData.blink_ring) picks from.
+const BLINK_DIRECTIONS := 8
 ## What a plate did with a hit (`_try_plate`).
 enum PlateResult { NONE, HELD, BROKE }
 const MASH_BUTTONS: Array[int] = [InputFrame.Btn.LIGHT, InputFrame.Btn.HEAVY, InputFrame.Btn.GUARD, InputFrame.Btn.JUMP]
@@ -346,6 +357,11 @@ var boss: bool = false
 ## knockback resistance from Tuning.boss in _ready(). Set by MatchDirector
 ## before entering the tree, not saved (a rollback rebuild sets it again).
 var balanced_general: bool = false
+## Slot of the phantom this fighter is an illusion of, -1 = a real fighter.
+## An illusion copies its phantom's moves (_tick_illusion), never hits, pops in
+## one hit and counts for nothing (win checks, waves, tokens, pickups). From
+## spawn_init (MatchDirector.spawn_illusion, EntityFactory), not saved.
+var illusion_of: int = -1
 ## Damage taken multiplier (story armour), derived from story_build.
 var damage_taken_mult: float = 1.0
 ## Outgoing damage multiplier (derived from balanced_general in _ready).
@@ -520,6 +536,18 @@ var _frenzy: int = 0
 var _frenzy_idle: int = 0
 var _frenzy_cool_tick: int = 0
 var _recovery_extra: int = 0
+## Veil (Phantom) state: frames until it can veil again; a blink in progress
+## (gone), whether its end (_leap_to) is latched, and the Unmasked extra
+## frames left of it; illusions asked for ([pos, yaw, mirror], spawned by the
+## MatchDirector at the end of the tick). On an illusion: frames left, and
+## whether it is one of Hall of mirrors'.
+var _veil_cooldown: int = 0
+var _blinking: bool = false
+var _blink_latched: bool = false
+var _blink_hold: int = 0
+var _illusion_queue: Array = []
+var _illusion_left: int = 0
+var _illusion_mirror: bool = false
 ## Guard pose (MoveData.Height) and a pending stick pose with its hold time.
 var _guard_pose: int = MoveData.Height.MID
 var _guard_pose_want: int = MoveData.Height.MID
@@ -642,6 +670,9 @@ func feed_input(frame: InputFrame) -> void:
 
 
 func sim_tick(_tick: int) -> void:
+	if is_illusion():
+		_tick_illusion()
+		return
 	_state_frame += 1
 	_tick_attack_speed()
 	_driven = false
@@ -725,6 +756,10 @@ func reset_for_round(xform: Transform3D) -> void:
 	_frenzy_idle = 0
 	_frenzy_cool_tick = 0
 	_recovery_extra = 0
+	_veil_cooldown = 0
+	_illusion_queue = []
+	_illusion_left = 0
+	_illusion_mirror = false
 	_leap_from = Vector3.ZERO
 	_leap_to = Vector3.ZERO
 	_heavy_height = MoveData.Height.MID
@@ -825,7 +860,7 @@ func current_state_name() -> StringName:
 
 
 func is_invulnerable() -> bool:
-	if _invuln_frames > 0:
+	if _invuln_frames > 0 or is_vanished():
 		return true
 	match state:
 		State.TELEPORT, State.KO, State.DOWNED, State.OUT, State.ENTERING, State.PHASE_TURN:
@@ -840,8 +875,19 @@ func is_invulnerable() -> bool:
 	return false
 
 
+## Gone: a teleport, a blink inside a move, or a Cloak drag (both fighters).
 func is_vanished() -> bool:
-	return state == State.TELEPORT
+	match state:
+		State.TELEPORT:
+			return true
+		State.ATTACK:
+			return _blinking
+		State.THROW:
+			return _is_cloaked()
+		State.THROWN:
+			var thrower := _fighter(_grab_partner_slot)
+			return thrower != null and thrower._is_cloaked()
+	return false
 
 
 ## Can be picked as a new target (KO'd and vanished fighters can't).
@@ -1245,6 +1291,48 @@ func is_dashing_through() -> bool:
 	return _state_frame >= _move.lunge_start and _state_frame < _move.lunge_start + _move.lunge_frames
 
 
+## A hollow copy left by a phantom (illusion_of), not a fighter of its own.
+func is_illusion() -> bool:
+	return illusion_of >= 0
+
+
+## Unmasked (Phantom's turn): teleports leave illusions, veils cost less,
+## reappearing takes longer.
+func is_unmasked() -> bool:
+	return has_skill(&"veil") and boss_phase >= 1
+
+
+## Frames until the Phantom can veil again.
+func veil_cooldown_left() -> int:
+	return _veil_cooldown
+
+
+func veil_cost() -> float:
+	var bt := Tuning.boss
+	return (bt.unmasked_veil_cost_bars if is_unmasked() else bt.veil_cost_bars) * tuning.ki_bar_size
+
+
+## Where a vanished fighter is about to stand (Vector3 on the floor), or null:
+## its shadow shows there first. Teleports: only a phantom's; blinks and
+## Cloak drags: once the spot is latched.
+func reappear_spot() -> Variant:
+	if not is_vanished():
+		return null
+	match state:
+		State.TELEPORT:
+			if not has_skill(&"veil"):
+				return null
+			var a := _tp_anchor()
+			if _tp_kind == TeleportKind.AIR_SMASH and _can_ride(a):
+				return Vector3(a.global_position.x, 0.0, a.global_position.z)
+			return _reappear_point()
+		State.ATTACK:
+			return _leap_to if _blink_latched else null
+		State.THROW:
+			return _leap_to
+	return null
+
+
 ## Walk speed, Stripped's boost included.
 func walk_speed() -> float:
 	return tuning.walk_speed * (Tuning.boss.stripped_walk_speed_mult if is_stripped() else 1.0)
@@ -1458,6 +1546,8 @@ func tint() -> Color:
 
 func get_active_hitboxes() -> Array[Hitbox]:
 	var out: Array[Hitbox] = []
+	if is_illusion():
+		return out  # never deals damage
 	if state == State.THROW and _move != null and _move.hold_kind == &"swing" \
 			and _hold_remaining > 0 and _move.spawn_move != null:
 		var sm := _move.spawn_move
@@ -1556,7 +1646,7 @@ func on_hitbox_contact(hb: Hitbox, _victim: Fighter, outcome: Contact) -> void:
 ## fighter can't be touched at all. Invulnerability is checked later in
 ## receive_hit() so that perfect dodges can still be detected.
 func get_hurtbox() -> Array:
-	if state == State.TELEPORT or _is_down() or state == State.ENTERING or state == State.PHASE_TURN:
+	if is_vanished() or sim_dead or _is_down() or state == State.ENTERING or state == State.PHASE_TURN:
 		return []
 	if state == State.KNOCKDOWN and _land_frame >= 0:
 		return []
@@ -1576,6 +1666,8 @@ func get_hurtbox() -> Array:
 
 ## Apply a hitbox that overlapped this fighter. Returns the Contact outcome.
 func receive_hit(hb: Hitbox) -> Contact:
+	if is_illusion():
+		return _pop_illusion(hb)
 	if hb.attacker != null and hb.attacker != self:
 		_last_attacker_slot = hb.attacker.slot
 	if hb.source == hb.attacker and hb.attacker.state == State.THROWN:
@@ -1600,6 +1692,8 @@ func receive_hit(hb: Hitbox) -> Contact:
 		if hb.z_counterable and _guard_result_for(hb) >= 0 and _try_guard_vanish(hb):
 			return Contact.NONE
 		return Contact.THROW if _try_grabbed(hb) else Contact.NONE
+	# Asked before the lock breaks: a third fighter's hit frees it to IDLE first.
+	var could_veil := _can_veil()
 	_break_lock_by(hb.attacker)
 	if state == State.THROW:
 		_release_throw()
@@ -1612,6 +1706,8 @@ func receive_hit(hb: Hitbox) -> Contact:
 		if res != MoveData.GuardResult.UNBLOCKABLE:
 			_take_blocked(hb, res)
 			return Contact.BLOCKED
+	if could_veil and _try_veil(hb):
+		return Contact.NONE
 	var plate := _try_plate(hb)
 	if plate == PlateResult.HELD:
 		return Contact.BLOCKED
@@ -1630,6 +1726,9 @@ func _enter(s: State) -> void:
 	state = s
 	_state_frame = 0
 	_air_hold_frames = 0
+	_blinking = false
+	_blink_latched = false
+	_blink_hold = 0
 	if s != State.ATTACK:
 		_damage_mult = 1.0
 		_charging = false
@@ -1745,7 +1844,7 @@ func _try_actions(allow_guard: bool) -> bool:
 		var h_id := _heavy_for_stick()
 		var h_move := def.move(h_id)
 		var ranged_heavy := h_move != null and (h_move.spawn_kind != &"" or h_move.is_throw
-				or h_move.leap_height > 0.0 or h_move.dash_through > 0.0)
+				or h_move.leap_height > 0.0 or h_move.dash_through > 0.0 or _in_strike_range(h_move))
 		if not ranged_heavy and not _in_close_range() and _try_ki_blast(InputFrame.Btn.HEAVY):
 			return true
 		return _start_move_id(h_id)
@@ -1829,6 +1928,9 @@ func _tick_attack() -> void:
 	if _try_shrug_cancel():
 		return
 	var f := _state_frame
+	if m.blink and f >= m.lunge_start and f < m.lunge_start + m.lunge_frames:
+		_tick_blink(m, f)
+		return
 	var track := m.startup - tuning.attack_track_lock_frames if m.track_frames < 0 else m.track_frames
 	if f <= track:
 		_face_aim(_attack_turn_step())
@@ -2412,8 +2514,8 @@ func _on_grab(victim: Fighter) -> void:
 	_hold_struggles = 0
 	if _move != null and _move.hold_kind == &"title_match":
 		_hold_remaining = Tuning.boss.title_match_stage_frames
-	elif _move != null and _move.hold_frames > 0:
-		_hold_remaining = _move.hold_frames
+	elif _move != null and _move.hold_frames > 0 and _move.hold_kind != &"cloak":
+		_hold_remaining = _move.hold_frames  # (Cloak drag: after the break window)
 	else:
 		_hold_remaining = 0
 	event.emit(&"throw", {"slot": slot, "target_slot": victim.slot, "position": global_position})
@@ -2447,6 +2549,8 @@ func _tick_thrown() -> void:
 			var lift := 0.72 if thrower._hold_stage == 0 else (0.45 if thrower._hold_stage == 1 else 0.82)
 			global_position = thrower.global_position + thrower._fwd() * 0.55 \
 					+ Vector3.UP * (thrower.tuning.body_height * lift)
+		&"cloak":
+			global_position = thrower._cloak_held_at(self)
 		_:
 			global_position = thrower.global_position + thrower._fwd() * thrower._throw_hold_distance(self)
 	_vel = Vector3.ZERO
@@ -2582,6 +2686,13 @@ func _tick_throw() -> void:
 		elif kind == &"swing":
 			_set_ground_velocity(Vector3.ZERO)
 			_set_yaw(_yaw + DetMath.deg_to_rad(Tuning.boss.giant_swing_deg_per_frame))
+		elif kind == &"cloak":
+			_set_ground_velocity(Vector3.ZERO)
+			if _hold_tick == _cloak_hidden_frames():
+				global_position = _leap_to
+				# Along with it now: a victim that ticked first would show a tick at the old spot.
+				victim.global_position = _cloak_held_at(victim)
+				event.emit(&"reappear", {"slot": slot, "position": global_position})
 		else:
 			_set_ground_velocity(Vector3.ZERO)
 		if _move.hold_tick_interval > 0 and _move.hold_tick_damage > 0.0 \
@@ -2603,6 +2714,9 @@ func _tick_throw() -> void:
 		_enter(State.IDLE)  # victim was knocked out of the grab
 		return
 	if f == tuning.throw_break_frames and _grabbed_victim() != null:
+		if _move != null and _move.hold_kind == &"cloak":
+			_start_cloak_drag()
+			return
 		_execute_throw()
 	if f >= tuning.throw_break_frames + tuning.throw_recovery_frames:
 		_enter(State.IDLE)
@@ -2685,7 +2799,7 @@ func _lackey_candidate() -> Fighter:
 	var best: Fighter = null
 	var best_d := Tuning.boss.lackey_toss_range
 	for f in director.fighters:
-		if f == self or f.team != team or f.boss or f.is_ko() or f.is_airborne():
+		if f == self or f.team != team or f.boss or f.is_illusion() or f.is_ko() or f.is_airborne():
 			continue
 		if f.state in [State.THROWN, State.THROW, State.ENTERING, State.TELEPORT,
 				State.KNOCKDOWN, State.HITSTUN, State.VANISH_WAIT, State.REVIVE]:
@@ -2883,7 +2997,7 @@ func _try_teleport() -> bool:
 	if not _spend_ki(tuning.teleport_cost_bars * tuning.ki_bar_size):
 		return false
 	_teleports_in_combo += 1
-	victim._hold_for_teleport(tuning.teleport_frames + tuning.teleport_followup_window)
+	victim._hold_for_teleport(_teleport_len() + tuning.teleport_followup_window)
 	event.emit(&"teleport", {"slot": slot, "target_slot": victim.slot, "position": global_position})
 	_tp_anchor_slot = victim.slot
 	_enter_teleport(TeleportKind.OFFENSE)
@@ -2927,7 +3041,7 @@ func _try_air_smash() -> bool:
 	_teleports_in_combo += 1
 	if reeling:
 		var smash := def.move(def.air_smash)
-		victim._hold_in_air(tuning.teleport_frames + smash.startup + smash.active)
+		victim._hold_in_air(_teleport_len() + smash.startup + smash.active)
 	event.emit(&"teleport", {"slot": slot, "target_slot": victim.slot, "position": global_position})
 	_tp_anchor_slot = victim.slot
 	_enter_teleport(TeleportKind.AIR_SMASH)
@@ -3041,7 +3155,9 @@ func _do_vanish_exchange(exchange: int) -> void:
 	event.emit(&"vanish", {"slot": slot, "exchange": exchange, "escape": true, "position": global_position})
 	_tp_anchor_slot = partner.slot
 	_enter_teleport(TeleportKind.ESCAPE)
-	partner._enter_vanish_wait(VanishBattle.window_for(tuning, exchange))
+	# (A slower reappearance gives the partner that much longer to answer it.)
+	partner._enter_vanish_wait(VanishBattle.window_for(tuning, exchange) \
+			+ maxi(_teleport_len() - partner.tuning.teleport_frames, 0))
 
 
 ## The other fighter of our vanish battle (whichever slot isn't ours).
@@ -3096,6 +3212,12 @@ func _enter_teleport(kind: TeleportKind) -> void:
 	_tp_dir = Vector2i(_input.move_x, _input.move_y)
 	_enter(State.TELEPORT)
 	_vel = Vector3.ZERO
+	_leave_illusions(_fighter(_tp_anchor_slot), signf(_tp_dir.x))
+
+
+## Frames a teleport lasts: Unmasked, reappearing takes longer.
+func _teleport_len() -> int:
+	return tuning.teleport_frames + _unmasked_extra()
 
 
 func _tick_teleport() -> void:
@@ -3103,7 +3225,7 @@ func _tick_teleport() -> void:
 		_tp_dir = Vector2i(_input.move_x, _input.move_y)  # steer while vanished
 	_set_ground_velocity(Vector3.ZERO)
 	_vel.y = 0.0
-	if _state_frame >= tuning.teleport_frames:
+	if _state_frame >= _teleport_len():
 		if _tp_kind == TeleportKind.AIR_SMASH and _reappear_above():
 			return
 		_reappear()
@@ -3120,6 +3242,11 @@ func _reappear_above() -> bool:
 	return true
 
 
+## An air smash can come down on `anchor`.
+static func _can_ride(anchor: Fighter) -> bool:
+	return anchor != null and anchor.is_targetable() and not anchor._is_down()
+
+
 ## Keep on the air smash anchor's back (feet air_smash_clearance over its
 ## head, air_smash_back behind it, facing it): on reappearing (`appear`:
 ## behind its facing) and through the smash's startup and active frames on
@@ -3128,7 +3255,7 @@ func _reappear_above() -> bool:
 ## or down.
 func _ride_anchor(appear: bool = false) -> bool:
 	var anchor := _fighter(_tp_anchor_slot)
-	if anchor == null or not anchor.is_targetable() or anchor._is_down():
+	if not _can_ride(anchor):
 		return false
 	var away := -anchor._fwd()
 	if not appear:
@@ -3149,15 +3276,25 @@ func _ride_anchor(appear: bool = false) -> bool:
 ## partner; else our target) where the latched stick points (from the
 ## teleporter's view), or behind their back with a neutral stick; facing them.
 func _reappear() -> void:
-	var anchor := _fighter(_tp_anchor_slot)
-	if anchor == null:
-		anchor = target
-	if anchor != null:
-		var p := anchor.global_position + _reappear_dir(anchor) * tuning.teleport_behind_distance
-		p.y = 0.0
-		global_position = p
-		_face_toward(anchor, PI)
+	global_position = _reappear_point()
+	_face_toward(_tp_anchor(), PI)
 	event.emit(&"reappear", {"slot": slot, "position": global_position})
+
+
+func _tp_anchor() -> Fighter:
+	var anchor := _fighter(_tp_anchor_slot)
+	return anchor if anchor != null else target
+
+
+## Where _reappear would put the fighter now (it follows a moving anchor and
+## the steering stick).
+func _reappear_point() -> Vector3:
+	var anchor := _tp_anchor()
+	if anchor == null:
+		return global_position
+	var p := anchor.global_position + _reappear_dir(anchor) * tuning.teleport_behind_distance
+	p.y = 0.0
+	return p
 
 
 func _reappear_dir(anchor: Fighter) -> Vector3:
@@ -3521,8 +3658,14 @@ func _tick_dash_through(m: MoveData, f: int) -> void:
 
 
 func _latch_dash_through(m: MoveData) -> void:
-	var reach := _leap_reach(m)
 	_leap_from = Vector3(global_position.x, 0.0, global_position.z)
+	_leap_to = _past_target(_leap_reach(m), m.dash_through)
+	event.emit(&"dash_through", {"slot": slot, "position": _leap_from, "to": _leap_to})
+
+
+## Spot `past` m behind the aim target as seen from _leap_from, at most
+## `reach` m away, inside the ring; straight ahead with no target.
+func _past_target(reach: float, past: float) -> Vector3:
 	var at := aim_target()
 	var dir := _fwd()
 	var end := _leap_from + dir * reach
@@ -3531,7 +3674,7 @@ func _latch_dash_through(m: MoveData) -> void:
 		var to := spot - _leap_from
 		if to.length() > 0.01:
 			dir = to.normalized()
-			end = _leap_from + dir * minf(to.length() + m.dash_through, reach)
+			end = _leap_from + dir * minf(to.length() + past, reach)
 			if _inside_ring(end).distance_to(end) > 0.01:
 				# Target by the rim: past it at 45 degrees to the side the ring
 				# leaves room on, so the run still goes by it.
@@ -3539,14 +3682,272 @@ func _latch_dash_through(m: MoveData) -> void:
 				var best := end
 				var best_out := INF
 				for s: float in [1.0, -1.0]:
-					var e := spot + (dir + side * s).normalized() * m.dash_through
+					var e := spot + (dir + side * s).normalized() * past
 					var out := _inside_ring(e).distance_to(e)
 					if out < best_out:
 						best_out = out
 						best = e
 				end = best
-	_leap_to = _inside_ring(end)
-	event.emit(&"dash_through", {"slot": slot, "position": _leap_from, "to": _leap_to})
+	return _inside_ring(end)
+
+
+# =============================================================================
+# Veil (Phantom, docs/story_generals_kits.md §4.5)
+# =============================================================================
+
+## States it can't vanish out of a hit from: its own attacks and throws (the
+## whiff is the punish), a ki charge and its lag (dry, it is open), and
+## anything that already has it helpless.
+const NO_VEIL: Array[int] = [State.ATTACK, State.THROW, State.THROWN, State.CHARGE, State.CHARGE_END,
+	State.GUARD_BREAK, State.RECOIL, State.KNOCKDOWN, State.VANISH_WAIT, State.TAUNT, State.REVIVE]
+
+
+## It has the skill, off cooldown, in a state it can veil from (ki aside).
+func _can_veil() -> bool:
+	return has_skill(&"veil") and _veil_cooldown <= 0 and state not in NO_VEIL and not in_vanish_battle()
+
+
+## Veil: the clean hit `hb` about to land finds nobody; it vanishes and comes
+## back around the attacker like a vanish escape. Costs veil_cost() ki, then
+## a cooldown; without the ki the hit simply lands. (Throws never ask.)
+func _try_veil(hb: Hitbox) -> bool:
+	if not _can_veil():
+		return false
+	var cost := veil_cost()
+	if ki <= 0.0 or ki + 0.0001 < cost:
+		return false
+	_add_ki(-cost)
+	_veil_cooldown = Tuning.boss.veil_cooldown_frames
+	_end_attacker_combo()
+	_clear_buffer()
+	event.emit(&"veil", {"slot": slot, "attacker_slot": hb.attacker.slot if hb.attacker else -1,
+		"position": global_position})
+	_tp_anchor_slot = hb.attacker.slot if hb.attacker else -1
+	_enter_teleport(TeleportKind.VEIL)
+	return true
+
+
+## Extra frames an Unmasked phantom takes to reappear.
+func _unmasked_extra() -> int:
+	return Tuning.boss.unmasked_reappear_extra_frames if is_unmasked() else 0
+
+
+## A small seeded pick, 0 .. n - 1 (same on every peer: match seed, tick,
+## slot).
+func _seeded(n: int) -> int:
+	var rng := RandomNumberGenerator.new()
+	var match_seed := director.config.rng_seed if director != null and director.config != null else 0
+	rng.seed = hash([match_seed, director.tick if director != null else 0, slot])
+	return rng.randi_range(0, maxi(n - 1, 0))
+
+
+## Blink (MoveData.blink), one tick of the lunge frames: gone, then standing
+## at the latched spot facing the target on the last of them. Unmasked it
+## takes longer (the move's clock waits).
+func _tick_blink(m: MoveData, f: int) -> void:
+	_vel = Vector3.ZERO
+	_driven = true
+	_floating = true
+	if not _blinking:
+		_blinking = true
+		_blink_hold = _unmasked_extra()
+		event.emit(&"blink", {"slot": slot, "position": global_position})
+		if m.mirrors <= 0:  # (Hall of mirrors brings its own)
+			_leave_illusions(aim_target(), 0.0)
+	var left := m.lunge_start + m.lunge_frames - 1 - f + _blink_hold
+	if not _blink_latched and (m.blink_latch <= 0 or left <= m.blink_latch):
+		_blink_latched = true
+		_latch_blink(m)
+	if _blink_hold > 0:
+		_blink_hold -= 1
+		_state_frame -= 1
+		return
+	if left > 0:
+		return
+	_blinking = false
+	global_position = _leap_to
+	_face_aim(PI)
+	event.emit(&"reappear", {"slot": slot, "position": global_position})
+	for i in m.mirrors:
+		# _leap_from is the ring's centre: the others stand evenly round it.
+		var spot := _inside_ring(_leap_from + DetMath.rotate_y(_leap_to - _leap_from, TAU * (i + 1) / (m.mirrors + 1)))
+		_queue_illusion(spot, DetMath.yaw_of(_leap_from - spot), true)
+
+
+func _latch_blink(m: MoveData) -> void:
+	_leap_from = Vector3(global_position.x, 0.0, global_position.z)
+	if m.blink_ring <= 0.0:
+		_leap_to = _past_target(_leap_reach(m), m.blink_through)
+		return
+	var at := aim_target()
+	if at != null:
+		_leap_from = Vector3(at.global_position.x, 0.0, at.global_position.z)
+	# A seeded direction the ring has room in (all of them, away from the rim).
+	var k := _seeded(BLINK_DIRECTIONS)
+	for i in BLINK_DIRECTIONS:
+		var a := TAU * ((k + i) % BLINK_DIRECTIONS) / BLINK_DIRECTIONS
+		var p := _leap_from + Vector3(DetMath.sin(a), 0.0, DetMath.cos(a)) * m.blink_ring
+		_leap_to = _inside_ring(p)
+		if _leap_to.distance_to(p) < 0.01:
+			return
+
+
+## Cloak drag: the break window is over, so both are gone, to come out
+## cloak_drag_distance away (behind for a back throw) with the victim held up
+## in the air; _tick_throw drops it as the hold ends.
+func _start_cloak_drag() -> void:
+	var dir := -_fwd() if _throw_back else _fwd()
+	_throw_back = false
+	_leap_to = _inside_ring(global_position + dir * Tuning.boss.cloak_drag_distance)
+	_hold_tick = 0
+	_hold_remaining = maxi(_move.hold_frames, Tuning.boss.cloak_hidden_frames + 1) + _unmasked_extra()
+	event.emit(&"cloak_drag", {"slot": slot, "target_slot": _grab_partner_slot, "position": global_position})
+	_leave_illusions(_grabbed_victim(), 0.0)
+
+
+## Where a Cloak drag holds `victim`: at arm's length, up high once it goes.
+func _cloak_held_at(victim: Fighter) -> Vector3:
+	return global_position + _fwd() * _throw_hold_distance(victim) \
+			+ (Vector3.UP * Tuning.boss.cloak_drop_height if is_holding() else Vector3.ZERO)
+
+
+func _cloak_hidden_frames() -> int:
+	return Tuning.boss.cloak_hidden_frames + _unmasked_extra()
+
+
+## Gone in a Cloak drag (this fighter is the thrower).
+func _is_cloaked() -> bool:
+	return state == State.THROW and _move != null and _move.hold_kind == &"cloak" and _hold_remaining > 0 \
+			and _hold_tick < _cloak_hidden_frames()
+
+
+# --- Illusions ----------------------------------------------------------------
+
+## A teleport while Unmasked leaves illusions: one where it stood, the next
+## ones round `around` on the side it isn't heading for (`heading`: -1 left,
+## 1 right, 0 = seeded).
+func _leave_illusions(around: Fighter, heading: float) -> void:
+	if not is_unmasked():
+		return
+	var bt := Tuning.boss
+	var here := Vector3(global_position.x, 0.0, global_position.z)
+	var side := -heading if heading != 0.0 else (1.0 if _seeded(2) == 0 else -1.0)
+	for i in bt.unmasked_illusions:
+		var spot := here
+		var yaw := _yaw
+		if i > 0 and around != null and around != self:
+			var c := Vector3(around.global_position.x, 0.0, around.global_position.z)
+			spot = _inside_ring(c + DetMath.rotate_y(here - c, DetMath.deg_to_rad(bt.illusion_fan_deg * i * side)))
+			yaw = DetMath.yaw_of(c - spot)
+		elif i > 0:
+			spot = _inside_ring(here + _right() * (bt.illusion_side_distance * i * side))
+		_queue_illusion(spot, yaw, false)
+
+
+func _queue_illusion(at: Vector3, yaw: float, mirror: bool) -> void:
+	_illusion_queue.append([at, yaw, mirror])
+
+
+## The illusions asked for since the last call (MatchDirector, end of tick).
+func take_illusion_queue() -> Array:
+	var q := _illusion_queue
+	_illusion_queue = []
+	return q
+
+
+## MatchDirector.spawn_illusion: stand this illusion up at `at`.
+func begin_illusion(at: Vector3, yaw: float, mirror: bool) -> void:
+	reset_for_round(Transform3D(DetMath.yaw_basis(yaw), at))
+	_illusion_left = Tuning.boss.illusion_lifetime_frames
+	_illusion_mirror = mirror
+	_invuln_frames = Tuning.boss.illusion_solid_frames
+	_copy_phantom(_fighter(illusion_of))
+
+
+## The phantom this fighter is locked on left `fresh` illusions: the lock ends
+## up on one of them or stays (a seeded pick), so it doesn't give the real
+## one away. Not while the target can't change hands.
+func be_fooled_by(fresh: Array[Fighter]) -> void:
+	if fresh.is_empty() or not _can_retarget():
+		return
+	var k := _seeded(fresh.size() + 1)
+	if k < fresh.size():
+		target = fresh[k]
+
+
+## States of the phantom an illusion plays along with; in any other one
+## (gone, reeling, holding someone) it just stands there.
+const MIRRORED: Array[int] = [State.IDLE, State.WALK, State.DASH, State.JUMP, State.ATTACK, State.DODGE,
+	State.GUARD, State.CHARGE, State.CHARGE_END, State.TAUNT, State.PHASE_TURN]
+
+
+## An illusion's whole tick: do what the phantom does, from where it stands,
+## at the phantom's own target. Its phantom ticks first (it joined later).
+func _tick_illusion() -> void:
+	_illusion_left -= 1
+	_invuln_frames = maxi(_invuln_frames - 1, 0)
+	var o := _fighter(illusion_of)
+	var dancing := o != null and o.state == State.ATTACK and o._move != null and o._move.keeps_mirrors
+	if o == null or o.is_ko() or _illusion_left <= 0 or (_illusion_mirror and not dancing):
+		sim_dead = true  # the director removes it
+		event.emit(&"illusion_fade", {"slot": slot, "position": global_position})
+		return
+	var frozen := state == o.state and _state_frame == o._state_frame and _move_serial == o._move_serial
+	_copy_phantom(o)
+	_vel = Vector3.ZERO
+	if state != o.state:
+		_face_toward(target, _turn_step())
+		return
+	if state != State.DODGE:
+		_face_toward(target, _turn_step())
+	if frozen:
+		return  # hitstop: hold the pose
+	_vel = _to_world2(o.walk_direction())
+	global_position = _inside_ring(global_position + _vel / Tuning.match_rules.tick_rate)
+	global_position.y = o.global_position.y
+
+
+func _copy_phantom(o: Fighter) -> void:
+	if o == null:
+		return
+	# Looks: the same bars over its head, the same phase.
+	health = o.health
+	ki = o.ki
+	boss_phase = o.boss_phase
+	if o.target != null and not o.target.is_ko():
+		target = o.target
+	var plays := o.state in MIRRORED and not o._blinking
+	var was := state
+	var was_serial := _move_serial
+	state = o.state if plays else State.IDLE
+	_state_frame = o._state_frame if plays else (_state_frame + 1 if was == State.IDLE else 0)
+	_move = o._move if plays else null
+	_move_serial = o._move_serial
+	if not plays:
+		global_position.y = 0.0
+	_dodge_dir = o._dodge_dir
+	_dodge_kind = o._dodge_kind
+	_duck_variant = o._duck_variant
+	_guard_pose = o._guard_pose
+	_charging = o._charging and plays
+	_charge = o._charge
+	_recovery_extra = o._recovery_extra
+	if state != was or (state == State.ATTACK and _move_serial != was_serial):
+		state_changed.emit(STATE_NAMES[state])
+
+
+## Anything that hits an illusion pops it: the swing is wasted (it counts as
+## blocked: no combo, no cancels on hit) and the phantom gets a little ki.
+func _pop_illusion(hb: Hitbox) -> Contact:
+	if sim_dead or _invuln_frames > 0 or (hb.attacker != null and hb.attacker.slot == illusion_of):
+		return Contact.NONE
+	sim_dead = true  # the director removes it
+	var o := _fighter(illusion_of)
+	if o != null and not o.is_ko():
+		o._add_ki(Tuning.boss.illusion_pop_ki_bars * o.tuning.ki_bar_size)
+	event.emit(&"illusion_pop", {"slot": slot, "attacker_slot": hb.attacker.slot if hb.attacker else -1,
+		"position": global_position})
+	return Contact.BLOCKED
 
 
 ## Beam direction: flat along the facing, or from the air down at the
@@ -4005,6 +4406,8 @@ func _tick_timers() -> void:
 		_invuln_frames -= 1
 	if _shrug_frames > 0:
 		_shrug_frames -= 1
+	if _veil_cooldown > 0:
+		_veil_cooldown -= 1
 	if _hurled_frames > 0:
 		_hurled_frames -= 1
 		if _hurled_frames == 0:
@@ -4307,6 +4710,11 @@ func _in_close_range() -> bool:
 	return _flat_dist(target) <= tuning.close_combat_range
 
 
+## The aim target is within `m`'s own reach (MoveData.strike_range).
+func _in_strike_range(m: MoveData) -> bool:
+	return m.strike_range > 0.0 and aim_target() != null and _flat_dist(aim_target()) <= m.strike_range
+
+
 ## HEAVY would fire a ki blast right now rather than strike: out of close
 ## range (_in_close_range), with a ki blast in the moveset and the ki to pay
 ## for it (the rule _try_actions / _try_air_action follow). Read-only: the
@@ -4397,6 +4805,9 @@ func save_state() -> Dictionary:
 		"leap_from": _leap_from, "leap_to": _leap_to,
 		"frenzy": _frenzy, "frenzy_idle": _frenzy_idle, "frenzy_cool_tick": _frenzy_cool_tick,
 		"recovery_extra": _recovery_extra,
+		"veil_cooldown": _veil_cooldown, "blinking": _blinking, "blink_latched": _blink_latched,
+		"blink_hold": _blink_hold, "illusion_queue": _illusion_queue.duplicate(true),
+		"illusion_left": _illusion_left, "illusion_mirror": _illusion_mirror,
 	})
 	save_contacts(s)
 	return s
@@ -4524,6 +4935,13 @@ func load_state(s: Dictionary) -> void:
 	_frenzy_idle = s["frenzy_idle"]
 	_frenzy_cool_tick = s["frenzy_cool_tick"]
 	_recovery_extra = s["recovery_extra"]
+	_veil_cooldown = s["veil_cooldown"]
+	_blinking = s["blinking"]
+	_blink_latched = s["blink_latched"]
+	_blink_hold = s["blink_hold"]
+	_illusion_queue = (s["illusion_queue"] as Array).duplicate(true)
+	_illusion_left = s["illusion_left"]
+	_illusion_mirror = s["illusion_mirror"]
 	health_changed.emit(health, tuning.max_health)
 	ki_changed.emit(ki, ki_max())
 	combo_changed.emit(combo_hits)

@@ -103,6 +103,9 @@ const LOOK_STATES: Array[StringName] = [&"idle", &"walk", &"guard", &"charge", &
 const GROUND_PASSES := 3
 const GROUND_EPSILON := 0.0005
 const FLASH_TIME := 0.12
+## The half of the Phantom's mask that breaks off (build_fighter.py tags it
+## as the first armour piece), as a hidden-pieces mask.
+const MASK_HALF := 1
 ## Charge strike glow: emission grows (and whitens) with the charge.
 const CHARGE_GLOW_COLOR := Color(1.0, 0.7, 0.2)
 const CHARGE_GLOW_FULL_COLOR := Color(1.0, 1.0, 0.85)
@@ -679,6 +682,8 @@ var _aura: KiAura
 var _heat_glow: MeshInstance3D
 ## Rend (Clawer): one glow per hand, brighter with frenzy.
 var _talon_glows: Array[MeshInstance3D] = []
+## Phantom: the glint on the real one's mask (an illusion has none).
+var _mask_glint: MeshInstance3D
 var _flash_left: float = 0.0
 var _time: float = 0.0
 ## Seconds this fighter has been KO'd (co-op enemy fade-out).
@@ -824,6 +829,8 @@ func _target_pose() -> Dictionary:
 	var f := _fighter
 	var m0 := f.current_move()
 	var pose_key := f.current_pose() if m0 != null else &""
+	if not _has_tail:
+		pose_key = MoveTracks.TAILLESS.get(pose_key, pose_key)
 	_tracked = m0 != null and MoveTracks.has_track(pose_key)
 	if _tracked:
 		_state_key = &""
@@ -1313,7 +1320,7 @@ static func pose_id_for(id: StringName, state_name: StringName, frame: int, tuni
 						return &"throw_carry"
 					&"swing":
 						return &"throw_swing"
-					&"powerbomb", &"lackey_toss":
+					&"powerbomb", &"lackey_toss", &"cloak":
 						return &"throw_overhead"
 					&"title_match":
 						return &"throw_overhead" if p_hold_stage != 1 else &"throw_carry"
@@ -1939,7 +1946,9 @@ func _update_flash(delta: float) -> void:
 		var r := _fighter.charge_ratio()
 		_set_glow(CHARGE_GLOW_COLOR.lerp(CHARGE_GLOW_FULL_COLOR, r), CHARGE_GLOW_ENERGY * r)
 	else:
-		var invuln := _fighter.is_invulnerable() and _fighter.current_state_name() != &"ko"
+		# Not on an illusion: a glow while it forms would tell it from the real one.
+		var invuln := _fighter.is_invulnerable() and _fighter.current_state_name() != &"ko" \
+				and not _fighter.is_illusion()
 		if invuln:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.4)
 		elif _fighter.has_skill(&"furnace") and _fighter.heat_ratio() > 0.45:
@@ -1965,6 +1974,7 @@ func _update_flash(delta: float) -> void:
 	_update_heat_glow()
 	_update_talon_glows()
 	_update_plates()
+	_update_mask()
 
 
 ## Talon glow tell for the Rend skill: bigger and hotter with frenzy
@@ -1984,6 +1994,25 @@ func _update_talon_glows() -> void:
 		if active:
 			g.scale = Vector3(s, s, 1.0)
 			FxMaterials.param(g, &"fx_color", col)
+
+
+## Phantom: half its mask is gone once Unmasked, and what's left (the whole
+## mask before) glints now and then, on the real one only.
+func _update_mask() -> void:
+	if _fighter == null or not _fighter.has_skill(&"veil"):
+		return
+	var mask := MASK_HALF if _fighter.is_unmasked() else 0
+	if mask != _plate_mask and _mat is ShaderMaterial:
+		_plate_mask = mask
+		FighterModel.set_hidden_pieces(_mat, mask)
+	if _mask_glint == null:
+		return
+	var v := Tuning.vfx
+	var u := fmod(_time, v.mask_glint_period) / v.mask_glint_time
+	_mask_glint.visible = _body.visible and not _fighter.is_ko() and u < 1.0
+	if _mask_glint.visible:
+		var s := v.mask_glint_size * sin(u * PI)
+		_mask_glint.scale = Vector3(s, s, 1.0)
 
 
 ## Plate (Bulwark): broken pieces are hidden on the model (sim state read).
@@ -2030,6 +2059,19 @@ func _set_glow(color: Color, energy: float) -> void:
 ## the fighter rises (a dodge's flight too: its travel and lift).
 func _update_shadow() -> void:
 	var v := Tuning.vfx
+	if _fighter != null and _fighter.is_illusion():
+		_shadow.visible = false  # the tell: a hollow copy casts none
+		return
+	var spot: Variant = _fighter.reappear_spot() if _fighter != null else null
+	if spot != null:
+		# Shadow first: it is already where the Phantom will be.
+		_shadow.visible = true
+		_shadow.global_position = Vector3((spot as Vector3).x, v.blob_shadow_lift, (spot as Vector3).z)
+		var sr := v.blob_shadow_radius * maxf(_body.scale.x, _body.scale.z)
+		_shadow.scale = Vector3(sr, 1.0, sr)
+		_shadow_fade = 0.0
+		_shadow_mat.set_shader_parameter(&"fade", 0.0)
+		return
 	if own_floor:
 		var own_r := v.blob_shadow_radius * maxf(_body.scale.x, _body.scale.z)
 		_shadow.visible = _body.visible
@@ -2361,6 +2403,19 @@ func _build() -> void:
 		FxMaterials.param(_heat_glow, &"fx_spin", 1.8)
 		FxMaterials.param(_heat_glow, &"fx_progress", 0.35)
 		(_joints[&"chest"] as Node3D).add_child(_heat_glow)
+	if d != null and d.has_skill(&"veil"):
+		if _fighter != null and _fighter.is_illusion():
+			for mi: Node in _body.find_children("*", "GeometryInstance3D", true, false):
+				(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			_mask_glint = FxMaterials.sprite(FxMaterials.Shape.FLARE, Tuning.vfx.mask_glint_color)
+			_mask_glint.name = "MaskGlint"
+			_mask_glint.position = Vector3(-0.06, 0.14, -0.30)
+			_mask_glint.set_meta(NO_AFTERIMAGE, true)
+			_mask_glint.visible = false
+			FxMaterials.param(_mask_glint, &"fx_spin", 1.2)
+			FxMaterials.param(_mask_glint, &"fx_progress", 0.35)
+			(_joints[&"head"] as Node3D).add_child(_mask_glint)
 	if d != null and d.has_skill(&"rend"):
 		for wr: StringName in [&"wr_l", &"wr_r"]:
 			if not _joints.has(wr):

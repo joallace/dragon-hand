@@ -618,6 +618,8 @@ func _answer(a: Fighter, side: bool) -> void:
 		&"beam":
 			_defend_beam(m, a)
 		_:
+			if m.blink and m.active <= 0:
+				return  # only the vanishing: its strike is the next move
 			if a.attack_phase() <= 1 and _dist_to(a) <= _reach(m, me) + cfg.reach_margin:
 				if m.is_throw:
 					_defend_throw(m, a)
@@ -991,7 +993,7 @@ func _punish() -> bool:
 func _neutral() -> void:
 	var d := _dist()
 	_release(B.GUARD)
-	if _regroup():
+	if _regroup() or _recharge(d):
 		return
 	if _limited() and _tokened_neutral(d):
 		return
@@ -1021,6 +1023,8 @@ func _neutral() -> void:
 				and _roll(cfg.pounce_chance):
 			_tap(B.HEAVY, _clock, 1.0)
 			return
+	if _poke(d):
+		return
 	if d <= _reach(_jab()):
 		if cfg.close_burst_chance.y > 0.0 and not _cooling_off_heat() and _may_attack(K.MELEE) \
 				and _roll(cfg.close_burst_chance):
@@ -1062,6 +1066,35 @@ func _neutral() -> void:
 		_tokenless(d)
 		return
 	_do_option(pick, d)
+
+
+## Boss verb: out of ki, back off until there is room to charge, then charge.
+func _recharge(d: float) -> bool:
+	if cfg.recharge_below_bars <= 0.0 or me.ki >= cfg.recharge_below_bars * me.tuning.ki_bar_size \
+			or not _roll(cfg.recharge_chance):
+		return false
+	if d >= cfg.charge_abort_distance:
+		_do_option(&"charge", d)
+		return true
+	if _near_wall():
+		return false
+	_dodge(InputFrame.Dodge.BACK, _clock)
+	return true
+
+
+## Boss verb: a heavy that reaches out of jab range (the tail lashes).
+func _poke(d: float) -> bool:
+	if cfg.poke_chance.y <= 0.0 or not _seen() or d <= _reach(_jab()):
+		return false
+	var sticks: Array[float] = []
+	for pair: Array in [[me.def.heavy_high, 1.0], [me.def.heavy_low, -1.0]]:
+		var m := me.def.move(pair[0])
+		if m != null and m.strike_range > 0.0 and d <= minf(m.strike_range, _reach(m)):
+			sticks.append(pair[1])
+	if sticks.is_empty() or not _roll(cfg.poke_chance) or not _may_attack(K.MELEE):
+		return false
+	_tap(B.HEAVY, _clock, sticks[rng.randi_range(0, sticks.size() - 1)])
+	return true
 
 
 ## Boss verb: pause heat-generating moves when heat is near cap (scaled by level).
@@ -1861,7 +1894,7 @@ func _nearest_mate(pos: Vector3) -> Fighter:
 	var best: Fighter = null
 	var best_d := INF
 	for f in director.fighters:
-		if f == me or f.team != me.team or f.is_ko():
+		if f == me or f.team != me.team or f.is_ko() or f.is_illusion():
 			continue
 		var d := _flat_dist(f.global_position, pos)
 		if d < best_d:
@@ -1889,7 +1922,7 @@ func _clear_partner_beam() -> bool:
 	if director.config == null or not director.config.friendly_fire:
 		return false
 	for f in director.fighters:
-		if f == me or f.team != me.team or f.state != S.ATTACK:
+		if f == me or f.team != me.team or f.state != S.ATTACK or f.is_illusion():
 			continue
 		var m := f.current_move()
 		if m == null or m.spawn_kind != &"beam" or f.state_frame() < roundi(_p(cfg.reaction_frames)):
@@ -2120,6 +2153,8 @@ func _reach(m: MoveData, victim: Fighter = null) -> float:
 		lunge = maxf(lunge, m.leap_range)  # leaps latch onto the target's spot
 	elif m.leap_range > 0.0 and m.dash_through > 0.0:
 		lunge = maxf(lunge, m.leap_range - m.dash_through)  # a dash-through must still get past
+	elif m.blink:
+		lunge = maxf(lunge, m.leap_range - m.blink_through)
 	return m.hitbox_offset.z + m.hitbox_length + m.hitbox_radius + lunge + v.tuning.body_radius
 
 

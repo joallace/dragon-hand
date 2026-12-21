@@ -132,7 +132,7 @@ func _start_wave(i: int) -> void:
 	if is_waves():
 		director.wave_started.emit(wave)
 	var k := 0
-	while _queue > 0 and director.fighters.size() < field_cap_for(director.config):
+	while _queue > 0 and director.field_size() < field_cap_for(director.config):
 		_spawn_enemy(k)
 		k += 1
 	for f in director.fighters:
@@ -309,7 +309,7 @@ func _finish(cleared: bool) -> void:
 
 func _tick_fades() -> void:
 	for f in director.fighters.duplicate():
-		if f.team != ENEMY_TEAM or not f.is_ko():
+		if f.team != ENEMY_TEAM or not f.is_ko() or f.is_illusion():
 			continue
 		if not _fading.has(f.slot):
 			_fading[f.slot] = Tuning.coop.enemy_fade_frames
@@ -322,7 +322,7 @@ func _tick_fades() -> void:
 
 
 func _tick_refill() -> void:
-	if _queue <= 0 or director.fighters.size() >= field_cap_for(director.config):
+	if _queue <= 0 or director.field_size() >= field_cap_for(director.config):
 		_refill_wait = -1
 		return
 	if _refill_wait < 0:
@@ -338,7 +338,7 @@ func _tick_refill() -> void:
 ## The waiting boss enters once enough of its wave is down (or nobody of it
 ## is standing) and the field has room.
 func _tick_boss() -> void:
-	if not _boss_pending or director.fighters.size() >= field_cap_for(director.config):
+	if not _boss_pending or director.field_size() >= field_cap_for(director.config):
 		return
 	var w := _wave_config(wave)
 	var alive := _alive(ENEMY_TEAM)
@@ -348,8 +348,7 @@ func _tick_boss() -> void:
 	if downed < needed and not (_queue == 0 and alive == 0):
 		return
 	_boss_pending = false
-	var slot := _next_slot
-	_next_slot += 1
+	var slot := _take_slot()
 	_boss_slots.append(slot)  # before the spawn: _apply_mode_flags reads it
 	var f := director.spawn_fighter(slot, w.boss, Tuning.cpu.clamp_level(w.boss_level), ENEMY_TEAM)
 	if f == null:
@@ -364,8 +363,7 @@ func _tick_boss() -> void:
 ## Spawn one queued enemy; `k` spreads several spawned on the same tick.
 func _spawn_enemy(k: int) -> void:
 	_queue -= 1
-	var slot := _next_slot
-	_next_slot += 1
+	var slot := _take_slot()
 	var character := _character_for_wave(wave)
 	if character == &"":
 		var ids := CharacterRegistry.ids()
@@ -378,6 +376,14 @@ func _spawn_enemy(k: int) -> void:
 	f.reset_for_round(_edge_transform(k))
 	f.target = director.pick_default_target(f)
 	f.begin_entry(Tuning.coop.entry_frames)
+
+
+## The next enemy slot, stepping over the ones kept for illusions.
+func _take_slot() -> int:
+	if MatchDirector.is_illusion_slot(_next_slot):
+		_next_slot = MatchDirector.ILLUSION_SLOT_END
+	_next_slot += 1
+	return _next_slot - 1
 
 
 ## On the ring edge, on the far side from team 0's centroid; the k-th spawn
@@ -406,7 +412,7 @@ func _edge_transform(k: int) -> Transform3D:
 func _alive(team: int) -> int:
 	var n := 0
 	for f in director.fighters:
-		if f.team == team and not f.is_ko():
+		if f.team == team and not f.is_ko() and not f.is_illusion():
 			n += 1
 	return n
 

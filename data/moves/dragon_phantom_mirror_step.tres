@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_3myxv"]
+
+[resource]
+script = ExtResource("1_3myxv")
+id = &"dragon_phantom_mirror_step"
+pose = &"claw_heavy"
+startup = 14
+active = 4
+recovery = 24
+damage = 21.25
+hitstun = 30
+guard_stun = 14
+knockback = Vector3(0, 6, 4)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.4
+hitbox_offset = Vector3(0, 1.2, 0.95)
+hitbox_radius = 0.65
+lunge_start = 1
+lunge_frames = 8
+track_frames = 13
+exclusive = true
+leap_range = 5.0
+blink = true
+blink_through = 1.2

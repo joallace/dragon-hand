@@ -165,7 +165,7 @@ func publish() -> void:
 
 ## Whether `f` is one of "the fighters" the signals describe (see header).
 func _counts(f: Fighter) -> bool:
-	return director.coop == null or f.team == CoopRun.HUMAN_TEAM
+	return not f.is_illusion() and (director.coop == null or f.team == CoopRun.HUMAN_TEAM)
 
 
 func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:

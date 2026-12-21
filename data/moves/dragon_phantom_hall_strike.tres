@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_4dnp3"]
+
+[resource]
+script = ExtResource("1_4dnp3")
+id = &"dragon_phantom_hall_strike"
+pose = &"claw_heavy"
+startup = 34
+active = 6
+recovery = 36
+damage = 47.5
+hitstun = 34
+guard_stun = 14
+knockback = Vector3(0, 5, 8)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 60.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 10
+shake = 0.6
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.2, 0.95)
+hitbox_radius = 0.65
+lunge_speed = 15.0
+lunge_start = 24
+lunge_frames = 14
+exclusive = true
+keeps_mirrors = true

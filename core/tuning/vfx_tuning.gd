@@ -185,6 +185,14 @@ extends Resource
 @export var frenzy_hot: Color = Color(1.0, 0.35, 0.15)
 @export var frenzy_talon_size: Vector2 = Vector2(0.12, 0.42)
 @export_range(0.0, 2.0) var frenzy_body_glow: float = 0.55
+## Phantom: a glint crosses the real one's mask every `mask_glint_period` s,
+## for `mask_glint_time` s, up to `mask_glint_size` m. Illusions don't have it.
+@export var mask_glint_color: Color = Color(1.0, 0.92, 0.6, 0.95)
+@export_range(0.2, 10.0) var mask_glint_period: float = 1.4
+@export_range(0.05, 2.0) var mask_glint_time: float = 0.4
+@export_range(0.0, 2.0) var mask_glint_size: float = 0.42
+## Smoke and sparks of a Phantom going, and of an illusion popping.
+@export var veil_color: Color = Color(0.62, 0.42, 0.85)
 ## Fire's shell flames lick farther out than ki's (multiple of the shell size).
 @export var fire_shell_grow: float = 1.15
 ## Fire breath (&"fire_breath"): the beam is drawn from the drawn mouth

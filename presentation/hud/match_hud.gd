@@ -745,7 +745,7 @@ static func team_slots(d: MatchDirector, slot: int) -> Array[int]:
 		out.append(slot)
 		return out
 	for other in d.fighters:
-		if other.team == f.team:
+		if other.team == f.team and not other.is_illusion():
 			out.append(other.slot)
 	out.sort()
 	return out

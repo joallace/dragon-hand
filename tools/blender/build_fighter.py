@@ -893,9 +893,12 @@ def _dragon_extras(parts, style):
         # Hood over the skull, a gold mask over the snout, a tattered cape.
         h.blob((0.0, 0.14, 0.06), (0.16, 0.15, 0.16), CLOTH, subdiv=2)
         h.frustum(0.05, 0.25, (0.30, 0.16), (0.24, 0.10), CLOTH, (0.0, 0.0, 0.10))
-        h.frustum(0.06, 0.15, (0.155, 0.11), (0.13, 0.09), GOLD, (0.0, 0.0, -0.17))
+        # The mask in two halves: its left one cracks off Unmasked (a tagged piece,
+        # FighterVisual.MASK_HALF).
         for side in (-1.0, 1.0):
-            h.box((0.05 * side, 0.135, -0.205), (0.04, 0.015, 0.02), HAIR)        # mask eye slits
+            with armour(h, PIECE_HELM if side < 0.0 else 0):
+                h.frustum(0.06, 0.15, (0.0775, 0.11), (0.065, 0.09), GOLD, (0.03875 * side, 0.0, -0.17))
+                h.box((0.05 * side, 0.135, -0.205), (0.04, 0.015, 0.02), HAIR)    # mask eye slits
         c.frustum(0.32, 0.46, (0.58, 0.30), (0.40, 0.26), CLOTH, (0.0, 0.0, 0.03))  # cowl
         for i in range(5):  # cape in tatters, hanging from the shoulder blades
             x = -0.24 + 0.12 * i

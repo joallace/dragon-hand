@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_puk5w"]
+
+[resource]
+script = ExtResource("1_puk5w")
+id = &"dragon_phantom_vanishing_act"
+pose = &"cloak_rise"
+startup = 136
+active = 0
+recovery = 1
+damage = 0.0
+grants_hit_ki = false
+lunge_start = 14
+lunge_frames = 120
+exclusive = true
+leap_range = 14.0
+chain_next = &"dragon_phantom_vanishing_slash"
+blink = true
+blink_ring = 2.6
+blink_latch = 34

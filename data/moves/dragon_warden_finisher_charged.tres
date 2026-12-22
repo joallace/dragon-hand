@@ -36,5 +36,6 @@ charge_frame = 4
 charge_max_frames = 45
 charge_damage_mult = 1.8
 charge_guard_mult = 1.4
+short_knockback = Vector3(0, 6, 9)
 exclusive = true
 frost_on_hit = 15

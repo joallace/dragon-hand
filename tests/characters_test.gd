@@ -77,6 +77,7 @@ func _test_references() -> void:
 			refs.append(d.get(r))
 		for m in d.moves:
 			refs.append_array(m.cancel_into)
+			refs.append_array(m.short_cancel_into)
 			refs.append_array(m.smash_variants)
 			if m.charge_move != &"":
 				refs.append(m.charge_move)

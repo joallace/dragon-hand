@@ -44,6 +44,9 @@ var opens_string: bool = true
 var z_counterable: bool = false
 ## Charge of a charge strike when it hit (0..1); 0 for anything else.
 var charge: float = 0.0
+## Charge strike released short (MoveData.is_short_charge): the move's
+## short_* knockback and guard results apply.
+var short_charge: bool = false
 ## Grab (MoveData.is_throw): can't be blocked, only broken.
 var is_throw: bool = false
 ## Hits all around (MoveData.radial): each victim is pushed away from `origin`.
@@ -71,7 +74,7 @@ func forward_at(at: Vector3) -> Vector3:
 
 ## Knockback for a victim at `at`, attacker space -> world.
 func world_knockback(at: Vector3) -> Vector3:
-	var k := move.knockback
+	var k := move.knockback_for(short_charge)
 	var fwd := forward_at(at)
 	var rgt := right if not radial else Vector3(-fwd.z, 0.0, fwd.x)
 	return rgt * k.x + Vector3.UP * k.y + fwd * k.z

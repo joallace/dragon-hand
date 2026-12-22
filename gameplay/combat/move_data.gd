@@ -170,6 +170,13 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## A `knockdown` charge strike only knocks down from this charge ratio (BT3:
 ## smashes charged >= 30% blow away); below it the hit staggers / hitstuns.
 @export_range(0.0, 1.0) var charge_knockdown_ratio: float = 0.0
+## Short charge (released under charge_knockdown_ratio): a light stun
+## (stagger_frames) to combo from. Its own knockback (ZERO = `knockback`)...
+@export var short_knockback: Vector3 = Vector3.ZERO
+## ...guard results per pose (empty = `guard_results`)...
+@export var short_guard_results: Array[int] = []
+## ...and cancels (same window as `cancel_into`; empty = `cancel_into`).
+@export var short_cancel_into: Array[StringName] = []
 
 @export_group("Spawning")
 ## &"ki_blast" or &"beam": entity spawned at `spawn_frame` using `spawn_move`
@@ -253,11 +260,25 @@ func is_charge_strike() -> bool:
 	return charge_frame >= 0 and charge_max_frames > 0
 
 
-func guard_result(pose: Height) -> GuardResult:
+## A charge strike released at `ratio` is a short charge: light stun, no fall.
+func is_short_charge(ratio: float) -> bool:
+	return is_charge_strike() and ratio < charge_knockdown_ratio
+
+
+func knockback_for(short: bool) -> Vector3:
+	return short_knockback if short and short_knockback != Vector3.ZERO else knockback
+
+
+func cancels_for(short: bool) -> Array[StringName]:
+	return short_cancel_into if short and not short_cancel_into.is_empty() else cancel_into
+
+
+func guard_result(pose: Height, short: bool = false) -> GuardResult:
 	if is_unblockable:
 		return GuardResult.UNBLOCKABLE
-	if pose < guard_results.size():
-		return guard_results[pose] as GuardResult
+	var results := short_guard_results if short and not short_guard_results.is_empty() else guard_results
+	if pose < results.size():
+		return results[pose] as GuardResult
 	return GuardResult.PLAIN
 
 

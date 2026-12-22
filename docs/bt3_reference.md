@@ -305,7 +305,7 @@ smashes). These need PCSX2 measurements (see
 | Anti-loop push-back | ✅ by reaction since 2026-11-23 (same special reaction twice per segment, or relaunch cap → push-out; plain hits exempt) |
 | Early get-up + directional rolls | ✅ (+ God Hand air tech) |
 | Dodge re-arm / buffered counterattack | ✅ (dodge chaining, queued attacks) |
-| Charged smashes | ✅ LIGHT charge = directional smash (forward launch, back ground bounce, sides knock away); knock down only from 30% charge; no just-release, no momentum |
+| Charged smashes | ✅ LIGHT charge = directional smash (forward launch, back ground bounce, sides knock away); knock down only from 30% charge; below that a **short charge**: light stun that links with X / Y on hit, blocked free by any guard; no just-release |
 | Rush string + blast finishers by position | ✅ X x5 (ender staggers back), Y = finisher of that position (stagger; the one after the ender blows away), fwd / back + Y = upper hook / sweep; held Y charges it (blows away from 30%); held blast = charged ki blast |
 | Plain hits never knock down | ✅ only launchers, sweeps, charged smashes / finishers, the full-string finisher, throws |
 | Teleport chase after a hit | ✅ offensive teleport (2/combo); left stick places every teleport around the opponent |

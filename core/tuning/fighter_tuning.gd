@@ -269,8 +269,9 @@ extends Resource
 ## neutral for mid, back for low); the matching pose guards it as usual.
 ## Our own rule: BT3's full smashes never crash a guard (measured: they are
 ## guarded plainly, ki-guarded or go through, by pose; bt3_sauce.md).
+## Short charges (under the moves' charge_knockdown_ratio, 0.3) stay blockable.
 @export var charge_breaks_guard: bool = true
-@export_range(0.0, 1.0) var charge_break_ratio: float = 0.0
+@export_range(0.0, 1.0) var charge_break_ratio: float = 0.3
 
 @export_group("Momentum")
 ## BT3 momentum (measured in the port: a smash charges 1.3-1.4x faster right

@@ -88,6 +88,9 @@ const CLAW_POSES: Array[StringName] = [&"jab", &"jab2", &"hook", &"heavy", &"fin
 const CLAW_KEEP_POSE: Array[String] = ["air_smash", "rush"]
 const FRAME_PROPS: Array[String] = ["startup", "recovery", "cancel_start", "cancel_end", "spawn_frame",
 	"charge_frame", "lunge_start"]
+# MoveData's typed array properties (Array[StringName] / Array[int]).
+const ID_LIST_PROPS: Array[String] = ["cancel_into", "short_cancel_into", "smash_variants"]
+const GUARD_PROPS: Array[String] = ["guard_results", "short_guard_results"]
 
 
 func _init() -> void:
@@ -239,11 +242,20 @@ func _brawler() -> Resource:
 	# swaps to a directional variant sharing the same timing.
 	# BT3: a smash is stuck ~100 frames unless it lands; it blows the victim
 	# 10-20x as far as a jab pushes.
+	# Timing measured in BT3: charging from ~16 frames after the press
+	# (charge_hold_frames + charge_frame), the hit ~8 after the release: quick
+	# enough to land inside the stun of the held X's own jab, Titan's too.
+	# Short charge (under CHARGE_KNOCKDOWN): a light stun in reach, cancelled
+	# on hit into X or Y. Any guard blocks it for free and leaves the attacker
+	# in the full recovery, so it is a bet. Each direction is its own reaction
+	# (loop_group_weak): repeating one in a combo pushes out.
 	var smash := {
-		"startup": 18, "recovery": 44, "charge_frame": 10, "charge_max_frames": 45,
+		"startup": 12, "recovery": 44, "charge_frame": 5, "charge_max_frames": 45,
 		"charge_damage_mult": 2.2, "charge_guard_mult": SMASH_KI_GUARD_MULT, "damage": 55.0, "hitstun": 26,
 		"guard_stun": 16, "guard_ki_cost": SMASH_KI_GUARD_COST, "hitbox_offset": Vector3(0.1, 1.4, 0.9),
-		"lunge_speed": 6.5, "lunge_start": 10, "lunge_frames": 8, "cancel_start": 22, "cancel_end": 40,
+		"lunge_speed": 6.5, "lunge_start": 5, "lunge_frames": 7, "cancel_start": 15, "cancel_end": 40,
+		"stagger_frames": 30, "short_knockback": Vector3(0, 0, 1.5), "short_guard_results": G_LIGHT,
+		"short_cancel_into": [&"brawler_jab1", &"brawler_finisher_3"] + dirs, "loop_group_weak": &"short_charge",
 	}
 	moves.append(_mk(charged, _over(smash, {
 		"id": &"brawler_charge_punch", "pose": &"heavy", "knockback": Vector3(0, 4.0, 13.0),
@@ -254,21 +266,24 @@ func _brawler() -> Resource:
 	moves.append(_mk(charged, _over(smash, {
 		"id": &"brawler_smash_up", "pose": &"uppercut", "height": HIGH, "guard_results": G_KI_HIGH,
 		"knockback": Vector3(0, 9.5, 1.5), "knockdown": true, "loop_group": &"launch",
-		"hitbox_offset": Vector3(0.1, 1.5, 0.85),
+		"loop_group_weak": &"short_charge_up", "hitbox_offset": Vector3(0.1, 1.5, 0.85),
 	})))
 	# Back: hammer blow, slams the victim into a ground bounce.
 	moves.append(_mk(charged, _over(smash, {
 		"id": &"brawler_smash_down", "pose": &"hammer", "height": LOW, "guard_results": G_KI_LOW,
 		"knockback": Vector3(0, -4.0, 3.0), "knockdown": true, "ground_bounce": true, "loop_group": &"bounce",
+		"loop_group_weak": &"short_charge_down", "short_knockback": Vector3(0, -4.0, 1.5),
 		"hitbox_offset": Vector3(0.1, 0.95, 0.9), "hitbox_radius": 0.6,
 	})))
 	# Sides: back-fist knocking the victim away to that side.
 	moves.append(_mk(charged, _over(smash, {
 		"id": &"brawler_smash_left", "pose": &"smash_left", "loop_group": &"knock_away",
+		"loop_group_weak": &"short_charge_side", "short_cancel_into": [&"brawler_jab1", &"brawler_finisher_4"] + dirs,
 		"knockback": Vector3(-13.0, 2.5, 3.0), "knockdown": true, "hitbox_offset": Vector3(-0.25, 1.35, 0.85),
 	})))
 	moves.append(_mk(charged, _over(smash, {
 		"id": &"brawler_smash_right", "pose": &"smash_right", "loop_group": &"knock_away",
+		"loop_group_weak": &"short_charge_side", "short_cancel_into": [&"brawler_jab1", &"brawler_finisher_4"] + dirs,
 		"knockback": Vector3(13.0, 2.5, 3.0), "knockdown": true, "hitbox_offset": Vector3(0.25, 1.35, 0.85),
 	})))
 	# Held Y body blow: no fall (not a smash); God Hand's converter instead,
@@ -1642,12 +1657,12 @@ func _variant_move(src: Resource, p: Dictionary, prefix: String, overrides: Dict
 	if overrides.has(key):
 		for prop: String in overrides[key]:
 			var v: Variant = overrides[key][prop]
-			if prop == "cancel_into" or prop == "smash_variants":
+			if prop in ID_LIST_PROPS:
 				var arr: Array[StringName] = []
 				for x: StringName in v:
 					arr.append(x)
 				v = arr
-			elif prop == "guard_results":
+			elif prop in GUARD_PROPS:
 				var res: Array[int] = []
 				res.assign(v)
 				v = res
@@ -1695,12 +1710,12 @@ func _mk(base: Dictionary, props: Dictionary) -> Resource:
 	for src: Dictionary in [base, props]:
 		for k: String in src:
 			var v: Variant = src[k]
-			if k == "cancel_into" or k == "smash_variants":
+			if k in ID_LIST_PROPS:
 				var arr: Array[StringName] = []
 				for x: StringName in v:
 					arr.append(x)
 				v = arr
-			elif k == "guard_results":
+			elif k in GUARD_PROPS:
 				var res: Array[int] = []
 				res.assign(v)
 				v = res
@@ -1718,7 +1733,7 @@ func _charged(p: Dictionary, id: StringName, blow: Vector3) -> Dictionary:
 	c.merge({
 		"id": id, "hold_gate": false, "charge_frame": 4, "charge_max_frames": 45,
 		"startup": maxi(p["startup"], 8) + 4, "charge_damage_mult": 1.8, "charge_guard_mult": SMASH_KI_GUARD_MULT,
-		"knockdown": true, "knockback": blow,
+		"knockdown": true, "knockback": blow, "short_knockback": p["knockback"],
 		"charge_knockdown_ratio": 0.0 if p.get("knockdown", false) else CHARGE_KNOCKDOWN,
 		"loop_group": &"blow_away" if not p.get("knockdown", false) else p["loop_group"],
 		"loop_group_weak": p["loop_group"],

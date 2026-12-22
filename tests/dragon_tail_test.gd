@@ -23,6 +23,7 @@ func _ready() -> void:
 	_test_walk_turn_dash_wiggle()
 	_test_attack_tracks_and_blend()
 	_test_floor_clearance()
+	_test_fallen_tail_beside_body()
 	_test_live_match_reactions()
 	print("DRAGON TAIL TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
@@ -242,6 +243,52 @@ func _test_floor_clearance() -> void:
 		v.queue_free()
 
 
+## Fallen: the tail comes out at the hip and lies on the floor beside the body,
+## never up through it (the live match test checks a KO the same way).
+func _test_fallen_tail_beside_body() -> void:
+	for id in CharacterRegistry.all_ids():
+		if not CharacterRegistry.is_general(id):
+			continue
+		var v := _make(id)
+		v.snap_to_pose(FighterVisual.POSES[&"knockdown"])
+		v._ground_tail()
+		FighterModel.sync_pose(v._skeleton, v._rig)
+		_check_fallen(v, "%s knockdown pose" % id)
+		v.queue_free()
+
+
+## Tail segments past the root: none of their vertices inside another body
+## part (the first one leaves from under the hip, so hips and the chest's
+## coat tails under them don't count for it), and none higher than the body
+## lying there.
+func _check_fallen(v: FighterVisual, what: String) -> void:
+	var top := -INF
+	var inside := {}
+	var tail_top := -INF
+	for j in FighterVisual.JOINTS + ([&"pelvis"] as Array[StringName]):
+		var bone := v._skeleton.find_bone(j)
+		if bone < 0 or j in FighterVisual.TAIL_JOINTS:
+			continue
+		var own := FighterModel.posed_points(v._skeleton, PackedInt32Array([bone]))
+		if own.is_empty():
+			continue
+		var to_bone := (v._skeleton.global_transform * v._skeleton.get_bone_global_pose(bone)).affine_inverse()
+		var box := AABB(to_bone * own[0], Vector3.ZERO)
+		for p in own:
+			box = box.expand(to_bone * p)
+			top = maxf(top, p.y)
+		for i in range(1, FighterVisual.TAIL_JOINTS.size()):
+			if i == 1 and j in [&"pelvis", &"hip_l", &"hip_r", &"chest"]:
+				continue
+			var seg := v._skeleton.find_bone(FighterVisual.TAIL_JOINTS[i])
+			for p in FighterModel.posed_points(v._skeleton, PackedInt32Array([seg])):
+				tail_top = maxf(tail_top, p.y)
+				if box.has_point(to_bone * p):
+					inside["%s in %s" % [FighterVisual.TAIL_JOINTS[i], j]] = true
+	_check(inside.is_empty(), "%s: tail clear of the body %s" % [what, inside.keys()])
+	_check(tail_top < top, "%s: tail lies low (top %.2f m, body %.2f m)" % [what, tail_top, top])
+
+
 ## Real match: a dragon general wiggles in idle, gets its tail kicked on a hit,
 ## and stops wiggling when KO'd.
 func _test_live_match_reactions() -> void:
@@ -278,6 +325,13 @@ func _test_live_match_reactions() -> void:
 	for t in 45:
 		v0._process(DT)
 	_check(v0.tail_wiggle_weight() < 0.05, "KO fades tail wiggle to 0 (%.3f)" % v0.tail_wiggle_weight())
+	# Landed and settled, the tail lies beside the body.
+	for t in 90:
+		d.step()
+		v0.record()
+		v0._process(DT)
+	_check(f0.current_pose() == &"knockdown", "KO'd dragon is down (%s)" % f0.current_pose())
+	_check_fallen(v0, "live KO")
 	d.queue_free()
 
 

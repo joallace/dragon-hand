@@ -281,8 +281,9 @@ const POSES := {
 		&"head": Vector3.ZERO, &"sh_l": Vector3(196, 0, -20),
 		&"sh_r": Vector3(196, 0, 20), &"el_l": Vector3(0, 0, 0), &"el_r": Vector3(0, 0, 0),
 		&"hip_l": Vector3(-7, 0, -10), &"hip_r": Vector3(-7, 0, 10), &"kn_l": Vector3(0, 0, 0), &"kn_r": Vector3(0, 0, 0),
-		&"tail_1": Vector3(-78, 42, 0), &"tail_2": Vector3(-12, 26, 0), &"tail_3": Vector3(-8, 20, 0),
-		&"tail_4": Vector3(8, 16, 0), &"tail_5": Vector3(26, 12, 0)},
+		# Out at the right hip, flat on the floor, curling toward the feet.
+		&"tail_1": Vector3(8, 121, -83), &"tail_2": Vector3(-18, 10, 8), &"tail_3": Vector3(-13, 10, 15),
+		&"tail_4": Vector3(10, 11, 13), &"tail_5": Vector3(37, 12, 10)},
 	&"wakeup": {&"torso": Vector3(-30, 0, 0), &"hip_l": Vector3(90, 0, 0), &"kn_l": Vector3(-90, 0, 0),
 		&"hip_r": Vector3(-45, 0, 0), &"kn_r": Vector3(-45, 0, 0), &"root": Vector3(0, -0.435, 0),
 		&"tail_1": Vector3(-34, 24, 0), &"tail_2": Vector3(-16, 18, 0), &"tail_3": Vector3(-10, 14, 0),
@@ -785,6 +786,8 @@ var _tail_inertia := 0.0
 ## keeps the child's pivot that far above the floor.
 var _tail_points: Array[PackedVector3Array] = []
 var _tail_pivot_radii: PackedFloat32Array = PackedFloat32Array()
+## Unit direction each tail bone runs in, in its rest space.
+var _tail_axes: PackedVector3Array = PackedVector3Array()
 
 
 func _ready() -> void:
@@ -1228,9 +1231,11 @@ func _ground_tail() -> void:
 		if pts.is_empty():
 			parent_xf = parent_xf * bone.transform
 			continue
-		# Skip vertices on the pivot's own joint-seal sphere (r_len too small:
-		# rotating about the pivot can't lift a sphere centered on it).
+		# Skip vertices around the pivot (joint-seal sphere, the segment's thick
+		# root ring): not far enough along the bone for turning it to lift them,
+		# and trying stands the whole tail up (through a body lying down).
 		var min_lever := 0.08
+		var along := _tail_axes[i]
 		var child_pad := _tail_pivot_radii[i + 1] if i + 1 < TAIL_JOINTS.size() else 0.0
 		var child_pivot := TAIL_PIVOTS[i + 1] if i + 1 < TAIL_JOINTS.size() else Vector3.ZERO
 		for pass_i in 3:
@@ -1239,7 +1244,7 @@ func _ground_tail() -> void:
 			var low_p := Vector3.ZERO
 			var pad := 0.0
 			for p in pts:
-				if p.length() < min_lever:
+				if p.dot(along) < min_lever:
 					continue
 				var wp := tb * p
 				if wp.y < low_y:
@@ -1278,6 +1283,7 @@ func _ensure_tail_points() -> void:
 	if not _tail_points.is_empty() or _skeleton == null:
 		return
 	_tail_pivot_radii.clear()
+	_tail_axes.clear()
 	for j in TAIL_JOINTS:
 		var pts := FighterModel.hull_points(_skeleton, _skeleton.find_bone(j))
 		_tail_points.append(pts)
@@ -1293,6 +1299,14 @@ func _ensure_tail_points() -> void:
 			for p in pts:
 				rad = maxf(rad, p.length())
 		_tail_pivot_radii.append(rad)
+		var next := _tail_axes.size() + 1
+		var to_end := Vector3.ZERO
+		if next < TAIL_PIVOTS.size():
+			to_end = TAIL_PIVOTS[next]
+		else:  # the tip: toward the middle of its vertices
+			for p in pts:
+				to_end += p
+		_tail_axes.append(to_end.normalized())
 
 
 ## Kicks a spring impulse down the tail chain (base gentler, tip livelier).

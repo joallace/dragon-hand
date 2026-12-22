@@ -104,13 +104,10 @@ track's take on them: the "Reacts" lines in `docs/music/briefs.md`).
 `data/music/beach_bar.strudel` was the first and is the worked example: a
 `layer()` helper gives every `$:` block its form (restarted at FIGHT!),
 its climax in danger and after an ultimate, and silence while calm, so
-each moment is one line per instrument, not one per layer and moment. The
-16-bar loops (Great Wall, Times Square, the match theme) give it `[loop,
-climax]`, the climax being their eight chords with everything in. A part's
+each moment is one line per instrument, not one per layer and moment. A part's
 section-dependent controls (`.lpf("<...>")`, `.mask("<...>")`) go inside
 the part, or they would not start over with it. With no state (the
-prelude on strudel.cc) a song plays its plain form, note for note as it
-did before it reacted. Hear the reactions in a
+prelude on strudel.cc) a song plays its plain form. Hear the reactions in a
 scripted match: `tools/music/pipeline.sh <song> <take>` renders the match
 story (`tools/music/match_story.json`), and the listening page marks
 each moment.

@@ -3,8 +3,13 @@
   <circle cx="48" cy="46" r="42" fill="#f5c93f"/>
   <circle cx="48" cy="46" r="33" fill="#c98a1a"/>
   <circle cx="48" cy="48" r="31" fill="#eab02c"/>
-  <path d="M48 26 L66 47 L48 68 L30 47 Z" fill="#fbe38a"/>
-  <path d="M48 26 L66 47 L48 47 Z" fill="#fff6cf"/>
-  <path d="M48 68 L30 47 L48 47 Z" fill="#d79a22"/>
+  <!-- Dragon mark: the head of dragon_emblem.svg cut down to a silhouette that
+       still reads at the HUD's 24-26 px. Struck shadow, relief, lit top, eye. -->
+  <g stroke-linejoin="round" transform="translate(3.4 3.8) scale(0.92)">
+    <path d="M23 42 L26 37 L40 33 L47 28 Q55 20 70 21 Q61 25 58 32 L72 34 L65 41 L75 47 L66 52 L73 61 L63 62 L61 71 Q51 77 40 72 Q49 65 47 58 L30 60 L26 54 L45 49 L24 47 Z" transform="translate(0 3)" fill="#7a4a0c" stroke="#7a4a0c" stroke-width="2.5"/>
+    <path d="M23 42 L26 37 L40 33 L47 28 Q55 20 70 21 Q61 25 58 32 L72 34 L65 41 L75 47 L66 52 L73 61 L63 62 L61 71 Q51 77 40 72 Q49 65 47 58 L30 60 L26 54 L45 49 L24 47 Z" fill="#fbe38a"/>
+    <path d="M23 42 L26 37 L40 33 L47 28 Q55 20 70 21 Q61 25 58 32 L50 37 L36 39 Z" fill="#fff6cf"/>
+    <path d="M39 42 L51 38 L48 44 Z" fill="#7a4a0c"/>
+  </g>
   <path d="M15 38 A35 35 0 0 1 40 12" fill="none" stroke="#fff6cf" stroke-width="5" stroke-linecap="round"/>
 </svg>

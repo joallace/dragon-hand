@@ -11,3 +11,7 @@ native/strudel/.build/
 # Strudel bundle build dependencies (npm ci in native/strudel/js)
 native/strudel/js/node_modules/
 tools/music/__pycache__/
+
+# Native sim core benchmark (built locally, not shipped)
+native/sim_bench/.build/
+native/sim_bench/bin/

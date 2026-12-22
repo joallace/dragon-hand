@@ -14,9 +14,19 @@ set_source_files_properties(src/core.cpp PROPERTIES COMPILE_OPTIONS "-O3;-ffp-co
 target_link_libraries(sim_bench PRIVATE godot-cpp)
 if(RUST_LIB)
     target_compile_definitions(sim_bench PRIVATE WITH_RUST)
-    target_link_libraries(sim_bench PRIVATE ${RUST_LIB} pthread dl)
+    target_link_libraries(sim_bench PRIVATE ${RUST_LIB})
+    if(NOT EMSCRIPTEN)
+        target_link_libraries(sim_bench PRIVATE pthread dl)
+    endif()
 endif()
+if(EMSCRIPTEN)
+    set_target_properties(sim_bench PROPERTIES SUFFIX ".wasm")
+endif()
+# Same visibility as godot-cpp: an inline function hidden there and exported
+# here loses its table slot in a WASM side module, and calls to it trap.
 set_target_properties(sim_bench PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
     CXX_STANDARD 17
     PREFIX "lib"
     OUTPUT_NAME "sim_bench"

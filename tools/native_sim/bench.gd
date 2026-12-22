@@ -5,6 +5,7 @@ extends Node
 ## match bit for bit before anything is timed. Results: docs/native_sim_bench.md.
 ##   godot --headless res://tools/native_sim/bench.tscn -- [fighters=2,6,10
 ##       ticks=3000 rollback=8 seed=7]
+## In Chrome: tools/native_sim/web_bench.sh.
 ## A second, untimed parity pass (stress) runs what the Brawler's moves don't
 ## reach: capsule hitboxes, a knockdown move, the arena's edge.
 ## Exits 1 on a mismatch, or when no native core is built (nothing compared).
@@ -45,13 +46,16 @@ func _ready() -> void:
 		if kv.size() == 2 and _args.has(kv[0]):
 			_args[kv[0]] = kv[1]
 	var cores: Array[String] = []
-	if FileAccess.file_exists(EXTENSION) and GDExtensionManager.load_extension(EXTENSION) == GDExtensionManager.LOAD_STATUS_OK:
+	# A web export has already loaded it at startup.
+	if not ClassDB.class_exists(&"NativeSim") and FileAccess.file_exists(EXTENSION):
+		GDExtensionManager.load_extension(EXTENSION)
+	if ClassDB.class_exists(&"NativeSim"):
 		cores.append("cpp")
 		if ClassDB.class_call_static(&"NativeSim", &"has_rust"):
 			cores.append("rust")
 	print("SIM_BENCH cores: gdscript %s" % " ".join(cores))
 	if cores.is_empty():
-		print("no native core: run native/sim_bench/build.sh; GDScript timings only, nothing compared")
+		print("SIM_BENCH no native core: run native/sim_bench/build.sh; GDScript timings only, nothing compared")
 	var ok := not cores.is_empty()
 	for n in (_args["fighters"] as String).split(","):
 		ok = _parity(int(n), cores, true) and _parity(int(n), cores, false) and ok
@@ -187,14 +191,14 @@ func _parity(fighters: int, cores: Array[String], stress: bool) -> bool:
 				ok = false
 				for i in want.size():
 					if got[i] != want[i]:
-						print("MISMATCH %s tick %d fighter %d value %d: gdscript %s, native %s" % [
+						print("SIM_BENCH MISMATCH %s tick %d fighter %d value %d: gdscript %s, native %s" % [
 							c, t, i / DIGEST_STRIDE, i % DIGEST_STRIDE, String.num(want[i], 17), String.num(got[i], 17)])
 		if not ok:
 			break
 	var seen := PackedStringArray()
 	for k: String in SliceFighter.State:
 		seen.append("%s %.0f%%" % [k.to_lower(), 100.0 * states.get(SliceFighter.State[k], 0) / (ticks * fighters)])
-	print("fighters=%d%s ticks=%d parity %s (%s), hash %08x; at the edge %.0f%%, %s" % [fighters,
+	print("SIM_BENCH fighters=%d%s ticks=%d parity %s (%s), hash %08x; at the edge %.0f%%, %s" % [fighters,
 		" stress" if stress else "", ticks, ("OK" if ok else "MISMATCH") if not cores.is_empty() else "not checked",
 		", ".join(cores), hash(gd.digest().to_byte_array()), 100.0 * at_edge / (ticks * fighters), ", ".join(seen)])
 	gd.free()
@@ -208,14 +212,14 @@ func _time(fighters: int, cores: Array[String]) -> void:
 	var us := {"gdscript": _time_gdscript(fighters, stream, ticks, rb)}
 	for c in cores:
 		us[c] = _time_native(c, fighters, stream, ticks, rb)
-	print("%-34s %12s %s" % ["us per call (mean)", "gdscript", " ".join(cores.map(func(c: String) -> String: return "%12s %8s" % [c, "x"]))])
+	print("SIM_BENCH %-34s %12s %s" % ["us per call (mean)", "gdscript", " ".join(cores.map(func(c: String) -> String: return "%12s %8s" % [c, "x"]))])
 	for op: String in ["step", "step + read view", "save_state", "load_state", "rollback"]:
 		var line := "%-34s %12.2f" % [op if op != "rollback" else "rollback %d (load+(save+step))" % rb, us["gdscript"][op]]
 		for c in cores:
 			line += " %12.3f %7.0fx" % [us[c][op], us["gdscript"][op] / maxf(us[c][op], 0.0001)]
-		print(line)
+		print("SIM_BENCH " + line)
 	for c in cores:
-		print("%s: step in one batch call %.3f us, snapshot %d bytes" % [c, us[c]["batch step"], us[c]["bytes"]])
+		print("SIM_BENCH %s: step in one batch call %.3f us, snapshot %d bytes" % [c, us[c]["batch step"], us[c]["bytes"]])
 
 
 ## The values NativeSim.view() returns, read off the GDScript fighters.

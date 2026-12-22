@@ -17,8 +17,8 @@ Both native cores sit behind one C interface and one GDExtension wrapper.
 **All three give the same bits** on every tick, 3000 ticks at 2, 6 and 10
 fighters, with the Brawler's moves and again in a stress pass (capsule
 hitboxes, a knockdown move, a 3 m arena so fighters hit the edge). So a native
-core can keep today's determinism on this machine.
-Windows and WASM builds were not checked.
+core can keep today's determinism on this machine, and in Chrome (Web, below).
+Windows builds were not checked.
 
 ## Results
 
@@ -81,8 +81,31 @@ game, no native code, `net_bench` co-op 2 + 4 in Chrome:
 were up to 2.7x slower on both templates and are left out.)
 
 All remaining GDScript, presentation included, would pay about that 7 %.
-**Not measured: the native cores inside the browser**, which needs
-emscripten 6.0.12, the version of Godot 4.8's templates.
+
+### The native cores in Chrome
+
+Chrome 150 headless, same machine, `dlink` nothreads release template,
+emscripten 6.0.12 (the version of Godot 4.8's templates), rustc 1.100.1. Mean µs
+per call, 6 fighters, average of two runs (they agree within 3 %):
+
+| | GDScript | C++ | Rust |
+|---|---|---|---|
+| step | 159 | 0.78 (203x) | 0.85 (187x) |
+| step + read positions and states out | 168 | 1.21 (139x) | 1.30 (129x) |
+| save_state | 32.1 | 0.31 (102x) | 0.32 (101x) |
+| load_state | 63.3 | 0.21 (303x) | 0.21 (306x) |
+| 8-tick rollback, a save per tick | 1551 | 5.0 (311x) | 5.5 (284x) |
+
+2 fighters: step 122x C++, 117x Rust. 10 fighters: 237x C++, 221x Rust.
+
+- **Same bits as desktop.** All three match on every tick in Chrome, and the
+  final state hashes equal the desktop run's for all six passes.
+- WASM costs the native cores little: batched, a step is 1.07x (C++) and 1.31x
+  (Rust) the desktop time. GDScript is 1.5x its desktop (editor binary) time.
+- C++ is 8-10 % faster than Rust at 6 fighters here (step, rollback); on
+  desktop Rust was slightly ahead. Neither gap matters next to GDScript.
+- A single call from GDScript costs ~0.25 µs more than the work itself, so
+  batch where possible.
 
 ## Verdict
 
@@ -93,9 +116,10 @@ single costs.
 
 If a bigger online field becomes a goal, port the whole sim, brains included:
 half a port leaves the largest cost behind and adds a boundary. Pick C++:
-speed is equal, and the repo already builds a C++ GDExtension
-(`native/strudel/`). Rust's case is memory safety, not speed. Measure it in
-the browser before starting.
+it is as fast on desktop and slightly faster in the browser, and the repo
+already builds a C++ GDExtension (`native/strudel/`). Rust's case is memory
+safety, not speed. The browser is no obstacle: the gain there is at least as
+large as on desktop, for the `dlink` template's costs above.
 
 ## Running it
 
@@ -104,6 +128,19 @@ native/sim_bench/build.sh     # Rust is included when cargo is installed
 godot --headless res://tools/native_sim/bench.tscn -- fighters=2,6,10
 godot --headless res://tools/native_sim/profile.tscn -- mode=coop humans=2 enemies=4
 ```
+
+In Chrome (once per machine: emsdk, and Rust's wasm target):
+
+```sh
+<emsdk>/emsdk install 6.0.12 && <emsdk>/emsdk activate 6.0.12
+rustup target add wasm32-unknown-emscripten
+source <emsdk>/emsdk_env.sh
+native/sim_bench/build.sh web     # ~4 min the first time (godot-cpp)
+tools/native_sim/web_bench.sh fighters=2,6,10
+```
+
+`web_bench.sh` exports a copy of the project with extensions turned on; the
+game's own web presets don't change.
 
 `build.sh` needs the godot-cpp checkout `native/strudel/build.sh` fetches, or
 `GODOT_CPP_DIR`. The library isn't committed and `native/sim_bench/` has a

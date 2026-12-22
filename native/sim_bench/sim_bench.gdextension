@@ -7,3 +7,4 @@ reloadable = false
 [libraries]
 
 linux.x86_64 = "res://native/sim_bench/bin/libsim_bench.so"
+web.wasm32 = "res://native/sim_bench/bin/libsim_bench.wasm"

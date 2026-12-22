@@ -60,7 +60,8 @@ enemies, clamped by `coop.field_cap`. Record results in `docs/SPEC_online.md` §
 `tools/native_sim/`: a slice of the sim in GDScript, C++ and Rust, checked bit
 for bit and timed (`bench.tscn`, after `native/sim_bench/build.sh`), and
 `profile.tscn`, where `step()` and `save_state()` spend their time (net_bench's
-args). Results and verdict: `docs/native_sim_bench.md`.
+args). In Chrome: `native/sim_bench/build.sh web`, then
+`tools/native_sim/web_bench.sh`. Results and verdict: `docs/native_sim_bench.md`.
 
 `tools/frame_probe.tscn`: presentation hitch probe on the real match scene
 (what a player sees; the headless benches only time the sim). `mode=fight`

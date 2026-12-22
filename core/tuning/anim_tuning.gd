@@ -166,7 +166,25 @@ extends Resource
 ## hips (the body turned away from it mid-stance) lifts off at once, a catch
 ## step, instead of staying down for its whole stance and stretching the leg.
 ## Steady walks never reach it (tests/walk_gait_test: no early lift-off).
-@export var walk_max_reach: float = 0.6
+@export var walk_max_reach: float = 0.5
+## Walking while turning (free roam's stick held diagonally, circling a
+## target): a step lands turned (and placed) ahead for the turn, by at most
+## walk_turn_lead_max_deg, and steps shorten so the body turns at most
+## walk_stance_turn_max_deg over one planted boot (the knees follow the
+## boots: without these they wound up to 65 deg out and 54 in).
+@export_range(0.0, 90.0) var walk_turn_lead_max_deg: float = 45.0
+@export_range(10.0, 90.0) var walk_stance_turn_max_deg: float = 26.0
+## The crossing foot passes behind the other instead of in front once the
+## walk goes backward by more than this share of its direction (1 = straight
+## back), in front again under the exit share.
+@export_range(0.0, 1.0) var walk_cross_back_enter: float = 0.15
+@export_range(0.0, 1.0) var walk_cross_back_exit: float = 0.05
+## How fast the steps' length follows a walk speeding up (1/s): well over
+## walk_speed_smoothing, so the first step is a full one.
+@export var walk_pace_rate: float = 30.0
+## Walking again with both feet in the air (quick taps): the first one lands
+## within this share of a cycle.
+@export_range(0.02, 0.5) var walk_resume_land_share: float = 0.16
 ## Feet out of step (a walk resuming mid-swing), the right foot's cycle runs at most
 ## walk_rhythm_max_rate faster or slower than the left's, closing
 ## walk_rhythm_gain times the gap (share of a cycle) per cycle walked.

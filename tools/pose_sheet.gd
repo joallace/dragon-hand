@@ -9,10 +9,11 @@ extends Node
 ## are cut off at 1).
 ## `track=<StateTracks key>` (a taunt, "victory_titan", "defeat") draws that
 ## state track, STATE_CELLS samples over its length.
-## `walk=right|left|forward|back` draws one walk cycle instead (the walk at
+## `walk=right|left|forward|back|back_right|...` draws one walk cycle instead (the walk at
 ## the character's walk speed, FighterVisual.drive_walk, WALK_CELLS samples
 ## over one cycle from the left foot's landing; view=front shows a side walk's
-## crossover best).
+## crossover best); `speed=0.5` at that share of it, `turn=240` turning left
+## that fast (deg/s) as it walks (free roam's stick held diagonally).
 ## Cells: u = 0 (load) .. 1 (contact, first active frame) .. 2 (recovery) .. 3.
 
 const US: Array[float] = [0.0, 0.5, 0.8, 1.0, 1.35, 2.0, 2.35, 2.7, 3.0]
@@ -24,6 +25,8 @@ const VIEWS := {
 }
 const WALK_DIRS := {
 	"right": Vector2(1, 0), "left": Vector2(-1, 0), "forward": Vector2(0, 1), "back": Vector2(0, -1),
+	"forward_right": Vector2(0.7071, 0.7071), "forward_left": Vector2(-0.7071, 0.7071),
+	"back_right": Vector2(0.7071, -0.7071), "back_left": Vector2(-0.7071, -0.7071),
 }
 const WALK_CELLS := 8
 ## Seconds walked before the strip (the start-up steps done), the walk's
@@ -65,7 +68,8 @@ func _ready() -> void:
 		if args.has("view") and args["view"] != view:
 			continue
 		if args.has("walk"):
-			await _walk_strip(args["walk"], view, out)
+			await _walk_strip(args["walk"], view, out, float(args.get("speed", "1")),
+				deg_to_rad(float(args.get("turn", "0"))))
 			continue
 		if args.has("poses"):
 			await _static_strip(args["poses"].split(","), view, out)
@@ -129,25 +133,26 @@ func _state_strip(key: StringName, view: String, out: String) -> void:
 ## One walk cycle going `dir_name` (WALK_DIRS) at the character's walk
 ## speed, WALK_CELLS samples spread over the cycle from the left foot's
 ## landing.
-func _walk_strip(dir_name: String, view: String, out: String) -> void:
+func _walk_strip(dir_name: String, view: String, out: String, share := 1.0, turn_rate := 0.0) -> void:
 	if not WALK_DIRS.has(dir_name):
 		printerr("pose_sheet: unknown walk=%s (have %s)" % [dir_name, WALK_DIRS.keys()])
 		return
 	_aim_camera(view)
 	var d := _visual.preview_def
 	var speed := d.build_tuning(Tuning.fighter).walk_speed if d != null else Tuning.fighter.walk_speed
+	speed *= share
 	var vel: Vector2 = WALK_DIRS[dir_name] * speed
 	var g := _visual.gait()
 	g.reset()
 	var t := 0.0
 	while t < WALK_WARMUP:
-		_visual.drive_walk(vel, WALK_DT)
+		_visual.drive_walk(vel, WALK_DT, turn_rate)
 		t += WALK_DT
 	var was := g.planted(WalkGait.LEFT)
 	t = 0.0
 	while t < WALK_SYNC_MAX and not (g.planted(WalkGait.LEFT) and not was):
 		was = g.planted(WalkGait.LEFT)
-		_visual.drive_walk(vel, WALK_DT)
+		_visual.drive_walk(vel, WALK_DT, turn_rate)
 		t += WALK_DT
 	var per_cell := g.cycle_length() / speed / WALK_CELLS
 	var strip := Image.create(CELL.x * WALK_CELLS, CELL.y, false, Image.FORMAT_RGBA8)
@@ -155,7 +160,7 @@ func _walk_strip(dir_name: String, view: String, out: String) -> void:
 		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
 		var left := per_cell
 		while left > 0.0:
-			_visual.drive_walk(vel, minf(WALK_DT, left))
+			_visual.drive_walk(vel, minf(WALK_DT, left), turn_rate)
 			left -= WALK_DT
 	var path := "%s/walk_%s_%s.png" % [out, dir_name, view]
 	strip.save_png(path)

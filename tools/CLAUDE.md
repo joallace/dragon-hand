@@ -125,12 +125,20 @@ stale is slower, not broken). `... check [mbps=20 prewarm=0 arena=<id>]`
 measures a first visit with empty caches; `CHROME=firefox` works.
 `story=1` adds story mode's screens to `mode=load`.
 
+`tools/gait_probe.tscn`: headless: how natural the walking legs stay (leg
+clearance, knee direction, reach, hovering; worst case and share of bad
+frames) over every direction, direction swaps, taps and turning walks:
+`godot --headless res://tools/gait_probe.tscn -- char=brawler
+[only=steady|swap|tap|turn by=case trace="<case>" anim.<prop>=<n>]` (~5-10 s a
+group; run groups in parallel). Compare before / after a gait change.
+
 Animation tools (rules in `gameplay/CLAUDE.md`): `tools/pose_fit.tscn`
 (headless: floor offset + hitbox contact per pose; `mode=fit` solves a limb
 onto a move's hitbox) and `tools/pose_sheet.tscn` (needs a window: pose
 strips as PNG; `track=<StateTracks key> char=<id>` for a taunt / victory /
-defeat; `dist=1.4` fits the tall generals; `-- char=titan walk=forward|back|right|left view=side|front` draws
-one walk cycle at the character's walk speed). Check by eye with
+defeat; `dist=1.4` fits the tall generals; `-- char=titan walk=forward|back|right|left|back_right|... view=side|front
+[speed=0.5 turn=240]` draws one walk cycle at (a share of) the character's
+walk speed, turning that many deg/s). Check by eye with
 `tools/anim_viewer.tscn` (needs a window: pick a character and play its
 taunt / victory / defeat / state tracks / walk (each way, slow, start /
 stop; switching walks plays the turn; turns in place: `anim="walk:turn

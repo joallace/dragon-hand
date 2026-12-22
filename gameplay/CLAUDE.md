@@ -96,7 +96,9 @@ short (a counter, a hit) eases onto the sim's (`_carry_flight`);
 `tests/dodge_anim_test`, captures with `tools/dodge_sheet.tscn`.
 `tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs
-crossing, boots passing), the pivot steps and reach on every body. Authoring and viewing tools
+crossing, boots passing), the pivot steps, reach, legs clear of each other
+in every direction and knees ahead in a turning walk, on every body;
+`tools/gait_probe.tscn` measures it over many stick patterns. Authoring and viewing tools
 (`pose_fit`, `pose_sheet`, `anim_viewer`): `tools/CLAUDE.md`;
 `tests/move_tracks_test` holds contacts and planted feet.
 

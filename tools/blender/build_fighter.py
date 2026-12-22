@@ -747,11 +747,16 @@ def build_sprite():
 
 
 # --- Titan --------------------------------------------------------------------------
-# Tall, lean kickboxer: bare V-taper chest with abs, a single pauldron on the
-# left shoulder held by a strap across the chest, team-colour trunks with a
-# short front flap, gold armbands, wrapped forearms and fists, shin guards
-# over bare shins, wrapped bare feet. A small head (swept-back crest, braid,
-# goatee) on the tall body. Same pivots and floor line as the Brawler.
+# Tall, lean kickboxer: bare V-taper trunk with abs, tiger stripes across the
+# back, a plated pauldron on the left shoulder held by a strap across the
+# chest, team-colour trunks with a front flap, gold armbands, wrapped forearms
+# and fists, shin guards over bare shins, wrapped bare feet. A small head
+# (swept-back crest, braid, goatee) on the tall body. Same pivots and floor
+# line as the Brawler.
+#
+# Waist and chest are nested like the Brawler's: the chest starts inside the
+# waist's dome, so the bare trunk stays closed when it twists, and the strap
+# rides `lift` off the chest (tests/body_clip_test).
 
 # Titan's body_scale stretches the model 1.25 tall: the head and fists are
 # divided by it on every axis so they keep a normal size in game (the tall
@@ -759,114 +764,129 @@ def build_sprite():
 TITAN_SCALE = body_scale_of("titan")
 TX, TY, TZ = (1.0 / k for k in TITAN_SCALE)
 
+# (y, half width, half depth, z) from the waist / chest pivot.
+TITAN_WAIST = ((-0.02, 0.150, 0.115, 0.0), (0.08, 0.150, 0.116, 0.0), (0.18, 0.156, 0.121, 0.0),
+               (0.27, 0.166, 0.128, 0.0), (0.34, 0.148, 0.114, 0.0), (0.38, 0.09, 0.07, 0.0))
+TITAN_CHEST = ((-0.03, 0.155, 0.118, 0.0), (0.02, 0.182, 0.140, 0.004), (0.10, 0.224, 0.154, 0.004),
+               (0.20, 0.274, 0.168, 0.004), (0.29, 0.268, 0.158, 0.006), (0.35, 0.190, 0.118, 0.010),
+               (0.385, 0.09, 0.085, 0.010))
 
-def _t(v):
-    """A point or size undone by Titan's body_scale."""
-    return (v[0] * TX, v[1] * TY, v[2] * TZ)
+
+def _titan_head(h):
+    _face(h, 1.12)
+    h.loft([(0.225, 0.088, 0.098, 0.006), (0.262, 0.050, 0.060, 0.008)], SKIN, sides=10)  # shaved crown
+    h.cone((0.0, 0.020, -0.100), (0.0, -0.060, -0.118), 0.034, HAIR, sides=5)     # goatee
+    h.blob((0.0, 0.215, 0.015), (0.050, 0.075, 0.125), HAIR)                    # crest
+    for base, tip, r, bend in (
+            ((0.0, 0.225, -0.085), (0.0, 0.335, -0.045), 0.040, (0.0, 0.0, -0.020)),
+            ((0.0, 0.250, -0.025), (0.0, 0.355, 0.055), 0.046, (0.0, 0.015, -0.010)),
+            ((0.0, 0.250, 0.040), (0.0, 0.325, 0.140), 0.044, (0.0, 0.020, 0.0)),
+            ((0.0, 0.215, 0.085), (0.0, 0.250, 0.190), 0.040, (0.0, 0.015, 0.0))):
+        _spike(h, base, tip, r, HAIR, bend)                                    # swept back
+    h.prism((0, 0.19, 0.115), (0, 0.15, 0.155), 0.036, 0.036, TRIM, sides=6)      # braid tie
+    for i, (y, z) in enumerate(((0.12, 0.165), (0.065, 0.180), (0.010, 0.190), (-0.040, 0.194))):
+        h.blob((0.0, y, z), (0.036 - 0.003 * i, 0.038, 0.034 - 0.003 * i), HAIR)  # braid
+    h.blob((0.0, -0.085, 0.196), (0.022, 0.024, 0.022), GOLD)                    # braid bead
+    for side in (-1.0, 1.0):
+        h.blob((0.124 * side, 0.062, 0.006), (0.012, 0.018, 0.014), GOLD)       # earrings
 
 
-class TitanSmall:
-    """Draws into a Part with every coordinate undone by Titan's body_scale
-    (about the part's pivot)."""
-
-    def __init__(self, part):
-        self.part = part
-
-    def blob(self, center, radii, slot, **kw):
-        self.part.blob(_t(center), _t(radii), slot, **kw)
-
-    def box(self, center, size, slot, **kw):
-        self.part.box(_t(center), _t(size), slot, **kw)
-
-    def frustum(self, y0, y1, bottom, top, slot, offset=(0.0, 0.0, 0.0), **kw):
-        self.part.frustum(y0 * TY, y1 * TY, (bottom[0] * TX, bottom[1] * TZ), (top[0] * TX, top[1] * TZ),
-                          slot, _t(offset), **kw)
-
-    def prism(self, p0, p1, r0, r1, slot, **kw):
-        self.part.prism(_t(p0), _t(p1), r0 * TX, r1 * TX, slot, **kw)
-
-    def cone(self, base, tip, r, slot, **kw):
-        self.part.cone(_t(base), _t(tip), r * TX, slot, **kw)
+def _titan_leg(parts, side, sfx):
+    th = parts["hip" + sfx]
+    th.blob((0.0, -0.015, 0.0), (0.112, 0.092, 0.112), PRIMARY)                   # hip: no gap in a kick
+    th.loft([(-0.225, 0.142, 0.144, 0.0), (-0.10, 0.132, 0.136, 0.0), (-0.01, 0.108, 0.116, 0.0)],
+            PRIMARY, sides=10)                                                 # trunk leg
+    th.loft([(-0.236, 0.147, 0.149, 0.0), (-0.200, 0.146, 0.148, 0.0)], TRIM, sides=10)  # its hem
+    th.loft([(-0.46, 0.076, 0.080, 0.0), (-0.37, 0.092, 0.098, -0.004), (-0.24, 0.108, 0.114, -0.006),
+             (-0.14, 0.110, 0.114, 0.0)], SKIN, sides=8, caps=False)              # long thigh
+    sh = parts["kn" + sfx]
+    sh.blob((0.0, 0.0, 0.0), (0.078, 0.078, 0.082), SKIN)                         # knee
+    sh.loft([(-0.42, 0.056, 0.058, 0.0), (-0.30, 0.064, 0.068, 0.004), (-0.17, 0.080, 0.090, 0.014),
+             (-0.07, 0.076, 0.082, 0.006), (0.0, 0.074, 0.078, 0.0)], SKIN, sides=8, caps=False)  # calf
+    sh.loft([(-0.370, 0.056, 0.030, -0.050), (-0.22, 0.076, 0.040, -0.058), (-0.075, 0.074, 0.038, -0.060),
+             (-0.045, 0.050, 0.026, -0.060)], PRIMARY_DARK, sides=8, square=0.75)  # shin guard
+    sh.prism((0.0, -0.355, -0.080), (0.0, -0.085, -0.099), 0.012, 0.018, GOLD, sides=4, smooth=False)  # its ridge
+    sh.blob((0.0, 0.004, -0.050), (0.070, 0.062, 0.048), PRIMARY_DARK)            # knee pad
+    for y, r in ((-0.130, 0.090), (-0.300, 0.075)):                              # guard straps
+        sh.loft([(y - 0.013, r, r + 0.007, 0.008), (y + 0.013, r, r + 0.007, 0.008)], TRIM, sides=8)
+    ft = parts["an" + sfx]  # from the ankle pivot
+    with scaled(ft, (TX, 1.0, TZ)):
+        ft.loft([(0.0, 0.080, 0.086, -0.004), (0.075, 0.072, 0.074, 0.0)], TRIM, sides=8)  # ankle wrap
+        ft.loft([(-0.045, 0.086, 0.130, -0.050), (-0.005, 0.084, 0.120, -0.046), (0.030, 0.070, 0.088, -0.022),
+                 (0.060, 0.062, 0.066, 0.0)], SKIN, sides=10, square=0.75, caps=False)  # bare foot
+        for i in range(4):  # toes, the big one inside
+            r = 0.027 - 0.003 * i
+            ft.blob((side * (-0.060 + 0.041 * i), -0.022, -0.176 + 0.008 * i), (r, 0.022, 0.032), SKIN)
+        ft.loft([(-0.040, 0.091, 0.050, -0.075), (0.012, 0.086, 0.044, -0.072)], TRIM, sides=8, square=0.7)  # wrap
+        ft.loft([(-0.0725, 0.092, 0.150, -0.055), (-0.038, 0.092, 0.150, -0.055)], SOLE, sides=8, square=0.18)
 
 
 def build_titan():
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
-    p.frustum(-0.14, 0.05, (0.33, 0.23), (0.35, 0.24), PRIMARY)       # trunks
-    p.frustum(0.03, 0.11, (0.36, 0.25), (0.36, 0.25), TRIM)           # waistband
-    p.box((0.0, 0.07, -0.128), (0.07, 0.06, 0.02), GOLD)               # band knot
-    p.frustum(-0.18, 0.04, (0.15, 0.02), (0.13, 0.02), PRIMARY_DARK, (0.0, 0.0, -0.13))  # front flap
-    p.box((0.0, -0.15, -0.142), (0.15, 0.025, 0.012), TRIM)            # flap hem
+    p.loft([(-0.150, 0.128, 0.094, 0.0), (-0.090, 0.182, 0.132, 0.0), (0.0, 0.186, 0.140, 0.0),
+            (0.050, 0.170, 0.128, 0.0)], PRIMARY, sides=12)                      # trunks
+    p.frustum(-0.215, 0.05, (0.150, 0.016), (0.130, 0.018), PRIMARY_DARK, (0.0, 0.0, -0.152))  # front flap
+    p.frustum(-0.222, -0.190, (0.158, 0.022), (0.156, 0.022), GOLD, (0.0, 0.0, -0.152))  # its hem
 
     t = parts["torso"]
-    t.prism((0, 0.06, 0), (0, 0.34, 0), 0.15, 0.19, SKIN, sides=8, squash=0.8)  # lean waist
-    for y in (0.12, 0.19, 0.26):  # abs, raised just off the waist's front
-        r = 0.15 + 0.04 * (y - 0.06) / 0.28
+    t.loft(TITAN_WAIST, SKIN, sides=12, caps=False)
+    for y in (0.120, 0.180, 0.240):  # abs
         for side in (-1.0, 1.0):
-            t.box((0.045 * side, y, -0.8 * r + 0.004), (0.07, 0.055, 0.03), SKIN)
+            t.frustum(-0.026, 0.026, (0.064, 0.024), (0.064, 0.024), SKIN,
+                      (0.036 * side, y, 0.007 - on_body(TITAN_WAIST, y, math.pi)[2]), smooth=True)
+    t.loft([(0.020, 0.190, 0.146, 0.0), (0.040, 0.194, 0.150, 0.0), (0.088, 0.188, 0.145, 0.0),
+            (0.100, 0.172, 0.132, 0.0)], TRIM, sides=12)                         # waistband
+    t.loft([(0.055, 0.198, 0.154, 0.0), (0.072, 0.197, 0.153, 0.0)], PRIMARY_DARK, sides=12)  # its cord
+    t.blob((0.0, 0.062, -0.158), (0.040, 0.034, 0.022), GOLD)                    # clasp
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
-    c.frustum(0.0, 0.34, (0.36, 0.27), (0.60, 0.36), SKIN, (0.0, 0.0, 0.015))  # bare V chest
-    c.prism((0, 0.30, 0.0), (0, 0.43, 0.0), 0.08, 0.072, SKIN, sides=6)         # neck
+    c.loft(TITAN_CHEST, SKIN, sides=12, caps=False)
+    c.loft([(0.33, 0.090, 0.088, 0.008), (0.44, 0.068, 0.070, 0.0)], SKIN, sides=8, caps=False)  # neck
     for side in (-1.0, 1.0):
-        c.blob((0.085 * side, 0.22, -0.125), (0.115, 0.08, 0.05), SKIN, subdiv=2)  # pecs
-        c.blob((0.11 * side, 0.35, 0.03), (0.11, 0.06, 0.09), SKIN)               # traps
-    c.blob((-0.31, 0.32, 0.0), (0.16, 0.12, 0.16), PRIMARY_DARK)                 # pauldron
-    c.blob((-0.34, 0.25, 0.0), (0.15, 0.035, 0.155), GOLD)                       # pauldron rim
-    c.box((-0.36, 0.36, 0.0), (0.05, 0.05, 0.17), TRIM)                          # pauldron ridge
-    # Strap from under the pauldron across the chest to the right flank, and back.
-    for z0, z1 in ((-0.185, -0.135), (0.205, 0.16)):  # lying on the chest's front / back
-        c.prism((-0.22, 0.33, z0), (0.20, 0.02, z1), 0.035, 0.035, PRIMARY, sides=4,
-                smooth=False, squash=0.35)
-    c.box((0.20, 0.03, -0.135), (0.05, 0.05, 0.02), GOLD)                        # strap buckle
+        c.blob((0.082 * side, 0.215, -0.112), (0.092, 0.072, 0.060), SKIN, subdiv=2)  # pecs
+        c.blob((0.105 * side, 0.350, 0.020), (0.100, 0.050, 0.080), SKIN)        # traps
+        for low, reach in ((0.245, 62), (0.170, 56), (0.095, 48)):  # tiger stripes, from the spine out
+            c.strap(TITAN_CHEST, [(180 - 14 * side, low, 0.006), (180 - (14 + reach) * 0.5 * side, low + 0.012, 0.034),
+                                  (180 - reach * side, low + 0.045, 0.006)], PRIMARY_DARK, lift=0.005)
+    # Strap: from under the pauldron across the chest to the right flank, and
+    # round the back; proud of the pecs.
+    loop = [(a, 0.175 - 0.095 * math.sin(math.radians(a)), 0.052, 0.027 if abs(a) < 60 else 0.008)
+            for a in range(-90, 271, 20)]
+    c.strap(TITAN_CHEST, loop, PRIMARY)
+    x, y, z = on_body(TITAN_CHEST, 0.105, math.radians(32), 0.018)
+    c.blob((x, y, z), (0.036, 0.040, 0.018), GOLD)                              # buckle
+    # Pauldron: a dome over two smaller plates, the dome and the last gold-edged.
+    for x, y, r, tall, slot in ((-0.338, 0.190, 0.122, 0.090, PRIMARY_DARK), (-0.330, 0.232, 0.138, 0.100, PRIMARY),
+                                (-0.318, 0.282, 0.158, 0.122, PRIMARY_DARK)):
+        c.rag_cap((x, y, 0.0), (r, tall, r), slot, -1.0, rag=False, sides=10)
+        if slot == PRIMARY_DARK:
+            c.loft([(y - 0.012, r, r + 0.002, 0.0), (y + 0.006, r + 0.003, r + 0.005, 0.0)], GOLD, sides=10, at_x=x)
+    for z in (-0.075, 0.0, 0.075):  # studs along the top
+        c.cone((-0.355, 0.385 - 0.3 * abs(z), z), (-0.400, 0.450 - 0.3 * abs(z), z * 1.2), 0.026, GOLD)
 
-    h = TitanSmall(parts["head"])
-    h.blob((0.0, 0.13, 0.0), (0.11, 0.125, 0.12), SKIN, subdiv=2)               # skull
-    h.frustum(-0.01, 0.11, (0.12, 0.14), (0.17, 0.18), SKIN, (0.0, 0.0, -0.02))   # square jaw
-    h.box((0.0, 0.135, -0.115), (0.16, 0.03, 0.03), HAIR)                       # heavy brow (eyes)
-    h.blob((0.0, -0.005, -0.10), (0.04, 0.045, 0.03), HAIR)                     # goatee
-    h.blob((0.0, 0.21, 0.02), (0.065, 0.08, 0.13), HAIR)                        # crest
-    for base, tip in (((0.0, 0.25, -0.06), (0.0, 0.31, 0.04)), ((0.0, 0.26, 0.03), (0.0, 0.28, 0.17)),
-                      ((0.0, 0.22, 0.09), (0.0, 0.19, 0.20))):
-        h.cone(base, tip, 0.05, HAIR)                                           # swept back
-    h.prism((0, 0.19, 0.13), (0, 0.15, 0.16), 0.042, 0.042, TRIM, sides=6)        # braid tie
-    for i, (y, z) in enumerate(((0.12, 0.17), (0.06, 0.19), (0.00, 0.20))):
-        h.blob((0.0, y, z), (0.036 - 0.004 * i, 0.04, 0.036 - 0.004 * i), HAIR)  # braid
-    h.blob((0.0, -0.05, 0.20), (0.022, 0.03, 0.022), GOLD)                       # braid bead
-    for side in (-1.0, 1.0):
-        h.blob((0.115 * side, 0.12, 0.0), (0.022, 0.04, 0.03), SKIN)              # ears
+    with scaled(parts["head"], (TX, TY, TZ)):
+        _titan_head(parts["head"])
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
-        a.blob((0.02 * side, -0.04, 0.0), (0.10, 0.10, 0.10), SKIN)               # deltoid
-        a.prism((0.01 * side, -0.06, 0), (0, -0.30, 0), 0.085, 0.068, SKIN, sides=7)  # upper arm
-        a.prism((0, -0.13, 0), (0, -0.16, 0), 0.087, 0.084, GOLD, sides=7)          # armband
+        a.loft([(-0.33, 0.060, 0.060, 0.0), (-0.25, 0.074, 0.076, -0.004), (-0.17, 0.084, 0.088, -0.006),
+                (-0.08, 0.098, 0.098, 0.0), (0.0, 0.094, 0.094, 0.0)], SKIN, sides=8, caps=False)  # upper arm
+        a.blob((0.012 * side, -0.010, 0.0), (0.104, 0.104, 0.104), SKIN)          # deltoid
+        a.loft([(-0.160, 0.093, 0.098, -0.005), (-0.124, 0.098, 0.102, -0.004)], GOLD, sides=8)  # armband
         f = parts["el" + sfx]
-        f.prism((0, 0.0, 0), (0, -0.25, 0), 0.07, 0.085, TRIM, sides=7)            # wrapped forearm
-        for y in (-0.07, -0.15):
-            f.prism((0, y, 0), (0, y - 0.025, 0), 0.08, 0.083, PRIMARY_DARK, sides=7)  # wrap bands
-        w = TitanSmall(parts["wr" + sfx])  # from the wrist pivot
-        w.frustum(-0.20, -0.03, (0.19, 0.17), (0.22, 0.19), TRIM)                 # wrapped fist
-        w.box((0.0, -0.085, -0.095), (0.22, 0.07, 0.03), PRIMARY_DARK)            # knuckle pad
-        w.box((-0.115 * side, -0.09, -0.02), (0.05, 0.10, 0.08), TRIM)            # thumb
-        th = parts["hip" + sfx]
-        th.prism((0, 0.04, 0), (0, -0.20, 0), 0.125, 0.115, PRIMARY, sides=7)       # trunk leg
-        th.prism((0, -0.18, 0), (0, -0.21, 0), 0.118, 0.117, TRIM, sides=7)         # trunk hem
-        th.prism((0, -0.17, 0), (0, -0.44, 0), 0.105, 0.08, SKIN, sides=7)          # long thigh
-        sh = parts["kn" + sfx]
-        sh.blob((0.0, -0.01, -0.02), (0.075, 0.07, 0.07), SKIN)                   # knee
-        sh.prism((0, 0.0, 0), (0, -0.40, 0), 0.078, 0.06, SKIN, sides=7)            # shin / calf
-        sh.frustum(-0.36, -0.05, (0.11, 0.05), (0.13, 0.06), PRIMARY_DARK, (0.0, 0.0, -0.055))  # shin guard
-        sh.blob((0.0, -0.02, -0.065), (0.07, 0.065, 0.035), PRIMARY_DARK)         # knee pad
-        for y in (-0.12, -0.30):
-            sh.prism((0, y, 0), (0, y - 0.025, 0), 0.082, 0.072, TRIM, sides=7)     # guard straps
-        ft = parts["an" + sfx]  # from the ankle pivot
-        ft.prism((0, -0.01, 0), (0, 0.07, 0), 0.07, 0.066, TRIM, sides=7)           # ankle wrap
-        ft.frustum(-0.05, 0.05, (0.17 * TX, 0.28 * TZ), (0.13 * TX, 0.18 * TZ), SKIN,
-                   (0.0, 0.0, -0.05))                                            # bare foot
-        ft.box((0.0, -0.035, -0.06), (0.175 * TX, 0.02, 0.2 * TZ), TRIM)            # foot wrap
-        ft.box((0.0, -0.055, -0.05), (0.17 * TX, 0.035, 0.29 * TZ), SOLE)          # sole (floor at -0.0725)
+        f.blob((0.0, 0.0, 0.0), (0.064, 0.062, 0.064), SKIN)                      # elbow: no gap when bent
+        f.loft([(-0.05, 0.080, 0.080, 0.0), (0.01, 0.064, 0.064, 0.0)], SKIN, sides=8, caps=False)
+        f.loft([(-0.230, 0.070, 0.070, 0.0), (-0.12, 0.092, 0.092, 0.0), (-0.045, 0.088, 0.088, 0.0)],
+               TRIM, sides=8)                                                  # wrapped forearm
+        for y, r in ((-0.075, 0.095), (-0.130, 0.095), (-0.185, 0.085)):
+            f.loft([(y - 0.009, r, r, 0.0), (y + 0.009, r + 0.001, r + 0.001, 0.0)], PRIMARY_DARK, sides=8)
+        w = parts["wr" + sfx]
+        with scaled(w, (TX, TY, TZ)):
+            _hand(w, side, TRIM)
+            _hand_band(w, PRIMARY_DARK)
+        _titan_leg(parts, side, sfx)
     return parts
 
 

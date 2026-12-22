@@ -541,12 +541,17 @@ def build_brawler():
 
 
 # --- Bulk ---------------------------------------------------------------------------
-# Fat bruiser: shaved head with a topknot, full beard, sleeveless open vest
-# over a bare chest and a gut that hangs over the top of a wide sash, heavy arms in
-# wrist wraps, baggy pants wrapped from the shin down, flat heavy boots.
+# Fat bruiser: shaved head with a topknot, braided full beard, a short open
+# vest over a bare chest, big prayer beads, a gut that hangs over the top of a
+# wide sash, heavy arms in wrist wraps, baggy pants wrapped from the shin
+# down, flat heavy boots. A mountain on the vest's back.
 # The gut is part of the waist, so there is no unit belly part. Same pivots
 # and floor line as the Brawler (soles at -0.0725 under the ankle), so poses
 # and floor checks hold.
+#
+# Nested shells like the Brawler's: the vest's hem ends where the gut starts to
+# bulge and is wider than everything above that, so the vest turns freely over
+# the gut (tests/body_clip_test).
 
 def body_scale_of(char):
     """CharacterDef.body_scale from data/characters/<char>.tres (written by
@@ -566,75 +571,126 @@ BULK_SCALE = body_scale_of("bulk")
 KX, KZ = 1.0 / BULK_SCALE[0], 1.0 / BULK_SCALE[2]
 
 
-def _n(w, d):
-    """(width, depth) undone by Bulk's body_scale."""
-    return (w * KX, d * KZ)
+# Head, fists and boots over the Brawler's by this much, in game.
+BULK_BIG = 1.15
+
+# (y, half width, half depth, z) from the waist / chest pivot.
+BULK_GUT = ((-0.03, 0.180, 0.160, -0.008), (0.03, 0.205, 0.206, -0.034), (0.09, 0.222, 0.236, -0.050),
+            (0.15, 0.222, 0.236, -0.049), (0.205, 0.204, 0.202, -0.028), (0.26, 0.180, 0.170, -0.008),
+            (0.32, 0.154, 0.142, 0.0), (0.37, 0.10, 0.09, 0.0))
+BULK_CHEST = ((-0.02, 0.170, 0.150, 0.0), (0.03, 0.206, 0.168, 0.002), (0.11, 0.232, 0.168, 0.004),
+              (0.20, 0.262, 0.172, 0.004), (0.29, 0.258, 0.160, 0.006), (0.35, 0.190, 0.125, 0.010),
+              (0.385, 0.11, 0.10, 0.010))
+# Vest: the same and half the front opening in metres.
+BULK_VEST = ((-0.056, 0.264, 0.254, 0.0, 0.165), (0.00, 0.258, 0.236, 0.0, 0.160), (0.09, 0.272, 0.216, 0.003, 0.152),
+             (0.20, 0.306, 0.212, 0.004, 0.142), (0.29, 0.304, 0.200, 0.006, 0.126), (0.355, 0.225, 0.158, 0.010, 0.105),
+             (0.395, 0.145, 0.124, 0.016, 0.090))
+
+
+def _bulk_head(h):
+    _face(h, 1.25)
+    h.loft([(0.225, 0.090, 0.100, 0.006), (0.258, 0.066, 0.076, 0.008), (0.278, 0.030, 0.036, 0.010)], SKIN,
+           sides=10)                                                           # shaved crown
+    h.loft([(-0.045, 0.062, 0.050, -0.066), (-0.010, 0.092, 0.080, -0.052), (0.040, 0.112, 0.104, -0.030),
+            (0.072, 0.112, 0.106, -0.020)], HAIR, sides=10)                     # full beard
+    h.box((0.0, 0.078, -0.126), (0.110, 0.020, 0.022), HAIR)                    # moustache
+    for side in (-1.0, 1.0):
+        h.cone((0.040 * side, 0.078, -0.126), (0.092 * side, 0.030, -0.138), 0.017, HAIR)  # its ends
+        h.cone((0.050 * side, -0.020, -0.090), (0.066 * side, -0.090, -0.104), 0.034, HAIR, sides=5)
+        h.prism((0.108 * side, 0.060, -0.020), (0.110 * side, 0.140, -0.012), 0.024, 0.012, HAIR, sides=5)  # sideburns
+        h.blob((0.126 * side, 0.066, 0.008), (0.013, 0.019, 0.015), GOLD)       # earrings
+    h.prism((0.0, -0.030, -0.106), (0.0, -0.105, -0.122), 0.040, 0.026, HAIR, sides=6)  # beard's braid
+    h.prism((0.0, -0.098, -0.120), (0.0, -0.122, -0.124), 0.031, 0.031, GOLD, sides=6)
+    h.cone((0.0, -0.120, -0.124), (0.0, -0.165, -0.126), 0.028, HAIR, sides=5)
+    h.prism((0.0, 0.265, 0.030), (0.0, 0.290, 0.034), 0.034, 0.030, TRIM, sides=6)  # topknot's tie
+    h.blob((0.0, 0.325, 0.040), (0.046, 0.044, 0.046), HAIR)                    # topknot
+
+
+def _bulk_leg(parts, side, sfx):
+    th = parts["hip" + sfx]
+    th.blob((0.0, -0.035, 0.0), (0.108, 0.090, 0.124), CLOTH)                     # hip: no gap in a kick
+    th.loft([(-0.46, 0.100, 0.106, 0.0), (-0.36, 0.126, 0.134, 0.0), (-0.20, 0.136, 0.146, 0.0),
+             (-0.09, 0.124, 0.140, 0.0), (-0.02, 0.098, 0.120, 0.0)], CLOTH, sides=8, caps=False)  # baggy thigh
+    sh = parts["kn" + sfx]
+    sh.blob((0.0, 0.0, 0.0), (0.096, 0.094, 0.102), CLOTH)                        # knee
+    sh.loft([(-0.265, 0.088, 0.092, 0.0), (-0.235, 0.126, 0.134, 0.0), (-0.17, 0.126, 0.134, 0.0),
+             (-0.08, 0.110, 0.116, 0.0), (0.0, 0.100, 0.106, 0.0)], CLOTH, sides=8, caps=False)  # pant leg
+    sh.loft([(-0.420, 0.070, 0.074, 0.0), (-0.33, 0.082, 0.087, 0.0), (-0.25, 0.092, 0.097, 0.0)], TRIM,
+            sides=8, caps=False)                                               # shin wraps
+    for y, r in ((-0.285, 0.092), (-0.325, 0.087), (-0.365, 0.081)):
+        sh.loft([(y - 0.008, r, r + 0.005, 0.0), (y + 0.008, r + 0.001, r + 0.006, 0.0)], PRIMARY_DARK, sides=8)
+    ft = parts["an" + sfx]
+    with scaled(ft, (KX * BULK_BIG, 1.0, KZ * BULK_BIG)):
+        _boot(ft, PRIMARY, PRIMARY_DARK)
+        ft.loft([(0.040, 0.092, 0.110, -0.022), (0.072, 0.092, 0.100, -0.006)], PRIMARY_DARK, sides=10)  # cuff
 
 
 def build_bulk():
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
-    p.frustum(-0.13, 0.05, (0.36, 0.25), (0.40, 0.26), CLOTH)        # hips
-    # Wide sash, low and deep enough that it shows under the gut: the gut
-    # hangs over its top edge only (it ends at y -0.02, the sash's front face
-    # stands out past the gut's underside).
-    p.frustum(-0.08, 0.06, (0.45, 0.35), (0.43, 0.32), PRIMARY_DARK)  # wide sash
-    p.blob((0.10, -0.025, -0.18), (0.05, 0.045, 0.03), GOLD)          # sash knot
-    p.frustum(-0.27, -0.02, (0.05, 0.015), (0.06, 0.015), PRIMARY_DARK, (0.08, 0.0, -0.185))  # sash tails
-    p.frustum(-0.23, -0.02, (0.045, 0.015), (0.05, 0.015), PRIMARY_DARK, (0.13, 0.0, -0.18))
+    p.loft([(-0.155, 0.140, 0.108, 0.0), (-0.095, 0.196, 0.158, 0.0), (-0.02, 0.202, 0.172, -0.004),
+            (0.020, 0.186, 0.160, -0.004)], CLOTH, sides=12)                     # seat
+    for x, low, w in ((0.080, -0.300, 0.062), (0.130, -0.235, 0.054)):  # sash tails off the right hip
+        z = -0.212 + 0.45 * (x - 0.080)
+        p.frustum(low, 0.0, (w * 1.2, 0.016), (w, 0.020), PRIMARY_DARK, (x, 0.0, z))
+        p.frustum(low - 0.004, low + 0.024, (w * 1.25, 0.022), (w * 1.25, 0.022), GOLD, (x, 0.0, z))
 
     t = parts["torso"]
-    t.prism((0, 0.04, 0.02), (0, 0.32, 0.02), 0.18, 0.20, SKIN, sides=8, squash=0.75)  # waist / back
-    t.blob((0.0, 0.20, -0.07), (0.215, 0.22, 0.20), SKIN, subdiv=2)                      # the gut
-    t.blob((0.0, 0.15, -0.262), (0.012, 0.016, 0.01), HAIR, smooth=False)              # navel
-    for side in (-1.0, 1.0):  # vest flaps falling open over the gut's sides
-        t.frustum(0.10, 0.33, (0.08, 0.30), (0.09, 0.32), PRIMARY, (0.19 * side, 0.0, 0.0))
+    t.loft(BULK_GUT, SKIN, sides=14, caps=False)
+    navel = on_body(BULK_GUT, 0.105, 0.0)
+    t.blob(navel, (0.012, 0.017, 0.006), HAIR, smooth=False)
+    # Wide sash, low: the gut hangs over its top edge.
+    t.loft([(-0.058, 0.206, 0.186, -0.008), (-0.040, 0.216, 0.200, -0.012), (0.018, 0.218, 0.208, -0.018),
+            (0.036, 0.206, 0.196, -0.016)], PRIMARY_DARK, sides=14)
+    t.loft([(-0.022, 0.221, 0.206, -0.013), (-0.004, 0.222, 0.209, -0.015)], GOLD, sides=14)  # its cord
+    t.blob((0.100, -0.014, -0.200), (0.048, 0.044, 0.034), PRIMARY_DARK)          # knot over the tails
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
-    c.frustum(0.0, 0.36, (0.42, 0.30), (0.62, 0.38), PRIMARY, (0.0, 0.0, 0.02))   # vest
-    c.frustum(-0.02, 0.33, (0.24, 0.02), (0.22, 0.02), SKIN, (0.0, 0.0, -0.155))   # open front
+    c.loft(BULK_CHEST, SKIN, sides=12, caps=False)
+    c.loft([(0.33, 0.104, 0.104, 0.008), (0.43, 0.084, 0.088, 0.0)], SKIN, sides=8, caps=False)  # thick neck
     for side in (-1.0, 1.0):
-        c.blob((0.095 * side, 0.20, -0.13), (0.11, 0.09, 0.07), SKIN, subdiv=2)    # pecs
-        c.frustum(-0.02, 0.33, (0.035, 0.02), (0.04, 0.02), PRIMARY_DARK,
-                  (0.135 * side, 0.0, -0.165))                                   # vest edge
-        c.blob((0.27 * side, 0.33, 0.0), (0.12, 0.09, 0.13), PRIMARY_DARK)         # vest shoulder
-        c.blob((0.12 * side, 0.37, 0.02), (0.10, 0.06, 0.09), SKIN)                # traps
-    c.prism((0, 0.30, 0.01), (0, 0.42, 0.01), 0.10, 0.09, SKIN, sides=7)          # thick neck
+        c.blob((0.076 * side, 0.150, -0.120), (0.082, 0.074, 0.068), SKIN, subdiv=2)  # heavy chest
+    c.shell(BULK_VEST, PRIMARY, segments=12, thick=0.012)
+    c.shell([(y, w + 0.007, d + 0.007, z, o - 0.004) for y, w, d, z, o in BULK_VEST], PRIMARY_DARK,
+            segments=1, thick=0.020, span=0.042)                                # its edges
+    hem = BULK_VEST[0]
+    c.shell([(-0.064, 0.272, 0.262, 0.0, hem[4]), (-0.028, 0.269, 0.252, 0.0, hem[4] - 0.003)],
+            PRIMARY_DARK, segments=12, thick=0.018)                             # hem band
+    for i in range(14):  # prayer beads, low on the chest and high on the nape
+        a = math.tau * (i + 0.5) / 14
+        front, back = max(math.cos(a), 0.0), max(-math.cos(a), 0.0)
+        y = 0.388 - 0.150 * front ** 1.5 - 0.050 * back
+        c.blob(on_body(BULK_VEST, y, a, 0.018 + 0.006 * front), (0.033, 0.033, 0.033), TRIM)
+    x, y, z = on_body(BULK_VEST, 0.200, 0.0, 0.024)
+    c.blob((x, y, z), (0.042, 0.048, 0.024), GOLD)                              # their medallion
+    # A mountain on the back.
+    c.prism((0.0, 0.150, 0.185), (0.0, 0.150, 0.2235), 0.105, 0.100, TRIM, sides=12, smooth=False)
+    for x, top, w in ((0.026, 0.205, 0.105), (-0.036, 0.170, 0.085)):
+        c.frustum(0.095, top, (w, 0.010), (0.006, 0.010), PRIMARY_DARK, (x, 0.0, 0.2225))
 
-    h = parts["head"]  # a bit over the Brawler's size once widened by body_scale
-    h.blob((0.0, 0.13, 0.0), (0.13 * KX, 0.14, 0.14 * KZ), SKIN, subdiv=2)        # shaved skull
-    h.frustum(-0.02, 0.11, _n(0.20, 0.19), _n(0.25, 0.23), SKIN, (0.0, 0.0, -0.015))  # heavy jaw
-    h.blob((0.0, 0.01, -0.07 * KZ), (0.135 * KX, 0.09, 0.10 * KZ), HAIR)          # full beard
-    h.blob((0.0, -0.06, -0.10 * KZ), (0.07 * KX, 0.06, 0.06 * KZ), HAIR)          # beard point
-    h.box((0.0, 0.085, -0.15 * KZ), (0.15 * KX, 0.025, 0.035 * KZ), HAIR)          # moustache
-    h.box((0.0, 0.15, -0.14 * KZ), (0.17 * KX, 0.03, 0.03 * KZ), HAIR)             # brow ridge
-    h.blob((0.0, 0.29, 0.05 * KZ), (0.04 * KX, 0.045, 0.04 * KZ), HAIR)           # topknot
-    h.prism((0, 0.255, 0.05 * KZ), (0, 0.27, 0.05 * KZ), 0.034 * KX, 0.034 * KX, TRIM, sides=6)  # knot tie
-    for side in (-1.0, 1.0):
-        h.blob((0.13 * KX * side, 0.12, 0.0), (0.025 * KX, 0.04, 0.03 * KZ), SKIN)  # ears
+    with scaled(parts["head"], (KX * BULK_BIG, BULK_BIG * 0.95, KZ * BULK_BIG)):
+        _bulk_head(parts["head"])
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
-        a.blob((0.02 * side, -0.04, 0.0), (0.10, 0.11, 0.10), SKIN)               # deltoid
-        a.prism((0.01 * side, -0.06, 0), (0, -0.30, 0), 0.088, 0.072, SKIN, sides=7)  # upper arm
+        a.loft([(-0.33, 0.066, 0.068, 0.0), (-0.25, 0.082, 0.086, -0.004), (-0.17, 0.092, 0.096, -0.006),
+                (-0.08, 0.100, 0.106, 0.0), (0.0, 0.092, 0.098, 0.0)], SKIN, sides=8, caps=False)  # upper arm
+        # The vest's short sleeve goes with the arm, so no pose bares the shoulder.
+        a.rag_cap((0.006 * side, -0.034, 0.0), (0.112, 0.120, 0.122), PRIMARY, side, rag=False, sides=10)
+        a.loft([(-0.054, 0.110, 0.120, 0.0), (-0.030, 0.115, 0.125, 0.0)], PRIMARY_DARK, sides=10, at_x=0.006 * side)
         f = parts["el" + sfx]
-        f.prism((0, 0.0, 0), (0, -0.20, 0), 0.072, 0.085, SKIN, sides=7)           # forearm
-        f.prism((0, -0.13, 0), (0, -0.25, 0), 0.092, 0.09, TRIM, sides=7)           # wrist wrap
-        w = parts["wr" + sfx]  # from the wrist pivot
-        w.frustum(-0.18, -0.03, _n(0.22, 0.21), _n(0.25, 0.23), PRIMARY_DARK)       # meaty fist
-        w.box((0.0, -0.08, -0.115 * KZ), (0.25 * KX, 0.06, 0.03 * KZ), TRIM)         # knuckle wrap
-        w.box((-0.13 * KX * side, -0.09, -0.02 * KZ), (0.06 * KX, 0.10, 0.09 * KZ), PRIMARY_DARK)  # thumb
-        th = parts["hip" + sfx]
-        th.prism((0, 0.04, 0), (0, -0.44, 0), 0.13, 0.105, CLOTH, sides=7)          # thick thigh
-        sh = parts["kn" + sfx]
-        sh.prism((0, 0.0, 0), (0, -0.22, 0), 0.105, 0.11, CLOTH, sides=7)           # baggy pant leg
-        sh.prism((0, -0.20, 0), (0, -0.41, 0), 0.085, 0.075, TRIM, sides=7)          # shin wraps
-        for y in (-0.25, -0.31, -0.37):
-            sh.prism((0, y, 0), (0, y - 0.02, 0), 0.089, 0.087, PRIMARY_DARK, sides=7)  # wrap bands
-        ft = parts["an" + sfx]  # from the ankle pivot
-        ft.frustum(-0.055, 0.06, _n(0.27, 0.38), _n(0.22, 0.28), PRIMARY, (0.0, 0.0, -0.035))  # flat boot
-        ft.box((0.0, -0.055, -0.035), (0.28 * KX, 0.035, 0.39 * KZ), SOLE)           # sole (floor at -0.0725)
+        f.blob((0.0, 0.0, 0.0), (0.070, 0.068, 0.072), SKIN)                      # elbow: no gap when bent
+        f.loft([(-0.23, 0.066, 0.068, 0.0), (-0.12, 0.092, 0.096, 0.0), (-0.05, 0.086, 0.090, 0.0),
+                (0.01, 0.070, 0.072, 0.0)], SKIN, sides=8, caps=False)            # forearm
+        f.loft([(-0.228, 0.082, 0.085, 0.0), (-0.125, 0.099, 0.103, 0.0)], TRIM, sides=8)  # wrist wrap
+        for y, r in ((-0.150, 0.099), (-0.190, 0.093)):
+            f.loft([(y - 0.008, r, r + 0.004, 0.0), (y + 0.008, r + 0.002, r + 0.006, 0.0)], PRIMARY_DARK, sides=8)
+        w = parts["wr" + sfx]
+        with scaled(w, (KX * BULK_BIG, 1.0, KZ * BULK_BIG)):
+            _hand(w, side, PRIMARY_DARK)
+            _hand_band(w, TRIM)
+        _bulk_leg(parts, side, sfx)
     return parts
 
 

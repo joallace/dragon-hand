@@ -697,9 +697,12 @@ def build_bulk():
 # --- Sprite -------------------------------------------------------------------------
 # Small, lean speedster: swept-back hair with a long ponytail, goggles pushed
 # up on the forehead, a scarf whose tails stream behind, a cropped sleeveless
-# top over a bare midriff, arm guards and wrapped hands, shorts over bare
-# thighs, shin bindings and light running shoes with a speed stripe. Same
-# pivots and floor line as the Brawler (soles at -0.0725 under the ankle).
+# top (a bolt on its back) over a bare midriff, arm guards and fingerless
+# gloves, shorts over bare thighs, shin bindings and light running shoes with
+# a wing at the heel. Same pivots and floor line as the Brawler (soles at
+# -0.0725 under the ankle).
+# The top is a shell round the midriff with a gap, like the Brawler's jacket
+# (tests/body_clip_test).
 # The game shrinks it by body_scale (~0.8), so the head, hands and feet are
 # drawn a little larger here (SPRITE_GROW) to keep it readable on screen:
 # a big head on a small body also reads as young and quick.
@@ -710,95 +713,140 @@ SPRITE_GROW = 0.5
 SG = 1.0 + (1.0 / SPRITE_SCALE[0] - 1.0) * SPRITE_GROW
 
 
+# (y, half width, half depth, z) from the waist pivot.
+SPRITE_WAIST = ((-0.02, 0.134, 0.100, 0.0), (0.08, 0.130, 0.098, 0.0), (0.18, 0.134, 0.102, 0.0),
+                (0.26, 0.142, 0.108, 0.0), (0.33, 0.122, 0.094, 0.0), (0.37, 0.07, 0.055, 0.0))
+# The crop top, from the chest pivot.
+SPRITE_TOP = ((-0.060, 0.188, 0.166, 0.002), (0.00, 0.184, 0.158, 0.003), (0.09, 0.206, 0.160, 0.004),
+              (0.20, 0.240, 0.166, 0.004), (0.28, 0.236, 0.154, 0.006), (0.345, 0.168, 0.122, 0.010),
+              (0.375, 0.105, 0.096, 0.012))
+
+
+def _sprite_head(h):
+    _face(h, 0.92)
+    h.blob((0.0, 0.198, 0.018), (0.122, 0.082, 0.128), HAIR)                    # hair under the locks
+    h.loft([(0.158, 0.120, 0.130, 0.002), (0.186, 0.120, 0.130, 0.004)], CLOTH, sides=12)  # goggle strap
+    for side in (-1.0, 1.0):
+        x = 0.046 * side
+        h.prism((x, 0.200, -0.095), (x * 1.05, 0.208, -0.136), 0.040, 0.038, CLOTH, sides=8, smooth=False)  # rims
+        h.prism((x * 1.05, 0.207, -0.130), (x * 1.05, 0.209, -0.143), 0.030, 0.027, GOLD, sides=8, smooth=False)
+        h.cone((0.104 * side, 0.165, -0.050), (0.106 * side, 0.050, -0.062), 0.024, HAIR)  # side locks
+    # Hair swept back by the wind of its own speed.
+    for base, tip, r, bend in (
+            ((0.012, 0.250, -0.070), (0.060, 0.315, -0.135), 0.036, (0.0, 0.018, 0.0)),   # cowlick over the goggles
+            ((-0.030, 0.250, -0.060), (-0.050, 0.345, 0.045), 0.050, (0.0, 0.025, -0.020)),
+            ((0.030, 0.245, -0.020), (0.045, 0.335, 0.130), 0.056, (0.0, 0.030, 0.0)),
+            ((-0.070, 0.220, -0.010), (-0.140, 0.290, 0.130), 0.050, (0.0, 0.025, 0.0)),
+            ((0.080, 0.215, -0.005), (0.150, 0.270, 0.140), 0.050, (0.0, 0.025, 0.0)),
+            ((-0.075, 0.165, 0.050), (-0.145, 0.170, 0.165), 0.044, (0.0, 0.012, 0.0)),
+            ((0.075, 0.165, 0.050), (0.145, 0.160, 0.165), 0.044, (0.0, 0.012, 0.0))):
+        _spike(h, base, tip, r, HAIR, bend)
+    # Ponytail: tied high at the back, falls close to the neck (it may not
+    # stick out past the hair, or the head sinks into the floor lying down).
+    h.prism((0.0, 0.215, 0.100), (0.0, 0.196, 0.136), 0.034, 0.036, TRIM, sides=6)  # tie
+    h.prism((0.0, 0.200, 0.128), (0.006, 0.110, 0.150), 0.034, 0.046, HAIR, sides=6)
+    h.prism((0.006, 0.110, 0.150), (-0.006, 0.000, 0.148), 0.046, 0.034, HAIR, sides=6)
+    h.cone((-0.006, 0.002, 0.148), (0.014, -0.125, 0.150), 0.034, HAIR, sides=6)
+
+
+def _sprite_leg(parts, side, sfx):
+    th = parts["hip" + sfx]
+    th.blob((0.0, -0.02, 0.0), (0.100, 0.084, 0.104), CLOTH)                      # hip: no gap in a kick
+    th.loft([(-0.215, 0.130, 0.134, 0.0), (-0.10, 0.120, 0.124, 0.0), (-0.01, 0.094, 0.104, 0.0)], CLOTH,
+            sides=10)                                                          # shorts leg
+    th.loft([(-0.226, 0.134, 0.138, 0.0), (-0.194, 0.133, 0.137, 0.0)], PRIMARY_DARK, sides=10)  # its hem
+    th.loft([(-0.46, 0.070, 0.074, 0.0), (-0.37, 0.084, 0.090, -0.003), (-0.24, 0.098, 0.104, -0.004),
+             (-0.14, 0.098, 0.102, 0.0)], SKIN, sides=8, caps=False)              # bare thigh
+    sh = parts["kn" + sfx]
+    sh.blob((0.0, 0.0, 0.0), (0.072, 0.072, 0.076), SKIN)                         # knee
+    sh.loft([(-0.20, 0.070, 0.076, 0.008), (-0.12, 0.076, 0.084, 0.008), (0.0, 0.068, 0.072, 0.0)], SKIN,
+            sides=8, caps=False)                                               # calf
+    sh.loft([(-0.36, 0.062, 0.064, 0.002), (-0.25, 0.076, 0.082, 0.007), (-0.155, 0.082, 0.090, 0.008)], TRIM,
+            sides=8)                                                           # shin bindings
+    for y, r in ((-0.180, 0.084), (-0.225, 0.081), (-0.270, 0.077)):
+        sh.loft([(y - 0.008, r - 0.001, r + 0.006, 0.007), (y + 0.008, r, r + 0.007, 0.007)], PRIMARY_DARK, sides=8)
+    sh.loft([(-0.420, 0.070, 0.076, 0.0), (-0.335, 0.078, 0.084, 0.002)], PRIMARY, sides=8)  # shoe collar
+    sh.loft([(-0.348, 0.083, 0.089, 0.002), (-0.322, 0.084, 0.090, 0.002)], PRIMARY_DARK, sides=8)
+    ft = parts["an" + sfx]
+    with scaled(ft, (SG * 0.80, 1.0, SG * 0.94)):
+        _boot(ft, PRIMARY, TRIM)
+        ft.loft([(-0.047, 0.108, 0.157, -0.055), (-0.030, 0.107, 0.155, -0.055)], GOLD, sides=10, square=0.6)  # stripe
+    for up, out, r in ((0.026, 0.0, 0.034), (-0.004, 0.012, 0.028)):  # wing at the heel, outside
+        ft.cone((0.070 * side, up - 0.005, 0.020), ((0.098 + out) * side, up + 0.070, 0.130), r, GOLD)
+
+
 def build_sprite():
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
-    p.frustum(-0.13, 0.05, (0.31, 0.21), (0.33, 0.22), CLOTH)        # shorts seat
-    p.frustum(0.02, 0.09, (0.35, 0.24), (0.35, 0.24), PRIMARY_DARK)  # waistband
-    p.box((0.0, 0.055, -0.125), (0.05, 0.035, 0.02), GOLD)            # cord knot
-    for side in (-1.0, 1.0):
-        p.box((0.025 * side, 0.0, -0.125), (0.012, 0.09, 0.012), TRIM)  # cord ends
+    p.loft([(-0.145, 0.116, 0.086, 0.0), (-0.090, 0.164, 0.120, 0.0), (0.0, 0.166, 0.124, 0.0),
+            (0.045, 0.150, 0.112, 0.0)], CLOTH, sides=12)                        # shorts seat
 
     t = parts["torso"]
-    t.prism((0, 0.06, 0), (0, 0.33, 0), 0.145, 0.175, SKIN, sides=8, squash=0.75)  # lean midriff
-    for y in (0.14, 0.21):  # abs
-        t.box((0.0, y, -0.112), (0.10, 0.012, 0.012), PRIMARY_DARK)
-    t.frustum(0.25, 0.32, (0.34, 0.25), (0.37, 0.26), PRIMARY)       # crop top hem
+    t.loft(SPRITE_WAIST, SKIN, sides=12, caps=False)
+    for y in (0.118, 0.166, 0.214):  # abs
+        for side in (-1.0, 1.0):
+            t.frustum(-0.020, 0.020, (0.052, 0.020), (0.052, 0.020), SKIN,
+                      (0.029 * side, y, 0.006 - on_body(SPRITE_WAIST, y, math.pi)[2]), smooth=True)
+    t.loft([(0.010, 0.170, 0.128, 0.0), (0.026, 0.174, 0.132, 0.0), (0.066, 0.168, 0.127, 0.0),
+            (0.078, 0.152, 0.114, 0.0)], PRIMARY_DARK, sides=12)                 # waistband
+    t.blob((0.0, 0.046, -0.134), (0.026, 0.020, 0.016), GOLD)                    # cord knot
+    for side in (-1.0, 1.0):
+        t.prism((0.010 * side, 0.040, -0.140), (0.030 * side, -0.052, -0.146), 0.009, 0.009, TRIM, sides=4)  # cord ends
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
-    c.frustum(0.0, 0.34, (0.36, 0.26), (0.52, 0.31), PRIMARY, (0.0, 0.0, 0.01))  # crop top
-    c.frustum(0.02, 0.30, (0.035, 0.02), (0.035, 0.02), TRIM, (0.0, 0.0, -0.135))  # zip stripe
-    c.frustum(0.0, 0.045, (0.37, 0.27), (0.385, 0.275), PRIMARY_DARK, (0.0, 0.0, 0.01))  # top's lower band
-    c.blob((-0.27, 0.32, 0.0), (0.10, 0.07, 0.11), PRIMARY_DARK)            # one shoulder guard
-    c.prism((0, 0.30, 0.0), (0, 0.42, 0.0), 0.07, 0.065, SKIN, sides=6)     # neck
-    # Scarf: a thick collar sitting ON the top's neckline (the top's upper
-    # face is y 0.34, its shell reaches ~0.165 from the spine), so every
-    # piece must stay outside that shell to be seen: the knot and its short
-    # front tail lie on the chest, the long tails down the back just off it
-    # (close enough that the body still lies flat, character_model_test).
-    c.prism((0, 0.315, 0.0), (0, 0.405, 0.0), 0.175, 0.13, PRIMARY_DARK, sides=10, squash=0.95)  # scarf wrap
-    c.blob((0.07, 0.33, -0.175), (0.055, 0.045, 0.035), PRIMARY_DARK)       # scarf knot
-    c.prism((0.075, 0.31, -0.175), (0.09, 0.17, -0.16), 0.04, 0.03, PRIMARY_DARK, sides=4, squash=0.35)  # front tail
-    c.prism((0.03, 0.34, 0.16), (0.07, 0.15, 0.18), 0.05, 0.042, PRIMARY_DARK, sides=4, squash=0.3)
-    c.prism((0.07, 0.15, 0.18), (0.12, -0.02, 0.185), 0.042, 0.022, PRIMARY_DARK, sides=4, squash=0.3)
-    c.prism((-0.02, 0.33, 0.16), (-0.05, 0.08, 0.18), 0.045, 0.025, PRIMARY_DARK, sides=4, squash=0.3)
+    c.shell([(*ring, 0.0005) for ring in SPRITE_TOP], PRIMARY, segments=12, thick=0.012)
+    c.shell([(y, w + 0.006, d + 0.006, z, 0.007) for y, w, d, z in SPRITE_TOP[:-1]], TRIM, segments=1,
+            thick=0.014, span=0.018)                                            # zip
+    c.shell([(-0.067, 0.195, 0.173, 0.002, 0.007), (-0.022, 0.193, 0.168, 0.002, 0.007)], PRIMARY_DARK,
+            segments=12, thick=0.018)                                           # hem band
+    for side in (-1.0, 1.0):  # piping from the arm to the hem
+        c.strap(SPRITE_TOP, [(62 * side, 0.215, 0.018), (50 * side, 0.120, 0.022), (56 * side, 0.020, 0.018)],
+                PRIMARY_DARK, lift=0.005)
+    # A bolt on the back, on the side the scarf's tails leave free.
+    for x0, y0, x1, y1, r in ((0.098, 0.245, 0.062, 0.165, 0.018), (0.052, 0.172, 0.106, 0.152, 0.013),
+                              (0.098, 0.160, 0.058, 0.060, 0.016)):
+        c.prism((x0, y0, 0.166), (x1, y1, 0.162), r, r * 0.7, TRIM, sides=4, smooth=False, squash=0.5)
+    c.loft([(0.420, 0.068, 0.070, 0.0), (0.450, 0.062, 0.064, 0.0)], SKIN, sides=8, caps=False)  # neck, out of the scarf
+    # Scarf: a thick collar ON the top's neckline; the knot and its short front
+    # tail lie on the chest, the long tails down the back just off it (close
+    # enough that the body still lies flat, character_model_test).
+    c.loft([(0.318, 0.152, 0.140, 0.006), (0.345, 0.172, 0.158, 0.004), (0.378, 0.160, 0.148, 0.0),
+            (0.408, 0.128, 0.120, 0.0)], PRIMARY_DARK, sides=10)
+    c.loft([(0.396, 0.138, 0.130, 0.0), (0.418, 0.128, 0.122, 0.0)], PRIMARY_DARK, sides=10)  # its fold
+    c.blob((0.066, 0.330, -0.160), (0.052, 0.044, 0.034), PRIMARY_DARK)          # knot
+    c.prism((0.072, 0.315, -0.170), (0.090, 0.165, -0.176), 0.034, 0.040, PRIMARY_DARK, sides=4, squash=0.3)
+    c.prism((0.090, 0.180, -0.176), (0.094, 0.155, -0.177), 0.043, 0.043, GOLD, sides=4, squash=0.36)
+    for pts in (((-0.010, 0.345, 0.150), (-0.052, 0.190, 0.184), (-0.104, 0.000, 0.186)),
+                ((-0.045, 0.340, 0.146), (-0.110, 0.220, 0.168), (-0.158, 0.090, 0.160))):
+        c.prism(pts[0], pts[1], 0.036, 0.042, PRIMARY_DARK, sides=4, squash=0.3)
+        c.prism(pts[1], pts[2], 0.042, 0.034, PRIMARY_DARK, sides=4, squash=0.3)
+        tip = tuple(pts[2][k] + (pts[2][k] - pts[1][k]) * 0.13 for k in range(3))
+        c.prism(pts[2], tip, 0.037, 0.035, GOLD, sides=4, squash=0.36)           # gold ends
 
-    h = parts["head"]  # drawn SG larger: the body_scale shrink brings it back down
-    k = SG
-    h.blob((0.0, 0.13 * k, 0.0), (0.11 * k, 0.125 * k, 0.12 * k), SKIN, subdiv=2)  # skull
-    h.frustum(0.0, 0.10 * k, (0.09 * k, 0.11 * k), (0.16 * k, 0.17 * k), SKIN,
-              (0.0, 0.0, -0.025 * k))                                           # pointed chin
-    h.box((0.0, 0.115 * k, -0.118 * k), (0.11 * k, 0.026 * k, 0.02 * k), HAIR)  # eyes
-    for side in (-1.0, 1.0):
-        h.blob((0.11 * k * side, 0.12 * k, 0.0), (0.02 * k, 0.035 * k, 0.025 * k), SKIN)  # ears
-    h.blob((0.0, 0.19 * k, 0.025 * k), (0.12 * k, 0.09 * k, 0.13 * k), HAIR)   # hair cap
-    h.prism((0, 0.16 * k, 0), (0, 0.19 * k, 0), 0.121 * k, 0.121 * k, CLOTH, sides=8)  # goggle strap
-    for side in (-1.0, 1.0):
-        h.prism((0.045 * k * side, 0.20 * k, -0.105 * k), (0.045 * k * side, 0.20 * k, -0.135 * k),
-                0.034 * k, 0.03 * k, GOLD, sides=6, smooth=False)               # goggle lenses
-    h.cone((0.0, 0.25 * k, -0.07 * k), (0.02 * k, 0.17 * k, -0.17 * k), 0.05 * k, HAIR)  # bangs
-    # Hair swept back by the wind of its own speed.
-    for x, y, z, tx, ty, tz in ((0.0, 0.25, -0.02, 0.0, 0.31, 0.16), (-0.07, 0.22, 0.0, -0.13, 0.27, 0.17),
-                                (0.07, 0.22, 0.0, 0.13, 0.27, 0.17), (-0.05, 0.16, 0.06, -0.12, 0.15, 0.17),
-                                (0.05, 0.16, 0.06, 0.12, 0.15, 0.17)):
-        h.cone((x * k, y * k, z * k), (tx * k, ty * k, tz * k), 0.055 * k, HAIR)
-    # Ponytail: tied high at the back, falls close to the neck (it may not
-    # stick out past the hair, or the head sinks into the floor lying down).
-    h.prism((0, 0.21 * k, 0.10 * k), (0, 0.19 * k, 0.125 * k), 0.035 * k, 0.035 * k, TRIM, sides=6)  # tie
-    h.prism((0, 0.19 * k, 0.12 * k), (0, 0.04 * k, 0.135 * k), 0.042 * k, 0.032 * k, HAIR, sides=5)
-    h.cone((0, 0.04 * k, 0.135 * k), (0, -0.11 * k, 0.14 * k), 0.032 * k, HAIR, sides=5)
+    with scaled(parts["head"], (SG, SG, SG)):  # the body_scale shrink brings it back down
+        _sprite_head(parts["head"])
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
-        a.blob((0.015 * side, -0.035, 0.0), (0.085, 0.09, 0.085), SKIN)          # deltoid
-        a.prism((0.01 * side, -0.05, 0), (0, -0.30, 0), 0.08, 0.066, SKIN, sides=7)  # lean upper arm
+        a.loft([(-0.33, 0.056, 0.056, 0.0), (-0.25, 0.068, 0.070, -0.003), (-0.17, 0.076, 0.080, -0.005),
+                (-0.08, 0.086, 0.088, 0.0), (0.0, 0.080, 0.082, 0.0)], SKIN, sides=8, caps=False)  # lean upper arm
+        a.blob((0.008 * side, -0.012, 0.0), (0.090, 0.090, 0.090), SKIN)          # deltoid
+        if side < 0:  # one shoulder guard
+            a.rag_cap((-0.012, -0.022, 0.0), (0.106, 0.100, 0.108), PRIMARY_DARK, side, rag=False, sides=10)
+            a.loft([(-0.038, 0.104, 0.106, 0.0), (-0.020, 0.108, 0.110, 0.0)], GOLD, sides=10, at_x=-0.012)
         f = parts["el" + sfx]
-        f.prism((0, 0.0, 0), (0, -0.08, 0), 0.06, 0.065, SKIN, sides=7)          # forearm
-        f.prism((0, -0.05, 0), (0, -0.21, 0), 0.075, 0.088, PRIMARY_DARK, sides=7)  # arm guard
-        f.box((0.0, -0.13, -0.085), (0.03, 0.12, 0.02), GOLD)                    # guard stripe
-        w = parts["wr" + sfx]  # from the wrist pivot (WRIST below the elbow)
-        w.frustum(-0.17 * SG, -0.03, (0.15 * SG, 0.15 * SG), (0.17 * SG, 0.16 * SG), TRIM)  # wrapped fist
-        w.box((0.0, -0.08 * SG, -0.085 * SG), (0.175 * SG, 0.05 * SG, 0.025 * SG), PRIMARY_DARK)  # knuckle wrap
-        w.box((-0.09 * SG * side, -0.085 * SG, -0.02), (0.045 * SG, 0.09 * SG, 0.07 * SG), TRIM)  # thumb
-        th = parts["hip" + sfx]
-        th.prism((0, 0.04, 0), (0, -0.22, 0), 0.122, 0.115, CLOTH, sides=7)       # shorts leg
-        th.prism((0, -0.20, 0), (0, -0.23, 0), 0.119, 0.119, PRIMARY_DARK, sides=7)  # shorts hem
-        th.prism((0, -0.18, 0), (0, -0.44, 0), 0.098, 0.08, SKIN, sides=7)         # bare thigh
-        sh = parts["kn" + sfx]
-        sh.prism((0, 0.02, 0), (0, -0.14, 0), 0.078, 0.076, SKIN, sides=7)         # knee
-        sh.prism((0, -0.12, 0), (0, -0.30, 0), 0.08, 0.07, TRIM, sides=7)         # shin bindings
-        for y in (-0.16, -0.22):
-            sh.prism((0, y, 0), (0, y - 0.02, 0), 0.082, 0.079, PRIMARY_DARK, sides=7)  # binding cords
-        sh.prism((0, -0.28, 0), (0, -0.42, 0), 0.08, 0.088, PRIMARY, sides=7)      # shoe collar
-        ft = parts["an" + sfx]  # from the ankle pivot (ANKLE below the knee)
-        fl = 0.28 * SG  # shoe length, toe ahead of the ankle
-        ft.frustum(-0.05, 0.06, (0.15 * SG, fl - 0.01), (0.12 * SG, fl * 0.7), PRIMARY,
-                   (0.0, 0.0, -0.05))                                            # running shoe
-        ft.box((0.0, -0.055, -0.055), (0.16 * SG, 0.035, fl + 0.01), SOLE)       # sole (floor at -0.0725)
-        ft.box((0.0, -0.025, -0.05 - fl / 2 + 0.03), (0.13 * SG, 0.05, 0.05), TRIM)  # toe cap
-        for s in (-1.0, 1.0):  # speed stripe on both sides of the shoe
-            ft.box((0.074 * SG * s, -0.01, -0.06), (0.012, 0.025, fl * 0.55), GOLD)
+        f.blob((0.0, 0.0, 0.0), (0.060, 0.058, 0.060), SKIN)                      # elbow: no gap when bent
+        f.loft([(-0.08, 0.070, 0.070, 0.0), (0.01, 0.060, 0.060, 0.0)], SKIN, sides=8, caps=False)
+        f.loft([(-0.226, 0.072, 0.072, 0.0), (-0.13, 0.090, 0.090, 0.0), (-0.055, 0.082, 0.082, 0.0)],
+               PRIMARY_DARK, sides=8)                                          # arm guard
+        f.loft([(-0.070, 0.087, 0.087, 0.0), (-0.050, 0.086, 0.086, 0.0)], TRIM, sides=8)
+        f.prism((0.082 * side, -0.205, 0.0), (0.094 * side, -0.085, 0.0), 0.014, 0.020, GOLD, sides=4, smooth=False)
+        w = parts["wr" + sfx]
+        with scaled(w, (SG * 0.80, SG * 0.90, SG * 0.86)):
+            _hand(w, side, TRIM)
+            _hand_band(w, PRIMARY_DARK)
+        _sprite_leg(parts, side, sfx)
     return parts
 
 

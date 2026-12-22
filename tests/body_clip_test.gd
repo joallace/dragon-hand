@@ -8,6 +8,9 @@ extends Node
 ##   godot --headless res://tests/body_clip_test.tscn
 
 const BEND := Vector3(5, 60, 5)  # degrees
+## Shares of BEND.y tested. Not only the ends: the rings have 12 sides, so
+## their corners stand furthest out of the other's faces at 15 and 45 degrees.
+const YAWS: Array[float] = [-1.0, -0.75, -0.25, 0.0, 0.25, 0.75, 1.0]
 const GARMENT_SLOTS: Array[int] = [FighterModel.Slot.PRIMARY, FighterModel.Slot.PRIMARY_DARK]
 ## Bones whose skin must stay clear of the garment, by character. Titan's chest
 ## is left out: his stripes, strap and pauldron are laid on its skin on purpose.
@@ -43,7 +46,7 @@ func _test_body(id: StringName) -> void:
 	v.preview_def = CharacterRegistry.load_def(id)
 	add_child(v)
 	for x: float in [-1.0, 0.0, 1.0]:
-		for y: float in [-1.0, 0.0, 1.0]:
+		for y in YAWS:
 			for z: float in [-1.0, 0.0, 1.0]:
 				var bend := BEND * Vector3(x, y, z)
 				v.snap_to_pose({&"chest": bend})

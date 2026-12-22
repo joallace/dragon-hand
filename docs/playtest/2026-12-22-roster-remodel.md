@@ -34,6 +34,7 @@ Triangles: Titan 1646 → 3952, Bulk 1360 → 4016, Sprite 1400 → 3682 (Brawle
 ## Not verified by the agent
 - Fast motion by eye: only still frames were looked at.
 - Frame rate on the web build or on a phone (only the triangle count).
-- Forward+ (desktop) renderer: the captures used the Compatibility (web) one.
+- The dragon generals were left alone. In still captures no skin shows through
+  their clothes, but their torsos are still the older boxy style next to this.
 
 ## Notes

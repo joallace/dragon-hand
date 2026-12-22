@@ -9,7 +9,7 @@ a generic face like the old model's (no features, one dark brow line),
 fingerless gloves, a sash with tails, claw marks on the back,
 and a gold gauntlet (the Dragon Hand) on the right arm. Same rig, poses and
 hitboxes. The old waist went through the jacket's hem (32 mesh edges); skin
-and jacket are now nested shells with a gap (`tests/brawler_clip_test`).
+and jacket are now nested shells with a gap (`tests/body_clip_test`).
 864 → 3376 triangles.
 
 ## Try

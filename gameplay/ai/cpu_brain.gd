@@ -48,8 +48,17 @@ extends RefCounted
 ## also defends against the nearest other enemy attacking it. In co-op an
 ## enemy needs an EncounterDirector token on its (team-0) target before it
 ## starts an attack (melee: strings, heavies, throws, dash attacks, punishes;
-## ranged: blasts, beams, supers); without one it hovers at mid range,
-## circling, guarding, charging ki or taunting. With one enemy and tokens off
+## ranged: blasts, beams, supers). Without one it follows God Hand's crowd
+## rules (_crowd_wait, docs/god_hand_reference.md "Enemies as a group"): its
+## place = how many others on that target are nearer; the first places stand
+## close, the rest on wider rings; one off to the target's side or back walks
+## round to its front; the front ones hold their ground when the target walks
+## in and only those behind make room. It circles, watches, guards, charges
+## or taunts in legs, keeping its direction, at a stalking pace in m/s, the
+## same for every character. Only the front places ask for melee; who waits
+## behind them long enough takes a turn. A boss, or a general fought as
+## an ordinary enemy (CpuTuning.boss_profiles), keeps its own game and only
+## hovers. With one enemy and tokens off
 ## (versus) none of this draws from the RNG, so 1v1 decisions are unchanged.
 ##
 ## Co-op ally (team 0): a downed teammate nearby is a high-priority goal once
@@ -84,6 +93,8 @@ const K := EncounterDirector.Kind
 const NO_STICK := 1 << 16
 ## Buttons that start an attack from neutral (co-op: need a token).
 const ATTACK_BUTTONS := B.LIGHT | B.HEAVY | B.THROW | B.BLAST | B.SPECIAL
+## What a crowd enemy does while it waits its turn (one leg at a time).
+enum Leg { CIRCLE, WATCH, GUARD, CHARGE, TAUNT }
 const CAN_ACT: Array[int] = [S.IDLE, S.WALK, S.GUARD, S.DASH, S.CHARGE, S.CHARGE_END]
 const CAN_DODGE: Array[int] = [S.IDLE, S.WALK, S.GUARD, S.DASH, S.CHARGE_END]
 ## Where a neutral back + HEAVY can air smash (charging, HEAVY is a special;
@@ -115,6 +126,8 @@ const SAVED: Array[StringName] = [
 	&"_contest_key", &"_contest_on", &"_floor_charge", &"_opp_lying", &"_opp_lying_at",
 	&"_opp_seen_lying", &"_smash_decided", &"_smash_at",
 	&"_opp_duck_heat", &"_opp_duck_clock", &"_want_taunt",
+	&"_circle_dir", &"_leg", &"_leg_until", &"_behind_since", &"_turn_until", &"_rest_until",
+	&"_token_used", &"_detour_until",
 ]
 ## Kept by reset() between rounds: what was learned about the opponent.
 const KEPT_ON_RESET: Array[StringName] = [&"_habit_move", &"_habit_heat", &"_habit_delay"]
@@ -238,6 +251,19 @@ var _opp_seen_lying: bool = false
 ## clock of the last back + HEAVY meant as one.
 var _smash_decided: bool = false
 var _smash_at: int = -1
+## Crowd wait: side it circles to (stick x sign), current leg and its end;
+## since when it has been behind the front places (-1 = it isn't), the end of
+## the turn at the front that wait earned, and of the pause after an attack.
+var _circle_dir: float = 1.0
+var _leg: int = Leg.WATCH
+var _leg_until: int = 0
+var _behind_since: int = -1
+var _turn_until: int = 0
+var _rest_until: int = 0
+## The token held was used for an attack; and until when it goes the long way
+## round to the target's front (the arena's rim is in the short one).
+var _token_used: bool = false
+var _detour_until: int = 0
 
 
 func _init(p_level: int = -1, seed_value: int = 0) -> void:
@@ -1073,6 +1099,11 @@ func _neutral() -> void:
 			and _may_attack(K.RANGED) and _roll(cfg.lackey_toss_chance):
 		_tap(B.BLAST, _clock)
 		return
+	if _crowded():
+		if _in_front() and (_floored_neutral(d) or (_clock >= _rest_until and _contest_charge(d))):
+			return
+		_crowd_neutral(d)
+		return
 	if _shield_neutral(d) or _floored_neutral(d) or _contest_charge(d):
 		return
 	if cfg.pounce_chance.y > 0.0 and d >= cfg.pounce_min_range and _seen() and not opp.is_airborne():
@@ -1688,7 +1719,8 @@ func _tokened_neutral(d: float) -> bool:
 		elif d <= _dash_attack_range() and me.can_dash() and rng.randf() < _p(cfg.mixup_chance):
 			_dash_attack(d)
 		else:
-			_walk_for(Vector2(_strafe_sign() * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
+			var side := _circle_dir if _crowded() else _strafe_sign()
+			_walk_for(Vector2(side * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
 		return true
 	if enc.holds_token(me, K.RANGED):
 		var ranged := {}
@@ -1702,8 +1734,201 @@ func _tokened_neutral(d: float) -> bool:
 	return false
 
 
-## No token: hover at mid range, circling, guarding, charging ki or taunting.
+## A co-op enemy that plays by the crowd rules: not a boss, nor a character
+## with a play style of its own (its profile is a private copy).
+func _crowded() -> bool:
+	return _limited() and not me.boss and cfg == Tuning.cpu
+
+
+## My place in the queue for my target: how many of my team going after the
+## same target are nearer to it (ties: lower slot). 0 = closest.
+func _crowd_place() -> int:
+	var place := 0
+	var d := _dist()
+	for f in director.fighters:
+		if f == me or f.team != me.team or f.target != opp or not f.is_targetable() or f.is_illusion():
+			continue
+		var other := _flat_dist(f.global_position, opp.global_position)
+		if other < d or (other == d and f.slot < me.slot):
+			place += 1
+	return place
+
+
+## Places that may stand close and attack in melee, at this level.
+func _front_places() -> int:
+	return maxi(roundi(_p(cfg.crowd_front_places)), 1)
+
+
+## In one of the front places, or on the turn earned by waiting behind them.
+func _in_front() -> bool:
+	return _clock < _turn_until or _crowd_place() < _front_places()
+
+
+## Count the wait behind the front places (`waiting`); long enough, it earns
+## a turn at the front, so the crowd rotates.
+func _track_turn(waiting: bool) -> void:
+	if not waiting:
+		_behind_since = -1
+	elif _behind_since < 0:
+		_behind_since = _clock
+	elif _clock - _behind_since >= cfg.crowd_turn_wait_frames:
+		_behind_since = -1
+		_turn_until = _clock + cfg.crowd_turn_frames
+
+
+## Neutral for a crowd enemy without a token: ask for one if it is its turn
+## to want to attack, else (and until it is granted) wait.
+func _crowd_neutral(d: float) -> void:
+	var place := _crowd_place()
+	_track_turn(_clock >= _turn_until and place >= _front_places())
+	var front := _clock < _turn_until or place < _front_places()
+	if _clock >= _rest_until:
+		if d <= _reach(_jab()):
+			if front and rng.randf() < _p(cfg.aggression) * (1.0 - _habit_bias()) and _may_attack(K.MELEE):
+				_close_attack()
+				return
+		else:
+			var pick := _pick(_neutral_options(d))
+			var kind := _option_token(pick)
+			if kind == K.RANGED or (kind == K.MELEE and front):
+				if _may_attack(kind):
+					_do_option(pick, d)
+					return
+			elif pick == &"charge":
+				_do_option(pick, d)
+				return
+	_crowd_wait(d, place, front)
+
+
+## Distance (m) a crowd enemy keeps at `place` (God Hand's approach rings).
+func _crowd_ring(place: int, front: bool) -> float:
+	if front:
+		return cfg.crowd_front_distance
+	if place < cfg.crowd_wedge_places:
+		return cfg.crowd_mid_distance
+	return cfg.crowd_back_distance if place < cfg.crowd_far_place else cfg.crowd_far_distance
+
+
+## Wait for a turn: get to my ring, walk round to the target's front, make
+## room if I'm behind the front places, else play the current leg.
+func _crowd_wait(d: float, place: int, front: bool) -> void:
+	var gap := d - _crowd_ring(place, front)
+	if gap > cfg.dash_distance and me.can_dash():
+		_tap(B.DASH, _clock)
+		return
+	var circle := _p(cfg.crowd_circle_speed)
+	if gap > cfg.crowd_ring_slack:
+		# Ease onto the ring: no faster than closes the gap by the next decision.
+		var frames := maxi(_next_think - _clock, 1)
+		var v := maxf(gap * Tuning.match_rules.tick_rate / frames, circle)
+		_walk_for(_paced(Vector2(_circle_dir * cfg.approach_strafe, 1.0), v))
+		return
+	if not front and d < cfg.crowd_make_room_distance and not _near_wall():
+		_walk_for(_paced(Vector2(_circle_dir * cfg.approach_strafe, -1.0), cfg.crowd_back_step_speed))
+		return
+	if (front or place < cfg.crowd_wedge_places) and _off_front():
+		# Straight behind, either way round will do: keep going.
+		var toward := me.global_basis.x.dot(-opp.global_basis.z)
+		if absf(toward) > cfg.crowd_wedge_deadband and _clock >= _detour_until:
+			_circle_dir = signf(toward)
+		if _rim_side(_circle_dir):
+			_circle_dir = -_circle_dir
+			_detour_until = _clock + cfg.crowd_detour_frames
+		# Someone in the way: step out and pass behind them.
+		var out := -1.0 if _blocked_side() == _circle_dir else 0.0
+		_walk_for(_paced(Vector2(_circle_dir, out), cfg.crowd_wedge_speed))
+		return
+	if _clock >= _leg_until:
+		_next_leg(d)
+	match _leg:
+		Leg.CIRCLE:
+			if _blocked_side() == _circle_dir or _rim_side(_circle_dir):
+				_circle_dir = -_circle_dir
+				_leg = Leg.WATCH  # stop first, then go the other way
+				_leg_until = _clock + cfg.crowd_leg_frames.x
+			else:
+				_walk_for(_paced(Vector2(_circle_dir, 0.0), circle))
+		Leg.GUARD:
+			_hold(B.GUARD, _clock, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
+		Leg.CHARGE:
+			if d >= cfg.charge_abort_distance and me.ki < me.ki_max():
+				_hold(B.CHARGE, _clock, maxi(roundi(_p(cfg.think_interval)), 1))
+			else:
+				_leg_until = _clock
+		Leg.TAUNT:
+			_leg_until = _clock
+			_tap(B.TAUNT, _clock)
+
+
+## Pick the next waiting leg and how long it lasts.
+func _next_leg(d: float) -> void:
+	_leg_until = _clock + rng.randi_range(cfg.crowd_leg_frames.x, cfg.crowd_leg_frames.y)
+	var r := rng.randf()
+	var guard := 0.0 if cfg.no_guard else cfg.tokenless_guard_share
+	var charge := guard + cfg.tokenless_charge_share
+	var taunt := charge + cfg.tokenless_taunt_share
+	if r < guard:
+		_leg = Leg.GUARD
+	elif r < charge and me.ki < me.ki_max() and d >= cfg.charge_abort_distance:
+		_leg = Leg.CHARGE
+	elif r >= charge and r < taunt and _taunt_safe(d) and me.ki < me.ki_max():
+		_leg = Leg.TAUNT
+	elif _leg != Leg.WATCH and rng.randf() < cfg.crowd_watch_share:
+		_leg = Leg.WATCH
+	else:
+		_leg = Leg.CIRCLE
+		if rng.randf() < cfg.crowd_reverse_chance:
+			_circle_dir = -_circle_dir
+
+
+## I stand off to my target's side or back (outside its front wedge).
+func _off_front() -> bool:
+	var to := me.global_position - opp.global_position
+	var fwd := -opp.global_basis.z
+	to.y = 0.0
+	fwd.y = 0.0
+	if to.is_zero_approx() or fwd.is_zero_approx():
+		return false
+	return DetMath.rad_to_deg(DetMath.angle_to(fwd.normalized(), to.normalized())) > cfg.crowd_wedge_half_angle
+
+
+## Side (stick x sign, 0 = clear) on which the nearest teammate stands
+## closer than crowd_spacing.
+func _blocked_side() -> float:
+	var best := cfg.crowd_spacing
+	var side := 0.0
+	for f in director.fighters:
+		if f == me or f.team != me.team or not f.is_targetable() or f.is_illusion():
+			continue
+		var d := _dist_to(f)
+		if d < best:
+			best = d
+			side = 1.0 if (f.global_position - me.global_position).dot(me.global_basis.x) >= 0.0 else -1.0
+	return side
+
+
+## Circling to `side` (stick x sign) would walk into the arena's rim.
+func _rim_side(side: float) -> bool:
+	var p := me.global_position
+	var to := p + me.global_basis.x * side * cfg.crowd_rim_look
+	var limit := director.arena_radius - me.tuning.body_radius
+	var there := Vector2(to.x, to.z).length()
+	return there > limit and there > Vector2(p.x, p.z).length()
+
+
+## Stick along `dir` that walks at `speed` m/s (capped at my walk speed), so
+## a fast character stalks at the same pace as the others.
+func _paced(dir: Vector2, speed: float) -> Vector2:
+	return dir.normalized() * minf(speed / maxf(me.walk_speed(), 0.01), 1.0)
+
+
+## No token, a boss: hover at mid range, circling, guarding, charging ki or
+## taunting (everyone else: _crowd_wait).
 func _tokenless(d: float) -> void:
+	if _crowded():
+		var place := _crowd_place()
+		_crowd_wait(d, place, _clock < _turn_until or place < _front_places())
+		return
 	if d < cfg.tokenless_min_distance:
 		_walk_for(Vector2(_strafe_sign(), -1.0 if not _near_wall() else 0.0))
 		return
@@ -1734,6 +1959,12 @@ func _wake_on_token() -> void:
 	if has and not _had_token and me.state in CAN_ACT:
 		_release(B.CHARGE)
 		_next_think = mini(_next_think, _clock)
+	if has and me.state in EncounterDirector.ATTACKING:
+		_token_used = true
+	elif not has and _token_used:
+		_token_used = false
+		_rest_until = _clock + roundi(_p(cfg.crowd_rest_frames))
+		_turn_until = 0  # had its turn
 	_had_token = has
 
 

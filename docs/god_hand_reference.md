@@ -581,7 +581,7 @@ timed; motion ids are raw addresses (Gene's punch 1 `DC2560`, punch 2
 | Guts (1 HP) rule | ✗ |
 | Wake-up attack | ✅ LIGHT on the ground = get-up strike |
 | Level meter (dynamic difficulty) | ✗ (CPU levels are fixed) |
-| Crowd: distance queue, approach rings, wedge to the front, back-hold cones by level, no attacks while grabbed | partial: co-op attack tokens (2 melee / 1 ranged per player), grab lock, optional off-screen rule by facing cone |
+| Crowd: distance queue, approach rings, wedge to the front, back-hold cones by level, no attacks while grabbed | co-op: place-in-queue rings (2.4 / 4.5 / 7 / 10 m), 1 → 3 front places by level, wedge to the front (60°), make room inside 3 m, a turn at the front after 5 s of waiting (`CpuBrain._crowd_wait`, `cpu.crowd_*`); on top, attack tokens (one attacker per player), grab lock, off-screen rule at a fixed ±70°. Not copied: cones by level, 10 s lunge cooldown |
 
 ## Steering toward God Hand
 
@@ -602,7 +602,7 @@ None are scheduled; pick consciously, since some pull against Tenkaichi.
    direction there (lower `flick_threshold`), and consider dropping the
    dodge buffer (GH has none, attacks keep 6f). Test both on a pad first:
    a lower threshold also fires on sloppy thumb rests.
-4. **Crowd rules for co-op** (see [Enemies as a group](#enemies-as-a-group)):
+4. *(Implemented 2026-12-22, under the token system.)* **Crowd rules for co-op** (see [Enemies as a group](#enemies-as-a-group)):
    approach rings by queue place, the wedge that walks flankers to the
    front, back-hold cones that widen with the level, no new attacks while a
    player is grabbed, a 10 s lunge cooldown. Could replace or sit under

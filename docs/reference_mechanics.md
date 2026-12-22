@@ -72,7 +72,7 @@ already converted to **60 Hz frames** unless marked `@30`.
 | Rush vs rush | attacker mid-rush auto-guards incoming rush hits | — | trade |
 | Low-HP guts | — | hit leaves 1 HP if HP was ≥11 | — |
 | Perfect dodge | — (Z-counter is the timing defence) | none in code; a near-miss **duck** (enemy attack within 1.5 m) counts as a combo hit; an attack in the duck window = duck counter | first 4f of any dodge: ki 15, 30f counter window ×1.5, 6f freeze; perfect duck staggers 40f |
-| Crowd attacks | — | no tokens: distance rank sets approach distance (1.8 / 5 / 8 / 12 m), flankers walk to the front, enemies behind hold off (cone ±60°…±180° by level), lunges only inside a facing cone, 10 s lunge cooldown, no attacks while the player is grabbed, a ducking player draws a likely-low attack ~56% (vs 1 in 8) | co-op tokens: 2 melee / 1 ranged per player, grab lock, optional facing-cone off-screen rule |
+| Crowd attacks | — | no tokens: distance rank sets approach distance (1.8 / 5 / 8 / 12 m), flankers walk to the front, enemies behind hold off (cone ±60°…±180° by level), lunges only inside a facing cone, 10 s lunge cooldown, no attacks while the player is grabbed, a ducking player draws a likely-low attack ~56% (vs 1 in 8) | co-op: God Hand's rings by place (2.4 / 4.5 / 7 / 10 m), wedge to the front, make room, slow circling at one pace for every character; on top, tokens (one attacker per player), grab lock, ±70° facing-cone rule |
 | CPU reaction | (b + b·rand), b = 22→0 by level, i.e. **44–88f** at lowest | per-level recovery 120/90/60/30f + rand(90) | 30 → 5f |
 
 ## Recommendations, highest payoff first

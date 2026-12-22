@@ -252,11 +252,58 @@ extends Resource
 @export_range(0.0, 10.0) var target_free_token_bonus: float = 1.5
 ## Score bonus per missing health ratio of the candidate (finish the weak).
 @export_range(0.0, 10.0) var target_low_health_weight: float = 1.0
-## Without an attack token: hover between these distances (m) from the target.
+## God Hand's crowd rules for co-op enemies waiting for an attack token
+## (docs/god_hand_reference.md "Enemies as a group"; distances in m). An
+## enemy's place = how many others on its target are nearer.
+## Places (by level) that stand close and may attack in melee...
+@export var crowd_front_places: Vector2 = Vector2(1, 3)
+## ...at this distance; they don't back off when the target walks in.
+@export_range(0.0, 30.0) var crowd_front_distance: float = 2.4
+## Behind them: places under crowd_wedge_places, under crowd_far_place, rest.
+@export_range(0.0, 30.0) var crowd_mid_distance: float = 4.5
+@export_range(0.0, 30.0) var crowd_back_distance: float = 7.0
+@export_range(0.0, 30.0) var crowd_far_distance: float = 10.0
+@export_range(1, 16) var crowd_far_place: int = 6
+## Within this much of its ring (outside it), an enemy has arrived.
+@export_range(0.0, 5.0) var crowd_ring_slack: float = 0.5
+## Enemies behind the front places step back when closer than this...
+@export_range(0.0, 30.0) var crowd_make_room_distance: float = 3.0
+## ...at this speed (m/s). Speeds here are the same for every character.
+@export_range(0.0, 10.0) var crowd_back_step_speed: float = 2.0
+## Circling speed (m/s, by level).
+@export var crowd_circle_speed: Vector2 = Vector2(1.4, 2.4)
+## The first crowd_wedge_places places, when further than this angle
+## (degrees) off the target's facing, walk round to its front, this fast.
+@export_range(0, 16) var crowd_wedge_places: int = 3
+@export_range(0.0, 180.0) var crowd_wedge_half_angle: float = 60.0
+@export_range(0.0, 10.0) var crowd_wedge_speed: float = 3.0
+## Straight behind the target (sine of the angle under this) it keeps the
+## way round it was going.
+@export_range(0.0, 1.0) var crowd_wedge_deadband: float = 0.15
+## The arena's rim this far (m) along its way round turns it back; one heading
+## for the front then goes the long way round for this many frames.
+@export_range(0.0, 10.0) var crowd_rim_look: float = 0.6
+@export_range(1, 1200) var crowd_detour_frames: int = 150
+## An enemy doesn't circle into a teammate closer than this.
+@export_range(0.0, 10.0) var crowd_spacing: float = 1.8
+## Waiting goes in legs (circle, stand and watch, guard, charge, taunt) of
+## random length in this range (frames).
+@export var crowd_leg_frames: Vector2i = Vector2i(50, 150)
+## After a leg that wasn't watching: chance the next one is.
+@export_range(0.0, 1.0) var crowd_watch_share: float = 0.35
+## Chance a circling leg goes the other way round.
+@export_range(0.0, 1.0) var crowd_reverse_chance: float = 0.25
+## Waiting this long behind the front places earns a turn at the front...
+@export_range(1, 1200) var crowd_turn_wait_frames: int = 300
+## ...for this long (or one attack).
+@export_range(1, 1200) var crowd_turn_frames: int = 180
+## Pause after its attack before it wants another (weakest..strongest).
+@export var crowd_rest_frames: Vector2 = Vector2(120, 30)
+## Bosses without an attack token: hover between these distances (m) from the target.
 @export_range(0.0, 30.0) var tokenless_min_distance: float = 3.5
 @export_range(0.0, 30.0) var tokenless_max_distance: float = 6.0
-## Without a token, share of decisions spent guarding / charging ki / taunting
-## (the rest circle).
+## Without a token, share of waiting legs (bosses: decisions) spent guarding /
+## charging ki / taunting (the rest circle or watch).
 @export_range(0.0, 1.0) var tokenless_guard_share: float = 0.2
 @export_range(0.0, 1.0) var tokenless_charge_share: float = 0.25
 @export_range(0.0, 1.0) var tokenless_taunt_share: float = 0.05

@@ -124,9 +124,25 @@ the player), so this is our own design built on top of that idea.
   hit/stunned/KO'd, it changes target, or after `token_timeout_frames`
   *(tunable)* (so a token holder that hangs back doesn't block the queue).
   Grant order is deterministic: requests sorted by (wait time desc, slot asc).
-- Tokenless enemies keep to mid range: circling, guarding, charging ki,
-  taunting (taunt doesn't need a token), and walking for spacing. They still
-  **defend** normally (guard, dodge, vanish escape) without tokens.
+- Tokenless enemies follow God Hand's crowd rules (since 2026-12-22,
+  `CpuBrain._crowd_wait`, tuning `cpu.crowd_*`; before, each re-rolled its
+  strafe side every decision at full walk speed and backed off when
+  approached, which read as wandering and made the Sprite hard to hit).
+  Place = how many others on that target are nearer:
+  - the front places (1 at the lowest level → 3 at the top) stand 2.4 m
+    away, ask for melee tokens and don't back off when the player walks in;
+    the rest wait at 4.5 / 7 / 10 m and step back inside 3 m. Ranged tokens
+    can be asked for from any place;
+  - places 0–2 more than 60° off the player's facing walk round to the front;
+  - waiting is played in legs (circle, watch, guard, charge ki, taunt) of
+    50–150 frames that keep their direction, at speeds in m/s shared by
+    every character;
+  - 5 s behind the front places earns a 3 s turn at the front; after an
+    attack its owner pauses (`crowd_rest_frames`).
+  They still **defend** normally (guard, dodge, vanish escape) without
+  tokens. A boss, or a general picked as an ordinary enemy,
+  keeps its own style and the old mid-range hover.
+  Measured by `tests/coop_circling_test`.
 - **No visual tell** when a token is granted. Players read the animations as
   in versus.
 - Tokens apply only to the CPU **enemy** team attacking humans/allies. The
@@ -349,7 +365,7 @@ defaults, retarget_check_frames, target score weights.
 `ArenaTuning`: `radius_per_extra_fighter` (or a co-op radius curve). The ring
 grows with the planned max field size; visuals scale with it.
 `CpuTuning`: target_min_hold_frames, threat-score weights, tokenless-behaviour
-weights (circle/guard/charge/taunt).
+weights (guard/charge/taunt), `crowd_*` (rings, circling, turns).
 
 ## 12. Milestones
 

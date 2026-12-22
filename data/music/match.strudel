@@ -1,19 +1,23 @@
 // Match theme (the Stone Ring stage, and any stage without its own track):
-// fast synth battle music in D minor, 140 BPM, 16-bar loop.
+// fast synth battle music in D minor, 140 BPM.
 // Strudel code (https://strudel.cc: paste tools/music/strudel_prelude.js
 // above it there). One cycle = one bar.
-// Chords, one bar each, played twice: Dm Dm Bb C | Dm Dm Bb A
-// Bars 9-12 the lead sits out and the arpeggio opens up.
+// Form, 32 bars, loops back to bar 1:
+//   1-16   Dm Dm Bb C | Dm Dm Bb A  (x2): the lead's riff; bars 9-12 it
+//          sits out and the arpeggio opens up
+//   17-24  Gm Dm Eb A | Gm Dm Bb A7b9   the climax: four on the floor, a
+//          new line on the lead doubled an octave up, chord stabs, a
+//          nagging pedal
+//   25-28  break on a D pedal: Eb held against it, the riff in pieces
+//   29-32  build: bass and stabs climbing A Bb B C#, snare roll, riser
 // It follows the fight (docs/music_hooks.md):
 //   FIGHT!    the lead sounds a fanfare; the loop starts over at bar 1 on
 //             the next bar
 //   ultimate  everything stops on the next eighth under the lead holding
 //             the fifth; half a bar of snare roll, then the climax for 8
-//             bars from the second bar line: four on the floor, the lead
-//             doubled an octave up, the arpeggio open, a nagging pedal on
-//             the fifth
-//   danger    the band (bass, lead, arpeggio, pedal, crash) drops out on
-//             the bar line: 4 bars of drums, the lead running up the A7 to
+//             bars from the second bar line
+//   danger    the band (bass, lead, stabs, arpeggio, pedal, crash) drops
+//             out on the bar line: 4 bars of drums, the lead running up the A7 to
 //             call the band back into the climax until the round ends
 //   round KO  the beat stops on the next eighth: one deep hit and an A7
 //             ring out, then a kick heartbeat until FIGHT!
@@ -21,9 +25,8 @@
 //             until the results
 setcpm(140 / 4)
 
-// A layer's parts [loop, climax]: the 16-bar loop, and 8 bars of the
-// chords with everything in.
-const form = (p) => p[0]
+// A layer's parts [bars 1-16, climax, break, build] as the 32-bar form.
+const form = (p) => arrange([16, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
 // Where the fight stands, as .pick() indexes (0 = no): read once per
 // scheduling slice, an eighth, and every change lands on the eighth grid.
 // Picking (not masking) keeps a layer from working out the parts it isn't
@@ -36,7 +39,7 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
   .mul(since("fight").gt(since("ultimate")))
-// A layer through the fight: its loop, from bar 1 at every FIGHT!; the
+// A layer through the fight: its form, from bar 1 at every FIGHT!; the
 // climax while danger lasts (a band layer only after 4 bars of drums);
 // after an ultimate, out until the second bar line, then the climax for 8
 // bars. `extra`: the layer's own moments.
@@ -51,14 +54,21 @@ const layer = (p, band = false, extra = silence) => calm.pick([stack(
   extra,
 ), silence])
 
-// Bass: bouncing octaves that follow the chord roots.
+// Bass: bouncing octaves that follow the chord roots; 16ths in the climax,
+// a held D in the break, 8ths climbing to the leading tone in the build.
 const bass = note("0 0 12 0 ~ 0 12 0").add(note("<38 38 34 36 38 38 34 33>"))
-$: layer([bass, bass], true)
+$: layer([
+  bass,
+  note("[0 ~ 0 0] [12 ~ 0 0] [0 ~ 0 0] [12 0 12 0]").add(note("<31 38 39 33 31 38 34 33>")).shape(.25),
+  note("d2 ~ ~ ~").clip(3).velocity(.8),
+  note("<a1*8 bb1*8 b1*8 cs2*8>").shape(.25).velocity("<.7 .8 .9 1>"),
+], true)
   .s("sawtooth").lpf(950).lpenv(3).lpdecay(.12).resonance(8)
   .decay(.18).sustain(.2).release(.04).gain(.95)
 
-// Lead: sits out bars 9-12 so the arpeggio gets a turn; all eight bars in
-// the climax. In danger, a run up the A7 calls the band back.
+// Lead: sits out bars 9-12 so the arpeggio gets a turn; a line of its own
+// in the climax, pieces of the riff in the break, a run up the A7b9 out of
+// the build. In danger, a run up the A7 calls the band back.
 const lead = note(`<
   [d5 ~ a4 d5 ~ f5 e5 d5]
   [c5 d5 ~ a4 ~ [a4 c5] d5 ~]
@@ -71,41 +81,94 @@ const lead = note(`<
 >`)
 const square = (p) => p.s("square").lpf(3200).decay(.16).sustain(.35).release(.08)
   .vib(6).vibmod(.12).delay(.28).delaytime(.214).delayfeedback(.35).gain(.62)
-$: square(layer([lead.mask("<1!8 0!4 1!4>"), lead], true,
+const high = note(`<
+  [d5@3 bb4 ~ d5 g5 ~]
+  [f5@3 a5 ~ f5 e5 d5]
+  [g5@3 eb5 ~ g5 bb5 ~]
+  [a5@2 g5 e5 ~ cs5 e5 g5]
+  [bb5@3 g5 ~ bb5 a5 g5]
+  [a5@3 f5 ~ d5 f5 a5]
+  [bb5@2 a5 f5 ~ d5 f5 bb5]
+  [a5@2 bb5 g5 ~ e5 cs5 bb4]
+>`)
+$: square(layer([
+  lead.mask("<1!8 0!4 1!4>"),
+  high,
+  note("<[d5 ~ a4 d5 ~ ~ ~ ~] [~ ~ ~ ~ ~ f5 eb5 d5] [d5 ~ a4 d5 ~ ~ ~ ~] [~ ~ ~ ~ ~ ab5 g5 eb5]>").velocity(.75),
+  note("<~ ~ ~ [a4 cs5 e5 g5 bb5 a5 g5 e5]>"),
+], true,
   on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ a4 cs5 e5 g5]")]), 1, 4).mask(cue("danger"))))
 // Climax: the same line an octave up, underneath.
-$: layer([silence, lead.add(note(12))], true)
+$: layer([silence, high.add(note(12)), silence, silence], true)
   .s("triangle").decay(.14).sustain(.3).release(.08).pan(.62).gain(.4)
 // FIGHT!: a fanfare on the lead.
 $: square(on("fight", note("[d5 ~ d5 a5@5]"), 1 / 8)).postgain(1.15)
 // Ultimate: the lead holds the fifth, alone, with a wide vibrato.
 $: square(on("ultimate", note("a5 ~"), 1 / 8).mask(calm.lt(1))).vibmod(.4).postgain(1.15)
 
-// Arpeggio: quiet under the lead, opened up in bars 9-12 and in the climax.
+// Stabs: wide saw chords pushing the climax, one Eb over D held against
+// the break, a crescendo in 8ths up the build.
+$: layer([
+  silence,
+  note(`<
+    [g3,bb3,d4,g4] [f3,a3,d4,f4] [g3,bb3,eb4,g4] [g3,a3,cs4,e4]
+    [g3,bb3,d4,g4] [f3,a3,d4,f4] [f3,bb3,d4,f4] [g3,bb3,cs4,e4]
+  >`).struct("<[x ~ ~ x ~ ~ x ~]!3 [x ~ ~ x ~ x x x]>"),
+  note("<[d3,a3,eb4] ~ [d3,ab3,eb4] ~>").struct("x ~ ~ ~").clip(2).velocity(.8),
+  note("<[a3,cs4,e4] [bb3,d4,f4] [b3,d4,f4,ab4] [cs4,e4,g4,bb4]>").struct("x*8")
+    .velocity(saw.range(.35, 1).slow(4)),
+], true).s("supersaw").unison(5).detune(.3).spread(.7).lpf(2400).lpenv(1.5).lpdecay(.12)
+  .attack(.005).decay(.16).sustain(.3).release(.07).shape(.3).room(.15).gain(.5)
+
+// Arpeggio: quiet under the lead, opened up in bars 9-12 and in the climax;
+// muffled in the break, climbing in the build.
 const arp = note(`<
   [d4 f4 a4 d5]*4 [d4 f4 a4 d5]*4 [d4 f4 bb4 d5]*4 [c4 e4 g4 c5]*4
   [d4 f4 a4 d5]*4 [d4 f4 a4 d5]*4 [d4 f4 bb4 d5]*4 [cs4 e4 a4 cs5]*4
 >`)
 $: layer([
   arp.lpf("<3000!8 5400!4 3000!4>").gain("<.45!8 .8!4 .45!4>"),
-  arp.lpf(5400).gain(.6),
+  note(`<
+    [d4 g4 bb4 d5]*4 [d4 f4 a4 d5]*4 [eb4 g4 bb4 eb5]*4 [cs4 e4 a4 cs5]*4
+    [d4 g4 bb4 d5]*4 [d4 f4 a4 d5]*4 [d4 f4 bb4 d5]*4 [cs4 e4 g4 bb4]*4
+  >`).lpf(5400).gain(.6),
+  note("<[d4 a4 eb5 a4]*4 [d4 a4 d5 a4]*4 [d4 ab4 eb5 ab4]*4 [d4 a4 d5 a4]*4>").lpf(1400).gain(.45),
+  note("<[a4 cs5 e5 a5]*4 [bb4 d5 f5 bb5]*4 [b4 d5 f5 ab5]*4 [cs5 e5 g5 bb5]*4>")
+    .lpf("<2000 3000 4200 5400>").gain("<.4 .5 .6 .7>"),
 ], true).s("triangle").decay(.07).sustain(0).pan(sine.range(.25, .75).slow(2)).room(.25)
 
-// A nagging pedal on the fifth, under the climax.
-$: layer([silence, note("a5 ~ a5 a5 ~ a5 ~ a5")], true)
+// A nagging pedal under the climax: the fifth, D where the lead sits on Bb.
+$: layer([silence, note("<d6 a5 a5 a5 d6 a5 d6 a5>").struct("x ~ x x ~ x ~ x"), silence, silence], true)
   .s("square").lpf(2600).decay(.05).sustain(0).pan(.36).gain(.3)
 
 // Drums: a fill closes every eighth bar; four on the floor in the climax,
-// half a bar of snare roll into it after an ultimate.
-$: layer([s("bd ~ ~ bd ~ bd ~ ~"), s("bd*4")]).gain(.95)
+// half a bar of snare roll into it after an ultimate. A lone kick and thin
+// hats in the break, a snare roll through the build.
+$: layer([
+  s("bd ~ ~ bd ~ bd ~ ~"),
+  s("bd*4"),
+  s("<[bd ~ ~ ~] [bd ~ ~ [~ bd]]>"),
+  s("<bd*4 bd*4 bd*8 bd*8>"),
+]).gain(.95)
+// A deep synth kick under the climax's four on the floor.
+$: layer([silence, s("sbd*4"), silence, silence]).note("d1").pdecay(.06).decay(.28).gain(.7)
 const snare = s("<[~ sd ~ sd]!7 [~ sd ~ [sd sd sd sd]]>").gain(.85)
-$: layer([snare, snare], false, on("ultimate", s("~ sd*8").gain(saw.range(-.2, .9)), 1))
+$: layer([
+  snare,
+  stack(snare, s("[~ sd]*4").gain(.2), s("~ cp ~ cp").gain(.4)),
+  silence,
+  s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.2, .9).slow(4)),
+], false, on("ultimate", s("~ sd*8").gain(saw.range(-.2, .9)), 1))
 const hats = s("hh*16").gain("[.55 .25 .4 .25]*4")
-$: layer([hats, hats])
+$: layer([hats, hats, s("hh*8").gain("[.3 .15]*4"), hats])
 const open = s("<~!3 [~ ~ ~ ~ ~ ~ ~ oh]>").gain(.5)
-$: layer([open, open])
+$: layer([open, s("[~ oh]*4").gain(.35), silence, silence])
 const crash = s("<cr ~!7>")
-$: layer([crash, crash], true).gain(.45)
+$: layer([crash, s("<cr ~!3>"), s("<cr ~!3>"), silence], true).gain(.45)
+
+// Riser: noise swelling through the build into bar 1.
+$: layer([silence, silence, silence, s("pink").slow(4)], true)
+  .attack(5.5).sustain(1).release(.05).hpf(1200).gain(.35)
 
 // Between rounds (and co-op waves): a kick heartbeat from the bar line
 // after the KO (under the chord still ringing) until the band is back;

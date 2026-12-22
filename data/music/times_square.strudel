@@ -1,18 +1,22 @@
 // Times Square stage: neon, traffic, LED walls at midnight. Electro in
-// C minor, 150 BPM, 16-bar loop. Strudel code (https://strudel.cc: paste
-// tools/music/strudel_prelude.js above it there).
-// One cycle = one bar. Chords, eight bars, played twice:
-// Cm Cm Ab Bb | Cm Cm Ab G
-// Bars 9-12: the lead drops out, the arpeggio and the bass filter open up.
+// C minor, 150 BPM. Strudel code (https://strudel.cc: paste
+// tools/music/strudel_prelude.js above it there). One cycle = one bar.
+// Form, 32 bars, loops back to bar 1:
+//   1-16   Cm Cm Ab Bb | Cm Cm Ab G  (x2): the LED lead; bars 9-12 it
+//          drops out, the arpeggio and the bass filter open up
+//   17-24  Fm G7 Cm Ab | Fm G7 Db G7b9   the climax: the lead up high in
+//          long notes, a reese under the bass, a breakbeat on the kick
+//   25-28  break on a C pedal: the reese alone, Db held against it, the
+//          lead stuttering like a broken sign
+//   29-32  build: bass and stabs climbing G Ab A B, clap roll, riser
 // It follows the fight (docs/music_hooks.md):
 //   FIGHT!    a police siren whoops twice; the loop starts over at bar 1 on
 //             the next bar
 //   ultimate  everything stops on the next eighth under the siren's wail;
 //             half a bar of clap roll, then the climax for 8 bars from the
-//             second bar line: the eight chords with everything in, the
-//             lead over the open arpeggio and bass
-//   danger    the band (bass, stabs, arpeggio, lead, crash, riser) drops out
-//             on the bar line: 4 bars of drums, the siren whooping the band
+//             second bar line
+//   danger    the band (bass, reese, stabs, arpeggio, lead, crash, riser)
+//             drops out on the bar line: 4 bars of drums, the siren whooping the band
 //             back into the climax until the round ends
 //   round KO  the beat stops on the next eighth: an 808 boom and a G7 stab
 //             ring out, then a kick heartbeat until FIGHT!
@@ -20,9 +24,8 @@
 //             until the results
 setcpm(150 / 4)
 
-// A layer's parts [loop, climax]: the 16-bar loop, and 8 bars of the
-// chords with everything in.
-const form = (p) => p[0]
+// A layer's parts [bars 1-16, climax, break, build] as the 32-bar form.
+const form = (p) => arrange([16, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
 // Where the fight stands, as .pick() indexes (0 = no): read once per
 // scheduling slice, an eighth, and every change lands on the eighth grid.
 // Picking (not masking) keeps a layer from working out the parts it isn't
@@ -35,7 +38,7 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
   .mul(since("fight").gt(since("ultimate")))
-// A layer through the fight: its loop, from bar 1 at every FIGHT!; the
+// A layer through the fight: its form, from bar 1 at every FIGHT!; the
 // climax while danger lasts (a band layer only after 4 bars of drums);
 // after an ultimate, out until the second bar line, then the climax for 8
 // bars. `extra`: the layer's own moments.
@@ -50,26 +53,64 @@ const layer = (p, band = false, extra = silence) => calm.pick([stack(
   extra,
 ), silence])
 
-// Kick four on the floor, doubled before the turnaround.
+// Kick four on the floor, doubled before the turnaround; ducks the reese
+// (orbit 2) from the climax on. One hit a bar in the break.
 const kick = s("<[bd bd bd bd]!7 [bd bd bd [bd bd]]>").gain(1)
-$: layer([kick, kick])
-// Claps on 2 and 4; half a bar of clap roll into the climax after an
-// ultimate.
+const duck = (p) => p.gain(1).duck(2).duckattack(.16).duckdepth(.6)
+$: layer([
+  kick,
+  duck(kick),
+  duck(s("<[bd ~ ~ ~] [bd ~ ~ [~ bd]]>")),
+  duck(s("<bd*4 bd*4 bd*8 bd*8>")),
+])
+// Claps on 2 and 4, a roll in the build; half a bar of clap roll into the
+// climax after an ultimate.
 const clap = s("~ cp ~ cp").gain(.75)
-$: layer([clap, clap], false, on("ultimate", s("~ cp*8").gain(saw.range(-.2, .9)), 1)).room(.2)
+$: layer([
+  clap,
+  clap,
+  silence,
+  s("<~ cp*4 cp*8 cp*16>").gain(saw.range(.2, .85).slow(4)),
+], false, on("ultimate", s("~ cp*8").gain(saw.range(-.2, .9)), 1)).room(.2)
+// Breakbeat: a driven snare over the four on the floor in the climax,
+// ghost notes pushing between the claps; a fill every fourth bar.
+$: layer([
+  silence,
+  s("<[~ ~ ~ ~ sd ~ ~ sd ~ sd ~ ~ sd ~ ~ sd]!3 [~ ~ ~ ~ sd ~ ~ sd ~ sd sd ~ sd sd sd sd]>")
+    .gain("[.3 .3 .3 .3 .9 .3 .3 .35 .3 .35 .3 .3 .9 .35 .35 .45]"),
+  silence,
+  silence,
+]).shape(.4).lpf(6000).room(.12)
 const hats = s("hh*16").gain("[.32 .14 .22 .14]*4")
-$: layer([hats, hats])
+$: layer([hats, hats, s("hh*8").gain("[.2 .1]*4"), hats])
 const open = s("[~ oh]*4").gain(.3)
-$: layer([open, open])
+$: layer([open, open, silence, silence])
 const crash = s("<cr ~!7>")
-$: layer([crash, crash], true).gain(.4)
+$: layer([crash, s("<cr ~!3>"), s("<cr ~!3>"), silence], true).gain(.4)
 
 // Bass: rolling 16ths that leave the beat to the kick (a sidechain feel);
-// the filter opens in bars 9-12 and in the climax.
-const bass = note("[~ 0 0 12]*4").add(note("<36 36 32 34 36 36 32 31>"))
-$: layer([bass.lpf("<520!8 900!4 520!4>"), bass.lpf(900)], true)
+// the filter opens in bars 9-12 and in the climax, and again up the build's
+// climb.
+const roll = note("[~ 0 0 12]*4")
+const bass = roll.add(note("<36 36 32 34 36 36 32 31>"))
+$: layer([
+  bass.lpf("<520!8 900!4 520!4>"),
+  roll.add(note("<29 31 36 32 29 31 37 31>")).lpf(1000),
+  silence,
+  roll.add(note("<31 32 33 35>")).lpf("<400 600 850 1200>"),
+], true)
   .s("sawtooth").lpenv(2.5).lpdecay(.09).resonance(9).shape(.3)
   .decay(.12).sustain(.2).release(.03).gain(.85)
+
+// Reese: a wide, growling low saw holding the roots under the climax, and
+// the break's pedal, pumping on the kick.
+$: layer([
+  silence,
+  note("<f1 g1 c2 ab1 f1 g1 db2 g1>").lpf(520),
+  note("c2").lpf("<300 380 480 620>").tremolosync(8).tremolodepth(.6).tremoloshape("sine"),
+  silence,
+], true).s("supersaw").unison(5).detune(.45).spread(.5).resonance(3).shape(.45)
+  .attack(.02).decay(.3).sustain(.8).release(.08).orbit(2).gain(.6)
 
 // Chord stabs on the syncopation.
 const chords = note(`<
@@ -78,20 +119,39 @@ const chords = note(`<
 >`).struct("x ~ ~ x ~ ~ x ~")
 const stab = (p) => p.s("sawtooth").lpf(2600).decay(.14).sustain(0).release(.06)
   .room(.3).delay(.2).delaytime(.3).delayfeedback(.25).gain(.42)
-$: stab(layer([chords, chords], true))
+$: stab(layer([
+  chords,
+  note(`<
+    [c4,f4,ab4,c5] [b3,f4,g4,d5] [c4,eb4,g4,c5] [c4,eb4,ab4,c5]
+    [c4,f4,ab4,c5] [b3,f4,g4,d5] [db4,f4,ab4,db5] [b3,f4,ab4,d5]
+  >`).struct("x ~ ~ x ~ x ~ x").superimpose((x) => x.add(note(.12))),
+  note("<[c4,db4,g4] ~ [c4,db4,gb4] ~>").struct("x ~ ~ ~ ~ ~ ~ ~"),
+  note("<[g3,b3,d4,f4] [ab3,c4,eb4,gb4] [a3,c4,eb4,gb4] [b3,d4,f4,ab4]>")
+    .struct("<[x ~ ~ x ~ ~ x ~]!2 x*8 x*8>").velocity("<.7 .8 .9 1>"),
+], true))
 
 // Arpeggio: a ticking 16th line panned across the street; bright and up
-// front in bars 9-12 and in the climax.
+// front in bars 9-12 and in the climax; muffled in the break, opening up
+// through the build.
 const arp = note(`<
   [c5 g5 eb5 g5]*4 [c5 g5 eb5 bb5]*4 [ab4 eb5 c5 eb5]*4 [bb4 f5 d5 f5]*4
   [c5 g5 eb5 g5]*4 [c5 g5 eb5 c6]*4 [ab4 eb5 c5 ab5]*4 [g4 d5 b4 f5]*4
 >`)
 $: layer([
   arp.lpf("<1600!8 4200!4 1600!4>").gain("<.32!8 .62!4 .32!4>"),
-  arp.lpf(4200).gain(.5),
+  note(`<
+    [ab4 f5 c5 f5]*4 [g4 d5 b4 f5]*4 [c5 g5 eb5 g5]*4 [ab4 eb5 c5 eb5]*4
+    [ab4 f5 c5 ab5]*4 [b4 f5 d5 g5]*4 [ab4 f5 db5 f5]*4 [b4 f5 d5 ab5]*4
+  >`).lpf(4200).gain(.5),
+  note("<[c5 g5 db5 g5]*4 [c5 gb5 db5 gb5]*4>").lpf(900).gain(.32),
+  note(`<
+    [g4 d5 b4 f5]*4 [ab4 eb5 c5 gb5]*4 [a4 eb5 c5 gb5]*4 [b4 f5 d5 ab5]*4
+  >`).lpf("<1200 2000 3000 4400>").gain("<.35 .42 .5 .6>"),
 ], true).s("square").decay(.06).sustain(0).pan(sine.range(.2, .8).slow(4))
 
-// Lead: a bit-crushed square like an LED sign, sitting out bars 9-12.
+// Lead: a bit-crushed square like an LED sign, sitting out bars 9-12. Long
+// notes up high in the climax, doubled an octave down; it flickers in the
+// break and runs up Bdim7 into bar 1.
 const lead = note(`<
   [g5 ~ g5 f5 eb5 ~ f5 g5]
   [~ c6 ~ bb5 g5 ~ f5 eb5]
@@ -102,13 +162,22 @@ const lead = note(`<
   [ab5 ~ c6 ab5 ~ eb5 ab5 c6]
   [b5 ~ ~ d6 ~ b5 g5 ~]
 >`)
-$: layer([lead.mask("<1!8 0!4 1!4>"), lead], true)
+$: layer([
+  lead.mask("<1!8 0!4 1!4>"),
+  note(`<
+    [c6@3 ab5] [b5@2 d6 g5] [eb6@3 d6] [c6@2 eb6 ab5]
+    [f6@3 eb6] [d6@2 f6 b5] [f6@2 db6 ab5] [g6@2 f6 ab6]
+  >`).superimpose((x) => x.add(note(-12)).velocity(.7)),
+  note("<[c6 ~ c6 db6 ~ ~ ~ ~] [~ ~ ~ ~ c6 c6 ~ g5] [c6 ~ c6 db6 ~ ~ gb5 ~] [~ ~ ~ ~ gb5 ~ g5 ~]>").velocity(.7),
+  note("<~ ~ ~ [b4 d5 f5 ab5 b5 d6 f6 ab6]>"),
+], true)
   .s("square").crush(7).lpf(3600).decay(.18).sustain(.4).release(.08)
   .vib(6).vibmod(.08).delay(.3).delaytime(.2).delayfeedback(.35).gain(.48)
 
-// Riser: a noise sweep into each eighth bar's turnaround.
-const riser = s("<~!7 white>")
-$: layer([riser, riser], true).attack(1.4).release(.05).hpf(1800).gain(.12)
+// Riser: a noise sweep into each eighth bar's turnaround, a long one
+// through the build.
+const riser = s("<~!7 white>").attack(1.4)
+$: layer([riser, riser, silence, s("white").slow(4).attack(5.5)], true).release(.05).hpf(1800).gain(.12)
 
 // A police siren down the street: whoops (bending up into the note) call
 // the fight and call the band back in danger; it wails while an ultimate

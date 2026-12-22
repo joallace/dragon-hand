@@ -170,39 +170,51 @@ group", and a little epic. D minor at 116 BPM.
   turned up, the master compressor levelled the march with the climax.
 - **Reacts:** to nothing (no fight on the map).
 
-## Not reworked yet (old versions, judged "platformer")
+## Extended to 32 bars, not reworked (awaiting a listen)
 
-Use the ones above as the model; write each as a 32-bar fight form. The
-three fight tracks already react, on their old 16-bar loops (Beach Bar's
-moments; the climax is their eight chords with everything in; with no
-game state each plays the same notes as before): a rework keeps the
-reactions, moved onto its new form.
+great_wall, times_square and match: bars 1-16 are the old loop note for
+note (judged "platformer" in 2026-11), then an 8-bar climax with its own
+chords and lead line, a 4-bar break on a pedal, a 4-bar build. The new
+climax is also what plays in danger and after an ultimate. Before -> after:
+
+| | arc (dB) | aggressive | relaxed | LUFS |
+|---|---|---|---|---|
+| great_wall | 0.1 -> 3.1 | 0.07 -> 0.11 | 0.40 -> 0.56 | -15.5 -> -15.6 |
+| times_square | 0.6 -> 5.0 | 0.05 -> 0.11 | 0.45 -> 0.46 | -15.6 -> -15.7 |
+| match | 0.6 -> 4.8 | 0.23 -> 0.37 | 0.07 -> 0.12 | -16.3 -> -16.4 |
+
+Great Wall and Times Square stay well under the `aggressive` target: that
+is the old sound of bars 1-16. The notes below are for a full rework, if
+the listen asks for one (it keeps the reactions).
 
 - **great_wall**. Big drums (taiko: `lt`/`sbd` low, roomy), a pentatonic
   minor erhu line (sawtooth, `penv` slides, `vib`) with tritone stabs for
   menace, a guzheng-like pluck (triangle + FM envelope) for the riff.
   Reacts: taiko strokes call FIGHT!; an ultimate stops the band under the
   gong and a crash (the opera's "kuang"), half a bar of taiko roll, the
-  climax with the erhu and the guzheng up front together; danger: the band
-  (gong and crash with it) drops out for 4 bars of taiko, the closing roll
+  climax (F G Am Am | F G Bb E7b9, the erhu an octave up, war horns);
+  danger: the band (gong and crash with it) drops out for 4 bars of taiko, the closing roll
   calls it back; round KO: a deep drum and an E7 on strings, a taiko
   heartbeat; final KO: A minor under the gong.
 - **times_square** (night, neon). Hard-hitting: drum'n'bass or breakbeat at
   170-174 with a reese-style bass (`supersaw` low, `lpf`, `shape`) and brass
   stabs; minor with chromatic bass moves. Reacts: a police siren whoops
   FIGHT!, wails while an ultimate stops the band (half a bar of clap roll,
-  then the lead over the open arpeggio and bass), whoops the band back
+  then the climax: Fm G7 Cm Ab | Fm G7 Db G7b9, a reese, a breakbeat), whoops the band back
   after 4 bars of drums in danger; round KO: an 808 boom and a G7 stab, a
   kick heartbeat; final KO: C minor.
 - **match** (default battle, Deltarune-inspired; the Stone Ring stage).
-  Already the most "fight" of the old tracks; give it the 32-bar arc and
-  the new sounds. Reacts: a fanfare on the lead calls FIGHT!; the lead
+  Already the most "fight" of the old tracks; a rework would give bars
+  1-16 the new sounds. Reacts: a fanfare on the lead calls FIGHT!; the lead
   holds the fifth while an ultimate stops the band, half a bar of snare
-  roll, then the climax (four on the floor, the lead doubled an octave up,
-  the open arpeggio, the A pedal: its old danger and finale reactions);
+  roll, then the climax (Gm Dm Eb A | Gm Dm Bb A7b9: four on the floor, a
+  new line doubled an octave up, stabs, the open arpeggio, the pedal);
   the lead runs up the A7 to call the band back in danger; round KO: a
   deep hit and an A7; final KO: D minor. It still turns down behind the
   pause menu (the only track that does); its old hurry (a ticking rim) and
   calm (the band settling down) reactions are gone, as in Beach Bar.
-- **menu**. Not a fight: anticipation. Slower, a pulse that promises the
+
+## Not reworked yet
+
+- **menu** (an 8-bar loop). Not a fight: anticipation. Slower, a pulse that promises the
   fight (a held pedal, a filtered riff), the match theme's motif.

@@ -127,7 +127,7 @@ const SAVED: Array[StringName] = [
 	&"_opp_seen_lying", &"_smash_decided", &"_smash_at",
 	&"_opp_duck_heat", &"_opp_duck_clock", &"_want_taunt",
 	&"_circle_dir", &"_leg", &"_leg_until", &"_behind_since", &"_turn_until", &"_rest_until",
-	&"_token_used", &"_detour_until",
+	&"_token_used", &"_detour_until", &"_no_charge_until",
 ]
 ## Kept by reset() between rounds: what was learned about the opponent.
 const KEPT_ON_RESET: Array[StringName] = [&"_habit_move", &"_habit_heat", &"_habit_delay"]
@@ -264,6 +264,8 @@ var _rest_until: int = 0
 ## round to the target's front (the arena's rim is in the short one).
 var _token_used: bool = false
 var _detour_until: int = 0
+## No new ki charge before this (the last one was cut short).
+var _no_charge_until: int = 0
 
 
 func _init(p_level: int = -1, seed_value: int = 0) -> void:
@@ -420,7 +422,8 @@ func _on_my_event(kind: StringName, data: Dictionary) -> void:
 			_want_taunt = true
 	elif kind == &"plate_hit" and data.get("slot", -1) == slot:
 		# Answer through the armour (Shrug cancel into the heavy).
-		if cfg.shrug_answer_chance.y > 0.0 and me.shrug_window() > 0 and _roll(cfg.shrug_answer_chance):
+		if cfg.shrug_answer_chance.y > 0.0 and me.shrug_window() > 0 \
+				and _dist() <= me.tuning.close_combat_range and _roll(cfg.shrug_answer_chance):
 			_tap(B.HEAVY, _clock + mini(_reaction(), maxi(me.shrug_window() - 2, 0)), 0.0)
 	elif kind == &"hit" and data.get("slot", -1) == slot:
 		_last_hit_by = data.get("attacker_slot", -1)
@@ -588,6 +591,7 @@ func _dodge_counter() -> void:
 		_reflex_done = true
 		if allow_specials and not _cooling_off_heat() \
 				and me.ki >= me.tuning.super2_cost_bars * me.tuning.ki_bar_size \
+				and _dist() <= _useful_range(me.def.move(me.def.super2)) \
 				and _roll(cfg.retreat_breath_chance) and _may_attack(K.RANGED):
 			var at := _clock + maxi(Tuning.boss.retreat_breath_from_frame - me.state_frame(), 0)
 			_special(at, 0.0)
@@ -595,6 +599,8 @@ func _dodge_counter() -> void:
 	if _clock >= _counter_until:
 		return
 	_reflex_done = true
+	if _dist() > me.tuning.close_combat_range:
+		return  # dodged a shot from afar: a counter wouldn't reach
 	if not _may_attack(K.MELEE) or not _roll(cfg.punish_chance):
 		return
 	var at := mini(_clock + _reaction(), _counter_until - 1)
@@ -807,7 +813,8 @@ func _shield_neutral(d: float) -> bool:
 			return true
 		return false
 	if cfg.ward_charge_chance.y > 0.0 and _seen() and _opp_seen_state == S.CHARGE \
-			and d > me.tuning.close_combat_range and _ward_ready() and _roll(cfg.ward_charge_chance) \
+			and d > me.tuning.close_combat_range and d <= _useful_range(me.def.move(me.def.super2)) \
+			and _ward_ready() and _roll(cfg.ward_charge_chance) \
 			and _may_attack(K.RANGED):
 		_special(_clock, 0.0)
 		return true
@@ -1095,7 +1102,7 @@ func _neutral() -> void:
 				and _roll(cfg.anti_air_grab_chance):
 			_tap(B.HEAVY, _clock, 1.0)
 			return
-	if cfg.lackey_toss_chance.y > 0.0 and me.can_lackey_toss() and d > _reach(_jab()) \
+	if cfg.lackey_toss_chance.y > 0.0 and me.can_lackey_toss() and d > _reach(_jab()) and d <= _toss_range() \
 			and _may_attack(K.RANGED) and _roll(cfg.lackey_toss_chance):
 		_tap(B.BLAST, _clock)
 		return
@@ -1160,9 +1167,10 @@ func _neutral() -> void:
 ## Boss verb: out of ki, back off until there is room to charge, then charge.
 func _recharge(d: float) -> bool:
 	if cfg.recharge_below_bars <= 0.0 or me.ki >= cfg.recharge_below_bars * me.tuning.ki_bar_size \
+			or not _charge_worth() \
 			or not _roll(cfg.recharge_chance):
 		return false
-	if d >= cfg.charge_abort_distance:
+	if d >= cfg.charge_start_distance:
 		_do_option(&"charge", d)
 		return true
 	if _near_wall():
@@ -1202,8 +1210,7 @@ func _floored_neutral(d: float) -> bool:
 	var rising := _seen() and _opp_seen_state == S.WAKEUP
 	if not _opp_floored() and not rising:
 		return false
-	if not rising and me.ki < me.ki_max() and me.ki_bars_full() < roundi(_p(cfg.charge_target_bars)) \
-			and d >= cfg.charge_abort_distance and _roll(cfg.floored_charge_chance):
+	if not rising and _charge_worth() and d >= cfg.charge_start_distance and _roll(cfg.floored_charge_chance):
 		_do_option(&"charge", d)
 		_floor_charge = true
 		return true
@@ -1245,7 +1252,7 @@ func _contest_charge(d: float) -> bool:
 	var t := me.tuning
 	var pick := &"approach"
 	if d > _dash_attack_range() and d > t.close_combat_range and me.ki >= t.ki_blast_cost \
-			and not _cooling_off_heat() and rng.randf() < cfg.contest_blast_share:
+			and d <= _useful_range(me.def.move(me.def.ki_blast)) and not _cooling_off_heat() and rng.randf() < cfg.contest_blast_share:
 		pick = &"blast"
 	if not _may_attack(_option_token(pick)):
 		# No attack token (co-op): leave this charge to the usual hovering.
@@ -1261,7 +1268,8 @@ func _contest_charge(d: float) -> bool:
 
 
 ## Far-range neutral options and their weights (insertion order matters:
-## _pick walks it in order).
+## _pick walks it in order). A ranged move whose target is out of its useful
+## range (_useful_range) gives its weight to `close_in` instead.
 func _neutral_options(d: float) -> Dictionary:
 	var t := me.tuning
 	var bar := t.ki_bar_size
@@ -1271,17 +1279,22 @@ func _neutral_options(d: float) -> Dictionary:
 				and d <= cfg.keep_range_min + cfg.keep_range_buffer else 1.0),
 		&"wait": 1.0 - _p(cfg.aggression),
 	}
+	var too_far := 0.0
 	var blast_m := me.def.move(me.def.ki_blast)
 	if d > t.close_combat_range and me.ki >= t.ki_blast_cost and not (cool and blast_m != null and blast_m.heat_gain > 0):
-		options[&"blast"] = _p(cfg.blast_chance)
+		if d <= _useful_range(blast_m):
+			options[&"blast"] = _p(cfg.blast_chance)
+		else:
+			too_far += _p(cfg.blast_chance)
 	var low_m := me.def.move(me.def.heavy_low)
 	if cfg.ground_hazard_weight > 0.0 and low_m != null and low_m.spawn_kind == &"hazard_line" \
 			and d <= cfg.ground_hazard_max_range and not (cool and low_m.heat_gain > 0):
 		options[&"ground_hazard"] = _p(cfg.blast_chance) * cfg.ground_hazard_weight
-	if d >= cfg.safe_charge_distance and me.ki_bars_full() < roundi(_p(cfg.charge_target_bars)) \
-			and me.ki < me.ki_max():
+	if d >= cfg.safe_charge_distance and _charge_worth():
 		options[&"charge"] = _p(cfg.charge_chance) * cfg.charge_weight
 	if not allow_specials:
+		if too_far > 0.0:
+			options[&"close_in"] = too_far
 		return options
 	var s2 := me.def.move(me.def.super2)
 	if me.ki >= t.super2_cost_bars * bar and s2 != null and not (cool and s2.heat_gain > 0) \
@@ -1294,7 +1307,10 @@ func _neutral_options(d: float) -> Dictionary:
 		elif s2.absorbs_ki:
 			s2_ok = false  # a ward answers ki (_ward_shot, _shield_neutral)
 		if s2_ok:
-			options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
+			if d <= _useful_range(s2):
+				options[&"beam"] = _p(cfg.special_chance) * cfg.beam_weight
+			else:
+				too_far += _p(cfg.special_chance) * cfg.beam_weight
 	var ult := me.def.move(me.def.ultimate)
 	if me.ki >= t.ultimate_cost_bars * bar and ult != null and not (cool and ult.heat_gain > 0) \
 			and ult.min_frenzy <= me.frenzy():
@@ -1304,14 +1320,81 @@ func _neutral_options(d: float) -> Dictionary:
 		elif ult.stance_move != &"":
 			ult_ok = d <= cfg.stance_ultimate_range  # Judgement: near enough to be struck
 		if ult_ok:
-			options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
+			if d <= _useful_range(ult):
+				options[&"ultimate"] = _p(cfg.special_chance) * cfg.ultimate_weight
+			else:
+				too_far += _p(cfg.special_chance) * cfg.ultimate_weight
 	var s1 := me.def.move(me.def.super1)
 	if me.ki >= t.super1_cost_bars * bar and s1 != null and not (cool and s1.heat_gain > 0) \
 			and me.can_use_shield_move(s1):
 		var s1_ranged := s1.spawn_kind != &""
 		if (s1_ranged and d > t.close_combat_range) or (not s1_ranged and d <= _reach(s1)):
-			options[&"rush"] = _p(cfg.special_chance) * cfg.rush_weight
+			if d <= _useful_range(s1):
+				options[&"rush"] = _p(cfg.special_chance) * cfg.rush_weight
+			else:
+				too_far += _p(cfg.special_chance) * cfg.rush_weight
+	if too_far > 0.0:
+		options[&"close_in"] = too_far
 	return options
+
+
+## Farthest target (m) `m` is worth starting at: what it reaches, less
+## ranged_reach_margin (the target may back off meanwhile), and no farther
+## than its shot or beam head gets in ranged_max_travel_frames (longer, it is
+## seen coming and stepped out of). INF for moves whose range is judged by
+## _reach.
+func _useful_range(m: MoveData) -> float:
+	if m == null:
+		return INF
+	var b := Tuning.boss
+	var tick := float(Tuning.match_rules.tick_rate)
+	var s := m.spawn_move
+	var margin := cfg.ranged_reach_margin
+	if m.leap_height > 0.0:
+		return (m.leap_range if m.leap_range > 0.0 else b.fortress_fall_max_range) - margin
+	match m.spawn_kind:
+		&"ki_blast":
+			var out := s.travel_speed * s.lifetime_frames / tick
+			if s.homing_deg > 0.0:
+				return out * cfg.ranged_homing_share
+			return minf(out - margin, s.travel_speed * cfg.ranged_max_travel_frames / tick)
+		&"beam", &"ward_beam":
+			var out := s.hitbox_offset.z + s.hitbox_length + s.hitbox_radius - margin
+			if s.travel_speed <= 0.0:
+				return out
+			return minf(out, s.travel_speed * cfg.ranged_max_travel_frames / tick)
+		&"hazard_crack":
+			return minf(b.crack_start + b.crack_range - margin,
+					b.crack_start + b.crack_speed * cfg.ranged_max_travel_frames / tick)
+		&"hazard_ring":
+			return b.ring_start_radius + b.ring_growth * b.ring_lifetime_frames / tick - margin
+		&"shield_throw":
+			return b.shield_throw_range - margin
+	return INF
+
+
+## Farthest target (m) a hurled minion is worth it at (as _useful_range).
+func _toss_range() -> float:
+	var b := Tuning.boss
+	return b.lackey_toss_speed * mini(b.lackey_toss_flight_frames, cfg.ranged_max_travel_frames) \
+			/ float(Tuning.match_rules.tick_rate)
+
+
+## Ki to charge up to in one go.
+func _charge_goal() -> float:
+	return minf(roundi(_p(cfg.charge_target_bars)) * me.tuning.ki_bar_size, me.ki_max())
+
+
+## Enough ki missing to be worth the wind-up and release lag of a charge, and
+## the last one wasn't just cut short.
+func _charge_worth() -> bool:
+	return _clock >= _no_charge_until and _charge_goal() - me.ki >= cfg.charge_min_bars * me.tuning.ki_bar_size
+
+
+## One long charge up to the goal (_keep_charging cuts it short).
+func _charge_up() -> void:
+	var need := (_charge_goal() - me.ki) / me.tuning.ki_charge_per_frame
+	_hold(B.CHARGE, _clock, me.tuning.charge_windup_frames + maxi(ceili(need), 1))
 
 
 ## The attack token a neutral option needs (-1 = none).
@@ -1326,13 +1409,17 @@ func _option_token(option: StringName) -> int:
 
 func _do_option(option: StringName, d: float) -> void:
 	var t := me.tuning
-	var bar := t.ki_bar_size
 	match option:
 		&"approach":
 			if d > cfg.dash_distance and me.can_dash():
 				_tap(B.DASH, _clock)
 			elif d <= _dash_attack_range() and me.can_dash() and rng.randf() < _p(cfg.mixup_chance):
 				_dash_attack(d)
+			else:
+				_walk_for(Vector2(_strafe_sign() * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
+		&"close_in":
+			if d > cfg.dash_distance and me.can_dash():
+				_tap(B.DASH, _clock)
 			else:
 				_walk_for(Vector2(_strafe_sign() * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
 		&"blast":
@@ -1348,8 +1435,7 @@ func _do_option(option: StringName, d: float) -> void:
 			_tap(B.HEAVY, _clock, -1.0)
 		&"charge":
 			_floor_charge = false
-			var need := (roundi(_p(cfg.charge_target_bars)) * bar - me.ki) / t.ki_charge_per_frame
-			_hold(B.CHARGE, _clock, t.charge_windup_frames + maxi(ceili(need), 1))
+			_charge_up()
 		&"beam":
 			_special(_clock, 0.0)
 		&"ultimate":
@@ -1443,13 +1529,19 @@ func _taunt_safe(d: float) -> bool:
 
 
 ## Stop charging once the target is met or the opponent closes in (or, for a
-## charge started while they lay floored, gets up inside safe_charge_distance).
+## charge started while they lay floored, is up inside charge_start_distance).
 ## A charging target can be gone after instead: let go now, contest once the
 ## release lag is over.
 func _keep_charging() -> bool:
+	if _special_planned():
+		return true  # CHARGE + HEAVY on its way: letting go now would lose it
+	if me.ki >= _charge_goal():
+		_release(B.CHARGE)  # filled some other way meanwhile
 	var d := _dist()
 	if d < cfg.charge_abort_distance or not _holding(B.CHARGE) \
-			or (_floor_charge and not _opp_floored() and d < cfg.safe_charge_distance):
+			or (_floor_charge and not _opp_floored() and d < cfg.charge_start_distance):
+		if _holding(B.CHARGE):
+			_no_charge_until = _clock + cfg.charge_retry_frames
 		_release(B.CHARGE)
 		_floor_charge = false
 		return false
@@ -1506,6 +1598,17 @@ func _dash_attack_range() -> float:
 func _special(at: int, stick_y: float) -> void:
 	_hold(B.CHARGE, at, 4, stick_y)
 	_tap(B.HEAVY, at + 1, stick_y)
+
+
+## The HEAVY of a planned _special is still to be pressed, CHARGE held with it.
+func _special_planned() -> bool:
+	for h in _plan:
+		if h[2] != B.HEAVY or h[0] < _clock:
+			continue
+		for c in _plan:
+			if c[2] == B.CHARGE and c[0] <= h[0] and h[0] < c[1]:
+				return true
+	return false
 
 
 func _walk_for(v: Vector2) -> void:
@@ -1851,10 +1954,9 @@ func _crowd_wait(d: float, place: int, front: bool) -> void:
 		Leg.GUARD:
 			_hold(B.GUARD, _clock, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
 		Leg.CHARGE:
-			if d >= cfg.charge_abort_distance and me.ki < me.ki_max():
-				_hold(B.CHARGE, _clock, maxi(roundi(_p(cfg.think_interval)), 1))
-			else:
-				_leg_until = _clock
+			_leg_until = _clock  # one charge, held to its goal
+			_floor_charge = false
+			_charge_up()
 		Leg.TAUNT:
 			_leg_until = _clock
 			_tap(B.TAUNT, _clock)
@@ -1869,7 +1971,7 @@ func _next_leg(d: float) -> void:
 	var taunt := charge + cfg.tokenless_taunt_share
 	if r < guard:
 		_leg = Leg.GUARD
-	elif r < charge and me.ki < me.ki_max() and d >= cfg.charge_abort_distance:
+	elif r < charge and _charge_worth() and d >= cfg.charge_start_distance:
 		_leg = Leg.CHARGE
 	elif r >= charge and r < taunt and _taunt_safe(d) and me.ki < me.ki_max():
 		_leg = Leg.TAUNT
@@ -1932,16 +2034,17 @@ func _tokenless(d: float) -> void:
 	if d < cfg.tokenless_min_distance:
 		_walk_for(Vector2(_strafe_sign(), -1.0 if not _near_wall() else 0.0))
 		return
-	if d > cfg.tokenless_max_distance:
-		_walk_for(Vector2(_strafe_sign() * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
-		return
 	var r := rng.randf()
 	var guard := cfg.tokenless_guard_share
 	var charge := guard + cfg.tokenless_charge_share
+	if d > cfg.tokenless_max_distance and not (r >= guard and r < charge and _charge_worth()):
+		_walk_for(Vector2(_strafe_sign() * rng.randf_range(0.0, cfg.approach_strafe), 1.0))
+		return
 	if r < guard:
 		_hold(B.GUARD, _clock, roundi(_p(cfg.think_interval)) + cfg.guard_tail_frames)
-	elif r < charge and me.ki < me.ki_max() and d >= cfg.charge_abort_distance:
-		_hold(B.CHARGE, _clock, maxi(roundi(_p(cfg.think_interval)), 1))
+	elif r < charge and _charge_worth() and d >= cfg.charge_start_distance:
+		_floor_charge = false
+		_charge_up()
 	elif r < charge + cfg.tokenless_taunt_share and _taunt_safe(d) and me.ki < me.ki_max():
 		_tap(B.TAUNT, _clock)
 	else:
@@ -1956,7 +2059,7 @@ func _wake_on_token() -> void:
 		return
 	var enc := director.encounter
 	var has := enc.holds_token(me, K.MELEE) or enc.holds_token(me, K.RANGED)
-	if has and not _had_token and me.state in CAN_ACT:
+	if has and not _had_token and me.state in CAN_ACT and not _special_planned():
 		_release(B.CHARGE)
 		_next_think = mini(_next_think, _clock)
 	if has and me.state in EncounterDirector.ATTACKING:

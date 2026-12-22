@@ -152,6 +152,12 @@ extends Resource
 @export var charge_chance: Vector2 = Vector2(0.3, 0.7)
 ## Charges until this many bars are full.
 @export var charge_target_bars: Vector2 = Vector2(2, 5)
+## A charge only starts with at least this many bars missing to that target:
+## one long charge instead of many short ones (each costs a wind-up and a
+## release lag).
+@export_range(0.0, 5.0) var charge_min_bars: float = 0.5
+## Frames without a new charge after the opponent closed in on one.
+@export_range(0, 1200) var charge_retry_frames: int = 180
 ## Chance to fire a ki blast at range instead of closing in.
 @export var blast_chance: Vector2 = Vector2(0.15, 0.35)
 
@@ -160,6 +166,17 @@ extends Resource
 @export var safe_charge_distance: float = 8.0
 ## Stop charging when the opponent gets this close.
 @export var charge_abort_distance: float = 5.0
+## Charging while waiting for a turn, or out of ki, starts from this far out:
+## past charge_abort_distance, or a step from the opponent cuts it short.
+@export var charge_start_distance: float = 6.0
+## Ranged moves (ki blasts, beams, ranged supers) are only used within their
+## reach less this margin (m)...
+@export_range(0.0, 10.0) var ranged_reach_margin: float = 1.0
+## ...and no farther than the shot or beam head travels in this many frames
+## (24 = 8.8 m for a ki blast): from farther off it closes in first.
+@export_range(1, 240) var ranged_max_travel_frames: int = 24
+## Homing shots (slow, they chase) are used within this share of their reach.
+@export_range(0.0, 1.0) var ranged_homing_share: float = 0.5
 ## Extra meters added to an attack's reach when judging threats / range.
 @export var reach_margin: float = 0.4
 ## Beyond this the CPU closes in with a dash rather than walking.

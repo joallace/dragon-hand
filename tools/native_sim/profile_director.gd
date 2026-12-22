@@ -2,7 +2,7 @@ extends MatchDirector
 ## MatchDirector.step() copied with a stopwatch around each part
 ## (tools/native_sim/profile.gd). Keep in step with the original when reusing.
 
-var us := {"poll": 0, "feed": 0, "fighters": 0, "entities": 0, "combat": 0, "encounter": 0, "rest": 0}
+var us := {"brains humans": 0, "brains enemies": 0, "feed": 0, "fighters": 0, "entities": 0, "combat": 0, "encounter": 0, "rest": 0}
 
 
 func _lap(key: String, t: int) -> int:
@@ -25,7 +25,7 @@ func step() -> void:
 		var frame := sources[i].poll(tick)
 		slots[i] = fighters[i].slot
 		frames[i] = frame
-		t = _lap("poll", t)
+		t = _lap("brains humans" if fighters[i].team == 0 else "brains enemies", t)
 		fighters[i].feed_input(_strip_pause(frame) if phase == Phase.FIGHT else neutral)
 		t = _lap("feed", t)
 	inputs_polled.emit(tick, slots, frames)

@@ -107,12 +107,66 @@ per call, 6 fighters, average of two runs (they agree within 3 %):
 - A single call from GDScript costs ~0.25 µs more than the work itself, so
   batch where possible.
 
+## Brains and snapshots in Chrome
+
+2026-12-22, the shipped web template (nothreads, no extensions), co-op 2 + 4,
+`tool=profile`, 6600 ticks, two runs within ~5 % of each other on the main rows.
+Mean µs per tick:
+
+| step() | µs | | save_state() | µs | load_state() | µs |
+|---|---|---|---|---|---|---|
+| 4 enemy brains | 175 | | 6 fighters | 233 | 6 fighters | 166 |
+| 2 human stand-in brains | 97 | | 6 brains | 145 | 6 brains | 102 |
+| fighters | 193 | | rest | 43 | rest | 23 |
+| combat | 133 | | **whole** | **421** | **whole** | **291** |
+| input feed | 53 | | | | | |
+| rest | 54 | | | | | |
+| **whole** | **705** | | | | | |
+
+Online, the humans' brains don't run (or get saved): a real 2 + 4 match is
+about 0.61 ms a step and 0.37 ms a save, less than the bench says.
+
+**Brains.** ~45 µs each. `_choose_target` is a third of it (17 µs): it rebuilds
+the list of enemies every tick, even while the target is on hold
+(`target_min_hold_frames`). Deciding is 10-11 µs, and `_neutral` is dear (72 µs)
+but rare. So thinking less often would gain little; most of the cost is
+per-tick bookkeeping.
+
+**Snapshots.** The values are cheap, the Dictionaries aren't. Same values, checked
+on 330 live states (µs per call):
+
+| | today | one Dictionary literal | one Array literal |
+|---|---|---|---|
+| fighter save | 36 | 15.7 (2.3x) | 3.6 (10x) |
+| brain save | 22 | 8.9 (2.5x) | 1.6 (14x) |
+| brain load | 13.6 | 5.9 (2.3x) | 3.0 (4.6x) |
+
+Today a fighter builds a Dictionary and then `merge`s it into another, and a
+brain goes through `get()` / `set()` by name.
+
+**What it adds up to.** A web session rolls back at most 6 ticks
+(`net.max_rollback_frames_web`): 7 steps and saves in the worst frame. The real
+driver (120±20 ms, delay 0) measured 9.8 / 11.5 ms mean / p95 at depth 7 and
+10.8 / 12.8 at depth 8, which puts depth 6 at about 8.7 / 10.2 (only 6 frames
+landed there). Estimates (**not measured**: per-call savings times calls, p95
+lowered by the same ms as the mean):
+
+| depth-6 frame, ms | mean | p95 |
+|---|---|---|
+| today | 8.7 | 10.2 |
+| Dictionary literals + target choice skipped while on hold | ~7.1 | ~8.6 |
+| Array snapshots + the same | ~6.4 | ~7.9 |
+
+The first row of changes keeps the snapshot's shape, so hashes, resyncs and replays
+don't notice. Arrays change it: `StateHash`, the resync message and everything
+that reads a snapshot by key has to follow. Arrays only just reach the 8 ms
+budget; combat (133 µs) and the fighters' own tick (193 µs) are next.
+
 ## Verdict
 
 Don't port now. 1v1 is well inside the 8 ms budget, on the web too. Only
 co-op / 6+ fighter rollback in the browser is tight, and there cheaper
-GDScript work comes first: brains and fighter snapshots are the two biggest
-single costs.
+GDScript work comes first: snapshots, then the brains' target choice (above).
 
 If a bigger online field becomes a goal, port the whole sim, brains included:
 half a port leaves the largest cost behind and adds a boundary. Pick C++:
@@ -129,7 +183,10 @@ godot --headless res://tools/native_sim/bench.tscn -- fighters=2,6,10
 godot --headless res://tools/native_sim/profile.tscn -- mode=coop humans=2 enemies=4
 ```
 
-In Chrome (once per machine: emsdk, and Rust's wasm target):
+The profile in Chrome needs no emscripten:
+`tools/web_tools.sh tool=profile mode=coop humans=2 enemies=4 ticks=6600`.
+
+The native cores in Chrome (once per machine: emsdk, and Rust's wasm target):
 
 ```sh
 <emsdk>/emsdk install 6.0.12 && <emsdk>/emsdk activate 6.0.12

@@ -20,8 +20,8 @@ in `Tuning.vfx`, or the character's `CharacterDef.palette` (the generals'). One 
 (`CharacterDef.model_path`, set by the `model` key of a
 `generate_moves.gd` profile; empty or missing = the Brawler's), drawn
 before `body_scale`. `visual_pose_test` checks the posed model against
-the floor, `brawler_clip_test` that the Brawler's skin stays under his
-jacket (nested shells: keep the gap when editing one),
+the floor, `body_clip_test` that each roster body's skin stays under its
+jacket, vest, top or strap (nested shells: keep the gap when editing one),
 `character_model_test` every character's (the story generals'
 dragon body: model, rig and walk checked; its floor contacts, feet and
 strike steps not yet, see SPEC_story §17 step 5).

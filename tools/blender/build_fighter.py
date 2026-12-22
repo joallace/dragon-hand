@@ -341,14 +341,10 @@ def _brawler_head(h):
     h.loft([(-0.012, 0.050, 0.052, -0.045), (0.02, 0.072, 0.080, -0.032), (0.07, 0.098, 0.108, -0.014),
             (0.13, 0.112, 0.122, 0.0), (0.19, 0.110, 0.120, 0.004), (0.245, 0.070, 0.080, 0.01)],
            SKIN, sides=10)                                                   # skull, jaw and chin
-    h.frustum(0.055, 0.115, (0.034, 0.040), (0.018, 0.020), SKIN, (0.0, 0.0, -0.118))  # nose
-    h.box((0.0, 0.036, -0.108), (0.046, 0.009, 0.012), PRIMARY_DARK)            # mouth
+    # A generic face on purpose, no features: one dark brow line for the eyes.
+    h.box((0.0, 0.122, -0.108), (0.124, 0.024, 0.034), HAIR)
     for side in (-1.0, 1.0):
         h.blob((0.112 * side, 0.105, 0.008), (0.020, 0.036, 0.026), SKIN)      # ears
-        h.box((0.045 * side, 0.108, -0.112), (0.046, 0.026, 0.016), TRIM)      # eyes
-        h.box((0.040 * side, 0.108, -0.116), (0.018, 0.026, 0.016), HAIR)      # pupils
-        h.prism((0.014 * side, 0.122, -0.124), (0.080 * side, 0.142, -0.100), 0.013, 0.010, HAIR,
-                sides=4, smooth=False)                                         # stern brows
     h.loft([(0.150, 0.121, 0.131, 0.002), (0.190, 0.121, 0.131, 0.004)], TRIM, sides=12)  # headband
     h.blob((0.0, 0.165, 0.135), (0.030, 0.024, 0.020), TRIM)                    # its knot
     for side, low in ((-1.0, -0.13), (1.0, -0.06)):  # tails down the nape

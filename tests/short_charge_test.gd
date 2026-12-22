@@ -15,7 +15,7 @@ var _events: Array = []  # [slot, kind, data]
 func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_timing, _test_jab_links_into_short, _test_mixed_combo, _test_repeat_pushes_out,
-		_test_blocked_by_any_pose, _test_only_short_cancels, _test_save_load,
+		_test_blocked_by_any_pose, _test_only_short_cancels, _test_save_load, _test_newer_press_wins,
 	]
 	for t in tests:
 		t.call()
@@ -147,6 +147,20 @@ func _test_mixed_combo() -> void:
 			], delay)
 			_check(combo >= 5 and _count(&"knockdown", 1) == 0,
 				"%s: short > Y > short > Y in one combo, pressed %d f after each hit (%d hits)" % [id, delay, combo])
+
+
+## X held through the jab's hit then let go for a Y: the Y is what comes out.
+func _test_newer_press_wins() -> void:
+	var d := _new_match()
+	var p1 := d.fighters[0]
+	_src(d, 0).press(0, B.LIGHT).press(5, B.LIGHT, 13)
+	_run_until(d, func() -> bool: return p1._charge_due, 40)
+	_check(p1._charge_due and p1.current_move().id == p1.def.light_string[1], "test setup: the hold got there during jab 2's hit")
+	(d.sources[0] as ScriptedInput).frames.resize(d.tick + 1 - _src(d, 0).start_tick)
+	_src(d, 0).press_at_tick(d.tick + 1, B.HEAVY)
+	var finisher := _run_until(d, func() -> bool: return p1.current_move() != null \
+			and p1.current_move().id == &"brawler_finisher_2", 20)
+	_check(finisher, "a Y pressed after letting go of X isn't swallowed by the smash")
 
 
 ## The same short charge twice in a combo is a loop: pushed out.

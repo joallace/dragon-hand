@@ -367,8 +367,8 @@ at it back on you: counters for strikes, the shield for ki.
   at its caster (new owner and team, back along its path).
 - **Cracks** [rule + model]: a full-charge smash or a super on the shield
   cracks it (drawn on the model); the third crack breaks it. A
-  wrong-height charge strike cracks the shield instead of crashing the
-  guard. Throws go through, as every throw does.
+  wrong-height charge strike (from 30% charge) cracks the shield instead of
+  crashing the guard. Throws go through, as every throw does.
 - **Wide counter** [data]: its counter stance catches any hit of a string,
   not only the first, in its wider window (4 frames today).
 

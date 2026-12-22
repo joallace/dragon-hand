@@ -18,7 +18,9 @@ What changed for a player:
   Neutral, forward, back and side count as different ones.
 - From 30% charge smashes are as before, except that they start 6 frames
   earlier.
-- Held Y released early: blockable in any pose, no longer pushes far away.
+- Held Y released under 30%: no longer crashes a guard in the wrong pose (it
+  costs ki; the upper hook and sweep still beat the opposite pose). Mid-string
+  finishers released that early no longer push far away.
 
 ## Try
 - [ ] Short X, Y, short X + side, Y: comes out as one combo, easily enough.

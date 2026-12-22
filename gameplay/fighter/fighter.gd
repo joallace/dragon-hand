@@ -2160,7 +2160,9 @@ func _try_charge_strike(m: MoveData) -> bool:
 		return false
 	if m.spawn_kind != &"" and _spawned:
 		return false  # the shot is out: holding on doesn't fire another
-	if not held_enough and not _charge_due:
+	# (Let go since and pressed something else: the newer press wins.)
+	var newer := _buffered(InputFrame.Btn.LIGHT) or _buffered(InputFrame.Btn.HEAVY) or _buffered(InputFrame.Btn.BLAST)
+	if not held_enough and (not _charge_due or newer):
 		return false
 	var next := def.move(m.charge_move)
 	if next == null:

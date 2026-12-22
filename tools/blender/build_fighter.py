@@ -126,6 +126,22 @@ class armour:
         return False
 
 
+class scaled:
+    """`with scaled(part, (x, y, z)):` multiplies those primitives' coordinates
+    about the part's pivot (to undo a body_scale, or draw a part bigger)."""
+
+    def __init__(self, part, grow):
+        self.part, self.grow = part, grow
+
+    def __enter__(self):
+        self.part.grow = self.grow
+        return self.part
+
+    def __exit__(self, *exc):
+        self.part.grow = (1.0, 1.0, 1.0)
+        return False
+
+
 def _pow(v, e):
     """|v|^e keeping the sign (superellipse)."""
     return math.copysign(abs(v) ** e, v)
@@ -139,9 +155,11 @@ class Part:
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.piece = 0  # armour piece tag for the next primitives (see PIECE_*)
+        self.grow = (1.0, 1.0, 1.0)  # see `scaled`
 
     def _finish(self, verts, faces, slot, smooth):
-        bv = [self.bm.verts.new(gd(p)) for p in verts]
+        gx, gy, gz = self.grow
+        bv = [self.bm.verts.new(gd((x * gx, y * gy, z * gz))) for x, y, z in verts]
         for f in faces:
             face = self.bm.faces.new([bv[i] for i in f])
             face.smooth = smooth
@@ -211,15 +229,15 @@ class Part:
         tmp.free()
         self._finish(verts, faces, slot, smooth)
 
-    def loft(self, rings, slot, sides=12, square=1.0, smooth=True, caps=True):
+    def loft(self, rings, slot, sides=12, square=1.0, smooth=True, caps=True, at_x=0.0):
         """Skin over stacked oval rings (y, half width, half depth, z centre),
         bottom to top; `square` < 1 squares the ovals off. `caps=False` leaves
-        the ends open (hidden inside another shape)."""
+        the ends open (hidden inside another shape). `at_x`: their x centre."""
         verts = []
         for y, w, d, z in rings:
             for i in range(sides):
                 t = math.tau * (i + 0.5) / sides
-                verts.append((w * _pow(math.sin(t), square), y, z - d * _pow(math.cos(t), square)))
+                verts.append((at_x + w * _pow(math.sin(t), square), y, z - d * _pow(math.cos(t), square)))
         faces = []
         for r in range(len(rings) - 1):
             for i in range(sides):
@@ -273,14 +291,33 @@ class Part:
                     faces.append((k, k + 1, k + 1 + inner, k + inner))
             self._finish(verts, faces, slot, True)
 
-    def rag_cap(self, center, radii, slot, side, sides=12):
-        """Torn sleeve: the top of an ellipsoid, its lower edge in points."""
+    def strap(self, rings, path, slot, lift=0.012):
+        """Flat band lying `lift` off a lofted body: `rings` as in `loft`, `path`
+        of (angle in degrees, 0 = front and 90 = +x; y; height of the band; and,
+        optional, its own lift)."""
+        verts = []
+        for deg, y, tall, *own in path:
+            t = math.radians(deg)
+            off = own[0] if own else lift
+            for h, out in ((-0.5, 0.0), (-0.5, off), (0.5, off), (0.5, 0.0)):
+                verts.append(on_body(rings, y + h * tall, t, out))
+        faces = [(0, 1, 2, 3)]
+        for k in range(len(path) - 1):
+            a, b = 4 * k, 4 * (k + 1)
+            faces += [(a + i, a + i + 1, b + i + 1, b + i) for i in range(3)]
+        last = 4 * (len(path) - 1)
+        faces.append((last + 3, last + 2, last + 1, last))
+        self._finish(verts, faces, slot, False)
+
+    def rag_cap(self, center, radii, slot, side, sides=12, rag=True):
+        """Torn sleeve: the top of an ellipsoid, its lower edge in points
+        (`rag=False`: a clean edge, for a sleeve or a shoulder plate)."""
         rows = (0.35, 0.8, 1.2)  # polar angle (rad) of each full ring
         verts = [(center[0], center[1] + radii[1], center[2])]
         for row in rows + (None,):
             for i in range(sides):
                 t = math.tau * i / sides
-                p = row if row is not None else (1.95 if i % 2 else 1.5)
+                p = row if row is not None else 1.65 if not rag else (1.95 if i % 2 else 1.5)
                 verts.append((center[0] + side * radii[0] * math.sin(p) * math.cos(t), center[1] + radii[1] * math.cos(p),
                               center[2] + radii[2] * math.sin(p) * math.sin(t)))
         faces = [(0, 1 + i, 1 + (i + 1) % sides) for i in range(sides)]
@@ -303,6 +340,58 @@ class Part:
         return ob
 
 
+def on_body(rings, y, t, lift=0.0):
+    """Point `lift` outside a lofted body's surface at height y, angle t (rad)."""
+    lo, hi = rings[0], rings[-1]
+    for a, b in zip(rings, rings[1:]):
+        if a[0] <= y <= b[0]:
+            lo, hi = a, b
+            break
+    k = min(max((y - lo[0]) / (hi[0] - lo[0]), 0.0), 1.0)
+    w, d, z = (lo[i] + (hi[i] - lo[i]) * k for i in (1, 2, 3))
+    return ((w + lift) * math.sin(t), y, z - (d + lift) * math.cos(t))
+
+
+# --- shared by the roster ------------------------------------------------------------
+
+def _face(h, jaw=1.0):
+    """Skull and jaw. A generic face on purpose, no features: one dark brow
+    line for the eyes. `jaw` widens the lower half."""
+    h.loft([(-0.012, 0.050 * jaw, 0.052, -0.045), (0.02, 0.072 * jaw, 0.080, -0.032),
+            (0.07, 0.098 * (1.0 + (jaw - 1.0) * 0.6), 0.108, -0.014),
+            (0.13, 0.112, 0.122, 0.0), (0.19, 0.110, 0.120, 0.004), (0.245, 0.070, 0.080, 0.01)],
+           SKIN, sides=10)
+    h.box((0.0, 0.122, -0.108), (0.124, 0.024, 0.034), HAIR)
+    for side in (-1.0, 1.0):
+        h.blob((0.112 * side, 0.105, 0.008), (0.020, 0.036, 0.026), SKIN)      # ears
+
+
+def _hand(w, side, glove):
+    """Fist in a fingerless glove, from the wrist pivot."""
+    w.loft([(-0.150, 0.098, 0.088, 0.0), (-0.115, 0.112, 0.098, 0.0), (-0.060, 0.108, 0.094, 0.0),
+            (0.015, 0.070, 0.070, 0.0)], glove, sides=10, square=0.6)
+    for i in range(4):  # the fist's fingers, out of the glove
+        x = (-0.0735 + 0.049 * i)
+        w.box((x, -0.150, -0.010), (0.045, 0.080, 0.150 - 0.012 * abs(i - 1.5)), SKIN)
+    w.prism((-0.088 * side, -0.070, -0.070), (-0.020 * side, -0.142, -0.096), 0.030, 0.024, SKIN, sides=5)  # thumb
+
+
+def _hand_band(w, slot):
+    """Band round the glove, behind the knuckles."""
+    w.loft([(-0.108, 0.117, 0.103, 0.0), (-0.072, 0.116, 0.102, 0.0)], slot, sides=10, square=0.6)
+
+
+def _boot(ft, upper, toe):
+    """Boot from the ankle pivot (ANKLE below the knee)."""
+    ft.loft([(-0.045, 0.102, 0.152, -0.055), (0.00, 0.098, 0.140, -0.050), (0.035, 0.084, 0.108, -0.026),
+             (0.070, 0.076, 0.084, -0.002)], upper, sides=10, square=0.75, caps=False)
+    ft.loft([(-0.045, 0.106, 0.060, -0.152), (0.005, 0.098, 0.048, -0.148)], toe, sides=8, square=0.7)  # toe cap
+    # Sole (floor at -0.0725): a rectangle with cut corners, because the leg IK
+    # finds the floor from the few points of FighterModel.SUPPORT_DIRS, which
+    # miss a round one's lowest point (fighter_feet_test).
+    ft.loft([(-0.0725, 0.104, 0.154, -0.055), (-0.038, 0.106, 0.156, -0.055)], SOLE, sides=8, square=0.18)
+
+
 # --- the Brawler -------------------------------------------------------------------
 # Street martial artist and the game's face: tall spiky hair over a knotted
 # headband, a torn sleeveless jacket hanging open on a bare chest and abs, a
@@ -315,7 +404,7 @@ class Part:
 # (BRAWLER_WAIST on the torso, BRAWLER_CHEST on the chest), the jacket a set
 # gap outside them. The waist ends in a dome round the chest pivot and the
 # pants in a ball round the hips, so a lean or a twist slides one inside the
-# other (tests/brawler_clip_test).
+# other (tests/body_clip_test).
 
 # (y, half width, half depth, z) from the waist pivot.
 BRAWLER_WAIST = ((-0.02, 0.160, 0.122, 0.0), (0.08, 0.166, 0.126, 0.0), (0.18, 0.168, 0.128, 0.0),
@@ -338,13 +427,7 @@ def _spike(part, base, tip, r, slot, bend=(0.0, 0.0, 0.0), sides=5):
 
 
 def _brawler_head(h):
-    h.loft([(-0.012, 0.050, 0.052, -0.045), (0.02, 0.072, 0.080, -0.032), (0.07, 0.098, 0.108, -0.014),
-            (0.13, 0.112, 0.122, 0.0), (0.19, 0.110, 0.120, 0.004), (0.245, 0.070, 0.080, 0.01)],
-           SKIN, sides=10)                                                   # skull, jaw and chin
-    # A generic face on purpose, no features: one dark brow line for the eyes.
-    h.box((0.0, 0.122, -0.108), (0.124, 0.024, 0.034), HAIR)
-    for side in (-1.0, 1.0):
-        h.blob((0.112 * side, 0.105, 0.008), (0.020, 0.036, 0.026), SKIN)      # ears
+    _face(h)
     h.loft([(0.150, 0.121, 0.131, 0.002), (0.190, 0.121, 0.131, 0.004)], TRIM, sides=12)  # headband
     h.blob((0.0, 0.165, 0.135), (0.030, 0.024, 0.020), TRIM)                    # its knot
     for side, low in ((-1.0, -0.13), (1.0, -0.06)):  # tails down the nape
@@ -376,17 +459,12 @@ def _brawler_arm(parts, side, sfx):
     f.loft([(-0.23, 0.066, 0.066, 0.0), (-0.12, 0.092, 0.092, 0.0), (-0.05, 0.086, 0.086, 0.0),
             (0.01, 0.070, 0.070, 0.0)], SKIN, sides=8, caps=False)                          # forearm
     w = parts["wr" + sfx]  # from the wrist pivot (WRIST below the elbow)
-    w.loft([(-0.150, 0.098, 0.088, 0.0), (-0.115, 0.112, 0.098, 0.0), (-0.060, 0.108, 0.094, 0.0),
-            (0.015, 0.070, 0.070, 0.0)], PRIMARY_DARK, sides=10, square=0.6)     # fingerless glove
-    for i in range(4):  # the fist's fingers, out of the glove
-        x = (-0.0735 + 0.049 * i)
-        w.box((x, -0.150, -0.010), (0.045, 0.080, 0.150 - 0.012 * abs(i - 1.5)), SKIN)
-    w.prism((-0.088 * side, -0.070, -0.070), (-0.020 * side, -0.142, -0.096), 0.030, 0.024, SKIN, sides=5)  # thumb
+    _hand(w, side, PRIMARY_DARK)
     if side < 0:  # wrapped arm
         f.loft([(-0.225, 0.086, 0.086, 0.0), (-0.11, 0.103, 0.103, 0.0)], TRIM, sides=8)
         for y in (-0.145, -0.190):
             f.loft([(y - 0.008, 0.103, 0.103, 0.0), (y + 0.008, 0.106, 0.106, 0.0)], PRIMARY_DARK, sides=8)
-        w.loft([(-0.108, 0.117, 0.103, 0.0), (-0.072, 0.116, 0.102, 0.0)], TRIM, sides=10, square=0.6)
+        _hand_band(w, TRIM)
         return
     # The Dragon Hand.
     f.loft([(-0.230, 0.092, 0.092, 0.0), (-0.13, 0.112, 0.112, 0.0), (-0.035, 0.110, 0.110, 0.0)], GOLD, sides=8)
@@ -412,14 +490,7 @@ def _brawler_leg(parts, side, sfx):
     sh.loft([(-0.420, 0.080, 0.086, 0.0), (-0.33, 0.094, 0.100, 0.0), (-0.275, 0.104, 0.110, 0.0)],
             PRIMARY, sides=8, caps=False)                                                  # boot shaft
     sh.loft([(-0.322, 0.106, 0.112, 0.0), (-0.292, 0.110, 0.116, 0.0)], TRIM, sides=8)  # boot cuff
-    ft = parts["an" + sfx]  # from the ankle pivot (ANKLE below the knee)
-    ft.loft([(-0.045, 0.102, 0.152, -0.055), (0.00, 0.098, 0.140, -0.050), (0.035, 0.084, 0.108, -0.026),
-             (0.070, 0.076, 0.084, -0.002)], PRIMARY, sides=10, square=0.75, caps=False)      # boot
-    ft.loft([(-0.045, 0.106, 0.060, -0.152), (0.005, 0.098, 0.048, -0.148)], PRIMARY_DARK, sides=8, square=0.7)  # toe cap
-    # Sole (floor at -0.0725): a rectangle with cut corners, because the leg IK
-    # finds the floor from the few points of FighterModel.SUPPORT_DIRS, which
-    # miss a round one's lowest point (fighter_feet_test).
-    ft.loft([(-0.0725, 0.104, 0.154, -0.055), (-0.038, 0.106, 0.156, -0.055)], SOLE, sides=8, square=0.18)
+    _boot(parts["an" + sfx], PRIMARY, PRIMARY_DARK)
 
 
 def build_brawler():

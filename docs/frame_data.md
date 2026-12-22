@@ -1,6 +1,6 @@
 # Frame data (generated)
 
-Written by `tools/frame_data_sheet.tscn` on 2026-12-12 from `data/moves`
+Written by `tools/frame_data_sheet.tscn` on 2026-12-22 from `data/moves`
 and each character's tuning. Rerun it after changing moves or tuning, then
 put this header back:
 
@@ -24,38 +24,38 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | brawler_kick | light 4 | mid | 14 | 4 | 9 | 26 | 11.3 | 1.13 | stun 26 | +13 | 10 | -3 | - | PPP | - | 1.5 | 0.0 | 0/0 | 21-26 brawler_ender brawler_finisher_4 brawler_upper_hook brawler_sweep; super |
 | brawler_ender | light 5 | mid | 13 | 4 | 70 | 86 | 13.8 | 1.38 | stagger 34 | -40 | 14 | -60 | - | PPP | - | 7.0 | 0.0 | 0/0 | 14-41 brawler_finisher brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_1 |  | mid | 10 | 4 | 38 | 51 | 12.5 | 1.25 | stagger 30 | -12 | 18 | -24 | -2 | SKK | 45.0 | 1.0 | 0.0 | 8/0 | 13-31 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
-| brawler_finisher_1_charged |  | mid | 14 | 4 | 38 | 55 | 12.5 | 1.25 | stagger 30 | -12 | 18 / crash 75 | -24 / crash +33 | - | KCC | 45.0 | 12.0 | 5.0 | 8/0 | 16-34 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_finisher_1_charged |  | mid | 14 | 4 | 38 | 55 | 12.5 | 1.25 | stagger 30 | -12 | 18 | -24 | - | KKK | 45.0 | 1.0 | 0.0 | 8/0 | 16-34 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_1_charged @full |  | mid | 14 +45 held | 4 | 38 | 55 | 22.5 | 2.25 | KD | - | 18 / crash 75 | -24 / crash +33 | - | KCC | 63.0 | 12.0 | 5.0 | 8/0 | 16-34 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_2 |  | mid | 11 | 4 | 40 | 54 | 15.0 | 1.5 | stagger 28 | -16 | 18 | -26 | -2 | SKK | 45.0 | 5.5 | 0.0 | 8/0 | 13-31 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
-| brawler_finisher_2_charged |  | mid | 15 | 4 | 40 | 58 | 15.0 | 1.5 | stagger 28 | -16 | 18 / crash 75 | -26 / crash +31 | - | KCC | 45.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_finisher_2_charged |  | mid | 15 | 4 | 40 | 58 | 15.0 | 1.5 | stagger 28 | -16 | 18 | -26 | - | KKK | 45.0 | 5.5 | 0.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_2_charged @full |  | mid | 15 +45 held | 4 | 40 | 58 | 27.0 | 2.7 | KD | - | 18 / crash 75 | -26 / crash +31 | - | KCC | 63.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_3 |  | mid | 11 | 4 | 40 | 54 | 16.3 | 1.63 | stagger 36 | -8 | 18 | -26 | -2 | SKK | 45.0 | 1.5 | 0.0 | 8/0 | 13-31 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
-| brawler_finisher_3_charged |  | mid | 15 | 4 | 40 | 58 | 16.3 | 1.63 | stagger 36 | -8 | 18 / crash 75 | -26 / crash +31 | - | KCC | 45.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_finisher_3_charged |  | mid | 15 | 4 | 40 | 58 | 16.3 | 1.63 | stagger 36 | -8 | 18 | -26 | - | KKK | 45.0 | 1.5 | 0.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_3_charged @full |  | mid | 15 +45 held | 4 | 40 | 58 | 29.3 | 2.93 | KD | - | 18 / crash 75 | -26 / crash +31 | - | KCC | 63.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_4 |  | mid | 12 | 4 | 42 | 57 | 17.5 | 1.75 | stagger 42 | -4 | 18 | -28 | -2 | SKK | 45.0 | 1.0 | 0.0 | 8/0 | 13-31 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
-| brawler_finisher_4_charged |  | mid | 16 | 4 | 42 | 61 | 17.5 | 1.75 | stagger 42 | -4 | 18 / crash 75 | -28 / crash +29 | - | KCC | 45.0 | 12.0 | 5.0 | 8/0 | 18-36 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_finisher_4_charged |  | mid | 16 | 4 | 42 | 61 | 17.5 | 1.75 | stagger 42 | -4 | 18 | -28 | - | KKK | 45.0 | 1.0 | 0.0 | 8/0 | 18-36 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_4_charged @full |  | mid | 16 +45 held | 4 | 42 | 61 | 31.5 | 3.15 | KD | - | 18 / crash 75 | -28 / crash +29 | - | KCC | 63.0 | 12.0 | 5.0 | 8/0 | 18-36 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher | finisher | mid | 11 | 4 | 44 | 58 | 21.3 | 2.13 | KD | - | 18 | -30 | -2 | SKK | 45.0 | 9.0 | 6.0 | 8/0 | 13-31 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
-| brawler_finisher_charged |  | mid | 15 | 4 | 44 | 62 | 21.3 | 2.13 | KD | - | 18 / crash 75 | -30 / crash +27 | - | KCC | 45.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_finisher_charged |  | mid | 15 | 4 | 44 | 62 | 21.3 | 2.13 | KD | - | 18 | -30 | - | KKK | 45.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_finisher_charged @full |  | mid | 15 +45 held | 4 | 44 | 62 | 38.3 | 3.82 | KD | - | 18 / crash 75 | -30 / crash +27 | - | KCC | 63.0 | 12.0 | 5.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_upper_hook | heavy_high | high | 13 | 4 | 40 | 56 | 16.3 | 1.63 | KD | - | 18 | -26 | -2 | KOU | 45.0 | 0.6 | 8.5 | 8/0 | 14-37 brawler_jab1 (on hit); super |
-| brawler_upper_hook_charged |  | high | 17 | 4 | 40 | 60 | 16.3 | 1.63 | KD | - | 18 / crash 75 | -26 / crash +31 | - | CKU | 45.0 | 0.6 | 10.5 | 8/0 | 19-37 brawler_jab1 (on hit); super |
+| brawler_upper_hook_charged |  | high | 17 | 4 | 40 | 60 | 16.3 | 1.63 | KD | - | 18 | -26 | - | KKU | 45.0 | 0.6 | 10.5 | 8/0 | 19-37 brawler_jab1 (on hit); super |
 | brawler_upper_hook_charged @full |  | high | 17 +45 held | 4 | 40 | 60 | 29.3 | 2.93 | KD | - | 18 / crash 75 | -26 / crash +31 | - | CKU | 63.0 | 0.6 | 10.5 | 8/0 | 19-37 brawler_jab1 (on hit); super |
 | brawler_sweep | heavy_low | low | 14 | 4 | 42 | 59 | 15.0 | 1.5 | KD | - | 18 | -28 | -2 | KUO | 45.0 | 1.5 | 3.0 | 8/0 | 15-33 brawler_jab1 brawler_upper_hook (on hit); super |
-| brawler_sweep_charged |  | low | 18 | 4 | 42 | 63 | 15.0 | 1.5 | KD | - | 18 / crash 75 | -28 / crash +29 | - | CUK | 45.0 | 3.0 | 4.0 | 8/0 | 20-38 brawler_jab1 brawler_upper_hook (on hit); super |
+| brawler_sweep_charged |  | low | 18 | 4 | 42 | 63 | 15.0 | 1.5 | KD | - | 18 | -28 | - | KUK | 45.0 | 3.0 | 4.0 | 8/0 | 20-38 brawler_jab1 brawler_upper_hook (on hit); super |
 | brawler_sweep_charged @full |  | low | 18 +45 held | 4 | 42 | 63 | 27.0 | 2.7 | KD | - | 18 / crash 75 | -28 / crash +29 | - | CUK | 63.0 | 3.0 | 4.0 | 8/0 | 20-38 brawler_jab1 brawler_upper_hook (on hit); super |
 | brawler_kick_mid | heavy | mid | 15 | 4 | 34 | 52 | 18.8 | 1.88 | stagger 36 | -2 | 20 | -18 | 0 | OKK | 45.0 | 2.5 | 0.0 | 8/0 | 17-35 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
-| brawler_charge_punch |  | mid | 19 | 4 | 44 | 66 | 13.8 | 1.38 | stun 26 | -22 | 16 / crash 75 | -32 / crash +27 | - | KCC | 40.0 | 13.0 | 4.0 | 8/0 | super |
-| brawler_charge_punch @full |  | mid | 19 +45 held | 4 | 44 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | KCC | 56.0 | 13.0 | 4.0 | 8/0 | super |
-| brawler_smash_up |  | high | 19 | 4 | 44 | 66 | 13.8 | 1.38 | stun 26 | -22 | 16 / crash 75 | -32 / crash +27 | - | CKU | 40.0 | 1.5 | 9.5 | 8/0 | super |
-| brawler_smash_up @full |  | high | 19 +45 held | 4 | 44 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | CKU | 56.0 | 1.5 | 9.5 | 8/0 | super |
-| brawler_smash_down |  | low | 19 | 4 | 44 | 66 | 13.8 | 1.38 | stun 26 | -22 | 16 / crash 75 | -32 / crash +27 | - | CUK | 40.0 | 3.0 | -4.0 | 8/0 | super |
-| brawler_smash_down @full |  | low | 19 +45 held | 4 | 44 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | CUK | 56.0 | 3.0 | -4.0 | 8/0 | super |
-| brawler_smash_left |  | mid | 19 | 4 | 44 | 66 | 13.8 | 1.38 | stun 26 | -22 | 16 / crash 75 | -32 / crash +27 | - | KCC | 40.0 | 3.0 | 2.5 | 8/0 | super |
-| brawler_smash_left @full |  | mid | 19 +45 held | 4 | 44 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | KCC | 56.0 | 3.0 | 2.5 | 8/0 | super |
-| brawler_smash_right |  | mid | 19 | 4 | 44 | 66 | 13.8 | 1.38 | stun 26 | -22 | 16 / crash 75 | -32 / crash +27 | - | KCC | 40.0 | 3.0 | 2.5 | 8/0 | super |
-| brawler_smash_right @full |  | mid | 19 +45 held | 4 | 44 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | KCC | 56.0 | 3.0 | 2.5 | 8/0 | super |
-| brawler_charge_kick |  | mid | 21 | 4 | 46 | 70 | 17.5 | 1.75 | stagger 36 | -14 | 20 / crash 75 | -30 / crash +25 | - | KCC | 40.0 | 6.0 | 0.0 | 8/0 | 25-45 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_charge_punch |  | mid | 13 | 4 | 44 | 60 | 13.8 | 1.38 | stagger 30 | -18 | 16 | -32 | - | PPP | - | 1.5 | 0.0 | 8/0 | 16-41 brawler_jab1 brawler_finisher_3 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_charge_punch @full |  | mid | 13 +45 held | 4 | 44 | 60 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | KCC | 56.0 | 13.0 | 4.0 | 8/0 | super |
+| brawler_smash_up |  | high | 13 | 4 | 44 | 60 | 13.8 | 1.38 | stagger 30 | -18 | 16 | -32 | - | PPP | - | 1.5 | 0.0 | 8/0 | 16-41 brawler_jab1 brawler_finisher_3 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_smash_up @full |  | high | 13 +45 held | 4 | 44 | 60 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | CKU | 56.0 | 1.5 | 9.5 | 8/0 | super |
+| brawler_smash_down |  | low | 13 | 4 | 44 | 60 | 13.8 | 1.38 | stagger 30 | -18 | 16 | -32 | - | PPP | - | 1.5 | -4.0 | 8/0 | 16-41 brawler_jab1 brawler_finisher_3 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_smash_down @full |  | low | 13 +45 held | 4 | 44 | 60 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | CUK | 56.0 | 3.0 | -4.0 | 8/0 | super |
+| brawler_smash_left |  | mid | 13 | 4 | 44 | 60 | 13.8 | 1.38 | stagger 30 | -18 | 16 | -32 | - | PPP | - | 1.5 | 0.0 | 8/0 | 16-41 brawler_jab1 brawler_finisher_4 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_smash_left @full |  | mid | 13 +45 held | 4 | 44 | 60 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | KCC | 56.0 | 3.0 | 2.5 | 8/0 | super |
+| brawler_smash_right |  | mid | 13 | 4 | 44 | 60 | 13.8 | 1.38 | stagger 30 | -18 | 16 | -32 | - | PPP | - | 1.5 | 0.0 | 8/0 | 16-41 brawler_jab1 brawler_finisher_4 brawler_upper_hook brawler_sweep (on hit); super |
+| brawler_smash_right @full |  | mid | 13 +45 held | 4 | 44 | 60 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -32 / crash +27 | - | KCC | 56.0 | 3.0 | 2.5 | 8/0 | super |
+| brawler_charge_kick |  | mid | 21 | 4 | 46 | 70 | 17.5 | 1.75 | stagger 36 | -14 | 20 | -30 | - | KKK | 40.0 | 6.0 | 0.0 | 8/0 | 25-45 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_charge_kick @full |  | mid | 21 +60 held | 4 | 46 | 70 | 35.0 | 3.5 | stagger 80 | +30 | 20 / crash 75 | -30 / crash +25 | - | KCC | 56.0 | 6.0 | 0.0 | 8/0 | 25-45 brawler_jab1 brawler_upper_hook brawler_sweep (on hit); super |
 | brawler_jump_kick | jump_attack | mid | 7 | 8 | 10 | 24 | 12.5 | 1.25 | stun 24 | +6 | 12 | -6 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | brawler_dive_kick | jump_heavy | mid | 9 | 12 | 12 | 32 | 16.3 | 1.63 | KD | - | 16 | -8 | - | KKU | 45.0 | 4.0 | 3.0 | 8/0 |  |
@@ -90,38 +90,38 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | titan_kick | light 4 | mid | 18 | 4 | 10 | 31 | 14.6 | 1.46 | stun 26 | +12 | 10 | -4 | - | PPP | - | 1.5 | 0.0 | 0/0 | 25-31 titan_ender titan_finisher_4 titan_upper_hook titan_sweep; super |
 | titan_ender | light 5 | mid | 17 | 4 | 81 | 101 | 17.9 | 1.79 | stagger 34 | -51 | 14 | -71 | - | PPP | - | 7.0 | 0.0 | 0/0 | 18-49 titan_finisher titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_1 |  | mid | 13 | 4 | 44 | 60 | 16.3 | 1.63 | stagger 30 | -18 | 18 | -30 | -2 | SKK | 51.7 | 1.0 | 0.0 | 8/0 | 16-37 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
-| titan_finisher_1_charged |  | mid | 18 | 4 | 44 | 65 | 16.3 | 1.63 | stagger 30 | -18 | 18 / crash 75 | -30 / crash +27 | - | KCC | 51.7 | 12.0 | 5.0 | 8/0 | 20-40 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
+| titan_finisher_1_charged |  | mid | 18 | 4 | 44 | 65 | 16.3 | 1.63 | stagger 30 | -18 | 18 | -30 | - | KKK | 51.7 | 1.0 | 0.0 | 8/0 | 20-40 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_1_charged @full |  | mid | 18 +45 held | 4 | 44 | 65 | 29.3 | 2.93 | KD | - | 18 / crash 75 | -30 / crash +27 | - | KCC | 72.4 | 12.0 | 5.0 | 8/0 | 20-40 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_2 |  | mid | 14 | 4 | 46 | 63 | 19.5 | 1.95 | stagger 28 | -22 | 18 | -32 | -2 | SKK | 51.7 | 5.5 | 0.0 | 8/0 | 16-36 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
-| titan_finisher_2_charged |  | mid | 19 | 4 | 46 | 68 | 19.5 | 1.95 | stagger 28 | -22 | 18 / crash 75 | -32 / crash +25 | - | KCC | 51.7 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
+| titan_finisher_2_charged |  | mid | 19 | 4 | 46 | 68 | 19.5 | 1.95 | stagger 28 | -22 | 18 | -32 | - | KKK | 51.7 | 5.5 | 0.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_2_charged @full |  | mid | 19 +45 held | 4 | 46 | 68 | 35.1 | 3.51 | KD | - | 18 / crash 75 | -32 / crash +25 | - | KCC | 72.4 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_3 |  | mid | 14 | 4 | 46 | 63 | 21.1 | 2.11 | stagger 36 | -14 | 18 | -32 | -2 | SKK | 51.7 | 1.5 | 0.0 | 8/0 | 16-36 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
-| titan_finisher_3_charged |  | mid | 19 | 4 | 46 | 68 | 21.1 | 2.11 | stagger 36 | -14 | 18 / crash 75 | -32 / crash +25 | - | KCC | 51.7 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
+| titan_finisher_3_charged |  | mid | 19 | 4 | 46 | 68 | 21.1 | 2.11 | stagger 36 | -14 | 18 | -32 | - | KKK | 51.7 | 1.5 | 0.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_3_charged @full |  | mid | 19 +45 held | 4 | 46 | 68 | 38.0 | 3.8 | KD | - | 18 / crash 75 | -32 / crash +25 | - | KCC | 72.4 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_4 |  | mid | 15 | 4 | 48 | 66 | 22.8 | 2.28 | stagger 42 | -10 | 18 | -34 | -2 | SKK | 51.7 | 1.0 | 0.0 | 8/0 | 16-36 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
-| titan_finisher_4_charged |  | mid | 21 | 4 | 48 | 72 | 22.8 | 2.28 | stagger 42 | -10 | 18 / crash 75 | -34 / crash +23 | - | KCC | 51.7 | 12.0 | 5.0 | 8/0 | 23-43 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
+| titan_finisher_4_charged |  | mid | 21 | 4 | 48 | 72 | 22.8 | 2.28 | stagger 42 | -10 | 18 | -34 | - | KKK | 51.7 | 1.0 | 0.0 | 8/0 | 23-43 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_4_charged @full |  | mid | 21 +45 held | 4 | 48 | 72 | 41.0 | 4.09 | KD | - | 18 / crash 75 | -34 / crash +23 | - | KCC | 72.4 | 12.0 | 5.0 | 8/0 | 23-43 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher | finisher | mid | 14 | 4 | 51 | 68 | 27.6 | 2.76 | KD | - | 18 | -37 | -2 | SKK | 51.7 | 9.0 | 6.0 | 8/0 | 16-36 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
-| titan_finisher_charged |  | mid | 19 | 4 | 51 | 73 | 27.6 | 2.76 | KD | - | 18 / crash 75 | -37 / crash +20 | - | KCC | 51.7 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
+| titan_finisher_charged |  | mid | 19 | 4 | 51 | 73 | 27.6 | 2.76 | KD | - | 18 | -37 | - | KKK | 51.7 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_finisher_charged @full |  | mid | 19 +45 held | 4 | 51 | 73 | 49.7 | 4.97 | KD | - | 18 / crash 75 | -37 / crash +20 | - | KCC | 72.4 | 12.0 | 5.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_upper_hook | heavy_high | high | 17 | 4 | 46 | 66 | 21.1 | 2.11 | KD | - | 18 | -32 | -2 | KOU | 51.7 | 0.6 | 8.5 | 8/0 | 18-44 titan_jab1 (on hit); super |
-| titan_upper_hook_charged |  | high | 22 | 4 | 46 | 71 | 21.1 | 2.11 | KD | - | 18 / crash 75 | -32 / crash +25 | - | CKU | 51.7 | 0.6 | 10.5 | 8/0 | 24-44 titan_jab1 (on hit); super |
+| titan_upper_hook_charged |  | high | 22 | 4 | 46 | 71 | 21.1 | 2.11 | KD | - | 18 | -32 | - | KKU | 51.7 | 0.6 | 10.5 | 8/0 | 24-44 titan_jab1 (on hit); super |
 | titan_upper_hook_charged @full |  | high | 22 +45 held | 4 | 46 | 71 | 38.0 | 3.8 | KD | - | 18 / crash 75 | -32 / crash +25 | - | CKU | 72.4 | 0.6 | 10.5 | 8/0 | 24-44 titan_jab1 (on hit); super |
 | titan_sweep | heavy_low | low | 18 | 4 | 48 | 69 | 19.5 | 1.95 | KD | - | 18 | -34 | -2 | KUO | 51.7 | 1.5 | 3.0 | 8/0 | 19-39 titan_jab1 titan_upper_hook (on hit); super |
-| titan_sweep_charged |  | low | 23 | 4 | 48 | 74 | 19.5 | 1.95 | KD | - | 18 / crash 75 | -34 / crash +23 | - | CUK | 51.7 | 3.0 | 4.0 | 8/0 | 25-45 titan_jab1 titan_upper_hook (on hit); super |
+| titan_sweep_charged |  | low | 23 | 4 | 48 | 74 | 19.5 | 1.95 | KD | - | 18 | -34 | - | KUK | 51.7 | 3.0 | 4.0 | 8/0 | 25-45 titan_jab1 titan_upper_hook (on hit); super |
 | titan_sweep_charged @full |  | low | 23 +45 held | 4 | 48 | 74 | 35.1 | 3.51 | KD | - | 18 / crash 75 | -34 / crash +23 | - | CUK | 72.4 | 3.0 | 4.0 | 8/0 | 25-45 titan_jab1 titan_upper_hook (on hit); super |
 | titan_kick_mid | heavy | mid | 19 | 4 | 39 | 61 | 24.4 | 2.44 | stagger 36 | -7 | 20 | -23 | 0 | OKK | 51.7 | 2.5 | 0.0 | 8/0 | 21-41 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
-| titan_charge_punch |  | mid | 24 | 4 | 51 | 78 | 17.9 | 1.79 | stun 26 | -29 | 16 / crash 75 | -39 / crash +20 | - | KCC | 46.0 | 13.0 | 4.0 | 8/0 | super |
-| titan_charge_punch @full |  | mid | 24 +45 held | 4 | 51 | 78 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | KCC | 64.4 | 13.0 | 4.0 | 8/0 | super |
-| titan_smash_up |  | high | 24 | 4 | 51 | 78 | 17.9 | 1.79 | stun 26 | -29 | 16 / crash 75 | -39 / crash +20 | - | CKU | 46.0 | 1.5 | 9.5 | 8/0 | super |
-| titan_smash_up @full |  | high | 24 +45 held | 4 | 51 | 78 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | CKU | 64.4 | 1.5 | 9.5 | 8/0 | super |
-| titan_smash_down |  | low | 24 | 4 | 51 | 78 | 17.9 | 1.79 | stun 26 | -29 | 16 / crash 75 | -39 / crash +20 | - | CUK | 46.0 | 3.0 | -4.0 | 8/0 | super |
-| titan_smash_down @full |  | low | 24 +45 held | 4 | 51 | 78 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | CUK | 64.4 | 3.0 | -4.0 | 8/0 | super |
-| titan_smash_left |  | mid | 24 | 4 | 51 | 78 | 17.9 | 1.79 | stun 26 | -29 | 16 / crash 75 | -39 / crash +20 | - | KCC | 46.0 | 3.0 | 2.5 | 8/0 | super |
-| titan_smash_left @full |  | mid | 24 +45 held | 4 | 51 | 78 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | KCC | 64.4 | 3.0 | 2.5 | 8/0 | super |
-| titan_smash_right |  | mid | 24 | 4 | 51 | 78 | 17.9 | 1.79 | stun 26 | -29 | 16 / crash 75 | -39 / crash +20 | - | KCC | 46.0 | 3.0 | 2.5 | 8/0 | super |
-| titan_smash_right @full |  | mid | 24 +45 held | 4 | 51 | 78 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | KCC | 64.4 | 3.0 | 2.5 | 8/0 | super |
-| titan_charge_kick |  | mid | 27 | 4 | 53 | 83 | 22.8 | 2.28 | stagger 36 | -21 | 20 / crash 75 | -37 / crash +18 | - | KCC | 46.0 | 6.0 | 0.0 | 8/0 | 31-54 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
+| titan_charge_punch |  | mid | 17 | 4 | 51 | 71 | 17.9 | 1.79 | stagger 30 | -25 | 16 | -39 | - | PPP | - | 1.5 | 0.0 | 8/0 | 20-49 titan_jab1 titan_finisher_3 titan_upper_hook titan_sweep (on hit); super |
+| titan_charge_punch @full |  | mid | 17 +45 held | 4 | 51 | 71 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | KCC | 64.4 | 13.0 | 4.0 | 8/0 | super |
+| titan_smash_up |  | high | 17 | 4 | 51 | 71 | 17.9 | 1.79 | stagger 30 | -25 | 16 | -39 | - | PPP | - | 1.5 | 0.0 | 8/0 | 20-49 titan_jab1 titan_finisher_3 titan_upper_hook titan_sweep (on hit); super |
+| titan_smash_up @full |  | high | 17 +45 held | 4 | 51 | 71 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | CKU | 64.4 | 1.5 | 9.5 | 8/0 | super |
+| titan_smash_down |  | low | 17 | 4 | 51 | 71 | 17.9 | 1.79 | stagger 30 | -25 | 16 | -39 | - | PPP | - | 1.5 | -4.0 | 8/0 | 20-49 titan_jab1 titan_finisher_3 titan_upper_hook titan_sweep (on hit); super |
+| titan_smash_down @full |  | low | 17 +45 held | 4 | 51 | 71 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | CUK | 64.4 | 3.0 | -4.0 | 8/0 | super |
+| titan_smash_left |  | mid | 17 | 4 | 51 | 71 | 17.9 | 1.79 | stagger 30 | -25 | 16 | -39 | - | PPP | - | 1.5 | 0.0 | 8/0 | 20-49 titan_jab1 titan_finisher_4 titan_upper_hook titan_sweep (on hit); super |
+| titan_smash_left @full |  | mid | 17 +45 held | 4 | 51 | 71 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | KCC | 64.4 | 3.0 | 2.5 | 8/0 | super |
+| titan_smash_right |  | mid | 17 | 4 | 51 | 71 | 17.9 | 1.79 | stagger 30 | -25 | 16 | -39 | - | PPP | - | 1.5 | 0.0 | 8/0 | 20-49 titan_jab1 titan_finisher_4 titan_upper_hook titan_sweep (on hit); super |
+| titan_smash_right @full |  | mid | 17 +45 held | 4 | 51 | 71 | 39.3 | 3.93 | KD | - | 16 / crash 75 | -39 / crash +20 | - | KCC | 64.4 | 3.0 | 2.5 | 8/0 | super |
+| titan_charge_kick |  | mid | 27 | 4 | 53 | 83 | 22.8 | 2.28 | stagger 36 | -21 | 20 | -37 | - | KKK | 46.0 | 6.0 | 0.0 | 8/0 | 31-54 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_charge_kick @full |  | mid | 27 +60 held | 4 | 53 | 83 | 45.5 | 4.55 | stagger 80 | +23 | 20 / crash 75 | -37 / crash +18 | - | KCC | 64.4 | 6.0 | 0.0 | 8/0 | 31-54 titan_jab1 titan_upper_hook titan_sweep (on hit); super |
 | titan_jump_kick | jump_attack | mid | 9 | 8 | 12 | 28 | 16.3 | 1.63 | stun 24 | +4 | 12 | -8 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | titan_dive_kick | jump_heavy | mid | 11 | 12 | 14 | 36 | 21.1 | 2.11 | KD | - | 16 | -10 | - | KKU | 51.7 | 4.0 | 3.0 | 8/0 |  |
@@ -156,38 +156,38 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | bulk_kick | light 4 | mid | 16 | 4 | 10 | 29 | 11.3 | 1.13 | stun 26 | +12 | 10 | -4 | - | PPP | - | 1.5 | 0.0 | 0/0 | 23-29 bulk_ender bulk_finisher_4 bulk_upper_hook bulk_sweep; super |
 | bulk_ender | light 5 | mid | 15 | 4 | 76 | 94 | 13.8 | 1.38 | stagger 34 | -46 | 14 | -66 | - | PPP | - | 7.0 | 0.0 | 0/0 | 16-45 bulk_finisher bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_1 |  | mid | 12 | 4 | 41 | 56 | 12.5 | 1.25 | stagger 30 | -15 | 18 | -27 | -2 | SKK | 49.5 | 1.0 | 0.0 | 8/0 | 15-35 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
-| bulk_finisher_1_charged |  | mid | 16 | 4 | 41 | 60 | 12.5 | 1.25 | stagger 30 | -15 | 18 / crash 75 | -27 / crash +30 | - | KCC | 49.5 | 12.0 | 5.0 | 8/0 | 18-37 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_finisher_1_charged |  | mid | 16 | 4 | 41 | 60 | 12.5 | 1.25 | stagger 30 | -15 | 18 | -27 | - | KKK | 49.5 | 1.0 | 0.0 | 8/0 | 18-37 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_1_charged @full |  | mid | 16 +45 held | 4 | 41 | 60 | 22.5 | 2.25 | KD | - | 18 / crash 75 | -27 / crash +30 | - | KCC | 69.3 | 12.0 | 5.0 | 8/0 | 18-37 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_2 |  | mid | 13 | 4 | 44 | 60 | 15.0 | 1.5 | stagger 28 | -20 | 18 | -30 | -2 | SKK | 49.5 | 5.5 | 0.0 | 8/0 | 15-34 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
-| bulk_finisher_2_charged |  | mid | 18 | 4 | 44 | 65 | 15.0 | 1.5 | stagger 28 | -20 | 18 / crash 75 | -30 / crash +27 | - | KCC | 49.5 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_finisher_2_charged |  | mid | 18 | 4 | 44 | 65 | 15.0 | 1.5 | stagger 28 | -20 | 18 | -30 | - | KKK | 49.5 | 5.5 | 0.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_2_charged @full |  | mid | 18 +45 held | 4 | 44 | 65 | 27.0 | 2.7 | KD | - | 18 / crash 75 | -30 / crash +27 | - | KCC | 69.3 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_3 |  | mid | 13 | 4 | 44 | 60 | 16.3 | 1.63 | stagger 36 | -12 | 18 | -30 | -2 | SKK | 49.5 | 1.5 | 0.0 | 8/0 | 15-34 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
-| bulk_finisher_3_charged |  | mid | 18 | 4 | 44 | 65 | 16.3 | 1.63 | stagger 36 | -12 | 18 / crash 75 | -30 / crash +27 | - | KCC | 49.5 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_finisher_3_charged |  | mid | 18 | 4 | 44 | 65 | 16.3 | 1.63 | stagger 36 | -12 | 18 | -30 | - | KKK | 49.5 | 1.5 | 0.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_3_charged @full |  | mid | 18 +45 held | 4 | 44 | 65 | 29.3 | 2.93 | KD | - | 18 / crash 75 | -30 / crash +27 | - | KCC | 69.3 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_4 |  | mid | 14 | 4 | 46 | 63 | 17.5 | 1.75 | stagger 42 | -8 | 18 | -32 | -2 | SKK | 49.5 | 1.0 | 0.0 | 8/0 | 15-34 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
-| bulk_finisher_4_charged |  | mid | 19 | 4 | 46 | 68 | 17.5 | 1.75 | stagger 42 | -8 | 18 / crash 75 | -32 / crash +25 | - | KCC | 49.5 | 12.0 | 5.0 | 8/0 | 21-40 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_finisher_4_charged |  | mid | 19 | 4 | 46 | 68 | 17.5 | 1.75 | stagger 42 | -8 | 18 | -32 | - | KKK | 49.5 | 1.0 | 0.0 | 8/0 | 21-40 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_4_charged @full |  | mid | 19 +45 held | 4 | 46 | 68 | 31.5 | 3.15 | KD | - | 18 / crash 75 | -32 / crash +25 | - | KCC | 69.3 | 12.0 | 5.0 | 8/0 | 21-40 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher | finisher | mid | 13 | 4 | 48 | 64 | 21.3 | 2.13 | KD | - | 18 | -34 | -2 | SKK | 49.5 | 9.0 | 6.0 | 8/0 | 15-34 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
-| bulk_finisher_charged |  | mid | 18 | 4 | 48 | 69 | 21.3 | 2.13 | KD | - | 18 / crash 75 | -34 / crash +23 | - | KCC | 49.5 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_finisher_charged |  | mid | 18 | 4 | 48 | 69 | 21.3 | 2.13 | KD | - | 18 | -34 | - | KKK | 49.5 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_finisher_charged @full |  | mid | 18 +45 held | 4 | 48 | 69 | 38.3 | 3.82 | KD | - | 18 / crash 75 | -34 / crash +23 | - | KCC | 69.3 | 12.0 | 5.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_upper_hook | heavy_high | high | 15 | 4 | 44 | 62 | 16.3 | 1.63 | KD | - | 18 | -30 | -2 | KOU | 49.5 | 0.6 | 8.5 | 8/0 | 16-41 bulk_jab1 (on hit); super |
-| bulk_upper_hook_charged |  | high | 20 | 4 | 44 | 67 | 16.3 | 1.63 | KD | - | 18 / crash 75 | -30 / crash +27 | - | CKU | 49.5 | 0.6 | 10.5 | 8/0 | 22-41 bulk_jab1 (on hit); super |
+| bulk_upper_hook_charged |  | high | 20 | 4 | 44 | 67 | 16.3 | 1.63 | KD | - | 18 | -30 | - | KKU | 49.5 | 0.6 | 10.5 | 8/0 | 22-41 bulk_jab1 (on hit); super |
 | bulk_upper_hook_charged @full |  | high | 20 +45 held | 4 | 44 | 67 | 29.3 | 2.93 | KD | - | 18 / crash 75 | -30 / crash +27 | - | CKU | 69.3 | 0.6 | 10.5 | 8/0 | 22-41 bulk_jab1 (on hit); super |
 | bulk_sweep | heavy_low | low | 16 | 4 | 46 | 65 | 15.0 | 1.5 | KD | - | 18 | -32 | -2 | KUO | 49.5 | 1.5 | 3.0 | 8/0 | 17-36 bulk_jab1 bulk_upper_hook (on hit); super |
-| bulk_sweep_charged |  | low | 21 | 4 | 46 | 70 | 15.0 | 1.5 | KD | - | 18 / crash 75 | -32 / crash +25 | - | CUK | 49.5 | 3.0 | 4.0 | 8/0 | 23-42 bulk_jab1 bulk_upper_hook (on hit); super |
+| bulk_sweep_charged |  | low | 21 | 4 | 46 | 70 | 15.0 | 1.5 | KD | - | 18 | -32 | - | KUK | 49.5 | 3.0 | 4.0 | 8/0 | 23-42 bulk_jab1 bulk_upper_hook (on hit); super |
 | bulk_sweep_charged @full |  | low | 21 +45 held | 4 | 46 | 70 | 27.0 | 2.7 | KD | - | 18 / crash 75 | -32 / crash +25 | - | CUK | 69.3 | 3.0 | 4.0 | 8/0 | 23-42 bulk_jab1 bulk_upper_hook (on hit); super |
 | bulk_kick_mid | heavy | mid | 18 | 4 | 37 | 58 | 18.8 | 1.88 | stagger 36 | -5 | 20 | -21 | 0 | OKK | 49.5 | 2.5 | 0.0 | 8/0 | 20-39 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
-| bulk_charge_punch |  | mid | 22 | 4 | 48 | 73 | 13.8 | 1.38 | stun 26 | -26 | 16 / crash 75 | -36 / crash +23 | - | KCC | 44.0 | 13.0 | 4.0 | 8/0 | super |
-| bulk_charge_punch @full |  | mid | 22 +45 held | 4 | 48 | 73 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | KCC | 61.6 | 13.0 | 4.0 | 8/0 | super |
-| bulk_smash_up |  | high | 22 | 4 | 48 | 73 | 13.8 | 1.38 | stun 26 | -26 | 16 / crash 75 | -36 / crash +23 | - | CKU | 44.0 | 1.5 | 9.5 | 8/0 | super |
-| bulk_smash_up @full |  | high | 22 +45 held | 4 | 48 | 73 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | CKU | 61.6 | 1.5 | 9.5 | 8/0 | super |
-| bulk_smash_down |  | low | 22 | 4 | 48 | 73 | 13.8 | 1.38 | stun 26 | -26 | 16 / crash 75 | -36 / crash +23 | - | CUK | 44.0 | 3.0 | -4.0 | 8/0 | super |
-| bulk_smash_down @full |  | low | 22 +45 held | 4 | 48 | 73 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | CUK | 61.6 | 3.0 | -4.0 | 8/0 | super |
-| bulk_smash_left |  | mid | 22 | 4 | 48 | 73 | 13.8 | 1.38 | stun 26 | -26 | 16 / crash 75 | -36 / crash +23 | - | KCC | 44.0 | 3.0 | 2.5 | 8/0 | super |
-| bulk_smash_left @full |  | mid | 22 +45 held | 4 | 48 | 73 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | KCC | 61.6 | 3.0 | 2.5 | 8/0 | super |
-| bulk_smash_right |  | mid | 22 | 4 | 48 | 73 | 13.8 | 1.38 | stun 26 | -26 | 16 / crash 75 | -36 / crash +23 | - | KCC | 44.0 | 3.0 | 2.5 | 8/0 | super |
-| bulk_smash_right @full |  | mid | 22 +45 held | 4 | 48 | 73 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | KCC | 61.6 | 3.0 | 2.5 | 8/0 | super |
-| bulk_charge_kick |  | mid | 25 | 4 | 50 | 78 | 17.5 | 1.75 | stagger 36 | -18 | 20 / crash 75 | -34 / crash +21 | - | KCC | 44.0 | 6.0 | 0.0 | 8/0 | 29-51 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_charge_punch |  | mid | 15 | 4 | 48 | 66 | 13.8 | 1.38 | stagger 30 | -22 | 16 | -36 | - | PPP | - | 1.5 | 0.0 | 8/0 | 18-45 bulk_jab1 bulk_finisher_3 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_charge_punch @full |  | mid | 15 +45 held | 4 | 48 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | KCC | 61.6 | 13.0 | 4.0 | 8/0 | super |
+| bulk_smash_up |  | high | 15 | 4 | 48 | 66 | 13.8 | 1.38 | stagger 30 | -22 | 16 | -36 | - | PPP | - | 1.5 | 0.0 | 8/0 | 18-45 bulk_jab1 bulk_finisher_3 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_smash_up @full |  | high | 15 +45 held | 4 | 48 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | CKU | 61.6 | 1.5 | 9.5 | 8/0 | super |
+| bulk_smash_down |  | low | 15 | 4 | 48 | 66 | 13.8 | 1.38 | stagger 30 | -22 | 16 | -36 | - | PPP | - | 1.5 | -4.0 | 8/0 | 18-45 bulk_jab1 bulk_finisher_3 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_smash_down @full |  | low | 15 +45 held | 4 | 48 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | CUK | 61.6 | 3.0 | -4.0 | 8/0 | super |
+| bulk_smash_left |  | mid | 15 | 4 | 48 | 66 | 13.8 | 1.38 | stagger 30 | -22 | 16 | -36 | - | PPP | - | 1.5 | 0.0 | 8/0 | 18-45 bulk_jab1 bulk_finisher_4 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_smash_left @full |  | mid | 15 +45 held | 4 | 48 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | KCC | 61.6 | 3.0 | 2.5 | 8/0 | super |
+| bulk_smash_right |  | mid | 15 | 4 | 48 | 66 | 13.8 | 1.38 | stagger 30 | -22 | 16 | -36 | - | PPP | - | 1.5 | 0.0 | 8/0 | 18-45 bulk_jab1 bulk_finisher_4 bulk_upper_hook bulk_sweep (on hit); super |
+| bulk_smash_right @full |  | mid | 15 +45 held | 4 | 48 | 66 | 30.3 | 3.03 | KD | - | 16 / crash 75 | -36 / crash +23 | - | KCC | 61.6 | 3.0 | 2.5 | 8/0 | super |
+| bulk_charge_kick |  | mid | 25 | 4 | 50 | 78 | 17.5 | 1.75 | stagger 36 | -18 | 20 | -34 | - | KKK | 44.0 | 6.0 | 0.0 | 8/0 | 29-51 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_charge_kick @full |  | mid | 25 +60 held | 4 | 50 | 78 | 35.0 | 3.5 | stagger 80 | +26 | 20 / crash 75 | -34 / crash +21 | - | KCC | 61.6 | 6.0 | 0.0 | 8/0 | 29-51 bulk_jab1 bulk_upper_hook bulk_sweep (on hit); super |
 | bulk_jump_kick | jump_attack | mid | 8 | 8 | 11 | 26 | 12.5 | 1.25 | stun 24 | +5 | 12 | -7 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | bulk_dive_kick | jump_heavy | mid | 10 | 12 | 13 | 34 | 16.3 | 1.63 | KD | - | 16 | -9 | - | KKU | 49.5 | 4.0 | 3.0 | 8/0 |  |
@@ -222,38 +222,38 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | sprite_kick | light 4 | mid | 11 | 4 | 8 | 22 | 9.4 | 0.95 | stun 26 | +14 | 10 | -2 | - | PPP | - | 1.5 | 0.0 | 0/0 | 18-22 sprite_ender sprite_finisher_4 sprite_upper_hook sprite_sweep; super |
 | sprite_ender | light 5 | mid | 11 | 4 | 63 | 77 | 11.6 | 1.16 | stagger 34 | -33 | 14 | -53 | - | PPP | - | 7.0 | 0.0 | 0/0 | 12-37 sprite_finisher sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_1 |  | mid | 8 | 4 | 34 | 45 | 10.5 | 1.05 | stagger 30 | -8 | 18 | -20 | -2 | SKK | 38.3 | 1.0 | 0.0 | 8/0 | 11-27 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
-| sprite_finisher_1_charged |  | mid | 11 | 4 | 34 | 48 | 10.5 | 1.05 | stagger 30 | -8 | 18 / crash 75 | -20 / crash +37 | - | KCC | 38.3 | 12.0 | 5.0 | 8/0 | 13-29 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_finisher_1_charged |  | mid | 11 | 4 | 34 | 48 | 10.5 | 1.05 | stagger 30 | -8 | 18 | -20 | - | KKK | 38.3 | 1.0 | 0.0 | 8/0 | 13-29 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_1_charged @full |  | mid | 11 +45 held | 4 | 34 | 48 | 18.9 | 1.89 | KD | - | 18 / crash 75 | -20 / crash +37 | - | KCC | 53.5 | 12.0 | 5.0 | 8/0 | 13-29 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_2 |  | mid | 9 | 4 | 36 | 48 | 12.6 | 1.26 | stagger 28 | -12 | 18 | -22 | -2 | SKK | 38.3 | 5.5 | 0.0 | 8/0 | 11-27 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
-| sprite_finisher_2_charged |  | mid | 12 | 4 | 36 | 51 | 12.6 | 1.26 | stagger 28 | -12 | 18 / crash 75 | -22 / crash +35 | - | KCC | 38.3 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_finisher_2_charged |  | mid | 12 | 4 | 36 | 51 | 12.6 | 1.26 | stagger 28 | -12 | 18 | -22 | - | KKK | 38.3 | 5.5 | 0.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_2_charged @full |  | mid | 12 +45 held | 4 | 36 | 51 | 22.7 | 2.27 | KD | - | 18 / crash 75 | -22 / crash +35 | - | KCC | 53.5 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_3 |  | mid | 9 | 4 | 36 | 48 | 13.7 | 1.37 | stagger 36 | -4 | 18 | -22 | -2 | SKK | 38.3 | 1.5 | 0.0 | 8/0 | 11-27 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
-| sprite_finisher_3_charged |  | mid | 12 | 4 | 36 | 51 | 13.7 | 1.37 | stagger 36 | -4 | 18 / crash 75 | -22 / crash +35 | - | KCC | 38.3 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_finisher_3_charged |  | mid | 12 | 4 | 36 | 51 | 13.7 | 1.37 | stagger 36 | -4 | 18 | -22 | - | KKK | 38.3 | 1.5 | 0.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_3_charged @full |  | mid | 12 +45 held | 4 | 36 | 51 | 24.6 | 2.46 | KD | - | 18 / crash 75 | -22 / crash +35 | - | KCC | 53.5 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_4 |  | mid | 10 | 4 | 38 | 51 | 14.7 | 1.47 | stagger 42 | 0 | 18 | -24 | -2 | SKK | 38.3 | 1.0 | 0.0 | 8/0 | 11-28 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
-| sprite_finisher_4_charged |  | mid | 13 | 4 | 38 | 54 | 14.7 | 1.47 | stagger 42 | 0 | 18 / crash 75 | -24 / crash +33 | - | KCC | 38.3 | 12.0 | 5.0 | 8/0 | 15-31 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_finisher_4_charged |  | mid | 13 | 4 | 38 | 54 | 14.7 | 1.47 | stagger 42 | 0 | 18 | -24 | - | KKK | 38.3 | 1.0 | 0.0 | 8/0 | 15-31 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_4_charged @full |  | mid | 13 +45 held | 4 | 38 | 54 | 26.5 | 2.65 | KD | - | 18 / crash 75 | -24 / crash +33 | - | KCC | 53.5 | 12.0 | 5.0 | 8/0 | 15-31 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher | finisher | mid | 9 | 4 | 40 | 52 | 17.8 | 1.78 | KD | - | 18 | -26 | -2 | SKK | 38.3 | 9.0 | 6.0 | 8/0 | 11-27 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
-| sprite_finisher_charged |  | mid | 12 | 4 | 40 | 55 | 17.8 | 1.78 | KD | - | 18 / crash 75 | -26 / crash +31 | - | KCC | 38.3 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_finisher_charged |  | mid | 12 | 4 | 40 | 55 | 17.8 | 1.78 | KD | - | 18 | -26 | - | KKK | 38.3 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_finisher_charged @full |  | mid | 12 +45 held | 4 | 40 | 55 | 32.1 | 3.21 | KD | - | 18 / crash 75 | -26 / crash +31 | - | KCC | 53.5 | 12.0 | 5.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_upper_hook | heavy_high | high | 11 | 4 | 36 | 50 | 13.7 | 1.37 | KD | - | 18 | -22 | -2 | KOU | 38.3 | 0.6 | 8.5 | 8/0 | 12-33 sprite_jab1 (on hit); super |
-| sprite_upper_hook_charged |  | high | 14 | 4 | 36 | 53 | 13.7 | 1.37 | KD | - | 18 / crash 75 | -22 / crash +35 | - | CKU | 38.3 | 0.6 | 10.5 | 8/0 | 16-32 sprite_jab1 (on hit); super |
+| sprite_upper_hook_charged |  | high | 14 | 4 | 36 | 53 | 13.7 | 1.37 | KD | - | 18 | -22 | - | KKU | 38.3 | 0.6 | 10.5 | 8/0 | 16-32 sprite_jab1 (on hit); super |
 | sprite_upper_hook_charged @full |  | high | 14 +45 held | 4 | 36 | 53 | 24.6 | 2.46 | KD | - | 18 / crash 75 | -22 / crash +35 | - | CKU | 53.5 | 0.6 | 10.5 | 8/0 | 16-32 sprite_jab1 (on hit); super |
 | sprite_sweep | heavy_low | low | 11 | 4 | 38 | 52 | 12.6 | 1.26 | KD | - | 18 | -24 | -2 | KUO | 38.3 | 1.5 | 3.0 | 8/0 | 12-29 sprite_jab1 sprite_upper_hook (on hit); super |
-| sprite_sweep_charged |  | low | 15 | 4 | 38 | 56 | 12.6 | 1.26 | KD | - | 18 / crash 75 | -24 / crash +33 | - | CUK | 38.3 | 3.0 | 4.0 | 8/0 | 17-33 sprite_jab1 sprite_upper_hook (on hit); super |
+| sprite_sweep_charged |  | low | 15 | 4 | 38 | 56 | 12.6 | 1.26 | KD | - | 18 | -24 | - | KUK | 38.3 | 3.0 | 4.0 | 8/0 | 17-33 sprite_jab1 sprite_upper_hook (on hit); super |
 | sprite_sweep_charged @full |  | low | 15 +45 held | 4 | 38 | 56 | 22.7 | 2.27 | KD | - | 18 / crash 75 | -24 / crash +33 | - | CUK | 53.5 | 3.0 | 4.0 | 8/0 | 17-33 sprite_jab1 sprite_upper_hook (on hit); super |
 | sprite_kick_mid | heavy | mid | 12 | 4 | 31 | 46 | 15.8 | 1.58 | stagger 36 | +1 | 20 | -15 | 0 | OKK | 38.3 | 2.5 | 0.0 | 8/0 | 14-30 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
-| sprite_charge_punch |  | mid | 15 | 4 | 40 | 58 | 11.6 | 1.16 | stun 26 | -18 | 16 / crash 75 | -28 / crash +31 | - | KCC | 34.0 | 13.0 | 4.0 | 8/0 | super |
-| sprite_charge_punch @full |  | mid | 15 +45 held | 4 | 40 | 58 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | KCC | 47.6 | 13.0 | 4.0 | 8/0 | super |
-| sprite_smash_up |  | high | 15 | 4 | 40 | 58 | 11.6 | 1.16 | stun 26 | -18 | 16 / crash 75 | -28 / crash +31 | - | CKU | 34.0 | 1.5 | 9.5 | 8/0 | super |
-| sprite_smash_up @full |  | high | 15 +45 held | 4 | 40 | 58 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | CKU | 47.6 | 1.5 | 9.5 | 8/0 | super |
-| sprite_smash_down |  | low | 15 | 4 | 40 | 58 | 11.6 | 1.16 | stun 26 | -18 | 16 / crash 75 | -28 / crash +31 | - | CUK | 34.0 | 3.0 | -4.0 | 8/0 | super |
-| sprite_smash_down @full |  | low | 15 +45 held | 4 | 40 | 58 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | CUK | 47.6 | 3.0 | -4.0 | 8/0 | super |
-| sprite_smash_left |  | mid | 15 | 4 | 40 | 58 | 11.6 | 1.16 | stun 26 | -18 | 16 / crash 75 | -28 / crash +31 | - | KCC | 34.0 | 3.0 | 2.5 | 8/0 | super |
-| sprite_smash_left @full |  | mid | 15 +45 held | 4 | 40 | 58 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | KCC | 47.6 | 3.0 | 2.5 | 8/0 | super |
-| sprite_smash_right |  | mid | 15 | 4 | 40 | 58 | 11.6 | 1.16 | stun 26 | -18 | 16 / crash 75 | -28 / crash +31 | - | KCC | 34.0 | 3.0 | 2.5 | 8/0 | super |
-| sprite_smash_right @full |  | mid | 15 +45 held | 4 | 40 | 58 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | KCC | 47.6 | 3.0 | 2.5 | 8/0 | super |
-| sprite_charge_kick |  | mid | 17 | 4 | 41 | 61 | 14.7 | 1.47 | stagger 36 | -9 | 20 / crash 75 | -25 / crash +30 | - | KCC | 34.0 | 6.0 | 0.0 | 8/0 | 21-39 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_charge_punch |  | mid | 11 | 4 | 40 | 54 | 11.6 | 1.16 | stagger 30 | -14 | 16 | -28 | - | PPP | - | 1.5 | 0.0 | 8/0 | 14-37 sprite_jab1 sprite_finisher_3 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_charge_punch @full |  | mid | 11 +45 held | 4 | 40 | 54 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | KCC | 47.6 | 13.0 | 4.0 | 8/0 | super |
+| sprite_smash_up |  | high | 11 | 4 | 40 | 54 | 11.6 | 1.16 | stagger 30 | -14 | 16 | -28 | - | PPP | - | 1.5 | 0.0 | 8/0 | 14-37 sprite_jab1 sprite_finisher_3 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_smash_up @full |  | high | 11 +45 held | 4 | 40 | 54 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | CKU | 47.6 | 1.5 | 9.5 | 8/0 | super |
+| sprite_smash_down |  | low | 11 | 4 | 40 | 54 | 11.6 | 1.16 | stagger 30 | -14 | 16 | -28 | - | PPP | - | 1.5 | -4.0 | 8/0 | 14-37 sprite_jab1 sprite_finisher_3 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_smash_down @full |  | low | 11 +45 held | 4 | 40 | 54 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | CUK | 47.6 | 3.0 | -4.0 | 8/0 | super |
+| sprite_smash_left |  | mid | 11 | 4 | 40 | 54 | 11.6 | 1.16 | stagger 30 | -14 | 16 | -28 | - | PPP | - | 1.5 | 0.0 | 8/0 | 14-37 sprite_jab1 sprite_finisher_4 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_smash_left @full |  | mid | 11 +45 held | 4 | 40 | 54 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | KCC | 47.6 | 3.0 | 2.5 | 8/0 | super |
+| sprite_smash_right |  | mid | 11 | 4 | 40 | 54 | 11.6 | 1.16 | stagger 30 | -14 | 16 | -28 | - | PPP | - | 1.5 | 0.0 | 8/0 | 14-37 sprite_jab1 sprite_finisher_4 sprite_upper_hook sprite_sweep (on hit); super |
+| sprite_smash_right @full |  | mid | 11 +45 held | 4 | 40 | 54 | 25.4 | 2.54 | KD | - | 16 / crash 75 | -28 / crash +31 | - | KCC | 47.6 | 3.0 | 2.5 | 8/0 | super |
+| sprite_charge_kick |  | mid | 17 | 4 | 41 | 61 | 14.7 | 1.47 | stagger 36 | -9 | 20 | -25 | - | KKK | 34.0 | 6.0 | 0.0 | 8/0 | 21-39 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_charge_kick @full |  | mid | 17 +60 held | 4 | 41 | 61 | 29.4 | 2.94 | stagger 80 | +35 | 20 / crash 75 | -25 / crash +30 | - | KCC | 47.6 | 6.0 | 0.0 | 8/0 | 21-39 sprite_jab1 sprite_upper_hook sprite_sweep (on hit); super |
 | sprite_jump_kick | jump_attack | mid | 6 | 8 | 9 | 22 | 10.5 | 1.05 | stun 24 | +7 | 12 | -5 | - | PPU | - | 3.0 | 0.0 | 0/0 |  |
 | sprite_dive_kick | jump_heavy | mid | 7 | 12 | 11 | 29 | 13.7 | 1.37 | KD | - | 16 | -7 | - | KKU | 38.3 | 4.0 | 3.0 | 8/0 |  |

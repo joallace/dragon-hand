@@ -143,9 +143,9 @@ rollback test, save/load round trip.
   - Rules: Z-counter only on `MoveData.z_counterable` moves (smashes,
     finishers, heavies, dash attack; the CPU follows); ki guard 45 per hit,
     smashes 40 → 56 at full; full charge no longer crashes a guard
-    in the pose matching its height, but any charge strike crashes one in
+    in the pose matching its height, but a charge strike from 30% crashes one in
     the wrong pose (`FighterTuning.charge_breaks_guard`, our own rule, not
-    BT3's); smashes absorb 4 light hits
+    BT3's; 2026-12-22: short charges are blockable in any pose); smashes absorb 4 light hits
     while under way; momentum (up to 1.4× charge speed right after landed
     hits, gone about 1.5 s later); no ki for being hit. Charged body blow
     stun 50–80 (was 36–60) with on-hit follow-ups, so the stun converter

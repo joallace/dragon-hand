@@ -146,7 +146,9 @@ extends CombatEntity
 ## waits before its hit while the button is held, so a held Y charges instead
 ## of hitting first. A LIGHT charge (smash) released with the stick held swaps
 ## in a directional smash (MoveData.smash_variants: forward = launch, back =
-## ground bounce, left/right = knock sideways).
+## ground bounce, left/right = knock sideways). Released under its
+## charge_knockdown_ratio a smash is a short charge (BT3): a light stun that
+## cancels on hit into X / Y (MoveData.short_*), blocked free by any pose.
 ##
 ## Reactions (BT3): plain hits hitstun, MoveData.stagger_frames hits stagger
 ## (mash-shortened), only `knockdown` moves knock down (charge strikes from
@@ -507,6 +509,8 @@ var _held: PackedInt32Array = PackedInt32Array()
 var _heavy_height: MoveData.Height = MoveData.Height.MID
 ## Charge strike: holding at MoveData.charge_frame while `_charge_btn` is held.
 var _charging: bool = false
+## Held long enough during the active frames: charges once they end.
+var _charge_due: bool = false
 ## Charge frames accumulated (fractional: momentum speeds it up).
 var _charge: float = 0.0
 var _charge_btn: int = 0
@@ -762,6 +766,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_spawned = false
 	_damage_mult = 1.0
 	_charging = false
+	_charge_due = false
 	_charge = 0.0
 	_momentum = 0.0
 	_charge_btn = 0
@@ -1719,7 +1724,8 @@ func get_active_hitboxes() -> Array[Hitbox]:
 			var k := clampf((r - t.charge_stun_ratio) / maxf(1.0 - t.charge_stun_ratio, 0.0001), 0.0, 1.0)
 			hb.stun_frames = maxi(hb.stun_frames, roundi(lerpf(t.charge_stun_frames_min, t.charge_stun_frames_max, k)))
 		hb.breaks_wrong_guard = t.charge_breaks_guard and r >= t.charge_break_ratio
-		hb.knockdown_ok = r >= m.charge_knockdown_ratio
+		hb.short_charge = m.is_short_charge(r)
+		hb.knockdown_ok = not hb.short_charge
 	hb.loop_group = m.loop_group if hb.knockdown_ok or not m.knockdown else m.loop_group_weak
 	out.append(hb)
 	return out
@@ -2141,14 +2147,22 @@ func _hang_if_airborne(m: MoveData) -> void:
 
 
 ## Holding the button that started `m` past charge_hold_frames (outside its
-## active frames) turns it into its charge strike.
+## active frames) turns it into its charge strike. A hold that gets there
+## during them converts right after, even if released by then (a buffered X
+## held briefly mid-combo: a short charge, not a lost input).
 func _try_charge_strike(m: MoveData) -> bool:
 	var btn := _move_btn
-	if m.charge_move == &"" or btn == 0 or m.is_active_frame(_state_frame):
+	if m.charge_move == &"" or btn == 0:
+		return false
+	var held_enough := _held[_bit(btn)] >= tuning.charge_hold_frames
+	if m.is_active_frame(_state_frame):
+		_charge_due = _charge_due or held_enough
 		return false
 	if m.spawn_kind != &"" and _spawned:
 		return false  # the shot is out: holding on doesn't fire another
-	if _held[_bit(btn)] < tuning.charge_hold_frames:
+	# (Let go since and pressed something else: the newer press wins.)
+	var newer := _buffered(InputFrame.Btn.LIGHT) or _buffered(InputFrame.Btn.HEAVY) or _buffered(InputFrame.Btn.BLAST)
+	if not held_enough and (not _charge_due or newer):
 		return false
 	var next := def.move(m.charge_move)
 	if next == null:
@@ -2246,7 +2260,7 @@ func _try_cancel_into(m: MoveData) -> bool:
 func _pick_cancel(m: MoveData, btn: int) -> StringName:
 	var first := &""
 	var want: MoveData.Height = _heavy_height if btn == InputFrame.Btn.HEAVY else MoveData.Height.MID
-	for next_id in m.cancel_into:
+	for next_id in m.cancels_for(m.is_short_charge(charge_ratio())):
 		var next := def.move(next_id)
 		if next == null or next.button != btn or next.min_frenzy > _frenzy:
 			continue
@@ -2280,6 +2294,7 @@ func _start_move(m: MoveData) -> void:
 	_move_hit = false
 	_spawned = false
 	_charging = false
+	_charge_due = false
 	_charge = 0.0
 	_recovery_extra = 0
 	_ward_stored = 0
@@ -4359,6 +4374,7 @@ func _copy_phantom(o: Fighter) -> void:
 	_duck_variant = o._duck_variant
 	_guard_pose = o._guard_pose
 	_charging = o._charging and plays
+	_charge_due = o._charge_due and plays
 	_charge = o._charge
 	_recovery_extra = o._recovery_extra
 	if state != was or (state == State.ATTACK and _move_serial != was_serial):
@@ -4422,7 +4438,7 @@ func _guard_result_for(hb: Hitbox) -> int:
 		return -1
 	if not _is_facing(hb.origin):
 		return -1
-	return hb.move.guard_result(guard_pose())
+	return hb.move.guard_result(guard_pose(), hb.short_charge)
 
 
 ## Opening frames of the counter stance that catch a hit (wider Unbound).
@@ -5234,7 +5250,7 @@ func save_state() -> Dictionary:
 		"vanish": _vanish_battle.to_dict() if _vanish_battle else {},
 		"buffer": _buffer.duplicate(), "dodge_buf_dir": _dodge_buf_dir,
 		"dodge_buf_frames": _dodge_buf_frames, "input": _input.to_array(),
-		"held": _held.duplicate(), "charging": _charging, "charge": _charge, "momentum": _momentum,
+		"held": _held.duplicate(), "charging": _charging, "charge_due": _charge_due, "charge": _charge, "momentum": _momentum,
 		"charge_btn": _charge_btn, "move_btn": _move_btn, "heavy_height": _heavy_height,
 		"since_guard_press": _since_guard_press, "guard_press_armed": _guard_press_armed,
 		"move_opens_string": _move_opens_string, "combo_reactions": _combo_reactions_taken.duplicate(),
@@ -5328,6 +5344,7 @@ func load_state(s: Dictionary) -> void:
 	_input = InputFrame.from_array(s["input"])
 	_held = (s["held"] as PackedInt32Array).duplicate()
 	_charging = s["charging"]
+	_charge_due = s["charge_due"]
 	_charge = s["charge"]
 	_momentum = s["momentum"]
 	_charge_btn = s["charge_btn"]

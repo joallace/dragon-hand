@@ -125,6 +125,8 @@ static func advantage_on_crash(m: MoveData, victim: FighterTuning) -> int:
 ## `t`: the attacker's tuning, `v`: the victim's.
 static func _row(m: MoveData, t: FighterTuning, v: FighterTuning, role: String, ratio: float) -> Dictionary:
 	var full := ratio > 0.0
+	var short := m.is_short_charge(ratio)
+	var kb := m.knockback_for(short)
 	var dmg := m.damage * (lerpf(1.0, m.charge_damage_mult, ratio) if m.is_charge_strike() else 1.0)
 	var guard_ki := m.guard_ki_cost * (lerpf(1.0, m.charge_guard_mult, ratio) if m.is_charge_strike() else 1.0)
 	var spawner := m.spawn_kind != &""
@@ -137,7 +139,7 @@ static func _row(m: MoveData, t: FighterTuning, v: FighterTuning, role: String, 
 	var blockable := false
 	var crash := false
 	for pose in 3:
-		var res := m.guard_result(pose as MoveData.Height)
+		var res := m.guard_result(pose as MoveData.Height, short)
 		if crashes_guard(m, t, ratio, pose as MoveData.Height):
 			letters += "C"
 			crash = true
@@ -182,10 +184,10 @@ static func _row(m: MoveData, t: FighterTuning, v: FighterTuning, role: String, 
 		"adv push-off": _signed(advantage_on_push_off(m, v)) if pushed_off and not spawner else "-",
 		"guard m/h/l": "-" if spawner else letters,
 		"ki guard %bar": snappedf(guard_ki / v.ki_bar_size * 100.0, 0.1) if ki_guarded and not spawner else "-",
-		"push": snappedf(m.knockback.z * v.knockback_taken_mult, 0.01),
-		"lift": snappedf(m.knockback.y * v.knockback_taken_mult, 0.01),
+		"push": snappedf(kb.z * v.knockback_taken_mult, 0.01),
+		"lift": snappedf(kb.y * v.knockback_taken_mult, 0.01),
 		"hitstop hit/guard": "%d/%d" % [m.hitstop_frames(v), mini(m.hitstop_frames(v), v.hitstop_light)],
-		"cancel": _cancel_text(m),
+		"cancel": _cancel_text(m, m.cancels_for(short)),
 	}
 
 
@@ -193,11 +195,11 @@ static func _signed(v: int) -> String:
 	return ("+%d" % v) if v > 0 else str(v)
 
 
-static func _cancel_text(m: MoveData) -> String:
+static func _cancel_text(m: MoveData, cancels: Array[StringName]) -> String:
 	var parts: Array[String] = []
-	if not m.cancel_into.is_empty():
+	if not cancels.is_empty():
 		var ids: Array[String] = []
-		for id in m.cancel_into:
+		for id in cancels:
 			ids.append(String(id))
 		parts.append("%d-%d %s%s" % [m.cancel_start + 1, m.cancel_end + 1, " ".join(ids),
 			" (on hit)" if m.cancel_requires_hit else ""])

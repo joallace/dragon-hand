@@ -111,6 +111,10 @@ func _test_new_token() -> void:
 	var d := _boss_fight(&"dragon_bulwark", RUN_SEEDS[0])
 	var boss := _boss(d)
 	var brain := (d.sources[d.fighters.find(boss)] as CpuInput).brain
+	# Tokens are only given in the target's view: have it face the boss.
+	var to_boss := boss.global_position - boss.target.global_position
+	to_boss.y = 0.0
+	boss.target.global_basis = Basis.looking_at(to_boss.normalized())
 	for from: int in [S.IDLE, S.GUARD, S.CHARGE]:
 		d.encounter.release(boss)
 		boss._enter(from)

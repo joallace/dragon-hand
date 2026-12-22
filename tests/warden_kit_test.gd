@@ -176,7 +176,7 @@ func _strike(victim: Fighter, attacker: Fighter, props: Dictionary, charge := 0.
 	hb.opens_string = false
 	hb.charge = charge
 	hb.z_counterable = m.z_counterable
-	hb.breaks_wrong_guard = charge > 0.0
+	hb.breaks_wrong_guard = charge > 0.0 and charge >= attacker.tuning.charge_break_ratio
 	hb.origin = attacker.global_position if from == Vector3.INF else from
 	var way := victim.global_position - hb.origin
 	way.y = 0.0

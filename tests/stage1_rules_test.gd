@@ -155,6 +155,8 @@ func _test_smash_armor() -> void:
 	_src(d, 0).press(0, B.LIGHT, t.charge_hold_frames + 30)
 	_run_until(d, func() -> bool: return p1.is_charging_strike(), 40)
 	_check(p1.is_charging_strike(), "P1 charging the smash")
+	# (It charges inside the first jab's stun: P2 answers once free.)
+	_run_until(d, func() -> bool: return p2.current_state_name() == &"idle", 30)
 	_src(d, 1).press_at_tick(d.tick + 1, B.LIGHT)
 	var hurt := _run_until(d, func() -> bool: return p1.health < t.max_health, 30)
 	_check(hurt and _move_id(p1) == smash.id and p1.current_state_name() == &"attack",

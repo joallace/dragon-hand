@@ -416,10 +416,10 @@ zoner, the grappler, the bulwark, the clawer, the warden and the phantom
 
 Looks (after step 5): each general has its own body on the shared
 dragonkin one (`build_fighter.py char=dragon_<style>`,
-`fighter_dragon_<style>.glb`: the grappler's bull horns, lion mane and
+`fighter_dragon_<style>.glb`: the grappler's bull horns, nose ring, lion mane and
 championship belt; the zoner's swept horns, jaw frill, gold gorget and
-coat tails; the clawer's raptor crest, long hooked talons, forearm blades
-and bare shins; the warden's wide antlers, circlet, beard, sash and round
+long open coat; the clawer's raptor crest, long hooked talons, forearm blades,
+harness and bare shins; the warden's wide antlers, circlet, beard, sash and round
 shield; the phantom's hood, gold mask and tattered cape; the bulwark's
 helm with ram horns, pauldrons, breastplate, greaves and club tail) and
 its own palette (`CharacterDef.palette`: scales = its colour, plates,

@@ -250,6 +250,25 @@ class Part:
         last = (len(rings) - 1) * sides
         self._caps(verts, [tuple(range(sides))[::-1], tuple(range(last, last + sides))], slot)
 
+    def bore(self, rings, slot, sides=10, square=1.0, smooth=True, arc=None):
+        """`loft` lying down, for a muzzle: rings (z, half width, half height, y
+        centre), ends open (finish on a tiny ring). `arc` (start, end in
+        degrees, 0 = top and 90 = +x): only that part of the way round."""
+        a, b = (0.0, 360.0) if arc is None else arc
+        n = sides if arc is None else sides + 1
+        verts = []
+        for z, w, h, y in rings:
+            for i in range(n):
+                t = math.radians(a + (b - a) * i / sides)
+                verts.append((w * _pow(math.sin(t), square), y + h * _pow(math.cos(t), square), z))
+        faces = []
+        for r in range(len(rings) - 1):
+            for i in range(sides):
+                j = (i + 1) % n
+                lo, hi = r * n, (r + 1) * n
+                faces.append((lo + i, lo + j, hi + j, hi + i))
+        self._finish(verts, faces, slot, smooth)
+
     def _caps(self, verts, caps, slot):
         """Flat end faces with their own vertices, so the sides stay smooth."""
         for cap in caps:
@@ -1010,11 +1029,94 @@ DRAGON_HEAD_GROW = 1.35
 DRAGON_HEAD_LIFT = 0.04
 DRAGON_STYLES = ("grappler", "zoner", "clawer", "warden", "phantom", "bulwark")
 
+# The trunk is nested shells like the Brawler's: the waist's dome turns inside
+# the chest, and what a general wears on the chest (coat, cape, cuirass,
+# straps) stays a gap outside both (tests/body_clip_test).
+# (y, half width, half depth, z) from the waist / chest pivot.
+DRAGON_WAIST = ((0.035, 0.184, 0.151, 0.0),(0.08, 0.188, 0.154, 0.0), (0.18, 0.196, 0.160, 0.0),
+                (0.27, 0.202, 0.164, 0.0), (0.34, 0.178, 0.142, 0.0), (0.38, 0.11, 0.09, 0.0))
+DRAGON_CHEST = ((-0.04, 0.208, 0.168, 0.004), (0.02, 0.234, 0.182, 0.010), (0.11, 0.272, 0.200, 0.014),
+                (0.21, 0.312, 0.212, 0.018), (0.30, 0.302, 0.196, 0.018), (0.365, 0.215, 0.150, 0.012),
+                (0.41, 0.120, 0.115, 0.002))
+DRAGON_SASH = ((0.0, 0.212, 0.176, 0.0), (0.022, 0.220, 0.184, 0.0), (0.070, 0.212, 0.176, 0.0),
+               (0.088, 0.198, 0.163, 0.0))
+DRAGON_BELT = ((-0.004, 0.216, 0.180, 0.0), (0.012, 0.224, 0.188, 0.0), (0.112, 0.222, 0.186, 0.0),
+               (0.128, 0.208, 0.172, 0.0))
+# The zoner's coat: the same and half the front opening in metres.
+DRAGON_COAT = ((-0.075, 0.268, 0.240, 0.006, 0.160), (0.00, 0.270, 0.240, 0.008, 0.156),
+               (0.10, 0.304, 0.248, 0.014, 0.148), (0.21, 0.342, 0.258, 0.018, 0.140),
+               (0.30, 0.332, 0.236, 0.018, 0.124), (0.37, 0.242, 0.180, 0.012, 0.104),
+               (0.405, 0.160, 0.142, 0.006, 0.092))
+# Head, back to snout: (z, half width, half height, y), see `bore`.
+DRAGON_SKULL = ((0.168, 0.003, 0.003, 0.115), (0.160, 0.045, 0.043, 0.115),
+                (0.135, 0.088, 0.082, 0.112), (0.070, 0.124, 0.114, 0.108),
+                (0.0, 0.130, 0.118, 0.108), (-0.070, 0.116, 0.098, 0.106), (-0.120, 0.092, 0.068, 0.100),
+                (-0.190, 0.072, 0.046, 0.092), (-0.260, 0.062, 0.040, 0.086), (-0.295, 0.046, 0.030, 0.082),
+                (-0.306, 0.010, 0.008, 0.080))
+
+
+def _grown(rings, lift):
+    """Loft rings `lift` further out."""
+    return [(r[0], r[1] + lift, r[2] + lift) + tuple(r[3:]) for r in rings]
+
+
+def _curve(pts, rads, n=3):
+    """`pts` and `rads` resampled `n` times finer along a Catmull-Rom curve."""
+    out, out_r = [], []
+    for i in range(len(pts) - 1):
+        p = [pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]]
+        for s in range(n):
+            t = s / n
+            out.append(tuple(0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t
+                                    + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t
+                                    + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t ** 3) for k in range(3)))
+            out_r.append(rads[i] + (rads[i + 1] - rads[i]) * t)
+    return out + [pts[-1]], out_r + [rads[-1]]
+
+
+def _horn(h, pts, rads, sides=7, ring=True):
+    """Curved horn, a gold ring round its root."""
+    fine, fine_r = _curve(pts, rads)
+    _chain(h, fine, fine_r, TRIM, sides=sides)
+    if ring:
+        h.prism(fine[0], fine[1], rads[0] * 1.25, rads[0] * 1.10, GOLD, sides=sides)
+
+
+def _scutes(part, rings, rows, slot=SKIN):
+    """Belly plates: a raised band across the front per (y, height, reach in degrees)."""
+    for y, tall, reach in rows:
+        part.strap(rings, [(reach * k / 2.0, y, tall * (1.0 - 0.07 * abs(k)), 0.022 - 0.008 * abs(k))
+                           for k in range(-2, 3)], slot)
+
+
+def _back_ridge(part, rings, rows):
+    """Blades down the spine: (y, height, base radius)."""
+    for y, tall, r in rows:
+        z = on_body(rings, y, math.pi)[2]
+        part.cone((0.0, y, z - 0.012), (0.0, y + tall * 0.55, z + tall), r, PRIMARY_DARK, sides=4)
+
 
 def _chain(part, pts, rads, slot, sides=6):
-    """Tapered tube through `pts` (radius per point)."""
-    for i in range(len(pts) - 1):
-        part.prism(pts[i], pts[i + 1], rads[i], rads[i + 1], slot, sides=sides)
+    """One smooth tapered tube through `pts` (radius per point), ends open:
+    the root hides in the body, the tip closes on a tiny radius."""
+    ps = [Vector(p) for p in pts]
+    v = None
+    verts = []
+    for i, (p, r) in enumerate(zip(ps, rads)):
+        axis = (ps[min(i + 1, len(ps) - 1)] - ps[max(i - 1, 0)]).normalized()
+        if v is None:
+            v = Vector((0, 0, 1)) if abs(axis.z) < 0.9 else Vector((1, 0, 0))
+        v = (v - axis * v.dot(axis)).normalized()  # carried along, so the tube doesn't twist
+        u = v.cross(axis)
+        for k in range(sides):
+            t = math.tau * k / sides
+            verts.append(tuple(p + (u * math.cos(t) + v * math.sin(t)) * r))
+    faces = []
+    for i in range(len(ps) - 1):
+        for k in range(sides):
+            j = (k + 1) % sides
+            faces.append((i * sides + k, i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k))
+    part._finish(verts, faces, slot, True)
 
 
 def _sub(a, b):
@@ -1038,21 +1140,32 @@ def _dragon_tail(parts, style):
         org = TAIL_POINTS[bone]
         tp = parts[TAIL_JOINTS[bone]]
         if i == bone:  # smooth joint cap at each pivot so sharp bends don't gap
-            r = rads[i] * 0.96
-            tp.blob((0.0, 0.0, 0.0), (r, r, r), PRIMARY, subdiv=1, smooth=True)
-        tp.prism(_sub(pts[i], org), _sub(pts[i + 1], org), rads[i], rads[i + 1], PRIMARY, sides=7)
+            r = rads[i] * 0.99
+            tp.blob((0.0, 0.0, 0.0), (r, r, r), PRIMARY, subdiv=2, smooth=True)
+        a, b = _sub(pts[i], org), _sub(pts[i + 1], org)
+        tp.prism(a, b, rads[i], rads[i + 1], PRIMARY, sides=10, cap=False)
+        long = math.hypot(b[1] - a[1], b[2] - a[2])
+        under = (0.0, -(b[2] - a[2]) / long, (b[1] - a[1]) / long)         # square to the segment, down
+        # Short of both joints, so its ends don't stick out where the tail bends.
+        tp.prism(tuple(a[k] + (b[k] - a[k]) * 0.05 + under[k] * rads[i] * 0.30 for k in range(3)),
+                 tuple(b[k] - (b[k] - a[k]) * 0.05 + under[k] * rads[i + 1] * 0.30 for k in range(3)),
+                 rads[i] * 0.72, rads[i + 1] * 0.72, SKIN, sides=8, cap=False)  # belly plates' colour below
         if style == "phantom":
             continue  # smooth, no spines
-        mid = [(pts[i][k] + pts[i + 1][k]) / 2 for k in range(3)]
         tall = 0.09 if style != "clawer" else 0.15
-        tp.cone(_sub((0.0, mid[1] + rads[i] * 0.7, mid[2]), org),
-                _sub((0.0, mid[1] + rads[i] + tall, mid[2] + 0.06), org),
-                0.035, PRIMARY_DARK if style != "clawer" else TRIM)       # tail spines
+        for t in (0.25, 0.75):  # tail spines
+            r = rads[i] + (rads[i + 1] - rads[i]) * t
+            at = tuple(a[k] + (b[k] - a[k]) * t - under[k] * r * 0.85 for k in range(3))
+            tp.cone(at, (0.0, at[1] - under[1] * tall, at[2] - under[2] * tall + 0.05), 0.034,
+                    PRIMARY_DARK if style != "clawer" else TRIM)
     tip_org = TAIL_POINTS[-1]
     tip = parts[TAIL_JOINTS[-1]]
     end = pts[-1]
-    if style == "grappler":
-        tip.blob(_sub(end, tip_org), (0.10, 0.09, 0.10), HAIR)             # tail tuft
+    if style == "grappler":  # tail tuft
+        root = _sub(end, tip_org)
+        tip.blob(root, (0.085, 0.080, 0.085), HAIR)
+        for dx, dy, dz in ((0.0, 0.05, 0.17), (0.09, 0.0, 0.13), (-0.09, 0.0, 0.13), (0.0, -0.03, 0.16)):
+            tip.cone(root, (root[0] + dx, root[1] + dy, root[2] + dz), 0.060, HAIR, sides=5)
     elif style == "bulwark":
         club = (0.0, -0.84, 1.12)
         tip.blob(_sub(club, tip_org), (0.17, 0.13, 0.17), TRIM, subdiv=1, smooth=False)  # tail club
@@ -1072,150 +1185,226 @@ def _dragon_tail(parts, style):
         tip.blob(_sub((0.0, -0.83, 1.10), tip_org), (0.10, 0.03, 0.07), HAIR)  # tail tuft
 
 
+def _dragon_leg(parts, side, sfx, style):
+    th = parts["hip" + sfx]
+    th.blob((0.0, -0.010, 0.0), (0.142, 0.115, 0.144), CLOTH)                    # hip: no gap in a kick
+    th.loft([(-0.46, 0.114, 0.118, 0.0), (-0.36, 0.140, 0.146, 0.0), (-0.20, 0.148, 0.154, 0.0),
+             (-0.06, 0.140, 0.144, 0.0)], CLOTH, sides=10, caps=False)            # baggy thigh
+    sh = parts["kn" + sfx]
+    sh.blob((0.0, 0.0, 0.0), (0.108, 0.104, 0.112), CLOTH)                        # knee
+    if style == "clawer":  # pants torn at the knee: bare scaly shins
+        sh.loft([(-0.100, 0.128, 0.132, 0.0), (-0.05, 0.126, 0.130, 0.0), (0.0, 0.114, 0.118, 0.0)], CLOTH, sides=10,
+                caps=False)
+        for i in range(8):  # rags
+            t = math.tau * i / 8
+            x, z = 0.112 * math.sin(t), 0.116 * math.cos(t)
+            sh.cone((x, -0.085, z), (x * 1.06, -0.165 - 0.025 * (i % 2), z * 1.06), 0.042, CLOTH, sides=4)
+        sh.loft([(-0.42, 0.074, 0.078, 0.0), (-0.30, 0.084, 0.092, 0.006), (-0.17, 0.100, 0.114, 0.014),
+                 (-0.06, 0.098, 0.104, 0.004)], PRIMARY, sides=10, caps=False)    # calf
+        for y, r in ((-0.345, 0.028), (-0.270, 0.032), (-0.195, 0.036)):         # shin plates
+            sh.blob((0.0, y, -0.076 - 0.1 * (r - 0.028)), (0.046, 0.044, 0.026), SKIN)
+        sh.cone((0.0, -0.20, 0.105), (0.0, -0.10, 0.225), 0.036, TRIM, sides=5)    # calf spur
+    else:
+        sh.loft([(-0.322, 0.094, 0.098, 0.0), (-0.285, 0.136, 0.142, 0.0), (-0.21, 0.136, 0.142, 0.0),
+                 (-0.10, 0.122, 0.128, 0.0), (0.0, 0.114, 0.118, 0.0)], CLOTH, sides=10, caps=False)  # bagged pant leg
+        sh.loft([(-0.348, 0.104, 0.108, 0.0), (-0.330, 0.112, 0.116, 0.0), (-0.308, 0.110, 0.114, 0.0)], GOLD,
+                sides=10)                                                      # cuff band
+        sh.loft([(-0.42, 0.078, 0.082, 0.0), (-0.33, 0.090, 0.094, 0.0)], PRIMARY, sides=10, caps=False)  # scaly ankle
+    if style == "bulwark":  # greaves over the shin
+        with armour(sh, PIECE_GREAVES):
+            sh.loft([(-0.355, 0.106, 0.062, -0.068), (-0.24, 0.132, 0.076, -0.088), (-0.10, 0.134, 0.078, -0.088),
+                     (-0.045, 0.118, 0.064, -0.086)], TRIM, sides=10, square=0.8)
+            sh.loft([(-0.362, 0.111, 0.067, -0.068), (-0.334, 0.114, 0.070, -0.072)], GOLD, sides=10, square=0.8)  # hem
+            sh.prism((0.0, -0.330, -0.138), (0.0, -0.080, -0.166), 0.014, 0.024, GOLD, sides=4, smooth=False)  # ridge
+            sh.blob((0.0, 0.0, -0.092), (0.104, 0.084, 0.064), TRIM)             # knee cop
+            sh.cone((0.0, 0.010, -0.140), (0.0, 0.040, -0.215), 0.036, GOLD, sides=6)
+    ft = parts["an" + sfx]
+    ft.loft([(-0.045, 0.100, 0.130, -0.042), (0.0, 0.097, 0.120, -0.040), (0.035, 0.088, 0.100, -0.020),
+             (0.070, 0.080, 0.084, -0.002)], PRIMARY, sides=10, square=0.8, caps=False)  # clawed foot
+    for i in range(3):  # toes and their talons
+        x = -0.066 + 0.066 * i
+        ft.blob((x, -0.018, -0.170), (0.037, 0.034, 0.062), PRIMARY)
+        ft.cone((x, -0.022, -0.212), (x, -0.064, -0.296), 0.025, TRIM, sides=5)
+    ft.cone((0.0, -0.015, 0.070), (0.0, -0.060, 0.155), 0.026, TRIM, sides=5)      # heel spur
+    # Sole (floor at -0.0725): see _boot.
+    ft.loft([(-0.0725, 0.100, 0.150, -0.060), (-0.038, 0.102, 0.152, -0.060)], SOLE, sides=8, square=0.18)
+
+
 def build_dragon(style=""):
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
     for name in TAIL_JOINTS:
         parts[name] = Part(name)
 
     p = parts["pelvis"]
-    p.frustum(-0.16, 0.06, (0.38, 0.27), (0.40, 0.28), CLOTH)          # baggy war pants top
+    p.loft([(-0.155, 0.140, 0.105, 0.0), (-0.095, 0.198, 0.150, 0.0), (0.0, 0.204, 0.158, 0.0),
+            (0.050, 0.186, 0.144, 0.0)], CLOTH, sides=12)                        # baggy war pants top
+    # Belt and sash ride the pelvis with the tail's root, not the waist: a
+    # fallen general's tail lies against them (dragon_tail_test).
     if style == "grappler":  # championship belt instead of the sash
-        p.frustum(0.0, 0.14, (0.43, 0.31), (0.42, 0.30), GOLD)
-        p.blob((0.0, 0.07, -0.16), (0.14, 0.10, 0.03), GOLD, subdiv=1, smooth=False)  # belt plate
-        p.blob((0.0, 0.07, -0.18), (0.05, 0.05, 0.02), TRIM)                         # plate jewel
+        p.loft(DRAGON_BELT, PRIMARY_DARK, sides=14)
+        for y in (0.014, 0.110):
+            p.loft([(y - 0.009, 0.227, 0.191, 0.0), (y + 0.009, 0.227, 0.191, 0.0)], GOLD, sides=14,
+                   caps=False)                                                 # its edges
+        p.prism((0.0, 0.062, -0.170), (0.0, 0.062, -0.208), 0.122, 0.112, GOLD, sides=12, smooth=False)  # big plate
+        p.prism((0.0, 0.062, -0.206), (0.0, 0.062, -0.218), 0.082, 0.074, PRIMARY_DARK, sides=12, smooth=False)
+        p.blob((0.0, 0.062, -0.218), (0.046, 0.046, 0.020), TRIM)                  # its jewel
+        for deg in (62, 104, -62, -104):  # side plates
+            a = math.radians(deg)
+            p.prism(on_body(DRAGON_BELT, 0.062, a, -0.01), on_body(DRAGON_BELT, 0.062, a, 0.016), 0.050, 0.044,
+                    GOLD, sides=8, smooth=False)
     else:
-        p.frustum(0.04, 0.12, (0.41, 0.29), (0.40, 0.28), PRIMARY_DARK)     # sash
-        p.frustum(-0.26, 0.06, (0.13, 0.02), (0.11, 0.02), PRIMARY_DARK, (0.08, 0.0, -0.145))  # sash tail
-        p.box((0.0, 0.08, -0.15), (0.09, 0.07, 0.025), GOLD)                 # sash clasp
+        p.loft(DRAGON_SASH, PRIMARY_DARK, sides=14)                              # sash
+        p.loft([(0.036, 0.223, 0.187, 0.0), (0.052, 0.222, 0.186, 0.0)], GOLD, sides=14, caps=False)  # its cord
+        p.prism((0.0, 0.044, -0.172), (0.0, 0.044, -0.204), 0.054, 0.046, GOLD, sides=8, smooth=False)  # clasp
+        # Tails off the right hip; the warden's one hangs in the skirt's opening.
+        for x, low, w in (((0.0, -0.36, 0.070),) if style == "warden" else ((0.070, -0.29, 0.062), (0.124, -0.22, 0.054))):
+            z = -0.206 if style == "warden" else -0.182 + 0.4 * (x - 0.070)
+            p.frustum(low, 0.03, (w * 1.2, 0.016), (w, 0.020), PRIMARY_DARK, (x, 0.0, z))
+            p.frustum(low - 0.004, low + 0.024, (w * 1.25, 0.022), (w * 1.25, 0.022), GOLD, (x, 0.0, z))
     _dragon_tail(parts, style)
 
     t = parts["torso"]
-    t.prism((0, 0.04, 0), (0, 0.34, 0), 0.19, 0.23, PRIMARY, sides=8, squash=0.85)
-    for y in (0.10, 0.18, 0.26):  # belly plates
-        t.box((0.0, y, -0.175 - 0.02 * (y - 0.1) / 0.16), (0.20, 0.07, 0.04), SKIN)
-    t.cone((0.0, 0.18, 0.17), (0.0, 0.24, 0.30), 0.05, PRIMARY_DARK)
+    t.loft(DRAGON_WAIST, PRIMARY, sides=12, caps=False)
+    _scutes(t, DRAGON_WAIST, ((0.118, 0.062, 40), (0.182, 0.062, 42), (0.244, 0.060, 42)))
+    if style != "phantom":  # the cape covers the back
+        _back_ridge(t, DRAGON_WAIST, ((0.21, 0.085, 0.042), (0.13, 0.075, 0.038)))
 
     c = parts["chest"]
-    c.frustum(0.0, 0.36, (0.42, 0.32), (0.62, 0.42), PRIMARY, (0.0, 0.0, 0.02))  # massive chest
-    c.prism((0, 0.30, 0.02), (0, 0.46, -0.02), 0.13, 0.10, PRIMARY, sides=7)      # thick neck
+    c.loft(DRAGON_CHEST, PRIMARY, sides=14, caps=False)                           # massive chest
+    c.loft([(0.34, 0.142, 0.136, 0.006), (0.47, 0.112, 0.112, -0.018)], PRIMARY, sides=10, caps=False)  # neck
+    c.loft([(0.34, 0.082, 0.062, -0.084), (0.47, 0.068, 0.050, -0.088)], SKIN, sides=8, caps=False)  # throat
+    _scutes(c, DRAGON_CHEST, ((0.010, 0.060, 38), (0.074, 0.062, 36), (0.136, 0.056, 32), (0.290, 0.050, 26)))
     for side in (-1.0, 1.0):
-        c.blob((0.11 * side, 0.22, -0.15), (0.15, 0.10, 0.06), SKIN, subdiv=2)   # plated pecs
-        c.blob((0.17 * side, 0.36, 0.06), (0.16, 0.09, 0.12), PRIMARY)          # traps
-        if style in ("", "zoner", "clawer", "warden"):
-            c.cone((0.30 * side, 0.38, 0.06), (0.40 * side, 0.55, 0.14), 0.05, TRIM)  # shoulder spikes
-    c.box((0.0, 0.08, -0.17), (0.22, 0.10, 0.05), SKIN)                          # sternum plates
-    if style != "phantom":  # the cape covers the back
-        for i, y in enumerate((0.42, 0.30, 0.17, 0.04)):  # back ridge
-            c.cone((0.0, y, 0.18), (0.0, y + 0.10, 0.36 - 0.03 * i), 0.07 - 0.008 * i, PRIMARY_DARK)
-    c.prism((0, 0.36, 0.0), (0, 0.40, 0.0), 0.17, 0.17, GOLD, sides=8)           # gold torc
-    c.blob((0.0, 0.32, -0.17), (0.05, 0.05, 0.025), GOLD)                        # torc jewel
+        c.blob((0.100 * side, 0.212, -0.122), (0.136, 0.084, 0.080), SKIN, subdiv=2)  # plated pecs
+        if style not in ("zoner", "bulwark"):  # traps (under the coat / the cuirass)
+            c.blob((0.165 * side, 0.350, 0.030), (0.150, 0.080, 0.110), PRIMARY)
+        if style in ("", "clawer", "warden"):  # shoulder spikes
+            c.cone((0.27 * side, 0.36, 0.05), (0.39 * side, 0.54, 0.13), 0.050, TRIM, sides=6)
+            c.cone((0.20 * side, 0.38, 0.09), (0.27 * side, 0.50, 0.19), 0.038, TRIM, sides=6)
+    if style != "phantom":
+        _back_ridge(c, DRAGON_CHEST, ((0.375, 0.120, 0.052), (0.295, 0.150, 0.062), (0.205, 0.140, 0.058),
+                                      (0.115, 0.120, 0.052), (0.030, 0.100, 0.046)))
+    c.loft([(0.366, 0.168, 0.160, 0.002), (0.384, 0.180, 0.172, 0.0), (0.404, 0.166, 0.158, -0.002)], GOLD,
+           sides=14)                                                           # gold torc
+    c.blob((0.0, 0.362, -0.176), (0.040, 0.044, 0.024), GOLD)                    # torc jewel
 
     h = parts["head"]
-    h.blob((0.0, 0.10, 0.02), (0.13, 0.12, 0.14), PRIMARY, subdiv=2)            # skull
-    h.frustum(0.02, 0.13, (0.15, 0.10), (0.12, 0.08), PRIMARY, (0.0, 0.0, -0.17))  # upper snout
-    h.box((0.0, 0.075, -0.25), (0.11, 0.08, 0.10), PRIMARY)                      # muzzle tip
-    h.frustum(-0.03, 0.03, (0.14, 0.20), (0.15, 0.22), SKIN, (0.0, 0.0, -0.12))   # jaw plate
-    h.box((0.0, 0.15, -0.10), (0.20, 0.035, 0.05), HAIR)                         # brow ridge
+    h.bore(DRAGON_SKULL, PRIMARY, sides=12)                                     # skull and snout in one
+    h.bore([(0.030, 0.040, 0.020, 0.012), (-0.040, 0.092, 0.036, 0.016), (-0.120, 0.078, 0.028, 0.014),
+            (-0.200, 0.058, 0.022, 0.012), (-0.255, 0.046, 0.018, 0.012), (-0.276, 0.010, 0.006, 0.014)], SKIN)  # jaw
+    h.bore([(-0.080, 0.070, 0.016, 0.040), (-0.200, 0.056, 0.014, 0.040), (-0.262, 0.040, 0.010, 0.040),
+            (-0.268, 0.008, 0.004, 0.040)], HAIR, sides=8)                       # the dark of the mouth
     for side in (-1.0, 1.0):
-        h.box((0.06 * side, 0.135, -0.11), (0.04, 0.02, 0.02), GOLD)              # eyes
-        h.blob((0.035 * side, 0.12, -0.30), (0.018, 0.014, 0.014), HAIR)          # nostrils
-        for i in range(3):  # fangs
-            x = (0.045 - 0.015 * i) * side
-            h.cone((x, 0.03, -0.28 + 0.05 * i), (x, -0.02, -0.28 + 0.05 * i), 0.012, TRIM, sides=3)
+        h.prism((0.030 * side, 0.146, -0.172), (0.104 * side, 0.174, -0.062), 0.012, 0.019, HAIR, sides=5)  # brow
+        h.blob((0.066 * side, 0.134, -0.128), (0.020, 0.016, 0.026), GOLD)        # eyes
+        h.blob((0.030 * side, 0.112, -0.284), (0.015, 0.011, 0.014), HAIR)        # nostrils
+        for x, z, low in ((0.038, -0.268, 0.006), (0.052, -0.226, 0.020), (0.060, -0.180, 0.016)):  # fangs
+            h.cone((x * side, 0.056, z), (x * side, low, z - 0.004), 0.013, TRIM, sides=4)
         _dragon_horns(h, side, style)
         # Whiskers (barbels) from the snout, sweeping out and back (the zoner's
         # long and drooping, the phantom's under its mask).
         if style == "zoner":
-            _chain(h, [(0.05 * side, 0.09, -0.27), (0.22 * side, 0.04, -0.22), (0.36 * side, -0.10, -0.06),
-                       (0.40 * side, -0.30, 0.06)], [0.014, 0.011, 0.008, 0.003], HAIR, sides=4)
-        elif style != "phantom":
-            h.prism((0.05 * side, 0.09, -0.27), (0.20 * side, 0.03, -0.18), 0.012, 0.009, HAIR, sides=4)
-            h.prism((0.20 * side, 0.03, -0.18), (0.32 * side, -0.08, 0.02), 0.009, 0.004, HAIR, sides=4)
-        if style not in ("phantom", "bulwark"):
-            h.cone((0.12 * side, 0.12, 0.02), (0.20 * side, 0.18, 0.10), 0.03, PRIMARY_DARK)  # ear fins
-    if style == "grappler":  # shaggy lion mane round the back and sides of the head
-        for i in range(9):
-            a = math.pi * (-0.62 + 1.24 * i / 8.0)  # 0 = straight back (+z)
-            x, z = math.sin(a) * 0.15, 0.05 + math.cos(a) * 0.13
-            h.cone((x * 0.6, 0.10, z * 0.6), (x * 1.5, 0.0 + 0.06 * math.cos(a), z * 1.4 + 0.05), 0.07, HAIR, sides=5)
+            pts, rads = _curve([(0.05 * side, 0.09, -0.27), (0.22 * side, 0.04, -0.22), (0.36 * side, -0.10, -0.06),
+                                (0.40 * side, -0.30, 0.06)], [0.014, 0.011, 0.008, 0.003], 2)
+            _chain(h, pts, rads, HAIR, sides=4)
+        elif style not in ("phantom", "bulwark"):  # under a mask / helm
+            pts, rads = _curve([(0.05 * side, 0.09, -0.27), (0.20 * side, 0.03, -0.18), (0.32 * side, -0.08, 0.02)],
+                               [0.013, 0.010, 0.004], 2)
+            _chain(h, pts, rads, HAIR, sides=4)
+        if style not in ("phantom", "bulwark"):  # ear fins
+            h.cone((0.112 * side, 0.130, 0.010), (0.215 * side, 0.195, 0.100), 0.034, PRIMARY_DARK)
+            h.cone((0.112 * side, 0.085, 0.015), (0.190 * side, 0.105, 0.105), 0.028, PRIMARY_DARK)
+    if style == "grappler":  # shaggy lion mane round the back and sides of the head, two layers
+        for n, drop, out in ((11, 0.0, 1.0), (9, -0.085, 0.92)):
+            for i in range(n):
+                a = math.pi * (-0.64 + 1.28 * i / (n - 1.0))  # 0 = straight back (+z)
+                x, z = math.sin(a) * 0.15 * out, 0.05 + math.cos(a) * 0.13 * out
+                h.cone((x * 0.6, 0.115 + drop, z * 0.6), (x * 1.55, 0.015 + drop + 0.06 * math.cos(a), z * 1.4 + 0.05),
+                       0.068, HAIR, sides=5)
     elif style not in ("phantom", "bulwark"):  # hood / helm instead
-        for i, (y, z) in enumerate(((0.20, 0.10), (0.12, 0.16), (0.03, 0.17), (-0.06, 0.15))):
-            h.cone((0.0, y, z), (0.0, y - 0.12, z + 0.16), 0.08 - 0.008 * i, HAIR, sides=5)  # mane
-    if style == "warden":  # long sage's beard
-        _chain(h, [(0.0, -0.02, -0.16), (0.0, -0.14, -0.15), (0.0, -0.28, -0.10)], [0.06, 0.05, 0.015], HAIR,
-               sides=5)
+        for i, (y, z) in enumerate(((0.20, 0.09), (0.13, 0.14), (0.05, 0.145), (-0.03, 0.125))):  # mane
+            _spike(h, (0.0, y, z - 0.02), (0.0, y - 0.09, z + 0.17), 0.070 - 0.007 * i, HAIR, (0.0, 0.025, 0.0))
+            for side in (-1.0, 1.0):
+                h.cone((0.050 * side, y - 0.02, z - 0.04), (0.105 * side, y - 0.13, z + 0.09), 0.052 - 0.005 * i, HAIR,
+                       sides=5)
+    if style == "warden":  # long sage's beard, a lock each side
+        pts, rads = _curve([(0.0, -0.005, -0.17), (0.0, -0.14, -0.17), (0.0, -0.29, -0.12)], [0.050, 0.046, 0.008])
+        _chain(h, pts, rads, HAIR, sides=6)
+        h.prism((0.0, -0.165, -0.166), (0.0, -0.190, -0.160), 0.050, 0.047, GOLD, sides=6)  # its ring
+        for side in (-1.0, 1.0):
+            _spike(h, (0.045 * side, 0.0, -0.13), (0.070 * side, -0.15, -0.11), 0.030, HAIR, (0.012 * side, 0.0, 0.0))
     elif style != "phantom":
-        h.cone((0.0, -0.02, -0.14), (0.0, -0.16, -0.10), 0.045, HAIR, sides=5)      # chin beard
+        _spike(h, (0.0, 0.0, -0.17), (0.0, -0.145, -0.135), 0.036, HAIR, (0.0, 0.0, -0.015))  # chin beard
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
-        a.blob((0.03 * side, -0.03, 0.0), (0.15, 0.14, 0.14), PRIMARY)            # huge deltoid
-        a.prism((0.02 * side, -0.06, 0), (0, -0.31, 0), 0.115, 0.095, PRIMARY, sides=7)
-        if style != "phantom":
-            a.cone((0.10 * side, -0.02, 0.03), (0.20 * side, 0.02, 0.10), 0.04, PRIMARY_DARK)  # spur
+        a.blob((0.022 * side, -0.018, 0.0), (0.142, 0.138, 0.138), PRIMARY, subdiv=2)  # huge deltoid
+        a.loft([(-0.33, 0.088, 0.088, 0.0), (-0.25, 0.102, 0.104, -0.004), (-0.17, 0.112, 0.116, -0.006),
+                (-0.08, 0.122, 0.124, 0.0)], PRIMARY, sides=10, caps=False)
+        if style not in ("phantom", "bulwark"):  # spurs down the outside
+            for y, r in ((0.030, 0.040), (-0.050, 0.036), (-0.125, 0.030)):
+                a.cone((0.118 * side, y, 0.020), (0.215 * side, y + 0.055, 0.075), r, PRIMARY_DARK)
         f = parts["el" + sfx]
-        f.prism((0, 0.0, 0), (0, -0.23, 0), 0.095, 0.10, PRIMARY, sides=7)
+        f.blob((0.0, 0.0, 0.0), (0.094, 0.090, 0.094), PRIMARY)                   # elbow: no gap when bent
+        f.loft([(-0.235, 0.088, 0.088, 0.0), (-0.14, 0.110, 0.110, 0.0), (-0.06, 0.106, 0.106, 0.0),
+                (0.01, 0.090, 0.090, 0.0)], PRIMARY, sides=10, caps=False)
         if style == "grappler":  # wrestler's wrist wraps
-            for y in (-0.10, -0.16, -0.22):
-                f.prism((0, y + 0.035, 0), (0, y - 0.025, 0), 0.118, 0.12, CLOTH, sides=7)
-        elif style == "bulwark":  # plated gauntlet
-            f.prism((0, -0.02, 0), (0, -0.24, 0), 0.125, 0.13, TRIM, sides=6, smooth=False)
-            f.prism((0, -0.10, 0), (0, -0.14, 0), 0.135, 0.135, GOLD, sides=6, smooth=False)
+            f.loft([(-0.235, 0.108, 0.108, 0.0), (-0.15, 0.121, 0.121, 0.0), (-0.065, 0.118, 0.118, 0.0)], CLOTH,
+                   sides=10)
+            for y in (-0.090, -0.145, -0.200):
+                f.loft([(y - 0.009, 0.121, 0.121, 0.0), (y + 0.009, 0.124, 0.124, 0.0)], TRIM, sides=10, caps=False)
+        elif style == "bulwark":  # plated gauntlet, flared over the elbow
+            f.loft([(-0.240, 0.116, 0.116, 0.0), (-0.13, 0.130, 0.130, 0.0), (-0.030, 0.138, 0.138, 0.0),
+                    (0.005, 0.152, 0.152, 0.0)], TRIM, sides=10)
+            for y, r in ((-0.226, 0.122), (-0.120, 0.135), (-0.004, 0.155)):
+                f.loft([(y - 0.012, r, r, 0.0), (y + 0.012, r + 0.001, r + 0.001, 0.0)], GOLD, sides=10, caps=False)
+            for y in (-0.175, -0.065):
+                f.cone((0.118 * side, y, 0.0), (0.200 * side, y + 0.055, 0.0), 0.036, GOLD, sides=5)
         else:
-            f.prism((0, -0.08, 0), (0, -0.23, 0), 0.115, 0.12, GOLD, sides=8)          # gold bracer
-            f.prism((0, -0.13, 0), (0, -0.16, 0), 0.123, 0.123, PRIMARY_DARK, sides=8)  # bracer band
-        if style == "clawer":  # long forearm blade, swept back past the elbow
-            f.cone((0.06 * side, -0.16, 0.06), (0.04 * side, 0.12, 0.20), 0.04, TRIM)
-            f.cone((0.06 * side, -0.08, 0.06), (0.05 * side, 0.08, 0.15), 0.03, TRIM)
+            f.loft([(-0.236, 0.106, 0.106, 0.0), (-0.215, 0.121, 0.121, 0.0), (-0.100, 0.124, 0.124, 0.0),
+                    (-0.078, 0.114, 0.114, 0.0)], GOLD, sides=10)                  # gold bracer
+            f.loft([(-0.175, 0.126, 0.126, 0.0), (-0.140, 0.127, 0.127, 0.0)], PRIMARY_DARK, sides=10,
+                   caps=False)                                                 # its band
+        if style == "clawer":  # long forearm blades, swept back past the elbow
+            for y, tip, r in ((-0.18, 0.14, 0.040), (-0.10, 0.10, 0.032)):
+                _spike(f, (0.07 * side, y, 0.080), (0.045 * side, tip, 0.210), r, TRIM, (0.0, -0.02, 0.035))
         elif style == "warden" and side < 0:  # round shield on the guard arm
             with armour(f, PIECE_SHIELD):  # off the arm once thrown / broken
-                f.prism((-0.13, -0.12, 0.0), (-0.17, -0.12, 0.0), 0.24, 0.22, GOLD, sides=10)
-                f.prism((-0.17, -0.12, 0.0), (-0.19, -0.12, 0.0), 0.10, 0.07, TRIM, sides=10)  # shield boss
-                f.prism((-0.155, -0.12, 0.0), (-0.165, -0.12, 0.0), 0.255, 0.255, PRIMARY_DARK, sides=10)  # rim
+                f.prism((-0.128, -0.12, 0.0), (-0.170, -0.12, 0.0), 0.245, 0.225, GOLD, sides=16)
+                f.prism((-0.140, -0.12, 0.0), (-0.168, -0.12, 0.0), 0.262, 0.254, PRIMARY_DARK, sides=16)  # rim
+                f.prism((-0.168, -0.12, 0.0), (-0.171, -0.12, 0.0), 0.205, 0.202, PRIMARY_DARK, sides=16)
+                f.prism((-0.169, -0.12, 0.0), (-0.1725, -0.12, 0.0), 0.190, 0.187, GOLD, sides=16)  # ringed face
+                f.prism((-0.170, -0.12, 0.0), (-0.184, -0.12, 0.0), 0.092, 0.082, TRIM, sides=12)  # boss
+                f.blob((-0.182, -0.12, 0.0), (0.012, 0.052, 0.052), GOLD)  # short of FighterVisual.SHIELD_AT's glow
+                for i in range(6):  # rivets round the rim
+                    t = math.tau * (i + 0.5) / 6
+                    f.blob((-0.168, -0.12 + 0.240 * math.cos(t), 0.240 * math.sin(t)), (0.010, 0.013, 0.013), TRIM)
             # Cracks across its face, one zig-zag per piece (hidden until cracked).
             for piece, line in ((PIECE_CRACK_1, ((0.09, 0.03), (0.13, 0.08), (0.16, 0.05), (0.215, 0.09))),
                                 (PIECE_CRACK_2, ((-0.05, -0.08), (-0.10, -0.10), (-0.11, -0.15), (-0.17, -0.14)))):
                 with armour(f, piece):
                     for (y0, z0), (y1, z1) in zip(line, line[1:]):
-                        f.prism((-0.172, -0.12 + y0, z0), (-0.172, -0.12 + y1, z1), 0.013, 0.013, SOLE, sides=4,
+                        f.prism((-0.174, -0.12 + y0, z0), (-0.174, -0.12 + y1, z1), 0.013, 0.013, SOLE, sides=4,
                                 smooth=False)
-        elif style != "phantom":
-            f.cone((0.0, -0.06, 0.08), (0.0, -0.02, 0.20), 0.035, PRIMARY_DARK)         # forearm fin
+        elif style not in ("phantom", "grappler", "bulwark"):
+            for y, r in ((-0.045, 0.034), (0.015, 0.030)):  # forearm fins
+                f.cone((0.0, y, 0.078), (0.0, y + 0.060, 0.185), r, PRIMARY_DARK)
         w = parts["wr" + sfx]
-        w.frustum(-0.17, -0.02, (0.17, 0.15), (0.19, 0.17), PRIMARY)             # claw hand
-        w.box((0.0, -0.09, -0.09), (0.18, 0.08, 0.03), SKIN)                      # palm plate
-        for i in range(3):  # talons
-            x = -0.06 + 0.06 * i
+        w.loft([(-0.158, 0.082, 0.062, -0.006), (-0.110, 0.096, 0.080, 0.0), (-0.050, 0.094, 0.080, 0.0),
+                (0.015, 0.076, 0.076, 0.0)], TRIM if style == "bulwark" else PRIMARY, sides=10, square=0.65)  # claw hand
+        w.blob((0.0, -0.092, -0.068), (0.060, 0.050, 0.020), SKIN)                # palm plate
+        for i in range(3):  # fingers and talons
+            x = -0.060 + 0.060 * i
+            w.prism((x, -0.135, -0.018), (x * 1.08, -0.196, -0.046), 0.030, 0.025, PRIMARY, sides=6)
             if style == "clawer":  # long and hooked
-                _chain(w, [(x, -0.15, -0.04), (x, -0.27, -0.08), (x, -0.36, -0.17)], [0.03, 0.022, 0.004], TRIM,
-                       sides=4)
+                pts, rads = _curve([(x * 1.08, -0.185, -0.042), (x * 1.12, -0.28, -0.085), (x * 1.12, -0.36, -0.17)],
+                                   [0.028, 0.021, 0.003], 2)
+                _chain(w, pts, rads, TRIM, sides=5)
             else:
-                w.cone((x, -0.16, -0.05), (x, -0.25, -0.08), 0.025, TRIM)
-        w.cone((-0.09 * side, -0.08, -0.04), (-0.13 * side, -0.16, -0.09), 0.025, TRIM)  # thumb claw
-        th = parts["hip" + sfx]
-        th.prism((0, 0.04, 0), (0, -0.44, 0), 0.15, 0.13, CLOTH, sides=7)          # baggy pant leg
-        sh = parts["kn" + sfx]
-        sh.blob((0.0, -0.01, -0.03), (0.10, 0.08, 0.08), CLOTH)
-        if style == "clawer":  # pants cut at the knee: bare scaly shins
-            sh.prism((0, 0.0, 0), (0, -0.08, 0), 0.13, 0.12, CLOTH, sides=7)
-            sh.prism((0, -0.04, 0), (0, -0.40, 0), 0.10, 0.075, PRIMARY, sides=7)
-            sh.cone((0.0, -0.10, 0.07), (0.0, -0.02, 0.18), 0.03, TRIM)                # calf spur
-        else:
-            sh.prism((0, 0.0, 0), (0, -0.30, 0), 0.13, 0.11, CLOTH, sides=7)
-            sh.prism((0, -0.25, 0), (0, -0.30, 0), 0.125, 0.115, GOLD, sides=7)         # cuff band
-            sh.prism((0, -0.28, 0), (0, -0.40, 0), 0.085, 0.075, PRIMARY, sides=7)      # scaly ankle
-        if style == "bulwark":  # greaves over the shin
-            with armour(sh, PIECE_GREAVES):
-                sh.frustum(-0.30, -0.04, (0.20, 0.06), (0.22, 0.06), TRIM, (0.0, 0.0, -0.10))
-                sh.blob((0.0, -0.02, -0.11), (0.09, 0.07, 0.05), GOLD, subdiv=1, smooth=False)  # knee cop
-        ft = parts["an" + sfx]
-        ft.prism((0, -0.01, 0), (0, 0.06, 0), 0.08, 0.075, PRIMARY, sides=7)
-        ft.frustum(-0.05, 0.05, (0.20, 0.30), (0.15, 0.20), PRIMARY, (0.0, 0.0, -0.06))  # clawed foot
-        ft.box((0.0, -0.055, -0.06), (0.20, 0.035, 0.31), SOLE)                     # sole (floor at -0.0725)
-        for i in range(3):  # toe talons
-            x = -0.065 + 0.065 * i
-            ft.cone((x, -0.04, -0.20), (x, -0.065, -0.29), 0.025, TRIM)
-        ft.cone((0.0, -0.02, 0.07), (0.0, -0.06, 0.15), 0.025, TRIM)                # heel spur
+                w.cone((x * 1.08, -0.188, -0.042), (x * 1.12, -0.262, -0.086), 0.023, TRIM, sides=5)
+        w.prism((-0.076 * side, -0.060, -0.030), (-0.112 * side, -0.112, -0.064), 0.030, 0.024, PRIMARY, sides=6)
+        w.cone((-0.110 * side, -0.108, -0.062), (-0.132 * side, -0.170, -0.096), 0.022, TRIM, sides=5)  # thumb claw
+        _dragon_leg(parts, side, sfx, style)
     _dragon_extras(parts, style)
     # The head is drawn at a human size: grow it and lift it off the neck.
     for v in parts["head"].bm.verts:
@@ -1226,30 +1415,32 @@ def build_dragon(style=""):
 def _dragon_horns(h, side, style):
     """One side's horns (head coordinates, before DRAGON_HEAD_GROW)."""
     if style == "grappler":  # bull horns: out to the side, then forward and up
-        _chain(h, [(0.10 * side, 0.18, 0.0), (0.22 * side, 0.20, -0.01), (0.30 * side, 0.27, -0.07),
-                   (0.30 * side, 0.36, -0.13)], [0.05, 0.04, 0.026, 0.006], TRIM, sides=6)
+        _horn(h, [(0.10 * side, 0.17, 0.0), (0.22 * side, 0.20, -0.01), (0.30 * side, 0.27, -0.07),
+                  (0.30 * side, 0.36, -0.13)], [0.052, 0.044, 0.028, 0.004], sides=8)
     elif style == "zoner":  # long, straight, swept far back
-        _chain(h, [(0.07 * side, 0.20, 0.04), (0.11 * side, 0.30, 0.22), (0.13 * side, 0.36, 0.44)],
-               [0.035, 0.022, 0.004], TRIM, sides=5)
+        _horn(h, [(0.07 * side, 0.19, 0.03), (0.11 * side, 0.29, 0.22), (0.13 * side, 0.36, 0.44)],
+              [0.036, 0.024, 0.003])
     elif style == "clawer":  # short, hooked, forward
-        _chain(h, [(0.08 * side, 0.21, 0.02), (0.12 * side, 0.30, 0.04), (0.12 * side, 0.34, -0.04)],
-               [0.03, 0.018, 0.004], TRIM, sides=4)
+        _horn(h, [(0.08 * side, 0.19, 0.02), (0.12 * side, 0.30, 0.04), (0.12 * side, 0.34, -0.04)],
+              [0.032, 0.020, 0.003], ring=False)
     elif style == "phantom":  # thin, back along the hood
-        _chain(h, [(0.06 * side, 0.22, 0.06), (0.08 * side, 0.30, 0.22), (0.07 * side, 0.30, 0.36)],
-               [0.022, 0.014, 0.003], TRIM, sides=4)
+        _horn(h, [(0.06 * side, 0.24, 0.05), (0.08 * side, 0.31, 0.20), (0.07 * side, 0.30, 0.36)],
+              [0.024, 0.016, 0.003], sides=6)
     elif style == "bulwark":  # ram horns curled at the sides of the helm
-        pts = []
-        for i in range(9):
-            a = math.tau * 0.85 * i / 8.0
-            r = 0.10 * (1.0 - 0.55 * i / 8.0)
-            pts.append(((0.15 + 0.02 * i / 8.0) * side, 0.14 + r * math.cos(a) * 0.9, 0.04 - r * math.sin(a)))
-        _chain(h, pts, [0.05 - 0.004 * i for i in range(9)], TRIM, sides=6)
+        # Bone (the plates' slot is his dark steel), out of the helm, back, down
+        # and round to a point beside the jaw.
+        pts, rads = _curve([(x * side, y, z) for x, y, z in (
+            (0.070, 0.205, -0.030), (0.145, 0.245, 0.010), (0.195, 0.215, 0.105), (0.205, 0.110, 0.150),
+            (0.205, 0.020, 0.085), (0.220, 0.015, -0.020), (0.255, 0.075, -0.085))],
+            [0.050, 0.050, 0.046, 0.040, 0.031, 0.020, 0.003], 2)
+        _chain(h, pts, rads, SKIN, sides=8)
+        for i in (2, 5, 8):  # gold bands
+            h.prism(pts[i], pts[i + 1], rads[i] * 1.14, rads[i + 1] * 1.14, GOLD, sides=8)
     else:  # Chinese-dragon antlers: a beam back and up, two tines (the warden's wider, three).
         w = 1.35 if style == "warden" else 1.0
-        a0, a1, a2 = (0.08 * side, 0.20, 0.04), (0.16 * w * side, 0.34, 0.16), (0.20 * w * side, 0.46, 0.30)
-        h.prism(a0, a1, 0.03, 0.024, TRIM, sides=5)
-        h.prism(a1, a2, 0.024, 0.012, TRIM, sides=5)
-        h.cone(a1, (0.20 * w * side, 0.46, 0.08), 0.016, TRIM)
+        a0, a1, a2 = (0.08 * side, 0.18, 0.03), (0.16 * w * side, 0.34, 0.16), (0.20 * w * side, 0.46, 0.30)
+        _horn(h, [a0, a1, a2], [0.032, 0.025, 0.006], sides=6)
+        h.cone(a1, (0.20 * w * side, 0.46, 0.08), 0.018, TRIM)
         h.cone((0.18 * w * side, 0.40, 0.23), (0.27 * w * side, 0.48, 0.20), 0.012, TRIM)
         if style == "warden":
             h.cone((0.19 * w * side, 0.43, 0.26), (0.30 * w * side, 0.42, 0.34), 0.011, TRIM)
@@ -1260,62 +1451,139 @@ def _dragon_extras(parts, style):
     c, h, p, t = parts["chest"], parts["head"], parts["pelvis"], parts["torso"]
     if style == "grappler":
         for side in (-1.0, 1.0):  # bulging traps and a broad back
-            c.blob((0.24 * side, 0.34, 0.02), (0.13, 0.10, 0.13), PRIMARY)
+            c.blob((0.235 * side, 0.325, 0.02), (0.135, 0.105, 0.135), PRIMARY, subdiv=2)
+        for deg in (-52, -26, 0, 26, 52):  # tusks hung from the torc
+            t_ = math.radians(deg)
+            x, z = 0.176 * math.sin(t_), -0.168 * math.cos(t_)
+            c.cone((x, 0.372, z), (x * 1.18, 0.285 + 0.02 * abs(deg) / 26.0, z - 0.040), 0.024, TRIM, sides=5)
+        ring = [(0.030 * math.sin(math.tau * k / 8), 0.062 + 0.032 * math.cos(math.tau * k / 8), -0.306)
+                for k in range(9)]
+        _chain(h, ring, [0.008] * 9, GOLD, sides=5)                             # nose ring
     elif style == "zoner":
         # Fire-breather: a gold gorget over the throat, a fin frill behind the
-        # jaw, coat tails down the back.
-        c.prism((0, 0.30, -0.02), (0, 0.44, -0.04), 0.15, 0.12, GOLD, sides=8, smooth=False)
+        # jaw, a long sleeveless coat, open in front and split round the tail.
+        c.loft([(0.345, 0.186, 0.172, 0.0), (0.385, 0.158, 0.152, -0.004), (0.455, 0.136, 0.136, -0.016),
+                (0.468, 0.146, 0.146, -0.018)], GOLD, sides=12)
+        c.shell(DRAGON_COAT, CLOTH, segments=12, thick=0.012)
+        c.shell([r[:4] + (r[4] - 0.004,) for r in _grown(DRAGON_COAT, 0.007)], GOLD, segments=1, thick=0.020,
+                span=0.026)                                                    # its edging
+        skirt = ((-0.60, 0.325, 0.290, 0.010, 0.190), (-0.30, 0.292, 0.246, 0.006, 0.180),
+                 (-0.02, 0.236, 0.200, 0.0, 0.160), (0.02, 0.228, 0.192, 0.0, 0.156))
+        p.shell(skirt, CLOTH, segments=7, thick=0.012, span=0.50)
+        p.shell([(y, w + 0.006, d + 0.006, z, o - 0.002) for y, w, d, z, o in
+                 ((-0.606, 0.326, 0.291, 0.010, 0.190), (-0.565, 0.321, 0.285, 0.010, 0.189))], GOLD, segments=7,
+                thick=0.020, span=0.51)                                        # gold hem
         for side in (-1.0, 1.0):
-            for i in range(3):
-                y = 0.16 - 0.05 * i
-                h.cone((0.11 * side, y, 0.04), (0.24 * side, y + 0.06 - 0.02 * i, 0.12), 0.035, PRIMARY_DARK,
-                       sides=3)
-            p.frustum(-0.62, 0.0, (0.13, 0.04), (0.16, 0.04), CLOTH, (0.10 * side, 0.0, 0.17))  # coat tails
-        p.box((0.0, -0.02, 0.16), (0.34, 0.06, 0.03), GOLD)                                    # coat band
+            for i in range(4):
+                y = 0.185 - 0.050 * i
+                h.cone((0.108 * side, y, 0.045), (0.255 * side, y + 0.075 - 0.035 * i, 0.135), 0.036, PRIMARY_DARK,
+                       sides=4)
+            c.rag_cap((0.292 * side, 0.300, 0.012), (0.150, 0.110, 0.160), PRIMARY_DARK, side, rag=False, sides=10)
+            c.loft([(0.286, 0.150, 0.160, 0.012), (0.302, 0.154, 0.164, 0.012)], GOLD, sides=10, at_x=0.292 * side)
     elif style == "clawer":
-        for i in range(5):  # raptor crest down the skull
-            z = -0.04 + 0.06 * i
-            h.cone((0.0, 0.22 - 0.02 * i, z), (0.0, 0.34 - 0.03 * i, z + 0.06), 0.03, PRIMARY_DARK, sides=3)
+        for i in range(6):  # raptor crest down the skull
+            z = -0.075 + 0.045 * i
+            y = 0.108 + 0.112 * (1.0 - (z / 0.19) ** 2) ** 0.5 - 0.012
+            tall = (0.075, 0.110, 0.130, 0.125, 0.110, 0.090)[i]
+            h.cone((0.0, y, z), (0.0, y + tall * 0.75, z + tall * 0.75), 0.030, PRIMARY_DARK, sides=4)
+        for side in (-1.0, 1.0):
+            # Raider's harness: two crossed straps, and stripes on the flanks.
+            loop = [(a, 0.170 + 0.115 * side * math.sin(math.radians(a)), 0.044, 0.034 if abs(a) < 65 else 0.012)
+                    for a in range(-90, 271, 20)]
+            c.strap(DRAGON_CHEST, loop, CLOTH)
+            for low, reach in ((0.235, 60), (0.150, 56), (0.070, 48)):
+                c.strap(DRAGON_CHEST, [(180 - 22 * side, low, 0.006), (180 - (22 + reach) * 0.5 * side, low + 0.012, 0.034),
+                                       (180 - reach * side, low + 0.045, 0.006)], PRIMARY_DARK, lift=0.006)
+        c.prism((0.0, 0.170, -0.205), (0.0, 0.170, -0.238), 0.044, 0.038, GOLD, sides=10, smooth=False)  # harness ring
     elif style == "warden":
-        h.prism((0, 0.18, 0.02), (0, 0.22, 0.02), 0.145, 0.14, GOLD, sides=8)    # circlet
-        h.blob((0.0, 0.21, -0.13), (0.03, 0.03, 0.015), TRIM)                     # circlet gem
-        # Monk's sash: shoulder to hip across the chest, and a cloth skirt.
-        c.prism((0.22, 0.38, -0.15), (-0.20, 0.0, -0.18), 0.045, 0.045, CLOTH, sides=4)
-        c.prism((0.22, 0.38, 0.16), (-0.20, 0.0, 0.19), 0.045, 0.045, CLOTH, sides=4)
-        p.frustum(-0.34, -0.02, (0.44, 0.33), (0.41, 0.30), CLOTH)
+        h.loft([(0.176, 0.128, 0.134, 0.004), (0.190, 0.134, 0.140, 0.004), (0.212, 0.112, 0.118, 0.006)], GOLD,
+               sides=12)                                                       # circlet
+        h.cone((0.0, 0.196, -0.120), (0.0, 0.285, -0.128), 0.034, GOLD, sides=4)
+        h.blob((0.0, 0.200, -0.140), (0.024, 0.028, 0.014), TRIM)                 # circlet gem
+        # Monk's sash: shoulder to hip across the chest, and a split cloth skirt.
+        loop = [(a, 0.185 + 0.125 * math.sin(math.radians(a)), 0.085, 0.030 if abs(a) < 65 else 0.014)
+                for a in range(-90, 271, 20)]
+        c.strap(DRAGON_CHEST, loop, CLOTH)
+        for off in (-0.046, 0.046):  # its edges
+            c.strap(DRAGON_CHEST, [(a, y + off, 0.012, lift + 0.003) for a, y, _tall, lift in loop], GOLD)
+        c.blob(on_body(DRAGON_CHEST, 0.245, math.radians(30), 0.034), (0.034, 0.034, 0.018), GOLD)  # brooch
+        skirt = ((-0.40, 0.305, 0.262, 0.0, 0.050), (-0.20, 0.276, 0.228, 0.0, 0.050), (-0.02, 0.232, 0.190, 0.0, 0.050),
+                 (0.02, 0.226, 0.184, 0.0, 0.050))
+        p.shell(skirt, CLOTH, segments=8, thick=0.012, span=0.60)
+        p.shell([(-0.406, 0.312, 0.269, 0.0, 0.048), (-0.368, 0.307, 0.263, 0.0, 0.048)], GOLD, segments=8, thick=0.020,
+                span=0.61)                                                     # gold hem
     elif style == "phantom":
         # Hood over the skull, a gold mask over the snout, a tattered cape.
-        h.blob((0.0, 0.14, 0.06), (0.16, 0.15, 0.16), CLOTH, subdiv=2)
-        h.frustum(0.05, 0.25, (0.30, 0.16), (0.24, 0.10), CLOTH, (0.0, 0.0, 0.10))
+        h.bore([(0.250, 0.002, 0.002, 0.095), (0.205, 0.062, 0.064, 0.115), (0.150, 0.118, 0.116, 0.126),
+                (0.070, 0.152, 0.146, 0.126), (-0.010, 0.158, 0.154, 0.124), (-0.080, 0.150, 0.146, 0.122),
+                (-0.098, 0.138, 0.134, 0.120), (-0.070, 0.112, 0.104, 0.112)], CLOTH, sides=14)
         # The mask in two halves: its left one cracks off Unmasked (a tagged piece,
         # FighterVisual.MASK_HALF).
+        mask = [(z, w + 0.009, hh + 0.009, y) for z, w, hh, y in DRAGON_SKULL[5:10]]
         for side in (-1.0, 1.0):
             with armour(h, PIECE_HELM if side < 0.0 else 0):
-                h.frustum(0.06, 0.15, (0.0775, 0.11), (0.065, 0.09), GOLD, (0.03875 * side, 0.0, -0.17))
-                h.box((0.05 * side, 0.135, -0.205), (0.04, 0.015, 0.02), HAIR)    # mask eye slits
-        c.frustum(0.32, 0.46, (0.58, 0.30), (0.40, 0.26), CLOTH, (0.0, 0.0, 0.03))  # cowl
-        for i in range(5):  # cape in tatters, hanging from the shoulder blades
-            x = -0.24 + 0.12 * i
-            c.frustum(-0.62 - 0.06 * (i % 2), 0.40, (0.10, 0.04), (0.13, 0.04), CLOTH, (x, 0.0, 0.25))
+                h.bore(mask, GOLD, sides=6, arc=(0.0, 112.0 * side))
+                h.prism((0.034 * side, 0.142, -0.176), (0.092 * side, 0.142, -0.106), 0.014, 0.020, HAIR, sides=6,
+                        squash=0.7)                                            # mask eye slits
+                h.cone((0.060 * side, 0.165, -0.085), (0.085 * side, 0.255, -0.105), 0.026, GOLD, sides=4)  # its crown
+        c.loft([(0.300, 0.300, 0.222, 0.018), (0.345, 0.262, 0.196, 0.016), (0.410, 0.176, 0.166, 0.004),
+                (0.462, 0.142, 0.144, -0.010), (0.452, 0.118, 0.120, -0.012)], CLOTH, sides=14, caps=False)  # cowl
+        c.loft([(0.292, 0.303, 0.225, 0.018), (0.310, 0.299, 0.221, 0.018)], PRIMARY_DARK, sides=14)
+        c.blob((0.0, 0.330, -0.196), (0.036, 0.044, 0.022), GOLD)                  # brooch
+        # Cape: one curved sheet from the shoulders, split round the tail below.
+        c.shell(((-0.21, 0.325, 0.165, 0.125, 0.320), (0.05, 0.310, 0.150, 0.122, 0.305), (0.22, 0.305, 0.140, 0.118, 0.300),
+                 (0.33, 0.268, 0.168, 0.092, 0.263), (0.39, 0.190, 0.146, 0.060, 0.186)), CLOTH, segments=10, thick=0.012)
+        c.shell(((-0.60, 0.370, 0.220, 0.150, 0.364), (-0.20, 0.325, 0.165, 0.125, 0.320)), CLOTH, segments=5, thick=0.012,
+                span=0.42)
+        for side in (-1.0, 1.0):  # its tatters
+            for deg, low in ((88, -0.74), (106, -0.68), (124, -0.78), (141, -0.70)):
+                t_ = math.radians(deg)
+                x, z = 0.364 * math.sin(t_) * side, 0.150 - 0.214 * math.cos(t_)
+                wide = (0.012, 0.100) if deg < 115 else (0.115, 0.012)  # flat, along the sheet
+                c.frustum(low, -0.590, (wide[0] * 0.15, wide[1] * 0.15), wide, CLOTH, (x, 0.0, z))
     elif style == "bulwark":
         # Three plates the sim breaks off piece by piece (Plate skill): the
         # breastplate with the pauldrons, the greaves with the side tassets,
         # the helm (the ram horns and gauntlets stay).
         for side, sfx in ((-1.0, "_l"), (1.0, "_r")):  # layered pauldrons
             a = parts["sh" + sfx]
-            with armour(a, PIECE_BREAST):
-                a.frustum(0.0, 0.08, (0.34, 0.32), (0.26, 0.24), TRIM, (0.06 * side, 0.02, 0.0))
-                a.frustum(-0.12, 0.0, (0.36, 0.33), (0.36, 0.33), TRIM, (0.07 * side, 0.02, 0.0))
-                a.frustum(-0.17, -0.11, (0.34, 0.31), (0.36, 0.33), GOLD, (0.07 * side, 0.02, 0.0))
-            with armour(p, PIECE_GREAVES):
-                p.frustum(-0.30, 0.0, (0.15, 0.20), (0.13, 0.18), TRIM, (0.26 * side, 0.0, 0.0))  # side tassets
-        with armour(c, PIECE_BREAST):
-            c.frustum(0.02, 0.34, (0.40, 0.08), (0.56, 0.10), TRIM, (0.0, 0.0, -0.17))  # breastplate
-            c.box((0.0, 0.20, -0.22), (0.12, 0.12, 0.03), GOLD)                         # breastplate boss
+            with armour(a, PIECE_BREAST):  # a dome over two smaller plates, gold-edged
+                for x, y, r, tall in ((0.052, -0.110, 0.172, 0.110), (0.056, -0.050, 0.188, 0.130),
+                                      (0.050, 0.015, 0.200, 0.155)):
+                    a.rag_cap((x * side, y, 0.0), (r, tall, r), TRIM, side, rag=False, sides=12)
+                    a.loft([(y - 0.018, r, r, 0.0), (y + 0.006, r + 0.004, r + 0.004, 0.0)], GOLD, sides=12,
+                           caps=False, at_x=x * side)
+                for z in (-0.085, 0.0, 0.085):  # studs
+                    a.cone((0.120 * side, 0.130 - 0.3 * abs(z), z), (0.195 * side, 0.225 - 0.3 * abs(z), z * 1.3), 0.034,
+                           GOLD, sides=5)
+        with armour(p, PIECE_GREAVES):  # side tassets, two lames
+            for low, high, out, o in ((-0.330, -0.140, 0.0, 0.215), (-0.190, 0.010, 0.012, 0.205)):
+                rings = [(y, 0.262 - 0.17 * y + out, 0.200 - 0.10 * y + out, 0.0, o) for y in (low, high)]
+                p.shell(rings, TRIM, segments=4, thick=0.016, span=0.26)
+                p.shell([(y, w + 0.006, d + 0.006, z, o) for y, w, d, z, o in
+                         [(low - 0.006,) + rings[0][1:], (low + 0.022,) + rings[0][1:]]], GOLD, segments=4, thick=0.026,
+                        span=0.26)
+        with armour(c, PIECE_BREAST):  # cuirass, front and back
+            plate = _grown(DRAGON_CHEST[1:6], 0.046)
+            plate = [(-0.045, 0.274, 0.238, 0.008)] + plate
+            c.loft(plate, TRIM, sides=14, caps=False)
+            c.loft([(-0.052, 0.280, 0.244, 0.008), (-0.022, 0.282, 0.244, 0.009)], GOLD, sides=14)  # its hem
+            c.loft([(0.346, 0.292, 0.218, 0.014), (0.372, 0.262, 0.196, 0.012)], GOLD, sides=14)  # its collar
+            c.prism((0.0, -0.02, -0.226), (0.0, 0.215, -0.240), 0.014, 0.026, GOLD, sides=4, smooth=False)  # keel
+            for side in (-1.0, 1.0):  # gold chevrons from the boss to the shoulders
+                c.strap(plate, [(0.0, 0.195, 0.036, 0.008), (24 * side, 0.225, 0.032, 0.008),
+                                (50 * side, 0.275, 0.026, 0.008)], GOLD)
+            c.prism((0.0, 0.195, -0.225), (0.0, 0.195, -0.264), 0.074, 0.062, GOLD, sides=8, smooth=False)  # boss
+            c.blob((0.0, 0.195, -0.264),(0.034, 0.034, 0.016), PRIMARY_DARK)
         with armour(h, PIECE_HELM):
-            h.blob((0.0, 0.15, 0.02), (0.15, 0.10, 0.155), TRIM, subdiv=1, smooth=False)  # helm
-            h.frustum(0.10, 0.16, (0.20, 0.10), (0.16, 0.08), TRIM, (0.0, 0.0, -0.14))   # nose guard
-            h.box((0.0, 0.25, 0.02), (0.04, 0.05, 0.26), GOLD)                          # helm crest
+            h.bore([(0.186, 0.002, 0.002, 0.120), (0.176, 0.050, 0.048, 0.120),
+                    (0.150, 0.100, 0.096, 0.120), (0.075, 0.140, 0.132, 0.116),
+                    (0.0, 0.147, 0.137, 0.116), (-0.065, 0.136, 0.120, 0.114), (-0.095, 0.120, 0.098, 0.112),
+                    (-0.085, 0.100, 0.080, 0.108)], TRIM, sides=12)              # helm
+            h.bore([(-0.078, 0.139, 0.121, 0.114), (-0.100, 0.127, 0.106, 0.112)], GOLD, sides=12)  # its rim
+            h.prism((0.0, 0.212, -0.088), (0.0, 0.138, -0.255), 0.034, 0.018, TRIM, sides=4, smooth=False)  # nose guard
+            h.bore([(0.215, 0.006, 0.030, 0.150), (0.150, 0.016, 0.062, 0.190), (0.050, 0.018, 0.070, 0.238),
+                    (-0.050, 0.018, 0.060, 0.232), (-0.105, 0.006, 0.020, 0.215)], GOLD, sides=8)  # helm crest
 
 
 BUILDERS = {"brawler": build_brawler, "bulk": build_bulk, "sprite": build_sprite, "titan": build_titan,

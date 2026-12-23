@@ -1,6 +1,7 @@
 extends Node
-## Headless test: every roster body's bare trunk stays under what it wears on
-## the chest (jacket, vest, crop top, Titan's strap). The waist ("torso" bone),
+## Headless test: every body's bare trunk (the generals' hide too) stays under
+## what it wears on the chest (jacket, vest, crop top, Titan's strap; the
+## generals' coat, cuirass, cape, sash and harness). The waist ("torso" bone),
 ## the chest and the garment ("chest" bone) are separate rigid shells, so a skin
 ## edge crossing a garment face is skin showing through the cloth. Checked as
 ## built and with the chest turned up to BEND: the poses' own turn plus room for
@@ -19,6 +20,22 @@ const SKIN_BONES := {
 	&"bulk": [&"torso", &"chest"],
 	&"sprite": [&"torso", &"chest"],
 	&"titan": [&"torso"],
+	&"dragon_grappler": [],  # bare chest, nothing worn on it
+	&"dragon_zoner": [&"torso", &"chest"],
+	&"dragon_clawer": [&"torso"],  # harness straps, laid on the chest
+	&"dragon_warden": [&"torso"],  # sash, the same
+	&"dragon_phantom": [&"torso"],  # cowl and cape, resting on the shoulders
+	&"dragon_bulwark": [&"torso", &"chest"],
+}
+## The generals' hide is their primary colour and their belly plates; what
+## they wear on the chest, by palette slot.
+const GENERAL_SKIN_SLOTS: Array[int] = [FighterModel.Slot.PRIMARY, FighterModel.Slot.SKIN]
+const GENERAL_GARMENT_SLOTS := {
+	&"dragon_zoner": [FighterModel.Slot.CLOTH],
+	&"dragon_clawer": [FighterModel.Slot.CLOTH],
+	&"dragon_warden": [FighterModel.Slot.CLOTH],
+	&"dragon_phantom": [FighterModel.Slot.CLOTH],
+	&"dragon_bulwark": [FighterModel.Slot.TRIM],
 }
 
 var _ok := true
@@ -26,10 +43,8 @@ var _ok := true
 
 func _ready() -> void:
 	for id in CharacterRegistry.all_ids():
-		if CharacterRegistry.is_general(id):
-			continue
 		_check(SKIN_BONES.has(id), "%s is listed in SKIN_BONES" % id)
-		if SKIN_BONES.has(id):
+		if SKIN_BONES.has(id) and not (SKIN_BONES[id] as Array).is_empty():
 			_test_body(id)
 	print("BODY CLIP TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
@@ -68,19 +83,27 @@ func _count_crossings(id: StringName, v: FighterVisual) -> int:
 	var skin_bones: Array[int] = []
 	for bone_name: StringName in SKIN_BONES[id]:
 		skin_bones.append(skel.find_bone(bone_name))
+	var skin_slots: Array = [FighterModel.Slot.SKIN]
+	var garment_slots: Array = GARMENT_SLOTS
+	if CharacterRegistry.is_general(id):
+		skin_slots = GENERAL_SKIN_SLOTS
+		garment_slots = GENERAL_GARMENT_SLOTS[id]
+	var bare := {}  # skin bones that do have skin
 	var skin := PackedVector3Array()
 	var garment := PackedVector3Array()
 	for i in range(0, indices.size(), 3):
 		var k := indices[i]
 		var slot := int(uvs[k].x * FighterModel.PALETTE_SIZE)
 		var bone := ids[k * 4]
-		if bone in skin_bones and slot == FighterModel.Slot.SKIN:
+		if bone in skin_bones and slot in skin_slots:
+			bare[bone] = true
 			for e in 3:
 				skin.append_array([points[indices[i + e]], points[indices[i + (e + 1) % 3]]])
-		elif slot in GARMENT_SLOTS and bone == chest:
+		elif slot in garment_slots and bone == chest:
 			for e in 3:
 				garment.append(points[indices[i + e]])
-	_check(not skin.is_empty() and not garment.is_empty(), "%s has a bare trunk and a garment" % id)
+	_check(bare.size() == skin_bones.size() and not garment.is_empty(),
+		"%s has bare skin on each of %s, and a garment" % [id, SKIN_BONES[id]])
 	var count := 0
 	for s in range(0, skin.size(), 2):
 		for j in range(0, garment.size(), 3):

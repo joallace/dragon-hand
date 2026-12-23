@@ -91,19 +91,47 @@ models 1.1 MB, scripts 1.7 MB.
 2026-10 (a 1.2 MB pck then) in Chrome over localhost at a simulated 5 Mbps,
 to the menu: 67.5 s raw, 14.6 s Brotli. Any other host needs the same treatment.
 
-**Open, promising: compile the shaders during the download.** Prototype
-(2026-12-23, not in the repo): a script in the page's head compiled every
-GLSL program the game links (130, recorded in an earlier run by wrapping
-`linkProgram`) on a second WebGL context with `KHR_parallel_shader_compile`,
-before the engine started; Godot's own compiles then hit the program cache.
-Cristo, headless Chrome / ANGLE GL, empty Mesa cache: curtain 7.0 -> 2.8 s,
-its worst frame 3.2 -> 0.54 s, the menu's first frame 5.3 -> 4.4 s. One run
-with it; Linux only. The background compile took 7.6 s and delayed the
-engine's start, so it has to fit inside the download; the program list must
-be regenerated when a shader or the engine changes. With Mesa's cache
-disabled (`MESA_SHADER_CACHE_DISABLE`) it gains nothing: test with an empty
-`MESA_SHADER_CACHE_DIR` instead, which is also what a first visit is (a
-warm one hides most compile time in every `mode=load` run).
+**Shaders compile during the download** (`addons/web_shader_prewarm`).
+`shader_prewarm.js`, in the page's head, compiles the GLSL programs listed
+in `shader_prewarm.json` (71 KB gzipped) on a throwaway WebGL context with
+`KHR_parallel_shader_compile`, three at a time; the engine's own compiles of
+the same text then hit the browser's / driver's program cache. It stops when
+the engine takes the canvas: going on beside the game, even one at a time,
+hitched menus (540 ms) and matches (200 ms). So what the player gains
+depends on how long the download takes; the list is ordered for a short one
+(what a first match needs, the slowest compiles first, then the other stages
+and story mode). Nothing depends on it: a program missing or changed since
+compiles on first use as before, and without the extension it does nothing.
+
+The list is recorded, not generated: `tools/web_shader_prewarm.py record`
+(~1.5 min, Chrome + a GPU) tours the menu, the lobby, every stage and story
+mode and notes what the engine links. Rerun it after changing a shader or
+the engine; the web export prints a warning when it is out of date (hash of
+the shader sources, engine version). `... check` measures a first visit and
+counts linked programs the list misses. Shadow quality and the like make
+other variants: only the defaults are listed.
+
+First visit, headless Chrome / ANGLE GL on Linux, Cristo, empty browser and
+Mesa caches, off -> on (2026-12-23):
+
+| Download | Runs each | First match running at | Curtain | Its worst frame | Menu ready at |
+|---|---|---|---|---|---|
+| 5 Mbps (whole list done) | 1 | 46.2 -> 38.4 s | 7.2 -> 2.7 s | 3.1 -> 0.6 s | 36.3 -> 33.1 s |
+| 20 Mbps (~30 of 297 done) | 3 | 26.9 -> 23.0 s | 7.2 -> 3.9 s | 3.1 -> 0.6 s | 17.2 -> 16.4 s |
+| local files (3 done) | 2 | 22.3 -> 22.1 s | 7.5 -> 6.3 s | 3.3 -> 2.2 s | 12.2 -> 13.1 s |
+| second visit, local files | 2 | 11.8 -> 12.1 s | 1.9 -> 2.1 s | 0.3 -> 0.3 s | 7.2 -> 7.5 s |
+
+So it costs a little when there is no download to hide behind. (Times
+include the probe's fixed waits; compare them only with each other.)
+Firefox has no `KHR_parallel_shader_compile`: nothing happens there. The
+engine's text differs without multiview (Firefox, probably Safari); the
+script rewrites that part, checked against Firefox's text only. Not tried:
+Windows (ANGLE D3D11, where compiles are slowest), phones, Safari.
+
+With Mesa's cache disabled (`MESA_SHADER_CACHE_DISABLE`) it gains nothing:
+test with an empty `MESA_SHADER_CACHE_DIR` instead (`check` does), which is
+also what a first visit is (a warm one hides most compile time in every
+`mode=load` run).
 
 Still open, by expected impact: a trusted certificate (a self-signed one may
 keep phones from caching, so every visit downloads again; not tested); a

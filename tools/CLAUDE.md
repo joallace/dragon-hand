@@ -88,6 +88,13 @@ console. Web costs to remember: `Resource.duplicate()` on a material ~0.3 ms,
 per-hit effects are pooled (`VfxManager`, `FxMaterials`). Measured costs,
 fixes done and open web/mobile optimizations: `docs/web_performance.md`.
 
+`tools/web_shader_prewarm.py record` rewrites the list of shaders the web
+page compiles while it downloads (`addons/web_shader_prewarm`); run it after
+changing a shader or the engine (the web export warns when it is stale;
+stale is slower, not broken). `... check [mbps=20 prewarm=0 arena=<id>]`
+measures a first visit with empty caches; `CHROME=firefox` works.
+`story=1` adds story mode's screens to `mode=load`.
+
 Animation tools (rules in `gameplay/CLAUDE.md`): `tools/pose_fit.tscn`
 (headless: floor offset + hitbox contact per pose; `mode=fit` solves a limb
 onto a move's hitbox) and `tools/pose_sheet.tscn` (needs a window: pose

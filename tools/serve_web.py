@@ -23,7 +23,7 @@ Also sends cross-origin isolation headers (COOP/COEP), so a threaded web
 export would work too, and no-cache so a fresh export shows on reload.
 
 Compression: the engine .wasm is ~40 MB raw, ~7 MB as Brotli. A background
-thread writes index.wasm.gz/.br (same for .pck, .js) next to the export at
+thread writes index.wasm.gz/.br (same for .pck, .js, .json) next to the export at
 startup and after each re-export; until they exist the raw files are served,
 so the first load after an export can still be slow (gzip takes seconds,
 Brotli about 90 s). Brotli needs `pip install brotli`; without it, gzip only.
@@ -61,7 +61,7 @@ SIGNAL_PORT = 8765  # server/signaling_server.py default
 SIGNAL_SCRIPT = ROOT / "server" / "signaling_server.py"
 SIGNAL_START_WAIT = 5.0  # seconds for a started signaling server to listen
 PIPE_CHUNK = 65536
-COMPRESSIBLE = (".wasm", ".pck", ".js")
+COMPRESSIBLE = (".wasm", ".pck", ".js", ".json")
 GZIP_LEVEL = 9
 BROTLI_QUALITY = 11
 BROTLI_WINDOW = 24  # the format's largest; the .wasm is far bigger than the default

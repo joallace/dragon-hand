@@ -39,6 +39,10 @@ window/size/enable_toggle_fullscreen_shortcut=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/web_shader_prewarm/plugin.cfg")
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

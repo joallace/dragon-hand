@@ -21,6 +21,10 @@ an IP change; also sends COOP/COEP, compresses the build in the background
 into `.gz`/`.br` sidecars, serving them once ready, and forwards `/signal` to
 a local signaling server, the web build's default room-code server). Any other
 host must serve the wasm compressed too (first load: `docs/web_performance.md`).
+The export also writes `shader_prewarm.js` and `shader_prewarm.json` beside
+the page (`addons/web_shader_prewarm`: shaders compile during the download):
+upload them too, the .json compressed. When it warns that the list is out of
+date, run `python3 tools/web_shader_prewarm.py record` and export again.
 Online in the browser: `docs/web_online.md`; servers: `server/README.md`.
 
 Gamepads in the browser: a browser maps a pad to the standard layout only

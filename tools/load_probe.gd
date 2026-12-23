@@ -20,6 +20,7 @@ extends Node
 ## 5. `next=<id>,...`: then a match on each of those stages in turn, from
 ##    the results screen through the curtain (a later stage of a session:
 ##    only the shaders not compiled yet compile).
+## 6. `story=1`: then story mode's fighter select, world map and shop.
 ## Prints FRAME_PROBE lines like the probe, "FRAME_PROBE DONE" last.
 
 const TAG := "FRAME_PROBE"
@@ -123,8 +124,34 @@ func _run() -> void:
 		await _rematch(i + 1)
 	for id in String(_args.next).split(",", false):
 		await _next_stage(id)
+	if bool(int(_args.story)):
+		await _story()
 	_out("DONE")
 	get_tree().quit(0)
+
+
+## `story=1`: last, story mode's screens: the new-run fighter select, then
+## a run's world map and its shop. The run lives in memory only.
+func _story() -> void:
+	var save_path := StorySave.path
+	StorySave.path = "user://story/load_probe_none.dat"
+	Game.story_run = null
+	var from := _mark("story")
+	Game.goto(Game.SCENE_STORY)
+	await _frames(LOBBY_FRAMES)
+	_summary("story: fighter select", from)
+	from = _mark("story map")
+	Game.story_run = StoryRun.create(1, [&"brawler"] as Array[StringName])
+	Game.story_run.goto_stage(2)
+	Game.goto(Game.SCENE_STORY)
+	await _frames(LOBBY_FRAMES)
+	_summary("story: world map", from)
+	from = _mark("story shop")
+	(get_tree().current_scene as StoryScreen).open_shop()
+	await _frames(LOBBY_FRAMES)
+	_summary("story: shop", from)
+	Game.story_run = null
+	StorySave.path = save_path
 
 
 # --- stages: every stage's build parts, timed ---------------------------------------

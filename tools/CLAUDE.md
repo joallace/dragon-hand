@@ -139,7 +139,10 @@ out=<dir>`, then the same with `--rendering-method gl_compatibility` and
 `tools/character_portraits.tscn` renders the lobby's character portraits
 the same way (`assets/ui/portraits/<id>.webp`, head and shoulders of a
 preview FighterVisual, transparent; needs a window): `-- [only=<id>
-out=<dir>]`, then `--import`. `tools/lobby_shot.tscn` screenshots the lobby
+out=<dir>]`, then `--import`. A new picture (either kind) is imported
+lossless, several times its size in the web download: run `godot --headless
+--script res://tools/generate_picture_imports.gd`, then `--import` again
+(`tests/load_hitches_test` checks). `tools/lobby_shot.tscn` screenshots the lobby
 (needs a window): `-- out=<dir> [only=versus2,versus4,coop,options]`;
 `tools/results_shot.tscn` the results screen per outcome at a few moments
 of the victory / defeat animations (needs a window): `-- out=<dir>

@@ -10,7 +10,10 @@ extends Node
 ##   layers, and every mesh is back on its layers when the curtain lifts;
 ## - a load cancelled while the stage builds frees that stage;
 ## - CharacterRegistry keeps each def for the session; LobbyLineup.warm_up
+##   shows the base roster at once, then the generals one at a time, and
 ##   frees itself after its frames.
+## - Stage thumbnails and portraits are imported lossy (a lossless copy of
+##   a WebP is several times its size in the web download).
 ##   godot --headless res://tests/load_hitches_test.tscn
 
 const MAX_FRAMES := 900
@@ -32,6 +35,7 @@ func _ready() -> void:
 	_test_arena_parts()
 	_test_registry_cache()
 	_test_draw_key()
+	_test_picture_imports()
 	await _test_lineup_warm_up()
 	await _test_curtain_stage()
 	await _test_cancel_while_building()
@@ -154,12 +158,57 @@ func _test_draw_key() -> void:
 
 
 func _test_lineup_warm_up() -> void:
+	var u := UiTheme.tuning()
+	var base := CharacterRegistry.ids()
+	var ids := CharacterRegistry.playable_ids()
 	var l := LobbyLineup.warm_up(self)
 	_check(is_instance_valid(l) and l.is_inside_tree(), "the warm-up lineup is up")
 	_check(l.modulate.a == 0.0, "the warm-up lineup is never seen")
-	for i in UiTheme.tuning().lineup_warmup_frames + 2:
+	var seen := {}
+	for i in ids.size():
+		if l.visual_of(i) != null:
+			seen[ids[i]] = true
+	_check(seen.size() == base.size(), "only the base roster loads in the first frame (%d)" % seen.size())
+	var most_new := 0
+	for f in MAX_FRAMES:
 		await get_tree().process_frame
+		if not is_instance_valid(l):
+			break
+		var before := seen.size()
+		for i in ids.size():
+			if l.visual_of(i) != null:
+				seen[ids[i]] = true
+		most_new = maxi(most_new, seen.size() - before)
 	_check(not is_instance_valid(l), "the warm-up lineup frees itself")
+	_check(seen.size() == ids.size(), "every playable character was shown (%d of %d)" % [seen.size(), ids.size()])
+	_check(most_new == 1, "the generals load one per frame at most (%d)" % most_new)
+	# Leaving the menu mid-warm-up: a scene change takes it out of the tree
+	# first and frees it later; nothing may load or run on after that.
+	var cut := LobbyLineup.warm_up(self)
+	for i in u.lineup_warmup_frames + 1:
+		await get_tree().process_frame
+	remove_child(cut)
+	for i in u.lineup_warmup_gap_frames + 2:
+		await get_tree().process_frame
+	_check(is_instance_valid(cut) and not cut.is_queued_for_deletion(), "a warm-up out of the tree stops where it was")
+	if is_instance_valid(cut):
+		for i in ids.size():
+			_check(cut.visual_of(i) == null, "nobody else loads once the menu left (%s)" % ids[i])
+		cut.free()
+
+
+func _test_picture_imports() -> void:
+	const LOSSY := 1  # ResourceImporterTexture compress/mode
+	for dir: String in ["res://assets/ui/stages", CharacterRegistry.PORTRAIT_DIR]:
+		var count := 0
+		for file in DirAccess.get_files_at(dir):
+			if not file.ends_with(".webp.import"):
+				continue
+			count += 1
+			var cf := ConfigFile.new()
+			_check(cf.load(dir.path_join(file)) == OK, "%s reads" % file)
+			_check(int(cf.get_value("params", "compress/mode", -1)) == LOSSY, "%s is imported lossy" % file)
+		_check(count > 0, "%s has pictures" % dir)
 
 
 # --- the curtain -------------------------------------------------------------------

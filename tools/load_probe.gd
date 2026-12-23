@@ -25,6 +25,9 @@ extends Node
 const TAG := "FRAME_PROBE"
 ## Frames each lobby step is given before the next one.
 const LOBBY_FRAMES := 40
+## Frames the main menu is given: its warm-up loads the generals one at a
+## time after the first ones (LobbyLineup._warm_up_rest).
+const MENU_FRAMES := 120
 ## Its once-per-session lobby warm-up flag is set to skip it (`warm=0`).
 const MAIN_MENU_SCRIPT := "res://scenes/menus/main_menu.gd"
 
@@ -210,7 +213,7 @@ func _main_menu() -> void:
 		(load(MAIN_MENU_SCRIPT) as Script).set(&"_lineup_warmed", true)
 	var from := _mark("main menu")
 	Game.goto(Game.SCENE_MAIN_MENU)
-	await _frames(LOBBY_FRAMES)
+	await _frames(MENU_FRAMES)
 	_summary("main menu open (boot scene: splash in game)", from)
 	_spikes("main menu", from)
 

@@ -79,12 +79,31 @@ differently.
 
 ## First load
 
-Nearly all of it is the stock engine: `index.wasm` is 39.5 MB raw, the game's
-`index.pck` only 1.2 MB, so trimming game assets barely moves it. (Godot 4.8,
-2026-12: `index.wasm` 32.0 MB, `index.pck` 7.2 MB.)
-`tools/serve_web.py` serves pre-compressed Brotli/gzip sidecars (41.0 -> 7.9 MB
-in total). Measured in Chrome over localhost at a simulated 5 Mbps, to the menu:
-67.5 s raw, 14.6 s Brotli. Any other host needs the same treatment.
+The stock engine is the larger part, but the game's own data counts
+(2026-12-23, Godot 4.8, Brotli 9): `index.wasm` 32.0 MB raw / 7.7 MB
+compressed, `index.pck` 7.8 / 4.9 MB. The pck was 10.4 / 7.5 MB until the
+stage thumbnails and portraits were imported lossy: Godot's default
+re-encoded the 0.55 MB of lossy WebPs losslessly, at several times the size
+(`tools/generate_picture_imports.gd`; 39-45 dB PSNR against the sources).
+Biggest things left in it (raw): the Strudel bundle 0.9 MB, the generals'
+models 1.1 MB, scripts 1.7 MB.
+`tools/serve_web.py` serves pre-compressed Brotli/gzip sidecars. Measured in
+2026-10 (a 1.2 MB pck then) in Chrome over localhost at a simulated 5 Mbps,
+to the menu: 67.5 s raw, 14.6 s Brotli. Any other host needs the same treatment.
+
+**Open, promising: compile the shaders during the download.** Prototype
+(2026-12-23, not in the repo): a script in the page's head compiled every
+GLSL program the game links (130, recorded in an earlier run by wrapping
+`linkProgram`) on a second WebGL context with `KHR_parallel_shader_compile`,
+before the engine started; Godot's own compiles then hit the program cache.
+Cristo, headless Chrome / ANGLE GL, empty Mesa cache: curtain 7.0 -> 2.8 s,
+its worst frame 3.2 -> 0.54 s, the menu's first frame 5.3 -> 4.4 s. One run
+with it; Linux only. The background compile took 7.6 s and delayed the
+engine's start, so it has to fit inside the download; the program list must
+be regenerated when a shader or the engine changes. With Mesa's cache
+disabled (`MESA_SHADER_CACHE_DISABLE`) it gains nothing: test with an empty
+`MESA_SHADER_CACHE_DIR` instead, which is also what a first visit is (a
+warm one hides most compile time in every `mode=load` run).
 
 Still open, by expected impact: a trusted certificate (a self-signed one may
 keep phones from caching, so every visit downloads again; not tested); a
@@ -105,12 +124,20 @@ res://tools/frame_probe.tscn -- mode=stages` (script cost of each stage
 build part). Done:
 
 - **Lobby lineup warm-up** (`LobbyLineup.warm_up`, from the main menu's
-  `_ready`): an unseen lineup draws every character powered up plus every
+  `_ready`): an unseen lineup draws the base roster powered up plus every
   effect material once, in the game's first frame, behind the boot splash.
   A character's first show in the lobby went from a 965 ms frame to 24 ms,
   its first ki aura from 942 ms to 18 ms; the first frame (splash) grew by
   about 2 s. `CharacterRegistry` keeps defs for the session (the resource
   cache dropped them as the pick moved on).
+  Since 2026-12-23 only the base roster is in that first frame; the playable
+  generals follow over the menu's next ~1.5 s, one load step (def, model
+  parts, body) at a time (`_warm_up_rest`). First frame, headless Chrome /
+  ANGLE GL, empty Mesa cache, quiet machine: 5.8-6.0 s -> 4.8-5.1 s (what is
+  left is ~4.2-4.6 s of shader compiles). The price: one ~85-115 ms frame per
+  general while the menu is already up, nearly all of it reading the model's
+  ~60 parts (`FighterModel._parts`; loading the file apart from that didn't
+  help). A model baked already merged would remove it.
 - **Stage built under the curtain** (`Arena.build_next`, parts listed by
   `build_parts()`, big ones split with `_then`): the STAGE row builds it a
   part per frame and `MatchScene` takes it (`Game.take_arena`). Cristo's

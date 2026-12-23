@@ -252,10 +252,13 @@ extends Resource
 @export var lineup_showcase_roles: Array[StringName] = [&"heavy_high", &"finisher", &"heavy"]
 ## Boot warm-up (LobbyLineup.warm_up, on the main menu's first frames,
 ## behind the boot splash): an unseen lineup this many pixels square shows
-## the whole roster powered up for this many frames, so the lobby's first
+## the base roster powered up for this many frames, so the lobby's first
 ## fighter and first ki aura don't compile their shaders (about a second
-## each on the web build) or load their character then.
+## each on the web build) or load their character then. The generals follow
+## one at a time, for as many frames each, with a gap of this many frames
+## before each step of a general's load (def, model, body).
 @export var lineup_warmup_frames: int = 3
+@export var lineup_warmup_gap_frames: int = 4
 @export var lineup_warmup_size: float = 8.0
 ## Card info under the fighter's name: tagline, traits and stat bar fonts.
 @export var lobby_info_font: int = 15

@@ -183,14 +183,16 @@ func anchor_of(i: int) -> Node3D:
 
 ## Compile what a lineup draws and load the roster before a lobby needs
 ## them: an unseen lineup (transparent, lineup_warmup_size px, its viewport
-## drawn every frame) shows every character powered up, and every effect
+## drawn every frame) shows the base roster powered up, and every effect
 ## material (FxMaterials.warm_up), for lineup_warmup_frames frames under
-## `parent`, then frees itself. Otherwise a fighter's first show compiles
-## its toon, outline and blob shadow shaders and the first ready its ki
-## aura's (about a second each on the web build, where WebGL compiles a
-## shader on its first draw) and loads the character and its body. The main
-## menu runs it from its _ready: the game's first frame, behind the boot
-## splash. Returns the lineup.
+## `parent`, then the playable generals one by one (_warm_up_rest), then
+## frees itself. Otherwise a fighter's first show compiles its toon, outline
+## and blob shadow shaders and the first ready its ki aura's (about a second
+## each on the web build, where WebGL compiles a shader on its first draw)
+## and loads the character and its body. The main menu runs it from its
+## _ready: the base roster and the compiles land in the game's first frame,
+## behind the boot splash; the generals share those shaders, so theirs is
+## only loading, spread over the menu's next frames. Returns the lineup.
 static func warm_up(parent: Node) -> LobbyLineup:
 	var u := UiTheme.tuning()
 	var l := LobbyLineup.new()
@@ -202,22 +204,59 @@ static func warm_up(parent: Node) -> LobbyLineup:
 	parent.add_child(l)
 	var ids := CharacterRegistry.playable_ids()
 	l.set_slot_count(ids.size())
+	var later: Array[int] = []
 	for i in ids.size():
-		l.show_slot(i, ids[i], Color.WHITE, true, false)
+		if CharacterRegistry.is_general(ids[i]):
+			later.append(i)
+		else:
+			l.show_slot(i, ids[i], Color.WHITE, true, false)
 	# The aura only shows from its second update: draw its shaders (and the
 	# other effects') in this light now, so all of it compiles in one frame.
 	var fx_root := Node3D.new()
 	fx_root.name = "FxWarmUp"
 	l._viewport.add_child(fx_root)
 	FxMaterials.warm_up(fx_root)
-	l._free_after(u.lineup_warmup_frames)
+	l._warm_up_rest(ids, later)
 	return l
 
 
-func _free_after(frames: int) -> void:
-	for i in frames:
-		await get_tree().process_frame
+## The warm-up after its first frame: once the base roster has been drawn it
+## leaves, then the characters of the `later` slots stand in one at a time,
+## lineup_warmup_gap_frames between the steps of their loads so the menu
+## keeps moving. What was loaded stays cached (CharacterRegistry, FighterModel).
+## The menu leaving ends it where it is (the lineup is freed with the menu).
+func _warm_up_rest(ids: Array[StringName], later: Array[int]) -> void:
+	var u := UiTheme.tuning()
+	if not await _frames(u.lineup_warmup_frames):
+		return
+	for i in ids.size():
+		hide_slot(i)
+	for i in later:
+		# Its def (moves and all), its model's parts and its merged body are
+		# each a slow frame on web: never two of them in one.
+		if not await _frames(u.lineup_warmup_gap_frames):
+			return
+		var d := CharacterRegistry.load_def(ids[i])
+		if not await _frames(u.lineup_warmup_gap_frames):
+			return
+		FighterModel.available(d.model_path)  # reads and caches them
+		if not await _frames(u.lineup_warmup_gap_frames):
+			return
+		show_slot(i, ids[i], Color.WHITE, true, false)
+		if not await _frames(u.lineup_warmup_frames):
+			return
+		hide_slot(i)
 	queue_free()
+
+
+## Waits `n` frames; false once this is out of the tree (a scene change
+## takes the menu out first and frees it later).
+func _frames(n: int) -> bool:
+	for i in n:
+		if not is_inside_tree():
+			return false
+		await get_tree().process_frame
+	return is_inside_tree()
 
 
 ## The move `d` shows off when picked: the first lineup_showcase_roles role

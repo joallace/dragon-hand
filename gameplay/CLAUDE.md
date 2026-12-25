@@ -57,8 +57,9 @@ the dash runs on it (`GaitStyle.as_dash` at the dash speed) and skids
 hold them on the ground while the lunge carries the body, stepping when
 off (`WalkGait` STRIKE, `Tuning.anim` "Strike steps"; `_update_walk`
 tells it the lunge still ahead: MoveData's lunge + the friction slide,
-stopped at the target);
-`tests/strike_gait_test`. Claw slashes (the story generals'
+stopped at the target), never further from the hip than the leg reaches
+(`WalkGait.strike_reach`: past it the foot pushes off);
+`tests/strike_gait_test`, captures with `tools/strike_sheet.tscn`. Claw slashes (the story generals'
 hand strikes): `MoveTracks.CLAW_SWINGS` derives `claw_<punch>` key poses,
 tracks and contacts from the punch's (same body, arm swung through an arc;
 `KEY_POSES` / `TRACKS` / `CONTACTS` are the authored `BASE_*` plus these),

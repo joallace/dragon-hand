@@ -10,6 +10,7 @@ extends Node
 ##   godot --headless res://tests/strike_gait_test.tscn
 ## STRIKE_TRACE="<character> <case>" (e.g. "bulk heavy") prints that case
 ## frame by frame (feet, gait mode, strike offsets) and any floor jump.
+## STRIKE_CHAR=<character> tests that body alone.
 
 const B := InputFrame.Btn
 const DT := 1.0 / 60.0
@@ -42,7 +43,21 @@ const FLOOR_BAND := 0.02
 const GLIDE_SHARE := 0.08
 ## A boot on the floor in two drawn frames jumping more than this (m,
 ## world) between them is a pop (a lunge glides 0.16 m a frame).
-const MAX_FLOOR_FRAME := 0.05
+## (Pushing off at full speed the boot leaves the floor within one frame.)
+const MAX_FLOOR_FRAME := 0.06
+## No foot is asked further from its hip than this share of the leg's length
+## (play-test 2026-12-25: lunges left the rear leg up to 1.75 leg lengths
+## behind, trailed out straight; a toe-off may outrun the leg a little).
+const MAX_LEG_STRETCH := 1.15
+## The same for a boot on the floor once the body stands (it hovered there on
+## a straight leg, up to 1.25), STILL_FRAMES after it stopped (a toe-off's
+## last bit eases in meanwhile).
+const MAX_STANDING_STRETCH := 1.05
+const STILL_FRAMES := 4
+## Both boots down and the body stopped, the rear one is at most this far
+## (leg lengths) ahead of its hip: steps aimed at a lunge the string's next
+## hit cut short left the body sitting back behind both feet.
+const MAX_BOTH_AHEAD := 0.1
 ## An attack from standing draws at most this share of the walk's body
 ## overlay (it was eased in from nothing: up to ~0.85 on the first frames).
 const MAX_STANDING_OVERLAY := 0.01
@@ -83,6 +98,8 @@ func _ready() -> void:
 	# jabs the cut-short check relies on, and their strike steps on the
 	# dragon body want the model pass first (SPEC_story §17 step 5).
 	for id in CharacterRegistry.ids():
+		if OS.has_environment("STRIKE_CHAR") and OS.get_environment("STRIKE_CHAR") != id:
+			continue
 		_test_attack(id, "light string", [[1, B.LIGHT], [9, B.LIGHT], [17, B.LIGHT]])
 		_test_attack(id, "heavy", [[1, B.HEAVY]])
 		# Walking in, then striking: the walk's feet carry on into the attack.
@@ -142,6 +159,20 @@ func _tick(d: MatchDirector) -> void:
 
 func _ankles(v: FighterVisual) -> Array[Vector3]:
 	return [(v._joints[&"an_l"] as Node3D).global_position, (v._joints[&"an_r"] as Node3D).global_position]
+
+
+## How far from its hip joint the strike asks foot `i`'s ankle to be, over the
+## leg's own length (rig units; past 1 the leg is out straight and short).
+func _stretch(v: FighterVisual, i: int) -> float:
+	var g := v.gait()
+	var at := g._rest[i] + g.strike_offset(i)
+	var h := g.strike_height(i)
+	if h > 0.0:
+		at.y = maxf(at.y, g.sole * g.body_scale.y) + h * g.body_scale.y
+	var joints: Array = FighterVisual.LEG_JOINTS[i]
+	var hip := v._ground_frame().affine_inverse() * (v._joints[joints[0]] as Node3D).global_position
+	var full := (v._joints[joints[1]] as Node3D).position.length() + (v._joints[joints[2]] as Node3D).position.length()
+	return ((at - hip) / g.body_scale).length() / full
 
 
 ## `id` starts its heavy (a kick: one leg up through its startup) at close
@@ -265,6 +296,12 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	# The furthest a boot on the floor got behind its hip joint in the attack
 	# (horizontal, leg lengths).
 	var held_back := -INF
+	# How far the feet were asked to be from their hips (leg lengths), in the
+	# attack; and a planted one's once the body stands.
+	var leg_stretch := 0.0
+	var standing_stretch := 0.0
+	var still := 0
+	var both_ahead := -INF
 	while frames < 240:
 		_tick(d)
 		frames += 1
@@ -275,6 +312,20 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 		var striking := st == &"attack" and gait.mode() == WalkGait.Mode.STRIKE
 		if striking:
 			overlay = maxf(overlay, gait.weight * (1.0 - gait.strike_share))
+			still = still + 1 if gait._s_lunge <= 0.0 and gait._s_vel.length() < STANDING_SPEED else 0
+			for i in 2:
+				if gait._s_free[i] and gait.planted(i):
+					continue  # the track's leg
+				var asked := _stretch(v, i)
+				leg_stretch = maxf(leg_stretch, asked)
+				if gait.planted(i) and still > STILL_FRAMES:
+					standing_stretch = maxf(standing_stretch, asked)
+			if gait.planted(0) and gait.planted(1) and not gait._s_free[0] and not gait._s_free[1] \
+					and gait._s_vel.length() < STANDING_SPEED:
+				var ahead := INF
+				for i in 2:
+					ahead = minf(ahead, -gait._from_hip(i, gait.strike_offset(i)).z / gait.leg)
+				both_ahead = maxf(both_ahead, ahead)
 		var reach := Tuning.anim.strike_max_reach_legs * gait.leg
 		for i in 2:
 			var held := striking and gait.planted(i) and not gait._s_free[i]
@@ -382,6 +433,14 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 		_check(steps[0] >= 1, "%s: the feet step (%d footfalls)" % [tag, steps[0]])
 		# (So the glide checks above see every boot on the floor.)
 		_check(not swept[0] and not swept[1], "%s: the track's small drifts are held, not swept" % tag)
+	_check(leg_stretch <= MAX_LEG_STRETCH, "%s: no leg trails past its length (%.2f leg lengths <= %.2f)"
+		% [tag, leg_stretch, MAX_LEG_STRETCH])
+	_check(standing_stretch <= MAX_STANDING_STRETCH,
+		"%s: standing, a planted boot is within the leg's reach (%.2f <= %.2f)"
+		% [tag, standing_stretch, MAX_STANDING_STRETCH])
+	if not low_hit:  # (a sweep's own crouch sits behind its feet)
+		_check(both_ahead <= MAX_BOTH_AHEAD, "%s: stopped, a foot stays under or behind the hips (%.2f ahead <= %.2f)"
+			% [tag, both_ahead, MAX_BOTH_AHEAD])
 	_check(stretch <= 1e-3, "%s: a planted boot past its reach is dragged, never left further behind (+%.3f m)"
 		% [tag, stretch])
 	_check(shortest_swing >= MIN_SWING_FRAMES, "%s: committed steps, the shortest swing %d frames (>= %d)"

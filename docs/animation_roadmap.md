@@ -118,6 +118,15 @@ the feet fade into the new pose. Tuning: `Tuning.anim` "Strike steps";
 test: `tests/strike_gait_test` (boot glide on the floor went from
 35-240% of the body's travel to under 5%; shortest swing 7 frames,
 shortest stay down 4).
+Leg reach (done, play-test 2026-12-25): a lunge left the rear foot up to
+1.95 leg lengths from its hip, trailing out straight behind. A strike's
+foot now stays within what its leg reaches from the hip joint
+(`WalkGait.strike_reach`): about to pass it, the boot pushes off without
+waiting for the other foot's step, trails through the air with the knee
+folding (`strike_swing_reach_share`, `strike_toe_off_legs`), and lands
+under the body (`strike_travel_share`, `strike_lead_legs`), not at the far
+end of a lunge the string's next hit cuts short. Now at most 1.12.
+Captures: `tools/strike_sheet.tscn`.
 Head look-at (done): in control (`FighterVisual.LOOK_STATES`: idle, walk,
 guard, charge, attack, dash) the head turns toward the aim target's drawn
 head, the chest taking a share of the turn (`Tuning.anim` "Look at"). In

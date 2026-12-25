@@ -1434,6 +1434,8 @@ func _update_walk(delta: float) -> void:
 	# step goes where the lunge ends even before the body starts moving;
 	# none once a started lunge has stopped (it reached its target).
 	var lunge_ahead := 0.0
+	_gait.lunge_speed = 0.0
+	_gait.lunge_wait = 0.0
 	if strike and m.lunge_frames > 0 and m.lunge_speed > 0.0:
 		var at := _anim_frame if _tracked else float(_fighter.state_frame())
 		# The lunge stopped (at the target, or a hit connected): a sim tick
@@ -1450,14 +1452,23 @@ func _update_walk(delta: float) -> void:
 		_lunge_tick = sf
 		var end := float(m.lunge_start + m.lunge_frames)
 		var frames := end - maxf(at, float(m.lunge_start))
-		if not _lunge_stopped:
+		# (In hitstop the hit has landed: the lunge is over, no step for it.)
+		if not _lunge_stopped and _fighter.hitstop_left() == 0:
 			# The window drives the body at lunge_speed; after it, ground
 			# friction brakes it to a stop (Fighter._apply_motion).
 			var rate := Tuning.match_rules.tick_rate
 			var fric := _fighter.tuning.ground_friction
-			var v := maxf(m.lunge_speed - fric * maxf(at - end, 0.0) / rate, 0.0)
+			var v := m.lunge_speed
+			if frames <= 0.0:
+				# The slide left after it: none if the lunge stopped dead at its target.
+				v = minf(maxf(v - fric * (at - end) / rate, 0.0), _fighter.walk_direction().length())
+			_gait.lunge_speed = v
+			_gait.lunge_wait = maxf(float(m.lunge_start) - at, 0.0) / rate
 			lunge_ahead = maxf(frames, 0.0) * m.lunge_speed / rate + _braking_distance(v, fric, 1.0 / rate)
-			lunge_ahead = minf(lunge_ahead, _lunge_room(m))
+			# The target stops the lunge; a slide already under way (it
+			# missed) runs its course, past it too.
+			if frames > 0.0:
+				lunge_ahead = minf(lunge_ahead, _lunge_room(m))
 	# (Behind its shield the Warden walks while guarding.)
 	var stepping := st == &"guard" and _fighter.shield_up() and moved.length() > SHIELD_STEP_MIN * delta
 	_drive_gait(moved, turned, delta, st == &"walk" or stepping or dash == 0 or dash == 1, st == &"idle", dash == 2,
@@ -1521,10 +1532,15 @@ func _drive_gait(moved: Vector2, turned: float, delta: float, walking: bool, set
 	var pelvis := _pelvis()
 	var ground_from_body := _ground_frame().affine_inverse() * _body.global_transform
 	# The pose's hips' height (a deep crouch lets the strike's feet follow).
+	# Each hip joint and the leg's length: how far the strike's feet reach.
 	var hips := 0.0
 	for i in 2:
-		hips += (ground_from_body * pelvis * (_joints[LEG_JOINTS[i][0]] as Node3D).transform.origin).y * 0.5
+		var hip := ground_from_body * pelvis * (_joints[LEG_JOINTS[i][0]] as Node3D).transform.origin
+		_gait.hip_at[i] = hip
+		hips += hip.y * 0.5
 	_gait.track_hip = hips
+	_gait.leg_full = (_joints[LEG_JOINTS[0][1]] as Node3D).position.length() \
+			+ (_joints[LEG_JOINTS[0][2]] as Node3D).position.length()
 	# A dash runs (or skids), never pivots: a turn just before it doesn't
 	# hold its push-off in pivot steps.
 	_gait.advance(moved, turned, delta, walking, settle, 0.0 if dashing else _turn_amount,

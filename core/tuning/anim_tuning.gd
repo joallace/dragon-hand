@@ -288,9 +288,34 @@ extends Resource
 ## A step lands where the track's spot will be when the move's lunge ends
 ## (the body ends over it), at most this many leg lengths ahead of it now.
 @export var strike_max_stride_legs: float = 1.6
+## And no further than this share of the way the body goes, at its speed now,
+## until the foot is down (it brakes meanwhile, or the next hit of a string
+## stops it short of the lunge's end), plus, for the front foot, this many
+## leg lengths.
+@export_range(0.0, 1.0) var strike_travel_share: float = 0.7
+@export_range(0.0, 1.0) var strike_lead_legs: float = 0.2
 ## A boot on the floor further than this many leg lengths off its spot is
 ## dragged along (a skid: the lunge outran the steps).
 @export var strike_max_reach_legs: float = 0.6
+## No boot, on the floor or stepping, is further from its hip than the leg
+## stretched to this share of its length (or than the track's own pose has
+## it): left behind by a fast lunge, the leg trailed out straight past its
+## length (play-test 2026-12-25). What a foot comes into the attack with
+## past that eases in at strike_reach_rate (1/s).
+@export_range(0.8, 1.0) var strike_reach_share: float = 1.0
+## The same halfway through a step (the knee folds as the foot comes through).
+@export_range(0.7, 1.0) var strike_swing_reach_share: float = 0.92
+@export var strike_reach_rate: float = 15.0
+## A boot this long (s) from the end of its leg, at the body's speed, pushes
+## off without waiting for the other foot's step to land.
+@export var strike_push_off_time: float = 0.05
+## While the body travels, a boot left behind may trail this many leg
+## lengths past its reach: the straight leg draws it up off the floor (the
+## toe-off) instead of dragging it flat.
+@export_range(0.0, 0.5) var strike_toe_off_legs: float = 0.2
+## How fast a step under way re-aims when the lunge ends elsewhere than it
+## promised (1/s).
+@export var strike_aim_rate: float = 25.0
 ## The track lifting a foot more than this (m) over the floor (a kick, a
 ## knee) takes it over: it follows the track, any offset easing out at
 ## strike_free_rate (1/s).

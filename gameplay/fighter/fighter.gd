@@ -98,6 +98,9 @@ extends CombatEntity
 ##                                                     by CombatSystem)
 ##   &"ki_clash"       {position, power}              (equal ki blasts cancelled)
 ##   &"ultimate_start" {freeze_frames}
+##   &"clap"           {position, radius}             (a radial guard crusher
+##                                                     goes off, hit or not:
+##                                                     Bulk's Thunderclap)
 ##   &"not_enough_ki"  {needed, have}
 ##   &"knockdown"      {position}
 ##   &"wakeup"         {}                             (also on a quick rise
@@ -2074,6 +2077,8 @@ func _tick_attack() -> void:
 			_spawn_ring(m, k / m.spawn_interval)
 	if m.radial and m.heat_gain > 0 and f == m.startup:
 		event.emit(&"flame_burst", {"slot": slot, "position": global_position, "radius": m.hitbox_radius})
+	if m.radial and m.crushes_guard and f == m.startup:
+		event.emit(&"clap", {"slot": slot, "position": global_position, "radius": m.hitbox_radius})
 	if _move_hit and m.auto_next_on_hit != &"" and f >= m.startup + m.active:
 		_start_move_id(m.auto_next_on_hit)
 		return
@@ -3960,15 +3965,15 @@ func _tick_attack_speed() -> void:
 		_state_frame += 1
 
 
-## Leap (Fortress fall): from lunge_start, an arc of lunge_frames onto the
-## spot the target stood on at take-off (at most fortress_fall_max_range
-## away, inside the ring).
+## Leap (Fortress fall, Quake drop): from lunge_start, an arc of lunge_frames
+## onto the spot the target stood on at take-off (at most _leap_reach away,
+## inside the ring). Started in mid-air, the arc sets out from there.
 func _tick_leap(m: MoveData, f: int) -> void:
 	if f == m.lunge_start:
 		_latch_leap(m)
 	var t := float(f - m.lunge_start + 1) / float(maxi(m.lunge_frames, 1))
 	var p := _leap_from.lerp(_leap_to, t)
-	p.y = 4.0 * m.leap_height * t * (1.0 - t)
+	p.y += 4.0 * m.leap_height * t * (1.0 - t)
 	global_position = p
 	_vel = Vector3.ZERO
 	_driven = true
@@ -3977,7 +3982,7 @@ func _tick_leap(m: MoveData, f: int) -> void:
 
 func _latch_leap(m: MoveData) -> void:
 	var reach := _leap_reach(m)
-	_leap_from = Vector3(global_position.x, 0.0, global_position.z)
+	_leap_from = global_position
 	var at := aim_target()
 	var to := at.global_position if at != null else global_position + _fwd() * reach
 	var hop := Vector3(to.x - _leap_from.x, 0.0, to.z - _leap_from.z)
@@ -4009,7 +4014,9 @@ func _inside_ring(p: Vector3) -> Vector3:
 func _spawn_ring(m: MoveData, i: int) -> void:
 	var bt := Tuning.boss
 	var scale := 1.0
-	if (m.spawn_count > 1 and i == m.spawn_count - 1) or m.leap_height > 0.0:
+	if m.ring_scale > 0.0:
+		scale = m.ring_scale
+	elif (m.spawn_count > 1 and i == m.spawn_count - 1) or m.leap_height > 0.0:
 		scale = bt.avalanche_last_ring_scale
 	elif def != null and m.id == def.getup_attack:
 		scale = bt.quake_ring_scale

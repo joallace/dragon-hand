@@ -33,6 +33,10 @@ const PRESETS := {
 	"hit_heavy": {"wave_type": NOISE, "base_freq": 0.22, "freq_ramp": -0.25,
 			"env_sustain": 0.15, "env_decay": 0.38, "env_punch": 0.75,
 			"pha_offset": 0.15, "pha_ramp": -0.1, "lpf_freq": 0.75, "lpf_resonance": 0.3},
+	# Bulk's heavies (CharacterDef.hit_fx "shock"): a deep belly thud.
+	"hit_shock": {"wave_type": NOISE, "base_freq": 0.13, "freq_ramp": -0.2,
+			"env_sustain": 0.2, "env_decay": 0.45, "env_punch": 0.8,
+			"lpf_freq": 0.5, "lpf_resonance": 0.45},
 	"hit_block": {"wave_type": SQUARE, "base_freq": 0.62, "freq_ramp": -0.45, "duty": 0.4,
 			"env_sustain": 0.06, "env_decay": 0.22, "env_punch": 0.45, "hpf_freq": 0.25},
 	"swing_light": {"wave_type": NOISE, "base_freq": 0.55, "freq_ramp": -0.2,

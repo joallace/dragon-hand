@@ -289,7 +289,12 @@ func hitstop_frames(t: FighterTuning) -> int:
 ## Moves spawning several hazards (Avalanche: one ring per stomp): frames
 ## between spawns after `spawn_frame` (`spawn_count` spawns in all).
 @export var spawn_interval: int = 0
-## Guarded at all, it crashes the guard (Bulwark's Helm butt).
+## &"hazard_ring" spawns: how long the ring runs, as a factor of the usual
+## one's lifetime (Bulk's Quake drop: a short one); 0 = by the kind of move
+## (Fighter._spawn_ring).
+@export var ring_scale: float = 0.0
+## Guarded at all, it crashes the guard (Bulwark's Helm butt, Bulk's
+## Thunderclap; a radial one emits &"clap" as it goes off).
 @export var crushes_guard: bool = false
 ## Leap moves (Fortress fall): apex height (m) of a jump through the lunge
 ## frames (`lunge_start`, `lunge_frames`) onto the spot the target stood on

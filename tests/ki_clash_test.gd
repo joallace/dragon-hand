@@ -125,7 +125,8 @@ func _test_powers() -> void:
 		% [blast.ki_power, charged.ki_power, beam.ki_power, ult.ki_power])
 	for id in CharacterRegistry.ids():
 		for m in CharacterRegistry.load_def(id).moves:
-			if m.spawn_move != null:
+			# A ground hazard (Bulk's ring) is no ki: it never clashes.
+			if m.spawn_move != null and not String(m.spawn_kind).begins_with("hazard_"):
 				_check(m.spawn_move.ki_power > 0, "%s: %s payload has ki power" % [id, m.id])
 
 

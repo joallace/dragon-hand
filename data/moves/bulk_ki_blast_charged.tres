@@ -7,7 +7,7 @@
 script = ExtResource("1_i4dj8")
 id = &"bulk_ki_blast_charged"
 button = 4
-pose = &"ki_blast"
+pose = &"belly_burst"
 startup = 12
 active = 0
 recovery = 22

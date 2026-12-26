@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_0a0fw"]
+[ext_resource type="Resource" path="res://data/moves/bulk_quake_ring.tres" id="2_27enn"]
+
+[resource]
+script = ExtResource("1_0a0fw")
+id = &"bulk_quake_drop"
+pose = &"quake_drop"
+startup = 40
+active = 4
+recovery = 46
+damage = 42.5
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, 5, 6)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 45.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 10
+shake = 0.7
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 0.6, 0)
+hitbox_radius = 1.5
+radial = true
+lunge_start = 12
+lunge_frames = 28
+track_frames = 11
+armor_hits = 1
+spawn_kind = &"hazard_ring"
+spawn_frame = 40
+spawn_move = ExtResource("2_27enn")
+ring_scale = 0.6
+leap_height = 2.6
+leap_range = 7.0

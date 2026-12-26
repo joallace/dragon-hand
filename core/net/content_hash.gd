@@ -23,9 +23,9 @@ const SKIP_PROPS: Array[String] = [
 	# The walk's style (CharacterDef's overrides and AnimTuning's base; the
 	# sim never reads it): retuning a walk must not either.
 	"gait",
-	# CharacterDef's body colours, gold material flag and ki look (the story
-	# generals'; the sim never reads them).
-	"palette", "ki_fx", "metallic_gold",
+	# CharacterDef's body colours, gold material flag, ki and hit looks (the
+	# sim never reads them).
+	"palette", "ki_fx", "hit_fx", "metallic_gold",
 	# StoryMapNode's drawing (the world map screen's; the run never reads it).
 	"place_name", "lat_lon",
 ]

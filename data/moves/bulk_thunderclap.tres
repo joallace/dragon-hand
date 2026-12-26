@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_5jljq"]
+
+[resource]
+script = ExtResource("1_5jljq")
+id = &"bulk_thunderclap"
+pose = &"sumo_slaps"
+startup = 16
+active = 48
+recovery = 1
+damage = 6.5
+hitstun = 28
+guard_stun = 12
+knockback = Vector3(0, 0, 0.5)
+guard_ki_cost = 12.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 2
+shake = 0.2
+grants_hit_ki = false
+multi_hit_interval = 6
+hitbox_offset = Vector3(0, 1.3, 0.95)
+hitbox_radius = 0.7
+lunge_speed = 3.4
+lunge_start = 8
+lunge_frames = 56
+armor_hits = 2
+exclusive = true
+chain_next = &"bulk_thunderclap_clap"

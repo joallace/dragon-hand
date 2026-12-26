@@ -32,6 +32,10 @@ extends Resource
 ## (blasts, beams and the beam supers: FxMaterials fx_fire, from the mouth
 ## for a beam; the dragon generals), &"ice" = frost (the Warden).
 @export var ki_fx: StringName = &""
+## How its clean hits look and sound (presentation only): &"" = the shared
+## flash, &"shock" = a blunt flash, with a wide flat ring and a deep thud on
+## heavies (Bulk).
+@export var hit_fx: StringName = &""
 ## Render Slot.GOLD with the metallic Gold material (presentation only; the
 ## story's dragon generals).
 @export var metallic_gold: bool = false

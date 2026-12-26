@@ -10,6 +10,14 @@ extends RefCounted
 const DEFAULT_PATH := "user://story/unlocks.cfg"
 const SECTION := "unlocks"
 
+## Moves replaced since they could be bought -> what took their place (their
+## character's own kit: docs/roster_kits.md); one whose successor isn't sold
+## is just gone.
+const REPLACED := {
+	"bulk/bulk_rush": "bulk/bulk_steamroller",
+	"bulk/bulk_beam": "bulk/bulk_quake_drop",
+}
+
 ## Where the file lives (tests point it at their own temp file).
 static var path := DEFAULT_PATH
 
@@ -25,8 +33,11 @@ static func moves() -> Array[String]:
 	if not (v is PackedStringArray or v is Array):
 		return out
 	for r: Variant in v:
-		if (r is String or r is StringName) and StoryBuild.resolve_move(String(r)) != null and not out.has(String(r)):
-			out.append(String(r))
+		if not (r is String or r is StringName):
+			continue
+		var ref := String(REPLACED.get(String(r), String(r)))
+		if StoryBuild.resolve_move(ref) != null and not out.has(ref):
+			out.append(ref)
 	out.sort()
 	return out
 

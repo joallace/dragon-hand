@@ -4,6 +4,11 @@ extends Node
 ## sizes). Run as a scene:  godot --headless res://tests/characters_test.tscn
 
 const B := InputFrame.Btn
+## Brawler moves a character has none of: its own kit (docs/roster_kits.md)
+## fills those roles.
+const OWN_KIT_REPLACES := {
+	&"bulk": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
+}
 
 var _failures := 0
 
@@ -83,6 +88,8 @@ func _test_references() -> void:
 				refs.append(m.charge_move)
 			if m.auto_next_on_hit != &"":
 				refs.append(m.auto_next_on_hit)
+			if m.chain_next != &"":
+				refs.append(m.chain_next)
 			if m.spawn_move != null and not String(m.spawn_move.id).begins_with(prefix):
 				bad.append(m.spawn_move.id)
 		for r in refs:
@@ -94,7 +101,14 @@ func _test_references() -> void:
 func _test_derived_scaling() -> void:
 	var base := CharacterRegistry.load_def(&"brawler")
 	for d in _defs():
-		_check(d.moves.size() == base.moves.size(), "%s: full moveset" % d.id)
+		# Every Brawler move, less the specials a character's own kit replaces.
+		var missing: Array[String] = []
+		for m in base.moves:
+			var key := String(m.id).trim_prefix("brawler_")
+			if d.move(StringName("%s_%s" % [d.id, key])) == null:
+				missing.append(key)
+		var replaced: Array = OWN_KIT_REPLACES.get(d.id, [])
+		_check(missing == Array(replaced, TYPE_STRING, &"", null), "%s: full moveset (without %s)" % [d.id, missing])
 		for m in d.moves:
 			if m.cancel_end > 0 and m.cancel_start <= m.startup:
 				_check(false, "%s cancels before it hits" % m.id)
@@ -228,7 +242,7 @@ func _test_armor_scope() -> void:
 	var def := CharacterRegistry.load_def(&"bulk")
 	_check(def.move(def.throw).armor_hits == 0, "bulk's throw has no armor")
 	_check(def.move(def.heavy).armor_hits == 1, "bulk's heavy has armor")
-	_check(def.move(def.super1).armor_hits == 0, "bulk's rush has no armor")
+	_check(def.move(def.super1).armor_hits == 2, "bulk's Steamroller shrugs off two hits")
 
 
 func _test_getup_invuln() -> void:

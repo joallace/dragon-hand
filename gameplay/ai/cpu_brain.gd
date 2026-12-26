@@ -923,8 +923,12 @@ func _follow_up() -> void:
 	var super_cost := t.super1_cost_bars * t.ki_bar_size
 	if landed and allow_specials and not _cooling_off_heat() and m.special_cancelable and me.ki >= super_cost \
 			and _roll(cfg.special_chance) and rng.randf() < cfg.super_cancel_share:
-		_link_special(m, 1.0 if rng.randf() < cfg.super_cancel_rush_share else 0.0)
-		return
+		var rush := rng.randf() < cfg.super_cancel_rush_share
+		if not _super_links(m, me.def.super1 if rush else me.def.super2):
+			rush = not rush
+		if _super_links(m, me.def.super1 if rush else me.def.super2):
+			_link_special(m, 1.0 if rush else 0.0)
+			return
 	if _string_left > 0 and _cancels_with(m, B.LIGHT):
 		_string_left -= 1
 		_link(m, B.LIGHT, 0.0)
@@ -960,6 +964,20 @@ func _link_special(m: MoveData, stick_y: float) -> void:
 	var f := me.state_frame()
 	var at := _clock + maxi(m.cancel_start - f - 1, 0) + _link_error() / 2
 	_special(at, stick_y)
+
+
+## Super `id`, cancelled out of the hit `m` that just landed, still catches the
+## target in its hitstun. Only asked of a body blow or a leap (Steamroller,
+## Quake drop): shots, throws, blinks and dash-throughs have their own uses
+## in a string.
+func _super_links(m: MoveData, id: StringName) -> bool:
+	var s := me.def.move(id)
+	if s == null:
+		return false
+	if s.is_throw or s.blink or s.dash_through > 0.0 or (s.spawn_kind != &"" and s.leap_height <= 0.0):
+		return true
+	var left := maxi(m.hitstun, m.stagger_frames) - maxi(m.cancel_start - me.state_frame(), 0)
+	return s.startup <= left
 
 
 func _cancels_with(m: MoveData, btn: int) -> bool:
@@ -1317,6 +1335,9 @@ func _neutral_options(d: float) -> Dictionary:
 		var ult_ok := d <= _reach(ult) + 2.5 if ult.is_throw else true
 		if not ult.is_throw and ult.spawn_kind == &"" and ult.leap_height <= 0.0:
 			ult_ok = d <= _reach(ult) + 1.0  # a melee ultimate (Flay): get in reach first
+			if ult.multi_hit_interval > 0 and ult.chain_next != &"":
+				var walk := ult.lunge_speed * ult.lunge_frames / float(Tuning.match_rules.tick_rate)
+				ult_ok = d <= _reach(ult) + 1.0 - walk * (1.0 - cfg.march_reach_share)
 		elif ult.stance_move != &"":
 			ult_ok = d <= cfg.stance_ultimate_range  # Judgement: near enough to be struck
 		if ult_ok:

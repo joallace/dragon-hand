@@ -169,6 +169,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			_last_hit[victim.get_instance_id()] = now
 			if repeat:
 				var c := v.heavy_hit_color if data.get("heavy", false) else v.hit_color
+				if _hits_shock(f, data):
+					c = v.shock_heavy_color if data.get("heavy", false) else v.shock_hit_color
 				if data.get("blocked", false):
 					c = v.blocked_color
 				hit_spark(pos, c, v.hit_flash_size * v.hit_repeat_scale, v.hit_duration, v.spark_count_light / 2)
@@ -176,6 +178,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				var ki_guard: bool = data.get("guard_result", -1) == MoveData.GuardResult.KI_GUARD
 				hit_spark(pos, v.ki_guard_color if ki_guard else v.blocked_color, v.hit_flash_size, v.hit_duration,
 						v.spark_count_light)
+			elif _hits_shock(f, data):
+				shock_hit(pos, data.get("heavy", false))
 			elif data.get("heavy", false):
 				hit_spark(pos, v.heavy_hit_color, v.heavy_flash_size, v.heavy_duration, v.spark_count_heavy, true)
 			else:
@@ -346,6 +350,11 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			ring(p, v.ultimate_color, v.ultimate_size, v.ultimate_duration)
 			flash(p, v.ultimate_color, v.ultimate_size * 0.5, v.ultimate_duration * 0.6)
 			ground_ring(f.global_position, v.ultimate_color, v.ultimate_size * 1.2, v.ultimate_duration)
+		&"clap":  # Thunderclap: rings as wide as its reach, at the feet and the palms
+			var p := hub.event_position(f, data, 0.0)
+			var across := float(data.get("radius", 1.0)) * 2.0
+			shockwave(Vector3(p.x, 0.0, p.z), v.shock_heavy_color, across, v.ground_bounce_duration)
+			ring(p + up, v.shock_hit_color, across, v.heavy_duration)
 		&"flame_burst":
 			var p := hub.event_position(f, data, 0.0)
 			var r := float(data.get("radius", 2.3)) * 2.0
@@ -412,6 +421,24 @@ func hit_spark(pos: Vector3, color: Color, size: float, duration: float, count: 
 	sparks(pos, color, count, duration)
 	if heavy:
 		ring(pos, color, size * v.hit_ring_scale, duration * v.hit_ring_life)
+
+
+## The attacker of a &"hit" event strikes with shock rings (CharacterDef.hit_fx).
+func _hits_shock(f: Fighter, data: Dictionary) -> bool:
+	var a := _director_fighter(f, data.get("attacker_slot", -1))
+	return a != null and a.def != null and a.def.hit_fx == &"shock"
+
+
+## A &"shock" hit (Bulk): a blunt flash with little debris and, on a heavy, a
+## wide flat ring that outlives it.
+func shock_hit(pos: Vector3, heavy: bool) -> void:
+	var v := Tuning.vfx
+	var c := v.shock_heavy_color if heavy else v.shock_hit_color
+	var size := (v.heavy_flash_size if heavy else v.hit_flash_size) * v.shock_flash_scale
+	var secs := v.heavy_duration if heavy else v.hit_duration
+	hit_spark(pos, c, size, secs, roundi((v.spark_count_heavy if heavy else v.spark_count_light) * v.shock_spark_share))
+	if heavy:
+		ring(pos, c, size * v.shock_ring_scale, secs * v.shock_ring_life)
 
 
 ## `count` debris chunks flying outward from `pos`, shrinking as they go.

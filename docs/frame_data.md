@@ -1,6 +1,6 @@
 # Frame data (generated)
 
-Written by `tools/frame_data_sheet.tscn` on 2026-12-22 from `data/moves`
+Written by `tools/frame_data_sheet.tscn` on 2026-12-26 from `data/moves`
 and each character's tuning. Rerun it after changing moves or tuning, then
 put this header back:
 
@@ -197,20 +197,16 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | bulk_dash_punch | dash_attack | mid | 8 | 5 | 20 | 32 | 15.0 | 1.5 | KD | - | 14 | -11 | - | KKK | 49.5 | 8.0 | 3.5 | 8/0 |  |
 | bulk_throw | throw | mid | 7 | 3 | 31 | 40 | 32.5 | 3.25 | KD | - | - | - | - | throw | - | 5.5 | 5.0 | 8/0 |  |
 | bulk_counter | counter | mid | 5 | 4 | 24 | 32 | 17.5 | 1.75 | KD | - | 16 | -12 | -4 | OKK | 49.5 | 3.0 | 7.0 | 8/0 | super |
-| bulk_ki_blast | ki_blast | mid | shot 10 | 0 | 17 | 26 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| bulk_ki_blast_shot | shot of bulk_ki_blast | mid | - | - | - | - | 6.3 | 0.63 | stun 16 | - | 8 | - | - | PPP | - | 2.0 | 0.0 | 3/0 | - |
+| bulk_ki_blast | ki_blast | mid | shot 13 | 0 | 18 | 30 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
+| bulk_ki_blast_shot | shot of bulk_ki_blast | mid | - | - | - | - | 8.5 | 0.85 | stun 20 | - | 8 | - | - | PPP | - | 3.5 | 0.0 | 3/0 | - |
 | bulk_ki_blast_charged |  | mid | shot 13 | 0 | 22 | 34 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
 | bulk_ki_blast_charged @full |  | mid | shot 13 +30 held | 0 | 22 | 34 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| bulk_ki_blast_charged_shot | shot of bulk_ki_blast_charged | mid | - | - | - | - | 15.0 | 1.5 | KD | - | 14 | - | - | KKK | 49.5 | 6.0 | 4.0 | 8/0 | - |
-| bulk_rush | super1 | mid | 10 | 6 | 33 | 48 | 10.0 | 1.0 | stun 40 | chain | 12 | -27 | - | KKK | 110.0 | 0.5 | 0.0 | 3/0 | auto bulk_rush_2 on hit |
-| bulk_rush_2 |  | mid | 5 | 2 | 7 | 13 | 8.8 | 0.88 | stun 30 | chain | 12 | +3 | - | KKK | 16.5 | 0.5 | 0.0 | 3/0 | auto bulk_rush_3 on hit |
-| bulk_rush_3 |  | mid | 5 | 2 | 7 | 13 | 8.8 | 0.88 | stun 30 | chain | 12 | +3 | - | KKK | 16.5 | 0.5 | 0.0 | 3/0 | auto bulk_rush_4 on hit |
-| bulk_rush_4 |  | mid | 5 | 2 | 7 | 13 | 8.8 | 0.88 | stun 30 | chain | 12 | +3 | - | KKK | 16.5 | 0.5 | 0.0 | 3/0 | auto bulk_rush_finish on hit |
-| bulk_rush_finish |  | mid | 8 | 3 | 31 | 41 | 30.0 | 3.0 | KD | - | 12 | -22 | - | KKK | 16.5 | 9.0 | 8.0 | 14/0 |  |
-| bulk_beam | super2 | mid | shot 22 | 0 | 87 | 108 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| bulk_beam_shot | shot of bulk_beam | mid | - | - | - | - | 4.5 | 0.45 | stun 18 | - | 12 | - | - | KKK | 13.2 | 1.0 | 0.0 | 1/0 | - |
-| bulk_ultimate | ultimate | mid | shot 36 | 0 | 131 | 166 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| bulk_ultimate_shot | shot of bulk_ultimate | mid | - | - | - | - | 5.5 | 0.55 | stun 18 | - | 14 | - | - | KKK | 27.5 | 1.0 | 0.0 | 1/0 | - |
+| bulk_ki_blast_charged_shot | shot of bulk_ki_blast_charged | mid | - | - | - | - | 18.0 | 1.8 | KD | - | 14 | - | - | KKK | 49.5 | 6.0 | 4.0 | 8/0 | - |
+| bulk_steamroller | super1 | mid | 19 | 34 | 38 | 90 | 55.0 | 5.5 | KD | - | 18 | -54 | - | KKK | 100.0 | 13.0 | 6.0 | 12/0 |  |
+| bulk_quake_drop | super2 | mid | shot 41 | 4 | 46 | 90 | 42.5 | 4.25 | - | - | - | - | - | - | - | 6.0 | 5.0 | 10/0 |  |
+| bulk_quake_ring | shot of bulk_quake_drop | low | - | - | - | - | 15.0 | 1.5 | KD | - | 12 | - | - | UUK | 20.0 | 4.0 | 3.5 | 4/0 | - |
+| bulk_thunderclap | ultimate | mid | 17 | 48 | 1 | 65 | 6.5 | 0.65 | stun 28 | -21 | 12 | -37 | - | KKK | 12.0 | 0.5 | 0.0 | 2/0 |  |
+| bulk_thunderclap_clap |  | mid | 17 | 4 | 50 | 70 | 57.5 | 5.75 | KD | - | 20 | -34 | - | KKK | 60.0 | 11.0 | 8.0 | 14/0 |  |
 
 ### Sprite
 

@@ -350,6 +350,49 @@ const BASE_KEY_POSES := {
 		&"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(30, 0, 30), &"el_r": Vector3(60, 0, 0),
 		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-25, 0, 0), &"hip_r": Vector3(-10, 0, 5),
 		&"kn_r": Vector3(-10, 0, 0), &"root": Vector3(0, -0.052, -0.04)},
+	# --- sumo_slaps (Bulk's Thunderclap): square on a wide stance, one palm
+	# driven out as the other comes back, the chest turning with it ---
+	&"sumo_load": {&"torso": Vector3(-6, 0, 0), &"head": Vector3(4, 0, 0), &"sh_l": Vector3(35, 0, -35),
+		&"el_l": Vector3(125, 0, 0), &"sh_r": Vector3(35, 0, 35), &"el_r": Vector3(125, 0, 0),
+		&"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0), &"hip_r": Vector3(5, 0, 20),
+		&"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"sumo_slap_r": {&"torso": Vector3(-14, 28, 0), &"head": Vector3(10, -24, 0), &"sh_l": Vector3(30, 0, -30),
+		&"el_l": Vector3(125, 0, 0), &"sh_r": Vector3(96, 0, 22), &"el_r": Vector3(5, 0, 0),
+		&"wr_r": Vector3(-70, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, -0.04)},
+	&"sumo_slap_l": {&"torso": Vector3(-14, -28, 0), &"head": Vector3(10, 24, 0), &"sh_l": Vector3(96, 0, -22),
+		&"el_l": Vector3(5, 0, 0), &"sh_r": Vector3(30, 0, 30), &"el_r": Vector3(125, 0, 0),
+		&"wr_l": Vector3(-70, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, -0.04)},
+	# --- thunderclap: arms thrown wide, chest open, then palms together ---
+	&"thunderclap_load": {&"torso": Vector3(16, 0, 0), &"head": Vector3(-8, 0, 0), &"sh_l": Vector3(60, 0, -95),
+		&"el_l": Vector3(15, 0, 0), &"sh_r": Vector3(60, 0, 95), &"el_r": Vector3(15, 0, 0),
+		&"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0), &"hip_r": Vector3(5, 0, 20),
+		&"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.03)},
+	&"thunderclap_hit": {&"torso": Vector3(-18, 0, 0), &"head": Vector3(14, 0, 0), &"sh_l": Vector3(88, 0, 27),
+		&"el_l": Vector3(8, 0, 0), &"sh_r": Vector3(88, 0, -27), &"el_r": Vector3(8, 0, 0),
+		&"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0), &"hip_r": Vector3(5, 0, 20),
+		&"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, -0.06)},
+	# --- quake_drop: spread out flat in the air, then down on the belly (the
+	# flop's height is set for Bulk's gut: tests/bulk_kit_test) ---
+	&"quake_drop_fly": {&"spin": Vector3(-50, 0, 0), &"torso": Vector3(18, 0, 0), &"head": Vector3(25, 0, 0),
+		&"sh_l": Vector3(120, 0, -70), &"el_l": Vector3(15, 0, 0), &"sh_r": Vector3(120, 0, 70),
+		&"el_r": Vector3(15, 0, 0), &"hip_l": Vector3(-15, 0, -22), &"kn_l": Vector3(-45, 0, 0),
+		&"hip_r": Vector3(-15, 0, 22), &"kn_r": Vector3(-45, 0, 0), &"root": Vector3(0, 0.0, 0.0)},
+	&"quake_drop_flop": {&"spin": Vector3(-86, 0, 0), &"torso": Vector3(6, 0, 0), &"head": Vector3(30, 0, 0),
+		&"sh_l": Vector3(140, 0, -65), &"el_l": Vector3(10, 0, 0), &"sh_r": Vector3(140, 0, 65),
+		&"el_r": Vector3(10, 0, 0), &"hip_l": Vector3(-6, 0, -20), &"kn_l": Vector3(-12, 0, 0),
+		&"hip_r": Vector3(-6, 0, 20), &"kn_r": Vector3(-12, 0, 0), &"root": Vector3(0, -0.71, 0.0)},
+	# A push-up, then hands and knees, so the legs come under him and not
+	# through the floor.
+	&"quake_drop_push": {&"spin": Vector3(-72, 0, 0), &"torso": Vector3(2, 0, 0), &"head": Vector3(30, 0, 0),
+		&"sh_l": Vector3(85, 0, -30), &"el_l": Vector3(25, 0, 0), &"sh_r": Vector3(85, 0, 30),
+		&"el_r": Vector3(25, 0, 0), &"hip_l": Vector3(8, 0, -16), &"kn_l": Vector3(-14, 0, 0),
+		&"hip_r": Vector3(8, 0, 16), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.42, 0.0)},
+	&"quake_drop_rise": {&"spin": Vector3(-55, 0, 0), &"torso": Vector3(-5, 0, 0), &"head": Vector3(30, 0, 0),
+		&"sh_l": Vector3(70, 0, -20), &"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(70, 0, 20),
+		&"el_r": Vector3(20, 0, 0), &"hip_l": Vector3(75, 0, -15), &"kn_l": Vector3(-100, 0, 0),
+		&"hip_r": Vector3(75, 0, 15), &"kn_r": Vector3(-100, 0, 0), &"root": Vector3(0, -0.2, 0.0)},
 	# --- throw: two-handed grab ---
 	&"throw_load": {&"torso": Vector3(-8, 0, 0), &"head": Vector3(5, 0, 0), &"sh_l": Vector3(50, 0, -45),
 		&"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(50, 0, 45), &"el_r": Vector3(60, 0, 0),
@@ -844,6 +887,42 @@ const BASE_TRACKS := {
 		[1.0, &"belly_bump_hit", EASE_IN], [1.35, &"belly_bump_over", EASE_OUT], [2.0, &"belly_bump_hit", EASE_IN_OUT],
 		[2.4, &"belly_bump_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# Belly burst: the gut thrown out at the spawn (no active frames), held a
+	# few frames, then back.
+	&"belly_burst": [
+		[0.0, &"belly_bump_load", EASE_OUT], [0.7, &"belly_bump_load", LINEAR],
+		[1.0, &"belly_bump_hit", EASE_IN], [2.0, &"belly_bump_hit", LINEAR], [2.25, &"belly_bump_over", EASE_OUT],
+		[2.6, &"belly_bump_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Steamroller: gut out all the way across, bouncing as he runs.
+	&"steamroller": [
+		[0.0, &"belly_bump_load", EASE_OUT], [0.75, &"belly_bump_load", LINEAR],
+		[1.0, &"belly_bump_hit", EASE_IN], [1.25, &"belly_bump_over", EASE_IN_OUT],
+		[1.5, &"belly_bump_hit", EASE_IN_OUT], [1.75, &"belly_bump_over", EASE_IN_OUT],
+		[2.0, &"belly_bump_hit", EASE_IN_OUT], [2.5, &"belly_bump_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Eight slaps, one per hit (Thunderclap: every 6 of its 48 active frames).
+	&"sumo_slaps": [
+		[0.0, &"sumo_load", EASE_OUT], [0.75, &"sumo_load", LINEAR],
+		[1.0, &"sumo_slap_r", EASE_IN], [1.125, &"sumo_slap_l", EASE_IN_OUT],
+		[1.25, &"sumo_slap_r", EASE_IN_OUT], [1.375, &"sumo_slap_l", EASE_IN_OUT],
+		[1.5, &"sumo_slap_r", EASE_IN_OUT], [1.625, &"sumo_slap_l", EASE_IN_OUT],
+		[1.75, &"sumo_slap_r", EASE_IN_OUT], [1.875, &"sumo_slap_l", EASE_IN_OUT],
+		[2.0, &"sumo_load", EASE_OUT], [3.0, &"idle", LINEAR],
+	],
+	&"thunderclap": [
+		[0.0, &"sumo_load", LINEAR], [0.45, &"thunderclap_load", EASE_OUT], [0.75, &"thunderclap_load", LINEAR],
+		[1.0, &"thunderclap_hit", EASE_IN], [2.3, &"thunderclap_hit", LINEAR],
+		[2.6, &"sumo_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Crouch, spring up and spread out, land flat, lie there, get up.
+	&"quake_drop": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.25, &"stomp_hit", LINEAR],
+		[0.5, &"quake_drop_fly", EASE_OUT], [0.8, &"quake_drop_fly", LINEAR],
+		[1.0, &"quake_drop_flop", EASE_IN], [2.3, &"quake_drop_flop", LINEAR],
+		[2.45, &"quake_drop_push", EASE_IN_OUT], [2.65, &"quake_drop_rise", EASE_IN_OUT],
+		[2.82, &"hammer_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
 	# A connected grab leaves the attack for the THROW state (throw_hold/toss);
 	# this plays out a whiff.
 	&"throw": [
@@ -1165,12 +1244,13 @@ const NO_CONTACT: Array[StringName] = [
 	&"shield_bash", &"rim_strike", &"shield_skid", &"shield_charge", &"shield_throw",
 	&"absorbing_ward", &"antler_toss",
 	&"tail_snare", &"cloak_rise",
+	&"belly_burst", &"steamroller", &"sumo_slaps", &"thunderclap", &"quake_drop",
 ]
 ## Tail tracks drawn as another one on a body that has no tail.
 const TAILLESS := {&"whip_tail": &"whip_kick"}
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
-	&"air_dash_punch"]
+	&"air_dash_punch", &"quake_drop"]
 ## A move's track, played off the floor, is AIR_PREFIX + its pose when that
 ## track exists (track_for), else its own.
 const AIR_PREFIX := "air_"

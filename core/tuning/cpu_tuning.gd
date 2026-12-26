@@ -236,6 +236,9 @@ extends Resource
 @export_range(0.0, 1.0) var super_cancel_share: float = 0.5
 ## ...and of those, the share that are rushes (the rest beams).
 @export_range(0.0, 1.0) var super_cancel_rush_share: float = 0.6
+## A melee ultimate that walks its hits in and chains on (Thunderclap): share
+## of the walk counted as range. The whole of it would land only the last hits.
+@export_range(0.0, 1.0) var march_reach_share: float = 0.5
 ## Throws: share thrown behind (stick back) instead of forward.
 @export_range(0.0, 1.0) var back_throw_share: float = 0.3
 ## Teleport chases: share reappearing at a flank instead of behind.

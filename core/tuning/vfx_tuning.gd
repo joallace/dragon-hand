@@ -46,6 +46,15 @@ extends Resource
 @export var hit_repeat_scale: float = 0.6
 ## Used when a hit event has no position: fighter origin + this height.
 @export var fallback_hit_height: float = 1.2
+## Clean hits of a CharacterDef.hit_fx &"shock" fighter (Bulk): colours,
+## flash size against the shared one, the heavies' flat ring (in flash sizes)
+## and how much longer than the flash it lasts, share of the usual debris.
+@export var shock_hit_color: Color = Color(0.75, 0.95, 0.45)
+@export var shock_heavy_color: Color = Color(0.35, 0.9, 0.35)
+@export var shock_flash_scale: float = 0.85
+@export var shock_ring_scale: float = 3.2
+@export var shock_ring_life: float = 1.5
+@export var shock_spark_share: float = 0.5
 
 @export_group("Dust")
 ## Dust puffs kicked up by ground rings, landings and dodges.

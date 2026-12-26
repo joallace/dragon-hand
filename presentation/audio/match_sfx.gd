@@ -222,13 +222,14 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 					_:
 						Sfx.play_varied(&"hit_block")
 			elif data.get("heavy", false):
-				Sfx.play_varied(&"hit_heavy", pitch)
+				Sfx.play_varied(&"hit_shock" if _hits_shock(data) else &"hit_heavy", pitch)
 			else:
 				Sfx.play_varied(&"hit_light", pitch)
 		&"super_start":
 			match data.get("kind", &""):
 				&"rush": Sfx.play(&"super_rush")
-				&"beam": Sfx.play(&"beam_charge")
+				# (The kind names the slot: a bodily super 2, Quake drop say, charges no beam.)
+				&"beam": Sfx.play(&"super_rush" if _is_bodily(f.current_move()) else &"beam_charge")
 		&"ultimate_start":
 			Sfx.play(&"ultimate")
 		&"charge_start":
@@ -251,6 +252,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"counter_guard", 0.8)
 		&"stomp":
 			Sfx.play_varied(&"ground_bounce", 0.7 if data.get("big", false) else 0.85)
+		&"clap":
+			Sfx.play_varied(&"ground_bounce", 0.7)
 		&"leap_target":
 			Sfx.play_varied(&"jump", 0.7)
 		&"frenzy_reset":
@@ -311,6 +314,17 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				&"counter_guard", &"throw", &"throw_break", &"taunt", \
 				&"taunt_done", &"ground_bounce":
 			Sfx.play_varied(kind)
+
+
+## The attacker of a &"hit" event strikes with shock rings (CharacterDef.hit_fx).
+func _hits_shock(data: Dictionary) -> bool:
+	var a := director.fighter_for_slot(data.get("attacker_slot", -1)) if director != null else null
+	return a != null and a.def != null and a.def.hit_fx == &"shock"
+
+
+## A move done with the body or off the floor: no ki shot, no beam.
+static func _is_bodily(m: MoveData) -> bool:
+	return m != null and m.spawn_kind in [&"", &"hazard_ring", &"hazard_crack"]
 
 
 func _on_state_changed(f: Fighter, state_name: StringName) -> void:

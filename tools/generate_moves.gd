@@ -500,7 +500,8 @@ func _brawler() -> Resource:
 ## height its y (keep highs reaching short fighters and over a duck: see
 ## tests/characters_test). armor_heavies = MoveData.armor_hits on heavies.
 ## `moves` overrides single moves after scaling, keyed by the id without
-## "brawler_". Balance: tools/matchup_sim.tscn.
+## "brawler_"; `drops` leaves out the ones a kit of its own replaces
+## (docs/roster_kits.md). Balance: tools/matchup_sim.tscn.
 func _profiles() -> Array[Dictionary]:
 	var roster: Array[Dictionary] = [
 		{  # Tall striker (Sagat, God Hand's big enemies): out-ranges and hits
@@ -538,7 +539,8 @@ func _profiles() -> Array[Dictionary]:
 			"body_scale": Vector3(1.45, 1.02, 1.4), "belly_radius": 0.3,
 			"model": "res://assets/models/fighter_bulk.glb", "health_bars": 4,
 			"damage": 1.0, "frames": 1.18, "reach": 1.05, "height": 1.0, "guard_ki": 1.1,
-			"armor_heavies": 1,
+			"armor_heavies": 1, "hit_fx": &"shock",
+			"drops": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
 			"stats": {
 				"max_health": 1170.0, "walk_speed": 4.2, "dash_speed": 12.0, "jump_velocity": 6.2,
 				"body_height": 1.85, "body_radius": 0.6, "duck_height": 1.2, "lying_height": 0.5,
@@ -563,6 +565,15 @@ func _profiles() -> Array[Dictionary]:
 			"moves": {
 				"dash_punch": {"pose": &"belly_bump", "hitbox_radius": 0.75, "knockback": Vector3(0, 3.5, 8.0)},
 				"throw": {"damage": 130.0 * DAMAGE_SCALE},
+				# Belly burst: a fat, slow ball bounced off the gut, short-lived;
+				# it swallows ordinary blasts (held: charged ones too).
+				"ki_blast_shot": {"damage": 34.0 * DAMAGE_SCALE, "hitstun": 20, "knockback": Vector3(0, 0, 3.5),
+					"guard_ki_cost": 10.0, "hitbox_offset": Vector3(0, 1.05, 1.0), "hitbox_radius": 0.55,
+					"travel_speed": 11.0, "lifetime_frames": 42, "ki_power": KI_POWER_CHARGED},
+				"ki_blast": {"pose": &"belly_burst", "startup": 12, "spawn_frame": 12, "recovery": 18},
+				"ki_blast_charged_shot": {"damage": 72.0 * DAMAGE_SCALE, "hitbox_offset": Vector3(0, 1.05, 1.0),
+					"hitbox_radius": 0.8, "travel_speed": 12.0, "lifetime_frames": 48, "ki_power": KI_POWER_BEAM},
+				"ki_blast_charged": {"pose": &"belly_burst"},
 			},
 		},
 		{  # Small speedster: fastest hands and feet, cheap teleports, fast ki,
@@ -755,6 +766,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	var moves: Array[MoveData] = []
 	var overrides: Dictionary = p["moves"].duplicate()
 	for src: Resource in base.moves:
+		if String(src.id).trim_prefix(BASE_PREFIX) in p.get("drops", []):
+			continue
 		var m: Resource = _variant_move(src, p, prefix, overrides, false)
 		_save_move(m)
 		moves.append(load(m.resource_path))
@@ -774,13 +787,16 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.gait = p.get("gait", {}).duplicate()
 	d.palette = p.get("palette", {}).duplicate()
 	d.ki_fx = p.get("ki_fx", &"")
+	d.hit_fx = p.get("hit_fx", &"")
 	d.metallic_gold = bool(p.get("metallic_gold", false))
 	var skill_list: Array[StringName] = []
 	for sk: StringName in p.get("skills", []):
 		skill_list.append(sk)
 	d.skills = skill_list
 	d.moves = moves
-	if d.id == &"dragon_zoner":
+	if d.id == &"bulk":
+		_apply_bulk_kit(d)
+	elif d.id == &"dragon_zoner":
 		_apply_zoner_kit(d)
 	elif d.id == &"dragon_grappler":
 		_apply_grappler_kit(d)
@@ -797,6 +813,71 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.stat_overrides = p["stats"].duplicate()
 	d.stat_overrides["getup_attack_invuln_frames"] = getup.startup + getup.active
 	return d
+
+
+## Bulk kit ("can't be stopped", docs/roster_kits.md): Belly burst (ki_blast,
+## in his profile's `moves`), Steamroller (super1), Quake drop (super2) and
+## Thunderclap (ultimate, his own: never in the shop), in place of the
+## Brawler's rush, beam and big beam (his profile's `drops`).
+func _apply_bulk_kit(d: Resource) -> void:
+	# Super 1: Steamroller - belly first across the arena, two light hits don't
+	# stop it. Once rolling it can't turn: sway it.
+	var steamroller := _mk({}, {
+		"id": &"bulk_steamroller", "pose": &"steamroller", "is_heavy": true, "armor_hits": 2,
+		"startup": 18, "active": 34, "recovery": 38, "damage": 220.0, "hitstun": 34,
+		"knockback": Vector3(0, 6.0, 13.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 100.0,
+		"hitbox_offset": Vector3(0, 1.0, 0.95), "hitbox_radius": 0.75,
+		"lunge_speed": 14.0, "lunge_start": 16, "lunge_frames": 36, "track_frames": 16,
+		"hitstop": 12, "shake": 0.6, "grants_hit_ki": false,
+	})
+	# Super 2: Quake drop - leaps onto the target's spot, belly first; a short
+	# ring runs out of the landing (only the low guard holds it: jump it).
+	var quake_ring := _mk({}, {
+		"id": &"bulk_quake_ring", "pose": &"", "height": LOW,
+		"active": 1, "damage": 60.0, "hitstun": 20, "hitstop": 4,
+		"knockback": Vector3(0, 3.5, 4.0), "knockdown": true, "loop_group": &"trip",
+		"guard_results": [UNBL, UNBL, KI], "guard_stun": 12, "guard_ki_cost": 20.0,
+		"grants_hit_ki": false, "shake": 0.3,
+	})
+	_save_move(quake_ring)
+	var quake_drop := _mk({}, {
+		"id": &"bulk_quake_drop", "pose": &"quake_drop", "is_heavy": true, "radial": true, "armor_hits": 1,
+		"startup": 40, "active": 4, "recovery": 46, "damage": 170.0, "hitstun": 30,
+		"knockback": Vector3(0, 5.0, 6.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 45.0,
+		"hitbox_offset": Vector3(0, 0.6, 0), "hitbox_radius": 1.5,
+		"lunge_start": 12, "lunge_frames": 28, "leap_height": 2.6, "leap_range": 7.0, "track_frames": 11,
+		"spawn_kind": &"hazard_ring", "spawn_frame": 40, "spawn_move": load(quake_ring.resource_path),
+		"ring_scale": 0.6, "hitstop": 10, "shake": 0.7, "grants_hit_ki": false,
+	})
+	# Ultimate: Thunderclap - eight sumo slaps on the march, then both palms
+	# together: a burst all round that crushes any guard. The gap before the
+	# clap outlasts the slaps' guard stun: backflip out of its short reach.
+	var slaps := _mk({}, {
+		"id": &"bulk_thunderclap", "pose": &"sumo_slaps", "is_heavy": true, "armor_hits": 2,
+		"startup": 16, "active": 48, "recovery": 1, "multi_hit_interval": 6, "damage": 26.0, "hitstun": 28,
+		"knockback": Vector3(0, 0, 0.5), "guard_results": G_KI, "guard_stun": 12, "guard_ki_cost": 12.0,
+		"hitbox_offset": Vector3(0, 1.3, 0.95), "hitbox_radius": 0.7,
+		"lunge_speed": 3.4, "lunge_start": 8, "lunge_frames": 56,
+		"hitstop": 2, "shake": 0.2, "grants_hit_ki": false, "chain_next": &"bulk_thunderclap_clap",
+		"exclusive": true,
+	})
+	var clap := _mk({}, {
+		"id": &"bulk_thunderclap_clap", "pose": &"thunderclap", "is_heavy": true, "radial": true,
+		"armor_hits": 1, "crushes_guard": true,
+		"startup": 16, "active": 4, "recovery": 50, "damage": 230.0, "hitstun": 40,
+		"knockback": Vector3(0, 8.0, 11.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 60.0,
+		"hitbox_offset": Vector3(0, 1.1, 0), "hitbox_radius": 2.1,
+		"hitstop": 14, "shake": 0.9, "grants_hit_ki": false, "exclusive": true,
+	})
+	for m: Resource in [steamroller, quake_drop, slaps, clap]:
+		_save_move(m)
+		d.moves.append(load(m.resource_path))
+	d.super1 = steamroller.id
+	d.super2 = quake_drop.id
+	d.ultimate = slaps.id
 
 
 ## Zoner kit ("the furnace", docs/story_generals_kits.md §4.2):

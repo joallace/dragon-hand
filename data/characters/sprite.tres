@@ -1,53 +1,55 @@
 [gd_resource type="Resource" script_class="CharacterDef" format=3]
 
-[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_r1unj"]
-[ext_resource type="Resource" path="res://data/moves/sprite_jab1.tres" id="2_la3rd"]
-[ext_resource type="Resource" path="res://data/moves/sprite_jab2.tres" id="3_pgt2x"]
-[ext_resource type="Resource" path="res://data/moves/sprite_hook.tres" id="4_yu8fs"]
-[ext_resource type="Resource" path="res://data/moves/sprite_kick.tres" id="5_xu415"]
-[ext_resource type="Resource" path="res://data/moves/sprite_ender.tres" id="6_e4jk6"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_1.tres" id="7_jwxn2"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_1_charged.tres" id="8_m7x16"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_2.tres" id="9_85k61"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_2_charged.tres" id="10_s7q1s"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_3.tres" id="11_kdu4v"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_3_charged.tres" id="12_l31ci"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_4.tres" id="13_3iibi"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_4_charged.tres" id="14_72u16"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher.tres" id="15_l8eft"]
-[ext_resource type="Resource" path="res://data/moves/sprite_finisher_charged.tres" id="16_h3fkn"]
-[ext_resource type="Resource" path="res://data/moves/sprite_upper_hook.tres" id="17_ucqen"]
-[ext_resource type="Resource" path="res://data/moves/sprite_upper_hook_charged.tres" id="18_hcjtb"]
-[ext_resource type="Resource" path="res://data/moves/sprite_sweep.tres" id="19_dtqv4"]
-[ext_resource type="Resource" path="res://data/moves/sprite_sweep_charged.tres" id="20_c4o7q"]
-[ext_resource type="Resource" path="res://data/moves/sprite_kick_mid.tres" id="21_apv8m"]
-[ext_resource type="Resource" path="res://data/moves/sprite_charge_punch.tres" id="22_1k573"]
-[ext_resource type="Resource" path="res://data/moves/sprite_smash_up.tres" id="23_tpbya"]
-[ext_resource type="Resource" path="res://data/moves/sprite_smash_down.tres" id="24_a7qkf"]
-[ext_resource type="Resource" path="res://data/moves/sprite_smash_left.tres" id="25_mm8sb"]
-[ext_resource type="Resource" path="res://data/moves/sprite_smash_right.tres" id="26_707qt"]
-[ext_resource type="Resource" path="res://data/moves/sprite_charge_kick.tres" id="27_edop6"]
-[ext_resource type="Resource" path="res://data/moves/sprite_jump_kick.tres" id="28_4aker"]
-[ext_resource type="Resource" path="res://data/moves/sprite_dive_kick.tres" id="29_myfcr"]
-[ext_resource type="Resource" path="res://data/moves/sprite_air_smash.tres" id="30_o0wti"]
-[ext_resource type="Resource" path="res://data/moves/sprite_duck_kick.tres" id="31_a2vh7"]
-[ext_resource type="Resource" path="res://data/moves/sprite_getup_kick.tres" id="32_rxf2e"]
-[ext_resource type="Resource" path="res://data/moves/sprite_dash_punch.tres" id="33_jgjrq"]
-[ext_resource type="Resource" path="res://data/moves/sprite_throw.tres" id="34_lrvsj"]
-[ext_resource type="Resource" path="res://data/moves/sprite_counter.tres" id="35_fc7pw"]
-[ext_resource type="Resource" path="res://data/moves/sprite_ki_blast.tres" id="36_i7vbq"]
-[ext_resource type="Resource" path="res://data/moves/sprite_ki_blast_charged.tres" id="37_04c50"]
-[ext_resource type="Resource" path="res://data/moves/sprite_rush.tres" id="38_yovmx"]
-[ext_resource type="Resource" path="res://data/moves/sprite_rush_2.tres" id="39_82oy2"]
-[ext_resource type="Resource" path="res://data/moves/sprite_rush_3.tres" id="40_ydu72"]
-[ext_resource type="Resource" path="res://data/moves/sprite_rush_4.tres" id="41_mjn16"]
-[ext_resource type="Resource" path="res://data/moves/sprite_rush_finish.tres" id="42_hy3a0"]
-[ext_resource type="Resource" path="res://data/moves/sprite_beam.tres" id="43_31vtg"]
-[ext_resource type="Resource" path="res://data/moves/sprite_ultimate.tres" id="44_rbuuk"]
-[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="45_leu2w"]
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_pgt2x"]
+[ext_resource type="Resource" path="res://data/moves/sprite_jab1.tres" id="2_yu8fs"]
+[ext_resource type="Resource" path="res://data/moves/sprite_jab2.tres" id="3_xu415"]
+[ext_resource type="Resource" path="res://data/moves/sprite_hook.tres" id="4_e4jk6"]
+[ext_resource type="Resource" path="res://data/moves/sprite_kick.tres" id="5_jwxn2"]
+[ext_resource type="Resource" path="res://data/moves/sprite_ender.tres" id="6_m7x16"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_1.tres" id="7_85k61"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_1_charged.tres" id="8_s7q1s"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_2.tres" id="9_kdu4v"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_2_charged.tres" id="10_l31ci"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_3.tres" id="11_3iibi"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_3_charged.tres" id="12_72u16"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_4.tres" id="13_l8eft"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_4_charged.tres" id="14_h3fkn"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher.tres" id="15_ucqen"]
+[ext_resource type="Resource" path="res://data/moves/sprite_finisher_charged.tres" id="16_hcjtb"]
+[ext_resource type="Resource" path="res://data/moves/sprite_upper_hook.tres" id="17_dtqv4"]
+[ext_resource type="Resource" path="res://data/moves/sprite_upper_hook_charged.tres" id="18_c4o7q"]
+[ext_resource type="Resource" path="res://data/moves/sprite_sweep.tres" id="19_apv8m"]
+[ext_resource type="Resource" path="res://data/moves/sprite_sweep_charged.tres" id="20_1k573"]
+[ext_resource type="Resource" path="res://data/moves/sprite_kick_mid.tres" id="21_tpbya"]
+[ext_resource type="Resource" path="res://data/moves/sprite_charge_punch.tres" id="22_a7qkf"]
+[ext_resource type="Resource" path="res://data/moves/sprite_smash_up.tres" id="23_mm8sb"]
+[ext_resource type="Resource" path="res://data/moves/sprite_smash_down.tres" id="24_707qt"]
+[ext_resource type="Resource" path="res://data/moves/sprite_smash_left.tres" id="25_edop6"]
+[ext_resource type="Resource" path="res://data/moves/sprite_smash_right.tres" id="26_4aker"]
+[ext_resource type="Resource" path="res://data/moves/sprite_charge_kick.tres" id="27_myfcr"]
+[ext_resource type="Resource" path="res://data/moves/sprite_jump_kick.tres" id="28_o0wti"]
+[ext_resource type="Resource" path="res://data/moves/sprite_dive_kick.tres" id="29_a2vh7"]
+[ext_resource type="Resource" path="res://data/moves/sprite_air_smash.tres" id="30_rxf2e"]
+[ext_resource type="Resource" path="res://data/moves/sprite_duck_kick.tres" id="31_jgjrq"]
+[ext_resource type="Resource" path="res://data/moves/sprite_getup_kick.tres" id="32_lrvsj"]
+[ext_resource type="Resource" path="res://data/moves/sprite_dash_punch.tres" id="33_fc7pw"]
+[ext_resource type="Resource" path="res://data/moves/sprite_throw.tres" id="34_i7vbq"]
+[ext_resource type="Resource" path="res://data/moves/sprite_counter.tres" id="35_04c50"]
+[ext_resource type="Resource" path="res://data/moves/sprite_ki_blast.tres" id="36_yovmx"]
+[ext_resource type="Resource" path="res://data/moves/sprite_ki_blast_charged.tres" id="37_82oy2"]
+[ext_resource type="Resource" path="res://data/moves/sprite_pinball.tres" id="38_ydu72"]
+[ext_resource type="Resource" path="res://data/moves/sprite_pinball_2.tres" id="39_mjn16"]
+[ext_resource type="Resource" path="res://data/moves/sprite_pinball_3.tres" id="40_hy3a0"]
+[ext_resource type="Resource" path="res://data/moves/sprite_fireflies.tres" id="41_31vtg"]
+[ext_resource type="Resource" path="res://data/moves/sprite_blink_barrage.tres" id="42_rbuuk"]
+[ext_resource type="Resource" path="res://data/moves/sprite_blink_barrage_2.tres" id="43_leu2w"]
+[ext_resource type="Resource" path="res://data/moves/sprite_blink_barrage_3.tres" id="44_j7e56"]
+[ext_resource type="Resource" path="res://data/moves/sprite_blink_barrage_4.tres" id="45_d5j6s"]
+[ext_resource type="Resource" path="res://data/moves/sprite_blink_barrage_drop.tres" id="46_urtmx"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="47_ljpnx"]
 
 [resource]
-script = ExtResource("45_leu2w")
+script = ExtResource("47_ljpnx")
 id = &"sprite"
 display_name = "Sprite"
 color = Color(0.9, 0.75, 0.2, 1)
@@ -75,10 +77,11 @@ gait = {
 "sway": 0.01,
 "toe_off_deg": 34.0
 }
+hit_fx = &"star"
 tagline = "Fast but fragile"
 difficulty = 3
 traits = PackedStringArray("Cheap teleports, quick ki", "Short reach, flies far when hit")
-moves = Array[ExtResource("1_r1unj")]([ExtResource("2_la3rd"), ExtResource("3_pgt2x"), ExtResource("4_yu8fs"), ExtResource("5_xu415"), ExtResource("6_e4jk6"), ExtResource("7_jwxn2"), ExtResource("8_m7x16"), ExtResource("9_85k61"), ExtResource("10_s7q1s"), ExtResource("11_kdu4v"), ExtResource("12_l31ci"), ExtResource("13_3iibi"), ExtResource("14_72u16"), ExtResource("15_l8eft"), ExtResource("16_h3fkn"), ExtResource("17_ucqen"), ExtResource("18_hcjtb"), ExtResource("19_dtqv4"), ExtResource("20_c4o7q"), ExtResource("21_apv8m"), ExtResource("22_1k573"), ExtResource("23_tpbya"), ExtResource("24_a7qkf"), ExtResource("25_mm8sb"), ExtResource("26_707qt"), ExtResource("27_edop6"), ExtResource("28_4aker"), ExtResource("29_myfcr"), ExtResource("30_o0wti"), ExtResource("31_a2vh7"), ExtResource("32_rxf2e"), ExtResource("33_jgjrq"), ExtResource("34_lrvsj"), ExtResource("35_fc7pw"), ExtResource("36_i7vbq"), ExtResource("37_04c50"), ExtResource("38_yovmx"), ExtResource("39_82oy2"), ExtResource("40_ydu72"), ExtResource("41_mjn16"), ExtResource("42_hy3a0"), ExtResource("43_31vtg"), ExtResource("44_rbuuk")])
+moves = Array[ExtResource("1_pgt2x")]([ExtResource("2_yu8fs"), ExtResource("3_xu415"), ExtResource("4_e4jk6"), ExtResource("5_jwxn2"), ExtResource("6_m7x16"), ExtResource("7_85k61"), ExtResource("8_s7q1s"), ExtResource("9_kdu4v"), ExtResource("10_l31ci"), ExtResource("11_3iibi"), ExtResource("12_72u16"), ExtResource("13_l8eft"), ExtResource("14_h3fkn"), ExtResource("15_ucqen"), ExtResource("16_hcjtb"), ExtResource("17_dtqv4"), ExtResource("18_c4o7q"), ExtResource("19_apv8m"), ExtResource("20_1k573"), ExtResource("21_tpbya"), ExtResource("22_a7qkf"), ExtResource("23_mm8sb"), ExtResource("24_707qt"), ExtResource("25_edop6"), ExtResource("26_4aker"), ExtResource("27_myfcr"), ExtResource("28_o0wti"), ExtResource("29_a2vh7"), ExtResource("30_rxf2e"), ExtResource("31_jgjrq"), ExtResource("32_lrvsj"), ExtResource("33_fc7pw"), ExtResource("34_i7vbq"), ExtResource("35_04c50"), ExtResource("36_yovmx"), ExtResource("37_82oy2"), ExtResource("38_ydu72"), ExtResource("39_mjn16"), ExtResource("40_hy3a0"), ExtResource("41_31vtg"), ExtResource("42_rbuuk"), ExtResource("43_leu2w"), ExtResource("44_j7e56"), ExtResource("45_d5j6s"), ExtResource("46_urtmx")])
 light_string = Array[StringName]([&"sprite_jab1", &"sprite_jab2", &"sprite_hook", &"sprite_kick", &"sprite_ender"])
 heavy = &"sprite_kick_mid"
 heavy_high = &"sprite_upper_hook"
@@ -93,9 +96,9 @@ dash_attack = &"sprite_dash_punch"
 ki_blast = &"sprite_ki_blast"
 throw = &"sprite_throw"
 counter = &"sprite_counter"
-super1 = &"sprite_rush"
-super2 = &"sprite_beam"
-ultimate = &"sprite_ultimate"
+super1 = &"sprite_pinball"
+super2 = &"sprite_fireflies"
+ultimate = &"sprite_blink_barrage"
 stat_overrides = {
 "backflip_distance": 3.3,
 "body_height": 1.45,

@@ -169,8 +169,9 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			_last_hit[victim.get_instance_id()] = now
 			if repeat:
 				var c := v.heavy_hit_color if data.get("heavy", false) else v.hit_color
-				if _hits_shock(f, data):
-					c = v.shock_heavy_color if data.get("heavy", false) else v.shock_hit_color
+				match _hit_fx(f, data):
+					&"shock": c = v.shock_heavy_color if data.get("heavy", false) else v.shock_hit_color
+					&"star": c = v.star_heavy_color if data.get("heavy", false) else v.star_hit_color
 				if data.get("blocked", false):
 					c = v.blocked_color
 				hit_spark(pos, c, v.hit_flash_size * v.hit_repeat_scale, v.hit_duration, v.spark_count_light / 2)
@@ -178,8 +179,10 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				var ki_guard: bool = data.get("guard_result", -1) == MoveData.GuardResult.KI_GUARD
 				hit_spark(pos, v.ki_guard_color if ki_guard else v.blocked_color, v.hit_flash_size, v.hit_duration,
 						v.spark_count_light)
-			elif _hits_shock(f, data):
+			elif _hit_fx(f, data) == &"shock":
 				shock_hit(pos, data.get("heavy", false))
+			elif _hit_fx(f, data) == &"star":
+				star_hit(pos, data.get("heavy", false))
 			elif data.get("heavy", false):
 				hit_spark(pos, v.heavy_hit_color, v.heavy_flash_size, v.heavy_duration, v.spark_count_heavy, true)
 			else:
@@ -423,10 +426,24 @@ func hit_spark(pos: Vector3, color: Color, size: float, duration: float, count: 
 		ring(pos, color, size * v.hit_ring_scale, duration * v.hit_ring_life)
 
 
-## The attacker of a &"hit" event strikes with shock rings (CharacterDef.hit_fx).
-func _hits_shock(f: Fighter, data: Dictionary) -> bool:
+## Hit look (CharacterDef.hit_fx) of the attacker of a &"hit" event.
+func _hit_fx(f: Fighter, data: Dictionary) -> StringName:
 	var a := _director_fighter(f, data.get("attacker_slot", -1))
-	return a != null and a.def != null and a.def.hit_fx == &"shock"
+	return a.def.hit_fx if a != null and a.def != null else &""
+
+
+## A &"star" hit (Sprite): a small flash and glints popping out of it.
+func star_hit(pos: Vector3, heavy: bool) -> void:
+	var v := Tuning.vfx
+	var c := v.star_heavy_color if heavy else v.star_hit_color
+	var secs := v.heavy_duration if heavy else v.hit_duration
+	hit_spark(pos, c, (v.heavy_flash_size if heavy else v.hit_flash_size) * v.star_flash_scale, secs, 0)
+	for i in v.star_count_heavy if heavy else v.star_count_light:
+		var dir := Vector3(randf_range(-1, 1), randf_range(-0.4, 1), randf_range(-1, 1)).normalized()
+		var fx := glint(pos, c, v.star_size, secs * v.star_life)
+		fx.pos_to = pos + dir * v.star_spread
+		fx.pos_trans = Tween.TRANS_CUBIC
+		fx.pos_ease = Tween.EASE_OUT
 
 
 ## A &"shock" hit (Bulk): a blunt flash with little debris and, on a heavy, a
@@ -528,11 +545,12 @@ func _puff(at: Vector3, out: Vector3, s: float, spread: float) -> void:
 
 
 ## Spinning glint (ki flares, perfect dodges, counters).
-func glint(pos: Vector3, color: Color, size: float, duration: float) -> void:
+func glint(pos: Vector3, color: Color, size: float, duration: float) -> Fx:
 	var fx := sprite(Shape.FLARE, color, pos, Vector2.ONE * size, Vector2.ONE * size * 1.4, duration, Tuning.vfx.hit_pull)
 	FxMaterials.param(fx.mi, &"fx_spin", Tuning.vfx.blast_flare_spin)
 	fx.size_trans = Tween.TRANS_BACK
 	fx.size_ease = Tween.EASE_OUT
+	return fx
 
 
 ## Vanish / reappear: a flash that zips away in streaks.

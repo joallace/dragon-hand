@@ -55,6 +55,17 @@ extends Resource
 @export var shock_ring_scale: float = 3.2
 @export var shock_ring_life: float = 1.5
 @export var shock_spark_share: float = 0.5
+## Clean hits of a &"star" fighter (Sprite): a small flash and a few glints
+## popping out of it (count light / heavy, size m, how far they fly m, and
+## how much longer than the flash they last).
+@export var star_hit_color: Color = Color(1.0, 0.95, 0.45)
+@export var star_heavy_color: Color = Color(1.0, 0.8, 0.15)
+@export var star_flash_scale: float = 0.6
+@export var star_count_light: int = 3
+@export var star_count_heavy: int = 6
+@export var star_size: float = 0.4
+@export var star_spread: float = 0.8
+@export var star_life: float = 1.6
 
 @export_group("Dust")
 ## Dust puffs kicked up by ground rings, landings and dodges.

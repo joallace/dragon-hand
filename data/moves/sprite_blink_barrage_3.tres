@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_7onl3"]
+
+[resource]
+script = ExtResource("1_7onl3")
+id = &"sprite_blink_barrage_3"
+pose = &"kick"
+startup = 13
+recovery = 34
+damage = 10.5
+hitstun = 36
+guard_stun = 16
+knockback = Vector3(0, 0, 0.5)
+guard_ki_cost = 60.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 4
+shake = 0.35
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.1, 0.8)
+hitbox_radius = 0.6
+lunge_start = 2
+lunge_frames = 6
+track_frames = 11
+auto_next_on_hit = &"sprite_blink_barrage_4"
+exclusive = true
+leap_range = 8.0
+blink = true
+blink_through = 1.1

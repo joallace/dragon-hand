@@ -8,6 +8,7 @@ const B := InputFrame.Btn
 ## fills those roles.
 const OWN_KIT_REPLACES := {
 	&"bulk": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
+	&"sprite": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
 }
 
 var _failures := 0

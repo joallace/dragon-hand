@@ -600,7 +600,19 @@ func _profiles() -> Array[Dictionary]:
 				"bounce_sharpness": 0.8, "sway": 0.01, "roll_deg": 1.0, "lean_deg": 12.0,
 				"back_lean_deg": 2.0, "arm_swing_deg": 32.0, "elbow_pump_deg": 22.0,
 			},
-			"moves": {},
+			"hit_fx": &"star",
+			"drops": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
+			"moves": {
+				# Twin darts: two weak, quick shots thrown wide that curve in.
+				"ki_blast": {"spawn_count": 2, "spawn_spread_deg": 30.0},
+				"ki_blast_shot": {"damage": 13.0 * DAMAGE_SCALE, "hitstun": 14, "knockback": Vector3(0, 0, 1.2),
+					"hitbox_offset": Vector3(0, 1.1, 0.7), "hitbox_radius": 0.2, "travel_speed": 24.0,
+					"lifetime_frames": 56, "homing_deg": 80.0},
+				"ki_blast_charged": {"spawn_count": 2, "spawn_spread_deg": 30.0},
+				"ki_blast_charged_shot": {"damage": 30.0 * DAMAGE_SCALE, "hitbox_offset": Vector3(0, 1.1, 0.7),
+					"hitbox_radius": 0.32, "travel_speed": 20.0, "lifetime_frames": 64, "homing_deg": 120.0,
+					"guard_ki_cost": 20.0},
+			},
 		},
 	]
 	roster.append_array(_generals())
@@ -796,6 +808,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.moves = moves
 	if d.id == &"bulk":
 		_apply_bulk_kit(d)
+	elif d.id == &"sprite":
+		_apply_sprite_kit(d)
 	elif d.id == &"dragon_zoner":
 		_apply_zoner_kit(d)
 	elif d.id == &"dragon_grappler":
@@ -878,6 +892,81 @@ func _apply_bulk_kit(d: Resource) -> void:
 	d.super1 = steamroller.id
 	d.super2 = quake_drop.id
 	d.ultimate = slaps.id
+
+
+## Sprite kit ("everywhere at once", docs/roster_kits.md): Twin darts
+## (ki_blast, in its profile's `moves`), Pinball (super1), Fireflies (super2)
+## and Blink barrage (ultimate, its own: never in the shop), in place of the
+## Brawler's rush, beam and big beam (its profile's `drops`).
+func _apply_sprite_kit(d: Resource) -> void:
+	# Super 1: Pinball - headfirst through the target and back, three times.
+	# Each pass only comes if the last one hit: guard one and it is open.
+	var pass_through := {"pose": &"pinball", "is_heavy": true, "radial": true, "active": 10, "recovery": 28,
+		"hitstun": 36, "knockback": Vector3(0, 0, 1.0), "guard_results": G_KI, "guard_stun": 14,
+		# (Wide enough for a run bent past a foe at the ring's edge: _past_target.)
+		"guard_ki_cost": 60.0, "hitbox_offset": Vector3(0, 0.9, 0), "hitbox_radius": 1.05,
+		"dash_through": 1.8, "leap_range": 8.0, "lunge_frames": 10, "hitstop": 4, "shake": 0.3,
+		"grants_hit_ki": false}
+	var pinballs: Array[Resource] = [
+		_mk(pass_through, {"id": &"sprite_pinball", "startup": 11, "lunge_start": 11, "track_frames": 10,
+			"damage": 45.0, "auto_next_on_hit": &"sprite_pinball_2"}),
+		_mk(pass_through, {"id": &"sprite_pinball_2", "startup": 8, "lunge_start": 8, "track_frames": 7,
+			"damage": 45.0, "auto_next_on_hit": &"sprite_pinball_3"}),
+		_mk(pass_through, {"id": &"sprite_pinball_3", "startup": 8, "lunge_start": 8, "track_frames": 7,
+			"damage": 100.0, "knockback": Vector3(0, 7.0, 7.0), "knockdown": true, "loop_group": &"blow_away",
+			"hitstop": 10, "shake": 0.5}),
+	]
+	# Super 2: Fireflies - five slow orbs let go in a wide fan, all homing in.
+	# Each is as weak as a plain blast: shoot them down, or keep moving.
+	var firefly := _mk({}, {
+		"id": &"sprite_firefly", "pose": &"", "active": 1, "damage": 38.0, "hitstun": 22,
+		"knockback": Vector3(0, 0, 1.5), "guard_results": G_KI, "guard_stun": 10, "guard_ki_cost": 12.0,
+		"hitbox_offset": Vector3(0, 1.1, 0.6), "hitbox_radius": 0.3, "travel_speed": 4.8, "homing_deg": 240.0,
+		"lifetime_frames": 230, "grants_hit_ki": false, "ki_power": KI_POWER_BLAST,
+	})
+	_save_move(firefly)
+	var fireflies := _mk({}, {
+		"id": &"sprite_fireflies", "pose": &"firestorm", "startup": 14, "active": 0, "recovery": 16,
+		"damage": 0.0, "spawn_kind": &"ki_blast", "spawn_frame": 14, "spawn_count": 5, "spawn_spread_deg": 38.0,
+		"spawn_move": load(firefly.resource_path), "grants_hit_ki": false, "air_hang_frames": 14,
+	})
+	# Ultimate: Blink barrage - gone, back behind the target with a strike,
+	# four times over, then a drop kick from above. Stopped at the first strike
+	# (dodge it, or turn and guard) nothing follows.
+	var strike := {"is_heavy": true, "active": 3, "recovery": 34, "damage": 42.0, "hitstun": 36,
+		"knockback": Vector3(0, 0, 0.5), "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 60.0,
+		"hitbox_offset": Vector3(0, 1.1, 0.8), "hitbox_radius": 0.6, "blink": true, "blink_through": 1.1,
+		"leap_range": 8.0, "hitstop": 4, "shake": 0.35, "grants_hit_ki": false, "exclusive": true}
+	var barrage: Array[Resource] = []
+	var strike_poses: Array[StringName] = [&"jab", &"hook", &"kick", &"uppercut"]
+	for i in strike_poses.size():
+		var first := i == 0
+		barrage.append(_mk(strike, {
+			"id": &"sprite_blink_barrage" if first else StringName("sprite_blink_barrage_%d" % (i + 1)),
+			"pose": strike_poses[i], "startup": 24 if first else 13, "lunge_start": 8 if first else 2,
+			"lunge_frames": 9 if first else 6, "track_frames": 22 if first else 11,
+			"auto_next_on_hit": StringName("sprite_blink_barrage_%d" % (i + 2)) if i < strike_poses.size() - 1 \
+				else &"sprite_blink_barrage_drop",
+		}))
+	barrage.append(_mk({}, {
+		"id": &"sprite_blink_barrage_drop", "pose": &"drop_kick", "is_heavy": true, "radial": true,
+		"startup": 24, "active": 4, "recovery": 34, "damage": 160.0, "hitstun": 40,
+		"knockback": Vector3(0, -10.0, 3.0), "knockdown": true, "ground_bounce": true, "loop_group": &"slam",
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 60.0,
+		"hitbox_offset": Vector3(0, 0.7, 0), "hitbox_radius": 1.1,
+		"lunge_start": 4, "lunge_frames": 20, "leap_height": 2.4, "leap_range": 6.0, "track_frames": 3,
+		"hitstop": 14, "shake": 0.7, "grants_hit_ki": false, "exclusive": true,
+	}))
+	var kit: Array[Resource] = []
+	kit.append_array(pinballs)
+	kit.append(fireflies)
+	kit.append_array(barrage)
+	for m: Resource in kit:
+		_save_move(m)
+		d.moves.append(load(m.resource_path))
+	d.super1 = pinballs[0].id
+	d.super2 = fireflies.id
+	d.ultimate = barrage[0].id
 
 
 ## Zoner kit ("the furnace", docs/story_generals_kits.md §4.2):

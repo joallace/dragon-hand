@@ -37,6 +37,9 @@ const PRESETS := {
 	"hit_shock": {"wave_type": NOISE, "base_freq": 0.13, "freq_ramp": -0.2,
 			"env_sustain": 0.2, "env_decay": 0.45, "env_punch": 0.8,
 			"lpf_freq": 0.5, "lpf_resonance": 0.45},
+	# Sprite's heavies ("star"): a bright, snappy pop.
+	"hit_star": {"wave_type": NOISE, "base_freq": 0.55, "freq_ramp": -0.42,
+			"env_sustain": 0.07, "env_decay": 0.24, "env_punch": 0.85, "hpf_freq": 0.12},
 	"hit_block": {"wave_type": SQUARE, "base_freq": 0.62, "freq_ramp": -0.45, "duty": 0.4,
 			"env_sustain": 0.06, "env_decay": 0.22, "env_punch": 0.45, "hpf_freq": 0.25},
 	"swing_light": {"wave_type": NOISE, "base_freq": 0.55, "freq_ramp": -0.2,

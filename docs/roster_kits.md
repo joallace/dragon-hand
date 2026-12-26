@@ -9,7 +9,7 @@ and a hit effect of its own. The story generals have theirs already
 | | ki blast | super 1 | super 2 | ultimate | hit effect | state |
 |---|---|---|---|---|---|---|
 | **Bulk** | Belly burst | Steamroller | Quake drop | Thunderclap | wide green shock ring | **built** |
-| **Sprite** | Twin darts: two weak, quick, curving shots | Pinball: three dash-throughs, each must hit | Fireflies: five slow homing orbs | Blink barrage: teleport strikes, then a drop kick | small yellow star pops | planned |
+| **Sprite** | Twin darts: two weak, quick, curving shots | Pinball: three dash-throughs, each must hit | Fireflies: five slow homing orbs | Blink barrage: teleport strikes, then a drop kick | small yellow star pops | **built** |
 | **Titan** | Lance: thin, fast, long, slower wind-up | Rising colossus: flying knee, then an overhead hammer that bounces | Skyline: high sweeping beam, duck it | Eclipse: giant lobbed ball that bursts in a ring | long violet slash | planned |
 | **Brawler** | Palm shot (as now) | Hundred fists: the rush, the stick picks its ender (launch, slam, blow away) | Dragon wave: the classic beam, now only his | Dragon hand: one lunging palm, a point-blank blast if it lands | orange palm burst | planned |
 
@@ -35,6 +35,29 @@ Numbers in `tools/generate_moves.gd` (`_apply_bulk_kit`, and his profile's
 - **Hits** (`CharacterDef.hit_fx = &"shock"`): a blunt green flash with
   little debris; heavies add a wide flat ring and a deep thud (`hit_shock`).
 
+## Sprite: everywhere at once
+
+Numbers in `tools/generate_moves.gd` (`_apply_sprite_kit`, and its profile's
+`moves` for the ki blast). No new sim rules: homing, fans, dash-throughs and
+blinks are the generals', and every follow-up is an `auto_next_on_hit`.
+
+- **Twin darts.** Two weak, quick shots thrown wide that curve in. An
+  ordinary blast cancels one; the other still comes.
+- **Pinball.** Headfirst through the target and back, three times; the last
+  pass blows away. Each pass only comes if the one before hit. Answer: guard
+  or sway the first, then punish 28 frames of recovery.
+- **Fireflies.** Five slow orbs let go in a wide fan, all homing in for about
+  4 seconds, so Sprite can attack behind them (point blank the outer two swing
+  past). Answer: keep moving, or shoot them down (each is as weak as a plain
+  blast). Known gap: the CPU judges a shot once, as it is fired, and forgets
+  slow ones from afar (`CpuBrain._defend_blast`; the Phantom's wisps too), so
+  it runs into them.
+- **Blink barrage.** Gone, back behind the target with a strike, four times
+  over, then a drop kick that bounces them off the floor. Answer: dodge the
+  first strike and nothing follows.
+- **Hits** (`&"star"`): a small flash with yellow glints popping out of it, a
+  bright snap on heavies (`hit_star`).
+
 ## Adding the next kit
 
 - Name the Brawler moves it replaces in the profile's `drops`, add an
@@ -44,6 +67,6 @@ Numbers in `tools/generate_moves.gd` (`_apply_bulk_kit`, and his profile's
 - Moves the shop sold go in `StoryUnlocks.REPLACED`, so what a player paid
   for becomes its successor.
 - The shop copies a super with its `auto_next_on_hit` chain but not its
-  `chain_next`: Pinball needs that if it chains that way.
+  `chain_next`: chain a sold super by hits, or teach `StoryBuild.loadout_def`.
 - `worktree-bt3-rush-finishers` also changes how the rush ends: settle that
   before Hundred fists.

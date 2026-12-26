@@ -393,6 +393,21 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(70, 0, -20), &"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(70, 0, 20),
 		&"el_r": Vector3(20, 0, 0), &"hip_l": Vector3(75, 0, -15), &"kn_l": Vector3(-100, 0, 0),
 		&"hip_r": Vector3(75, 0, 15), &"kn_r": Vector3(-100, 0, 0), &"root": Vector3(0, -0.2, 0.0)},
+	# --- drop_kick (Sprite's Blink barrage): knees folding under it as it lands ---
+	&"drop_kick_land": {&"torso": Vector3(-10, 0, 0), &"head": Vector3(8, 0, 0), &"sh_l": Vector3(40, 0, -35),
+		&"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(40, 0, 35), &"el_r": Vector3(60, 0, 0),
+		&"hip_l": Vector3(60, 0, -5), &"kn_l": Vector3(-80, 0, 0), &"hip_r": Vector3(35, 0, 5),
+		&"kn_r": Vector3(-55, 0, 0), &"root": Vector3(0, -0.06, 0.0)},
+	# --- pinball (Sprite): a hop off the coil, then headfirst, body stretched
+	# flat behind, arms swept back ---
+	&"pinball_hop": {&"spin": Vector3(-25, 0, 0), &"torso": Vector3(-16, 0, 0), &"head": Vector3(25, 0, 0),
+		&"sh_l": Vector3(0, 0, -26), &"el_l": Vector3(25, 0, 0), &"sh_r": Vector3(0, 0, 26),
+		&"el_r": Vector3(25, 0, 0), &"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-70, 0, 0),
+		&"hip_r": Vector3(15, 0, 5), &"kn_r": Vector3(-60, 0, 0), &"root": Vector3(0, 0.08, 0.0)},
+	&"pinball_fly": {&"spin": Vector3(-68, 0, 0), &"torso": Vector3(-6, 0, 0), &"head": Vector3(42, 0, 0),
+		&"sh_l": Vector3(-25, 0, -22), &"el_l": Vector3(12, 0, 0), &"sh_r": Vector3(-25, 0, 22),
+		&"el_r": Vector3(12, 0, 0), &"hip_l": Vector3(-6, 0, -4), &"kn_l": Vector3(-10, 0, 0),
+		&"hip_r": Vector3(-6, 0, 4), &"kn_r": Vector3(-28, 0, 0), &"root": Vector3(0, -0.15, 0.0)},
 	# --- throw: two-handed grab ---
 	&"throw_load": {&"torso": Vector3(-8, 0, 0), &"head": Vector3(5, 0, 0), &"sh_l": Vector3(50, 0, -45),
 		&"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(50, 0, 45), &"el_r": Vector3(60, 0, 0),
@@ -915,6 +930,19 @@ const BASE_TRACKS := {
 		[1.0, &"thunderclap_hit", EASE_IN], [2.3, &"thunderclap_hit", LINEAR],
 		[2.6, &"sumo_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# A pass of Pinball: coil, dive through (all the active frames), skid out.
+	&"pinball": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.55, &"stomp_hit", LINEAR], [0.75, &"pinball_hop", EASE_IN],
+		[1.0, &"pinball_fly", EASE_IN], [1.85, &"pinball_fly", LINEAR],
+		[2.0, &"pinball_hop", EASE_OUT], [2.2, &"stomp_hit", EASE_OUT],
+		[2.6, &"hammer_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Blink barrage's end: up, knees tucked, one heel down onto the target.
+	&"drop_kick": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.3, &"dive_kick_load", EASE_OUT], [0.7, &"dive_kick_load", LINEAR],
+		[1.0, &"dive_kick_hit", EASE_IN], [1.3, &"drop_kick_land", EASE_OUT],
+		[1.6, &"stomp_hit", EASE_OUT], [2.3, &"stomp_hit", LINEAR], [2.6, &"hammer_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
 	# Crouch, spring up and spread out, land flat, lie there, get up.
 	&"quake_drop": [
 		[0.0, &"stomp_hit", EASE_OUT], [0.25, &"stomp_hit", LINEAR],
@@ -1245,12 +1273,13 @@ const NO_CONTACT: Array[StringName] = [
 	&"absorbing_ward", &"antler_toss",
 	&"tail_snare", &"cloak_rise",
 	&"belly_burst", &"steamroller", &"sumo_slaps", &"thunderclap", &"quake_drop",
+	&"pinball",
 ]
 ## Tail tracks drawn as another one on a body that has no tail.
 const TAILLESS := {&"whip_tail": &"whip_kick"}
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
-	&"air_dash_punch", &"quake_drop"]
+	&"air_dash_punch", &"quake_drop", &"pinball", &"drop_kick"]
 ## A move's track, played off the floor, is AIR_PREFIX + its pose when that
 ## track exists (track_for), else its own.
 const AIR_PREFIX := "air_"

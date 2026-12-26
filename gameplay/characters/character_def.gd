@@ -34,7 +34,8 @@ extends Resource
 @export var ki_fx: StringName = &""
 ## How its clean hits look and sound (presentation only): &"" = the shared
 ## flash, &"shock" = a blunt flash, with a wide flat ring and a deep thud on
-## heavies (Bulk).
+## heavies (Bulk), &"star" = a small flash with glints popping out of it and
+## a bright snap on heavies (Sprite).
 @export var hit_fx: StringName = &""
 ## Render Slot.GOLD with the metallic Gold material (presentation only; the
 ## story's dragon generals).

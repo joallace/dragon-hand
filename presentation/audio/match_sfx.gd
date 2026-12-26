@@ -222,7 +222,7 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 					_:
 						Sfx.play_varied(&"hit_block")
 			elif data.get("heavy", false):
-				Sfx.play_varied(&"hit_shock" if _hits_shock(data) else &"hit_heavy", pitch)
+				Sfx.play_varied(_heavy_sound(data), pitch)
 			else:
 				Sfx.play_varied(&"hit_light", pitch)
 		&"super_start":
@@ -316,10 +316,13 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(kind)
 
 
-## The attacker of a &"hit" event strikes with shock rings (CharacterDef.hit_fx).
-func _hits_shock(data: Dictionary) -> bool:
+## Sound of a clean heavy &"hit", by its attacker's CharacterDef.hit_fx.
+func _heavy_sound(data: Dictionary) -> StringName:
 	var a := director.fighter_for_slot(data.get("attacker_slot", -1)) if director != null else null
-	return a != null and a.def != null and a.def.hit_fx == &"shock"
+	match a.def.hit_fx if a != null and a.def != null else &"":
+		&"shock": return &"hit_shock"
+		&"star": return &"hit_star"
+	return &"hit_heavy"
 
 
 ## A move done with the body or off the floor: no ki shot, no beam.

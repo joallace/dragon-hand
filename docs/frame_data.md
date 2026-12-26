@@ -260,17 +260,18 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | sprite_throw | throw | mid | 5 | 3 | 25 | 32 | 18.9 | 1.89 | KD | - | - | - | - | throw | - | 5.5 | 5.0 | 8/0 |  |
 | sprite_counter | counter | mid | 3 | 4 | 20 | 26 | 14.7 | 1.47 | KD | - | 16 | -8 | -4 | OKK | 38.3 | 3.0 | 7.0 | 8/0 | super |
 | sprite_ki_blast | ki_blast | mid | shot 7 | 0 | 14 | 20 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| sprite_ki_blast_shot | shot of sprite_ki_blast | mid | - | - | - | - | 5.3 | 0.53 | stun 16 | - | 8 | - | - | PPP | - | 2.0 | 0.0 | 3/0 | - |
+| sprite_ki_blast_shot | shot of sprite_ki_blast | mid | - | - | - | - | 3.3 | 0.33 | stun 14 | - | 8 | - | - | PPP | - | 1.2 | 0.0 | 3/0 | - |
 | sprite_ki_blast_charged |  | mid | shot 9 | 0 | 18 | 26 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
 | sprite_ki_blast_charged @full |  | mid | shot 9 +30 held | 0 | 18 | 26 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| sprite_ki_blast_charged_shot | shot of sprite_ki_blast_charged | mid | - | - | - | - | 12.6 | 1.26 | KD | - | 14 | - | - | KKK | 38.3 | 6.0 | 4.0 | 8/0 | - |
-| sprite_rush | super1 | mid | 7 | 6 | 27 | 39 | 8.4 | 0.84 | stun 40 | chain | 12 | -21 | - | KKK | 85.0 | 0.5 | 0.0 | 3/0 | auto sprite_rush_2 on hit |
-| sprite_rush_2 |  | mid | 3 | 2 | 5 | 9 | 7.3 | 0.74 | stun 30 | chain | 12 | +5 | - | KKK | 12.8 | 0.5 | 0.0 | 3/0 | auto sprite_rush_3 on hit |
-| sprite_rush_3 |  | mid | 3 | 2 | 5 | 9 | 7.3 | 0.74 | stun 30 | chain | 12 | +5 | - | KKK | 12.8 | 0.5 | 0.0 | 3/0 | auto sprite_rush_4 on hit |
-| sprite_rush_4 |  | mid | 3 | 2 | 5 | 9 | 7.3 | 0.74 | stun 30 | chain | 12 | +5 | - | KKK | 12.8 | 0.5 | 0.0 | 3/0 | auto sprite_rush_finish on hit |
-| sprite_rush_finish |  | mid | 6 | 3 | 25 | 33 | 25.2 | 2.52 | KD | - | 12 | -16 | - | KKK | 12.8 | 9.0 | 8.0 | 14/0 |  |
-| sprite_beam | super2 | mid | shot 15 | 0 | 72 | 86 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| sprite_beam_shot | shot of sprite_beam | mid | - | - | - | - | 3.8 | 0.38 | stun 18 | - | 12 | - | - | KKK | 10.2 | 1.0 | 0.0 | 1/0 | - |
-| sprite_ultimate | ultimate | mid | shot 25 | 0 | 108 | 132 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| sprite_ultimate_shot | shot of sprite_ultimate | mid | - | - | - | - | 4.6 | 0.46 | stun 18 | - | 14 | - | - | KKK | 21.3 | 1.0 | 0.0 | 1/0 | - |
+| sprite_ki_blast_charged_shot | shot of sprite_ki_blast_charged | mid | - | - | - | - | 7.5 | 0.75 | KD | - | 14 | - | - | KKK | 20.0 | 6.0 | 4.0 | 8/0 | - |
+| sprite_pinball | super1 | mid | 12 | 10 | 28 | 49 | 11.3 | 1.13 | stun 36 | chain | 14 | -24 | - | KKK | 60.0 | 1.0 | 0.0 | 4/0 | auto sprite_pinball_2 on hit |
+| sprite_pinball_2 |  | mid | 9 | 10 | 28 | 46 | 11.3 | 1.13 | stun 36 | chain | 14 | -24 | - | KKK | 60.0 | 1.0 | 0.0 | 4/0 | auto sprite_pinball_3 on hit |
+| sprite_pinball_3 |  | mid | 9 | 10 | 28 | 46 | 25.0 | 2.5 | KD | - | 14 | -24 | - | KKK | 60.0 | 7.0 | 7.0 | 10/0 |  |
+| sprite_fireflies | super2 | mid | shot 15 | 0 | 16 | 30 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
+| sprite_firefly | shot of sprite_fireflies | mid | - | - | - | - | 9.5 | 0.95 | stun 22 | - | 10 | - | - | KKK | 12.0 | 1.5 | 0.0 | 0/0 | - |
+| sprite_blink_barrage | ultimate | mid | 25 | 3 | 34 | 61 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_2 on hit |
+| sprite_blink_barrage_2 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_3 on hit |
+| sprite_blink_barrage_3 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_4 on hit |
+| sprite_blink_barrage_4 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_drop on hit |
+| sprite_blink_barrage_drop |  | mid | 25 | 4 | 34 | 62 | 40.0 | 4.0 | KD | - | 18 | -20 | - | KKK | 60.0 | 3.0 | -10.0 | 14/0 |  |
 

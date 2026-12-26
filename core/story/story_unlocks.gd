@@ -16,6 +16,8 @@ const SECTION := "unlocks"
 const REPLACED := {
 	"bulk/bulk_rush": "bulk/bulk_steamroller",
 	"bulk/bulk_beam": "bulk/bulk_quake_drop",
+	"sprite/sprite_rush": "sprite/sprite_pinball",
+	"sprite/sprite_beam": "sprite/sprite_fireflies",
 }
 
 ## Where the file lives (tests point it at their own temp file).

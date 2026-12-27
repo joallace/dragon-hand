@@ -393,6 +393,45 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(70, 0, -20), &"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(70, 0, 20),
 		&"el_r": Vector3(20, 0, 0), &"hip_l": Vector3(75, 0, -15), &"kn_l": Vector3(-100, 0, 0),
 		&"hip_r": Vector3(75, 0, 15), &"kn_r": Vector3(-100, 0, 0), &"root": Vector3(0, -0.2, 0.0)},
+	# --- lance (Titan's ki blast): arm cocked high behind the ear like a
+	# javelin, the other pointing; thrown over the shoulder at full stretch ---
+	&"lance_load": {&"torso": Vector3(8, -42, 0), &"head": Vector3(0, 36, 0),
+		&"sh_l": Vector3(88, 0, -12), &"el_l": Vector3(8, 0, 0), &"sh_r": Vector3(105, 0, 62),
+		&"el_r": Vector3(105, 0, 0), &"hip_l": Vector3(28, 0, -5), &"kn_l": Vector3(-22, 0, 0),
+		&"hip_r": Vector3(-18, 0, 5), &"kn_r": Vector3(-28, 0, 0), &"root": Vector3(0, -0.06, 0.05)},
+	&"lance_throw": {&"torso": Vector3(-18, 38, 0), &"head": Vector3(12, -32, 0),
+		&"sh_l": Vector3(-20, 0, -28), &"el_l": Vector3(50, 0, 0), &"sh_r": Vector3(105, 0, 18),
+		&"el_r": Vector3(4, 0, 0), &"hip_l": Vector3(38, 0, -5), &"kn_l": Vector3(-42, 0, 0),
+		&"hip_r": Vector3(-26, 8, 5), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.11, -0.07)},
+	# --- Rising colossus (Titan): knee driven up and through, the other leg
+	# trailing, arms thrown back ---
+	&"flying_knee_hit": {&"torso": Vector3(10, -14, 0), &"head": Vector3(-6, 10, 0),
+		&"sh_l": Vector3(70, 0, -20), &"el_l": Vector3(95, 0, 0), &"sh_r": Vector3(-45, 0, 28),
+		&"el_r": Vector3(55, 0, 0), &"hip_l": Vector3(-28, 0, -4), &"kn_l": Vector3(-55, 0, 0),
+		&"hip_r": Vector3(112, 0, 0), &"kn_r": Vector3(-125, 0, 0), &"root": Vector3(0, 0.3, -0.05)},
+	# --- Skyline (Titan): both palms out at shoulder height, the whole trunk
+	# turning with the beam ---
+	&"skyline_load": {&"torso": Vector3(4, -70, 0), &"head": Vector3(0, 40, 0), &"sh_l": Vector3(60, 0, 35),
+		&"el_l": Vector3(100, 0, 0), &"sh_r": Vector3(40, 0, 25), &"el_r": Vector3(115, 0, 0),
+		&"hip_l": Vector3(8, 0, -22), &"kn_l": Vector3(-34, 0, 0), &"hip_r": Vector3(8, 0, 22),
+		&"kn_r": Vector3(-34, 0, 0), &"root": Vector3(0, -0.1, 0.0)},
+	&"skyline_left": {&"torso": Vector3(-2, -50, 0), &"head": Vector3(2, 8, 0), &"sh_l": Vector3(96, 0, 26),
+		&"el_l": Vector3(8, 0, 0), &"sh_r": Vector3(96, 0, -26), &"el_r": Vector3(8, 0, 0),
+		&"hip_l": Vector3(8, 0, -22), &"kn_l": Vector3(-30, 0, 0), &"hip_r": Vector3(8, 0, 22),
+		&"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.085, 0.0)},
+	&"skyline_right": {&"torso": Vector3(-2, 50, 0), &"head": Vector3(2, -8, 0), &"sh_l": Vector3(96, 0, 26),
+		&"el_l": Vector3(8, 0, 0), &"sh_r": Vector3(96, 0, -26), &"el_r": Vector3(8, 0, 0),
+		&"hip_l": Vector3(8, 0, -22), &"kn_l": Vector3(-30, 0, 0), &"hip_r": Vector3(8, 0, 22),
+		&"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.085, 0.0)},
+	# --- Eclipse (Titan): both arms straight up under the ball, then heaved ---
+	&"eclipse_hold": {&"torso": Vector3(12, 0, 0), &"head": Vector3(20, 0, 0), &"sh_l": Vector3(172, 0, -18),
+		&"el_l": Vector3(12, 0, 0), &"sh_r": Vector3(172, 0, 18), &"el_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(8, 0, -16), &"kn_l": Vector3(-26, 0, 0), &"hip_r": Vector3(8, 0, 16),
+		&"kn_r": Vector3(-26, 0, 0), &"root": Vector3(0, -0.05, 0.02)},
+	&"eclipse_heave": {&"torso": Vector3(-30, 0, 0), &"head": Vector3(26, 0, 0), &"sh_l": Vector3(100, 0, -8),
+		&"el_l": Vector3(6, 0, 0), &"sh_r": Vector3(100, 0, 8), &"el_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(40, 0, -5), &"kn_l": Vector3(-46, 0, 0), &"hip_r": Vector3(-24, 0, 5),
+		&"kn_r": Vector3(-18, 0, 0), &"root": Vector3(0, -0.13, -0.06)},
 	# --- drop_kick (Sprite's Blink barrage): knees folding under it as it lands ---
 	&"drop_kick_land": {&"torso": Vector3(-10, 0, 0), &"head": Vector3(8, 0, 0), &"sh_l": Vector3(40, 0, -35),
 		&"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(40, 0, 35), &"el_r": Vector3(60, 0, 0),
@@ -930,6 +969,34 @@ const BASE_TRACKS := {
 		[1.0, &"thunderclap_hit", EASE_IN], [2.3, &"thunderclap_hit", LINEAR],
 		[2.6, &"sumo_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
+	&"lance": [
+		[0.0, &"lance_load", EASE_OUT], [0.75, &"lance_load", LINEAR],
+		[1.0, &"lance_throw", EASE_IN], [2.0, &"lance_throw", LINEAR],
+		[2.45, &"ki_blast_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Rising colossus: crouch, off the floor knee first, down in a deep step.
+	&"flying_knee": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.55, &"stomp_hit", LINEAR],
+		[1.0, &"flying_knee_hit", EASE_IN], [2.0, &"flying_knee_hit", LINEAR],
+		[2.3, &"stomp_hit", EASE_OUT], [2.65, &"hammer_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Its hammer: up over the target, fists behind the head, down with the fall.
+	&"colossus_hammer": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.2, &"stomp_hit", LINEAR], [0.45, &"air_hammer_load", EASE_OUT],
+		[0.78, &"air_hammer_load", LINEAR], [1.0, &"hammer_hit", EASE_IN], [1.5, &"hammer_over", EASE_OUT],
+		[2.3, &"hammer_over", LINEAR], [2.65, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# (The beam sweeps over the first half of the recovery: 34 of 62 frames.)
+	&"skyline": [
+		[0.0, &"skyline_load", EASE_OUT], [0.75, &"skyline_load", LINEAR],
+		[1.0, &"skyline_left", EASE_IN], [2.0, &"skyline_left", LINEAR], [2.55, &"skyline_right", LINEAR],
+		[2.7, &"skyline_right", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"eclipse": [
+		[0.0, &"stomp_hit", EASE_OUT], [0.3, &"eclipse_hold", EASE_OUT], [0.85, &"eclipse_hold", LINEAR],
+		[1.0, &"eclipse_heave", EASE_IN], [2.0, &"eclipse_heave", LINEAR],
+		[2.4, &"eclipse_heave", LINEAR], [2.7, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
 	# A pass of Pinball: coil, dive through (all the active frames), skid out.
 	&"pinball": [
 		[0.0, &"stomp_hit", EASE_OUT], [0.55, &"stomp_hit", LINEAR], [0.75, &"pinball_hop", EASE_IN],
@@ -1274,12 +1341,14 @@ const NO_CONTACT: Array[StringName] = [
 	&"tail_snare", &"cloak_rise",
 	&"belly_burst", &"steamroller", &"sumo_slaps", &"thunderclap", &"quake_drop",
 	&"pinball",
+	&"lance", &"skyline", &"eclipse", &"flying_knee",
 ]
 ## Tail tracks drawn as another one on a body that has no tail.
 const TAILLESS := {&"whip_tail": &"whip_kick"}
 ## Tracks played in the air: their key poses aren't held to the floor.
 const AIRBORNE: Array[StringName] = [&"jump_kick", &"dive_kick", &"air_ki_blast", &"air_beam", &"air_hammer",
-	&"air_dash_punch", &"quake_drop", &"pinball", &"drop_kick"]
+	&"air_dash_punch", &"quake_drop", &"pinball", &"drop_kick",
+	&"flying_knee", &"colossus_hammer"]
 ## A move's track, played off the floor, is AIR_PREFIX + its pose when that
 ## track exists (track_for), else its own.
 const AIR_PREFIX := "air_"

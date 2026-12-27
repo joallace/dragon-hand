@@ -105,6 +105,7 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 @export var hitbox_radius: float = 0.45
 ## >0 makes a capsule extending forward (+z) from hitbox_offset by this length.
 ## Beams: the maximum length the head travels out to (see `travel_speed`).
+## Ki blasts: the length (m) trailing straight behind the head (a lance).
 @export var hitbox_length: float = 0.0
 ## Hits all around (spinning sweeps): knockback, push-off recoil and loop
 ## push-outs point from the attacker's center toward each victim instead of
@@ -218,6 +219,13 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## Beams: total horizontal sweep angle (deg) from -half to +half across
 ## `active` frames (0 = normal non-sweeping beam).
 @export var beam_sweep_deg: float = 0.0
+## Sweeping beams: always the high sweep (duck it), whatever the stick; else
+## the stick picks high or low (Dragon's furnace).
+@export var sweep_high_only: bool = false
+## Projectiles: where it lands or connects it bursts into a floor ring with
+## `spawn_move` as its payload, running this factor of the usual ring's
+## lifetime (Titan's Eclipse); 0 = no ring.
+@export var burst_ring_scale: float = 0.0
 
 @export_group("Boss Kit")
 ## Signature moves kept out of the story shop (docs/story_generals_kits.md §2).

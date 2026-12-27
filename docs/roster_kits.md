@@ -10,7 +10,7 @@ and a hit effect of its own. The story generals have theirs already
 |---|---|---|---|---|---|---|
 | **Bulk** | Belly burst | Steamroller | Quake drop | Thunderclap | wide green shock ring | **built** |
 | **Sprite** | Twin darts: two weak, quick, curving shots | Pinball: three dash-throughs, each must hit | Fireflies: five slow homing orbs | Blink barrage: teleport strikes, then a drop kick | small yellow star pops | **built** |
-| **Titan** | Lance: thin, fast, long, slower wind-up | Rising colossus: flying knee, then an overhead hammer that bounces | Skyline: high sweeping beam, duck it | Eclipse: giant lobbed ball that bursts in a ring | long violet slash | planned |
+| **Titan** | Lance: thin, fast, long, slower wind-up | Rising colossus: flying knee, then an overhead hammer that bounces | Skyline: high sweeping beam, duck it | Eclipse: giant lobbed ball that bursts in a ring | long violet slash | **built** |
 | **Brawler** | Palm shot (as now) | Hundred fists: the rush, the stick picks its ender (launch, slam, blow away) | Dragon wave: the classic beam, now only his | Dragon hand: one lunging palm, a point-blank blast if it lands | orange palm burst | planned |
 
 Shop: both supers of a fighter are sold, its ultimate never is
@@ -57,6 +57,31 @@ blinks are the generals', and every follow-up is an `auto_next_on_hit`.
   first strike and nothing follows.
 - **Hits** (`&"star"`): a small flash with yellow glints popping out of it, a
   bright snap on heavies (`hit_star`).
+
+## Titan: owns the distance
+
+Numbers in `tools/generate_moves.gd` (`_apply_titan_kit`, and his profile's
+`moves` for the ki blast). New rules, all in MoveData: a ki blast with a
+`hitbox_length` is a lance, `sweep_high_only` keeps a sweeping beam high, and
+`burst_ring_scale` makes a shot end in a floor ring.
+
+- **Lance.** 1.5 m long, 14 cm thin, nearly twice a plain blast's speed,
+  after a wind-up twice as long. Answer: move on the wind-up.
+- **Rising colossus.** A flying knee from about 4.5 m; only if it hits, he
+  goes up and hammers them into the floor, and they bounce. Answer: guard or
+  sway the knee, then punish 36 frames of recovery.
+- **Skyline.** One beam at head height (`Tuning.boss.furnace_high_y`) swept
+  100 degrees across his front, 12 m out. Always high, whatever the stick.
+  Answer: duck as it comes round (or a sway timed to it); within about 3 m,
+  running round him toward the side it starts from (your right) gets out too.
+  Fired from a jump it goes over standing heads.
+- **Eclipse.** A giant ball lobbed onto the target's spot, that bursts in a
+  ring where it lands. Whoever the ball hits is spared the ring. Answer:
+  leave the spot, then jump the ring; a guard holds both for over a bar.
+  Swallowed in a ki clash it leaves no ring. Known gap: the CPU doesn't jump
+  floor rings, this one or the Bulwark's.
+- **Hits** (`&"slash"`): a small flash and a long violet cut, crossed by a
+  shorter one on heavies, with a tearing sound (`hit_slash`).
 
 ## Adding the next kit
 

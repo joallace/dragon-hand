@@ -114,7 +114,7 @@ func _test_every_move_on_every_character() -> void:
 			if not role in START_ONLY:
 				_check(bool(out.get("hit", false)), "%s: connects with a dummy in front" % label)
 			cases += 1
-	_check(CharacterRegistry.load_def(&"brawler").move(&"titan_beam") == null,
+	_check(CharacterRegistry.load_def(&"brawler").move(&"titan_skyline") == null,
 			"the shared character defs are untouched")
 	_pass("%d loadout cases on %d characters" % [cases, CharacterRegistry.ids().size()])
 

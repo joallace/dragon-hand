@@ -113,7 +113,7 @@ const GUARDING: Array[int] = [S.GUARD, S.GUARD_STUN, S.COUNTER]
 const GUARD_RESULT_RANK: Array[int] = [2, 1, 3, 4, 0]  # PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE
 ## Variables saved for rollback (see save_state).
 const SAVED: Array[StringName] = [
-	&"_clock", &"_plan", &"_dodge_at", &"_dodge_dir", &"_walk", &"_walk_until",
+	&"_clock", &"_plan", &"_dodge_at", &"_dodge_due", &"_dodge_dir", &"_walk", &"_walk_until",
 	&"_next_think", &"_opp_slot", &"_opp_state", &"_opp_serial", &"_opp_known_at", &"_opp_seen_state", &"_opp_duck", &"_opp_seen_duck",
 	&"_threat_serial", &"_my_serial", &"_my_state", &"_my_frame", &"_reflex_done", &"_rise_done",
 	&"_string_left", &"_chase", &"_followup", &"_counter_until", &"_contact_serial",
@@ -153,6 +153,9 @@ var opp: Fighter
 var _clock: int = 0
 var _plan: Array[PackedInt32Array] = []
 var _dodge_at: int = -1
+## When the sweep or lob that dodge answers touches me (_retime_dodge); -1 =
+## the dodge keeps its time.
+var _dodge_due: int = -1
 var _dodge_dir: int = D.NONE
 var _walk: Vector2 = Vector2.ZERO
 var _walk_until: int = 0
@@ -615,6 +618,7 @@ func _dodge_counter() -> void:
 ## Answer a newly noticed attack: the target's first, else another enemy's
 ## (crowds). True while a defense is underway.
 func _defend() -> bool:
+	_retime_dodge()
 	if _opp_state == S.ATTACK and _seen() and _threat_serial != _opp_serial:
 		_threat_serial = _opp_serial
 		var m := opp.current_move()
@@ -736,7 +740,11 @@ func _defend_blast(m: MoveData, a: Fighter) -> void:
 	if cfg.walk_through or m.spawn_move == null or not _roll(cfg.projectile_defend_chance):
 		return
 	var speed := maxf(m.spawn_move.travel_speed / Tuning.match_rules.tick_rate, 0.01)
-	var hit_in := m.spawn_frame - a.state_frame() - 1 + ceili(maxf(_dist_to(a) - m.spawn_move.hitbox_offset.z, 0.0) / speed)
+	var gap := maxf(_dist_to(a) - m.spawn_move.hitbox_offset.z, 0.0)
+	var flight := ceili(gap / speed)
+	if m.spawn_move.burst_ring_scale > 0.0:  # comes down in its own time, wherever its target stands
+		flight = _shot_frames_to(m.spawn_move, a)
+	var hit_in := m.spawn_frame - a.state_frame() - 1 + flight
 	if hit_in > cfg.blast_look_ahead_frames + m.spawn_frame:
 		return  # too far to bother; it may not even reach
 	_clear_plan()
@@ -744,6 +752,8 @@ func _defend_blast(m: MoveData, a: Fighter) -> void:
 		return
 	if me.state in CAN_DODGE and not me.shield_up() and _roll(cfg.dodge_preference):
 		_dodge(D.LEFT if rng.randf() < 0.5 else D.RIGHT, _clock + hit_in)
+		if m.spawn_move.burst_ring_scale > 0.0 and a == opp:
+			_dodge_due = _clock + hit_in
 	else:
 		_hold(B.GUARD, _clock, maxi(hit_in, 0) + m.spawn_move.guard_stun + cfg.guard_tail_frames,
 				_pose_stick(_guard_pose_for(m.spawn_move)))
@@ -765,6 +775,12 @@ func _defend_beam(m: MoveData, a: Fighter) -> void:
 	_clear_plan()
 	if _ward_shot(hit_in):
 		return
+	if shot.sweep_high_only and (me.state in CAN_DODGE or me.state == S.CHARGE) and _roll(cfg.smart_dodge_chance):
+		var due := _clock + fire_in + _shot_frames_to(shot, a)
+		_dodge(D.FORWARD, due)  # over a duck's head
+		if a == opp:
+			_dodge_due = due
+		return
 	if not (me.state in CAN_DODGE or me.state == S.CHARGE) or not _roll(cfg.smart_dodge_chance):
 		_hold(B.GUARD, _clock, maxi(fire_in, 0) + shot.active, _pose_stick(_guard_pose_for(shot)))
 		return
@@ -772,6 +788,39 @@ func _defend_beam(m: MoveData, a: Fighter) -> void:
 	_dodge(dir, _clock + hit_in)
 	_walk = Vector2(-1.0 if dir == D.LEFT else 1.0, 0.0)
 	_walk_until = _clock + maxi(hit_in, 0) + cfg.beam_strafe_frames
+
+
+## Frames after `a` lets go of `shot` (a sweep or a bursting lob) until it
+## touches me where I stand now.
+func _shot_frames_to(shot: MoveData, a: Fighter) -> int:
+	if shot.beam_sweep_deg > 0.0:
+		return _sweep_frames_to(shot, _dist_to(a))
+	return KiBlast.lob_contact_frames(shot, maxf(_dist_to(a) - shot.hitbox_offset.z, 0.0),
+			me.tuning.body_height, me.tuning.body_radius)
+
+
+## A dodge planned against my target's sweep or lob, until it lets go: when it
+## touches me changes as I move (a dash in), so the dodge moves with it.
+func _retime_dodge() -> void:
+	if _dodge_due < 0:
+		return
+	var m := opp.current_move() if opp != null else null
+	if _dodge_at < _clock or m == null or m.spawn_move == null or opp.current_move_serial() != _threat_serial \
+			or opp.state_frame() >= m.spawn_frame:
+		_dodge_due = -1
+		return
+	var due := _clock + m.spawn_frame - opp.state_frame() - 1 + _shot_frames_to(m.spawn_move, opp)
+	_dodge_at = maxi(_dodge_at + due - _dodge_due, _clock)
+	_dodge_due = due
+
+
+## Frames after it is fired until sweeping beam `shot` touches a body `dist` m
+## straight ahead: half its sweep, less the arc body and beam take up there.
+func _sweep_frames_to(shot: MoveData, dist: float, victim: Fighter = null) -> int:
+	var v := victim if victim != null else me
+	var half_width := shot.hitbox_radius + v.tuning.body_radius
+	var arc := rad_to_deg(half_width / maxf(dist, half_width))
+	return maxi(floori(shot.active * (0.5 - arc / shot.beam_sweep_deg)), 0)
 
 
 ## A super2 that swallows ki (Absorbing ward), affordable and usable now.
@@ -836,6 +885,7 @@ func _dodge(dir: int, hit_at: int) -> void:
 		at = maxi(at, _clock + 1)  # leave the charge first (CHARGE is released by _clear_plan)
 	_dodge_at = maxi(at, _clock)
 	_dodge_dir = dir
+	_dodge_due = -1
 
 
 ## The guard pose (MoveData.Height) to hold against `m`: the one its guard
@@ -968,12 +1018,15 @@ func _link_special(m: MoveData, stick_y: float) -> void:
 
 ## Super `id`, cancelled out of the hit `m` that just landed, still catches the
 ## target in its hitstun. Only asked of a body blow or a leap (Steamroller,
-## Quake drop): shots, throws, blinks and dash-throughs have their own uses
+## Quake drop) or a sweep (Skyline): other shots, throws, blinks and dash-throughs have their own uses
 ## in a string.
 func _super_links(m: MoveData, id: StringName) -> bool:
 	var s := me.def.move(id)
 	if s == null:
 		return false
+	if s.spawn_move != null and s.spawn_move.beam_sweep_deg > 0.0:  # has to come round first
+		var open := maxi(m.hitstun, m.stagger_frames) - maxi(m.cancel_start - me.state_frame(), 0)
+		return s.spawn_frame + _sweep_frames_to(s.spawn_move, _dist(), opp) <= open
 	if s.is_throw or s.blink or s.dash_through > 0.0 or (s.spawn_kind != &"" and s.leap_height <= 0.0):
 		return true
 	var left := maxi(m.hitstun, m.stagger_frames) - maxi(m.cancel_start - me.state_frame(), 0)
@@ -1375,6 +1428,8 @@ func _useful_range(m: MoveData) -> float:
 		return (m.leap_range if m.leap_range > 0.0 else b.fortress_fall_max_range) - margin
 	match m.spawn_kind:
 		&"ki_blast":
+			if s.burst_ring_scale > 0.0:
+				return cfg.ranged_burst_lob_range
 			var out := s.travel_speed * s.lifetime_frames / tick
 			if s.homing_deg > 0.0:
 				return out * cfg.ranged_homing_share
@@ -2417,6 +2472,7 @@ func _pressing_long(mask: int) -> bool:
 func _clear_plan() -> void:
 	_plan.clear()
 	_dodge_at = -1
+	_dodge_due = -1
 	_walk_until = 0
 
 

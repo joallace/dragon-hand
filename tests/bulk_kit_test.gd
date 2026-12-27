@@ -124,12 +124,12 @@ func _test_unlocks_carry_over() -> void:
 	StoryUnlocks.path = UNLOCKS_TMP
 	var cfg := ConfigFile.new()
 	cfg.set_value(StoryUnlocks.SECTION, "moves", PackedStringArray(
-		["bulk/bulk_rush", "bulk/bulk_beam", "bulk/bulk_ultimate", "titan/titan_rush"]))
+		["bulk/bulk_rush", "bulk/bulk_beam", "bulk/bulk_ultimate", "brawler/brawler_rush"]))
 	cfg.save(UNLOCKS_TMP)
 	var have := StoryUnlocks.moves()
 	StoryUnlocks.clear()
 	StoryUnlocks.path = was
-	var want: Array[String] = ["bulk/bulk_quake_drop", "bulk/bulk_steamroller", "titan/titan_rush"]
+	var want: Array[String] = ["brawler/brawler_rush", "bulk/bulk_quake_drop", "bulk/bulk_steamroller"]
 	_check(have == want, "a bought rush / beam becomes what replaced it (%s)" % str(have))
 
 

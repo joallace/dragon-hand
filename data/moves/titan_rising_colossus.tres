@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ilg3o"]
+
+[resource]
+script = ExtResource("1_ilg3o")
+id = &"titan_rising_colossus"
+pose = &"flying_knee"
+startup = 15
+active = 9
+recovery = 36
+damage = 32.5
+hitstun = 44
+guard_stun = 16
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 100.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 8
+shake = 0.4
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.3, 0.85)
+hitbox_radius = 0.6
+lunge_speed = 17.0
+lunge_start = 9
+lunge_frames = 15
+track_frames = 12
+auto_next_on_hit = &"titan_rising_colossus_hammer"

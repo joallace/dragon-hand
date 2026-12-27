@@ -7,6 +7,7 @@ const B := InputFrame.Btn
 ## Brawler moves a character has none of: its own kit (docs/roster_kits.md)
 ## fills those roles.
 const OWN_KIT_REPLACES := {
+	&"titan": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
 	&"bulk": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
 	&"sprite": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
 }

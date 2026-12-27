@@ -528,7 +528,18 @@ func _profiles() -> Array[Dictionary]:
 				"twist_deg": 11.0, "lean_deg": 6.0, "arm_swing_deg": 9.0, "elbow_pump_deg": 4.0,
 				"arm_drop_deg": 15.0, "stance_width": 0.36,
 			},
-			"moves": {},
+			"hit_fx": &"slash",
+			"drops": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
+			"moves": {
+				# Lance: thin, fast and long, thrown after a slower wind-up.
+				"ki_blast": {"pose": &"lance", "startup": 15, "spawn_frame": 15, "recovery": 22},
+				"ki_blast_shot": {"damage": 40.0 * DAMAGE_SCALE, "hitstun": 20, "knockback": Vector3(0, 0, 3.0),
+					"guard_ki_cost": 10.0, "hitbox_offset": Vector3(0.2, 1.5, 1.0), "hitbox_radius": 0.14,
+					"hitbox_length": 1.5, "travel_speed": 38.0, "lifetime_frames": 44},
+				"ki_blast_charged": {"pose": &"lance"},
+				"ki_blast_charged_shot": {"damage": 80.0 * DAMAGE_SCALE, "hitbox_offset": Vector3(0.2, 1.5, 1.0),
+					"hitbox_radius": 0.22, "hitbox_length": 2.4, "travel_speed": 40.0, "lifetime_frames": 44},
+			},
 		},
 		{  # Fat bruiser (God Hand): most health, shrugs off launches and jabs
 			# through its heavies, but the slowest and widest target. Throws and
@@ -806,7 +817,9 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 		skill_list.append(sk)
 	d.skills = skill_list
 	d.moves = moves
-	if d.id == &"bulk":
+	if d.id == &"titan":
+		_apply_titan_kit(d)
+	elif d.id == &"bulk":
 		_apply_bulk_kit(d)
 	elif d.id == &"sprite":
 		_apply_sprite_kit(d)
@@ -827,6 +840,79 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.stat_overrides = p["stats"].duplicate()
 	d.stat_overrides["getup_attack_invuln_frames"] = getup.startup + getup.active
 	return d
+
+
+## Titan kit ("owns the distance", docs/roster_kits.md): Lance (ki_blast, in
+## his profile's `moves`), Rising colossus (super1), Skyline (super2) and
+## Eclipse (ultimate, his own: never in the shop), in place of the Brawler's
+## rush, beam and big beam (his profile's `drops`).
+func _apply_titan_kit(d: Resource) -> void:
+	# Super 1: Rising colossus - a flying knee from mid range; landed, he goes
+	# up over the target and hammers it into the floor. Guarded, he is open.
+	var knee := _mk({}, {
+		"id": &"titan_rising_colossus", "pose": &"flying_knee", "is_heavy": true,
+		"startup": 15, "active": 9, "recovery": 36, "damage": 130.0, "hitstun": 44,
+		"knockback": Vector3(0, 0, 1.0), "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 100.0,
+		"hitbox_offset": Vector3(0, 1.3, 0.85), "hitbox_radius": 0.6,
+		"lunge_speed": 17.0, "lunge_start": 9, "lunge_frames": 15, "track_frames": 12,
+		"hitstop": 8, "shake": 0.4, "grants_hit_ki": false,
+		"auto_next_on_hit": &"titan_rising_colossus_hammer",
+	})
+	var hammer := _mk({}, {
+		"id": &"titan_rising_colossus_hammer", "pose": &"colossus_hammer", "is_heavy": true, "radial": true,
+		"startup": 28, "active": 4, "recovery": 36, "damage": 210.0, "hitstun": 40,
+		"knockback": Vector3(0, -11.0, 3.0), "knockdown": true, "ground_bounce": true, "loop_group": &"slam",
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 60.0,
+		"hitbox_offset": Vector3(0, 0.9, 0), "hitbox_radius": 1.4,
+		"lunge_start": 6, "lunge_frames": 22, "leap_height": 1.9, "leap_range": 5.0, "track_frames": 5,
+		"hitstop": 14, "shake": 0.8, "grants_hit_ki": false,
+	})
+	# Super 2: Skyline - one high beam swept across the front, over any duck
+	# (its height: Tuning.boss.furnace_high_y). Too wide to step out of, but
+	# for running round him up close, toward the side it starts from.
+	var skyline_shot := _mk({}, {
+		"id": &"titan_skyline_shot", "pose": &"", "active": 34, "damage": 210.0, "hitstun": 34,
+		"knockback": Vector3(0, 5.0, 9.0), "knockdown": true, "is_heavy": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 60.0,
+		"hitbox_offset": Vector3(0, 1.72, 0.9), "hitbox_radius": 0.45, "hitbox_length": 12.0,
+		"travel_speed": 60.0, "beam_sweep_deg": 100.0, "sweep_high_only": true,
+		"hitstop": 10, "shake": 0.5, "grants_hit_ki": false, "ki_power": KI_POWER_BEAM,
+	})
+	_save_move(skyline_shot)
+	var skyline := _mk({}, {
+		"id": &"titan_skyline", "pose": &"skyline", "startup": 24, "active": 0, "recovery": 62,
+		"damage": 0.0, "spawn_kind": &"beam", "spawn_frame": 24, "spawn_move": load(skyline_shot.resource_path),
+		"grants_hit_ki": false, "air_hang_frames": -1,
+	})
+	# Ultimate: Eclipse - a giant ball lobbed onto the target's spot, that
+	# bursts in a ring over the floor: leave the spot, then jump the ring.
+	var eclipse_ring := _mk({}, {
+		"id": &"titan_eclipse_ring", "pose": &"", "height": LOW, "active": 1, "damage": 150.0, "hitstun": 24,
+		"knockback": Vector3(0, 5.0, 5.0), "knockdown": true, "loop_group": &"trip", "is_heavy": true,
+		"guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 40.0,
+		"hitstop": 6, "shake": 0.4, "grants_hit_ki": false, "exclusive": true,
+	})
+	_save_move(eclipse_ring)
+	var eclipse_ball := _mk({}, {
+		"id": &"titan_eclipse_ball", "pose": &"", "active": 1, "damage": 440.0, "hitstun": 40,
+		"knockback": Vector3(0, 9.0, 9.0), "knockdown": true, "is_heavy": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 24, "guard_ki_cost": 120.0,
+		"hitbox_offset": Vector3(0, 3.6, 0.4), "hitbox_radius": 1.1, "travel_speed": 9.0, "projectile_gravity": 26.0,
+		"lifetime_frames": 90, "hitstop": 14, "shake": 0.9, "grants_hit_ki": false, "ki_power": KI_POWER_ULTIMATE,
+		"burst_ring_scale": 1.0, "spawn_move": load(eclipse_ring.resource_path), "exclusive": true,
+	})
+	_save_move(eclipse_ball)
+	var eclipse := _mk({}, {
+		"id": &"titan_eclipse", "pose": &"eclipse", "startup": 36, "active": 0, "recovery": 50,
+		"damage": 0.0, "spawn_kind": &"ki_blast", "spawn_frame": 36, "spawn_move": load(eclipse_ball.resource_path),
+		"grants_hit_ki": false, "air_hang_frames": -1, "exclusive": true,
+	})
+	for m: Resource in [knee, hammer, skyline, eclipse]:
+		_save_move(m)
+		d.moves.append(load(m.resource_path))
+	d.super1 = knee.id
+	d.super2 = skyline.id
+	d.ultimate = eclipse.id
 
 
 ## Bulk kit ("can't be stopped", docs/roster_kits.md): Belly burst (ki_blast,

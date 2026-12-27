@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ljp6o"]
+[ext_resource type="Resource" path="res://data/moves/titan_skyline_shot.tres" id="2_bewhl"]
+
+[resource]
+script = ExtResource("1_ljp6o")
+id = &"titan_skyline"
+pose = &"skyline"
+startup = 24
+active = 0
+recovery = 62
+damage = 0.0
+grants_hit_ki = false
+air_hang_frames = -1
+spawn_kind = &"beam"
+spawn_frame = 24
+spawn_move = ExtResource("2_bewhl")

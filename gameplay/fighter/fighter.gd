@@ -2315,7 +2315,9 @@ func _start_move(m: MoveData) -> void:
 		_armor_left = 0  # Stripped: the armour came off with the plates
 	if m.spawn_kind == &"beam" and m.spawn_move != null and m.spawn_move.beam_sweep_deg > 0.0:
 		var sx := _input.move().x
-		if sx > tuning.strike_dir_threshold:
+		if m.spawn_move.sweep_high_only:
+			_furnace_low = false
+		elif sx > tuning.strike_dir_threshold:
 			_furnace_low = false
 		elif sx < -tuning.strike_dir_threshold:
 			_furnace_low = true

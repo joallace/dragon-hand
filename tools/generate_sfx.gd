@@ -40,6 +40,9 @@ const PRESETS := {
 	# Sprite's heavies ("star"): a bright, snappy pop.
 	"hit_star": {"wave_type": NOISE, "base_freq": 0.55, "freq_ramp": -0.42,
 			"env_sustain": 0.07, "env_decay": 0.24, "env_punch": 0.85, "hpf_freq": 0.12},
+	# Titan's heavies ("slash"): a long tearing cut over a low hit.
+	"hit_slash": {"wave_type": NOISE, "base_freq": 0.42, "freq_ramp": -0.16,
+			"env_sustain": 0.16, "env_decay": 0.4, "env_punch": 0.7, "pha_offset": 0.25, "pha_ramp": -0.2},
 	"hit_block": {"wave_type": SQUARE, "base_freq": 0.62, "freq_ramp": -0.45, "duty": 0.4,
 			"env_sustain": 0.06, "env_decay": 0.22, "env_punch": 0.45, "hpf_freq": 0.25},
 	"swing_light": {"wave_type": NOISE, "base_freq": 0.55, "freq_ramp": -0.2,

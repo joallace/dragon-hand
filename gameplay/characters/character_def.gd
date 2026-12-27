@@ -35,7 +35,8 @@ extends Resource
 ## How its clean hits look and sound (presentation only): &"" = the shared
 ## flash, &"shock" = a blunt flash, with a wide flat ring and a deep thud on
 ## heavies (Bulk), &"star" = a small flash with glints popping out of it and
-## a bright snap on heavies (Sprite).
+## a bright snap on heavies (Sprite), &"slash" = a long cut across the target
+## and a tearing sound on heavies (Titan).
 @export var hit_fx: StringName = &""
 ## Render Slot.GOLD with the metallic Gold material (presentation only; the
 ## story's dragon generals).

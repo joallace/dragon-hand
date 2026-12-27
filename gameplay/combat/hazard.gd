@@ -128,6 +128,13 @@ static func spawn_fire_patch(p_director: MatchDirector, p_caster: Fighter, p_mov
 	return h
 
 
+## This run leaves `victim` alone, as if it had connected already (a ring out
+## of the ball that just hit them). Rings only: one hit id for their whole life.
+func spare(victim: Fighter) -> void:
+	_last_contact_id = 1
+	_contacted_slots.append(victim.slot)
+
+
 func spawn_type() -> StringName:
 	return EntityFactory.HAZARD
 

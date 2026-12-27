@@ -14,6 +14,8 @@ const SECTION := "unlocks"
 ## character's own kit: docs/roster_kits.md); one whose successor isn't sold
 ## is just gone.
 const REPLACED := {
+	"titan/titan_rush": "titan/titan_rising_colossus",
+	"titan/titan_beam": "titan/titan_skyline",
 	"bulk/bulk_rush": "bulk/bulk_steamroller",
 	"bulk/bulk_beam": "bulk/bulk_quake_drop",
 	"sprite/sprite_rush": "sprite/sprite_pinball",

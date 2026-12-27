@@ -322,6 +322,7 @@ func _heavy_sound(data: Dictionary) -> StringName:
 	match a.def.hit_fx if a != null and a.def != null else &"":
 		&"shock": return &"hit_shock"
 		&"star": return &"hit_star"
+		&"slash": return &"hit_slash"
 	return &"hit_heavy"
 
 

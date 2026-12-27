@@ -3,7 +3,8 @@ extends CombatEntity
 ## Straight-flying ki ball. Hit payload = a MoveData (radius, damage, speed,
 ## lifetime). Dies on hit or block; passes through dodges. With
 ## MoveData.homing_deg it bends toward the fighter its caster aimed at
-## (straight on while that one is gone or can't be targeted).
+## (straight on while that one is gone or can't be targeted). With
+## MoveData.hitbox_length it is a lance: that long behind its head.
 
 var caster: Fighter
 var move: MoveData
@@ -20,13 +21,8 @@ func launch(p_caster: Fighter, p_move: MoveData, from: Vector3, toward: Vector3)
 	global_position = from
 	if move.projectile_gravity > 0.0:
 		var flat := Vector3(toward.x - from.x, 0.0, toward.z - from.z)
-		var dist := flat.length()
-		var rate := float(Tuning.match_rules.tick_rate)
-		var min_t := Tuning.boss.lob_min_flight_frames / rate
-		var max_t := Tuning.boss.lob_max_flight_frames / rate
-		var t := clampf(dist / maxf(move.travel_speed, 1.0), min_t, max_t)
-		var vy := (0.0 - from.y + 0.5 * move.projectile_gravity * t * t) / t
-		_vel = Vector3(flat.x / t, vy, flat.z / t)
+		var t := lob_seconds(move, flat.length())
+		_vel = Vector3(flat.x / t, _lob_rise(move, from.y, t), flat.z / t)
 	else:
 		var dir := toward - from
 		if dir.length_squared() < 0.0001:
@@ -37,6 +33,35 @@ func launch(p_caster: Fighter, p_move: MoveData, from: Vector3, toward: Vector3)
 	clear_contacts()
 	spawn_init = {"caster": p_caster.sim_id, "move": EntityFactory.move_ref(p_move)}
 	_build_visual()
+
+
+## Flight time (s) of lobbed shot `m` onto a spot `dist` m away.
+static func lob_seconds(m: MoveData, dist: float) -> float:
+	var rate := float(Tuning.match_rules.tick_rate)
+	return clampf(dist / maxf(m.travel_speed, 1.0), Tuning.boss.lob_min_flight_frames / rate,
+			Tuning.boss.lob_max_flight_frames / rate)
+
+
+## Upward speed that brings a lob let go at height `from_y` down in `t` s.
+static func _lob_rise(m: MoveData, from_y: float, t: float) -> float:
+	return (0.0 - from_y + 0.5 * m.projectile_gravity * t * t) / t
+
+
+## Frames until lobbed shot `m`, let go `dist` m from a body standing on its
+## spot, touches that body: a big ball does well before it lands.
+static func lob_contact_frames(m: MoveData, dist: float, body_height: float, body_radius: float) -> int:
+	var rate := float(Tuning.match_rules.tick_rate)
+	var t := lob_seconds(m, dist)
+	var at := Vector2(0.0, m.hitbox_offset.y)
+	var vel := Vector2(dist / t, _lob_rise(m, at.y, t))
+	var frames := ceili(t * rate)
+	for i in frames:
+		vel.y -= m.projectile_gravity / rate
+		at += vel / rate
+		var axis_y := clampf(at.y, body_radius, maxf(body_height - body_radius, body_radius))
+		if at.distance_to(Vector2(dist, axis_y)) <= m.hitbox_radius + body_radius:
+			return i + 1
+	return frames
 
 
 ## Sent back by `by`'s shield (Aegis): it is `by`'s now, flying back along its
@@ -105,10 +130,17 @@ func _home(step: float) -> void:
 	_vel = Vector3(turned.x, _vel.y, turned.z)
 
 
-func _maybe_spawn_hazard(at: Vector3) -> void:
+## What the shot leaves where it ends, at `at`; `struck`: whom it hit there.
+func _maybe_spawn_hazard(at: Vector3, struck: Fighter = null) -> void:
 	if director == null or move == null or move.spawn_move == null:
 		return
-	if move.spawns_hazard:
+	if move.burst_ring_scale > 0.0:
+		var ring := Hazard.spawn_ring(director, caster, move.spawn_move, at, move.burst_ring_scale)
+		if struck != null:
+			ring.spare(struck)
+		if caster != null:
+			caster.event.emit(&"stomp", {"slot": caster.slot, "position": at, "big": true})
+	elif move.spawns_hazard:
 		Hazard.spawn_fire_patch(director, caster, move.spawn_move, at, false)
 	elif caster != null and caster.has_skill(&"furnace") and caster.boss_phase >= 1:
 		Hazard.spawn_fire_patch(director, caster, move.spawn_move, at, true)
@@ -125,8 +157,14 @@ func get_active_hitboxes() -> Array[Hitbox]:
 	hb.hit_id = 1
 	hb.a = global_position
 	hb.b = global_position
+	if move.hitbox_length > 0.0 and _vel.length_squared() > 0.0001:
+		# No longer than it has flown: nothing sticks out behind the hand.
+		var flown := _vel.length() * _frame / float(Tuning.match_rules.tick_rate)
+		hb.b -= _vel.normalized() * minf(move.hitbox_length, flown)
 	hb.radius = move.hitbox_radius
-	hb.origin = global_position
+	# From its tail: a fast lance's head may be past the body it first touches,
+	# and a guard faces where the shot came from.
+	hb.origin = hb.b
 	var flat := Vector3(_vel.x, 0.0, _vel.z)
 	if flat.length_squared() < 0.0001:
 		flat = -caster.global_basis.z if caster != null else Vector3.FORWARD
@@ -144,7 +182,7 @@ func get_active_hitboxes() -> Array[Hitbox]:
 func on_hitbox_contact(hb: Hitbox, victim: Fighter, outcome: Contact) -> void:
 	super.on_hitbox_contact(hb, victim, outcome)
 	if outcome == Contact.HIT or outcome == Contact.BLOCKED:
-		_maybe_spawn_hazard(victim.global_position)
+		_maybe_spawn_hazard(victim.global_position, victim)
 		sim_dead = true
 
 
@@ -186,6 +224,7 @@ func _build_visual() -> void:
 	add_child(smoothed)
 	var look := KiBlastVisual.new()
 	smoothed.add_child(look)
+	look.length = move.hitbox_length
 	look.setup(self, move.hitbox_radius, (caster.tint() if caster else Color.WHITE).lightened(Tuning.vfx.energy_lighten),
 			FxMaterials.element(caster.def if caster else null))
 	_visual = look

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_v5w4d"]
+
+[resource]
+script = ExtResource("1_v5w4d")
+id = &"titan_rising_colossus_hammer"
+pose = &"colossus_hammer"
+startup = 28
+active = 4
+recovery = 36
+damage = 52.5
+hitstun = 40
+guard_stun = 18
+knockback = Vector3(0, -11, 3)
+knockdown = true
+loop_group = &"slam"
+guard_ki_cost = 60.0
+guard_results = Array[int]([1, 1, 1])
+ground_bounce = true
+is_heavy = true
+hitstop = 14
+shake = 0.8
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 0.9, 0)
+hitbox_radius = 1.4
+radial = true
+lunge_start = 6
+lunge_frames = 22
+track_frames = 5
+leap_height = 1.9
+leap_range = 5.0

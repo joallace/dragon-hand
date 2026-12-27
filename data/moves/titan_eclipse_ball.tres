@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ytq7m"]
+[ext_resource type="Resource" path="res://data/moves/titan_eclipse_ring.tres" id="2_j0qo4"]
+
+[resource]
+script = ExtResource("1_ytq7m")
+id = &"titan_eclipse_ball"
+active = 1
+damage = 110.0
+hitstun = 40
+guard_stun = 24
+knockback = Vector3(0, 9, 9)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 120.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 14
+shake = 0.9
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 3.6, 0.4)
+hitbox_radius = 1.1
+spawn_move = ExtResource("2_j0qo4")
+travel_speed = 9.0
+lifetime_frames = 90
+ki_power = 4
+projectile_gravity = 26.0
+burst_ring_scale = 1.0
+exclusive = true

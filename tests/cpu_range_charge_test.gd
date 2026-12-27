@@ -10,7 +10,9 @@ extends Node
 
 const Util := preload("res://tests/story_stage_util.gd")
 const S := Fighter.State
-const RUN_SEEDS: Array[int] = [21]
+## The later ones only for a general that fired nothing so far (the Phantom
+## shoots 1 or 2 times a fight, in some fights never).
+const RUN_SEEDS: Array[int] = [21, 22, 23]
 const SECONDS := 90
 const PLAYER_LEVEL := 3
 const MAX_STEPS := 30000
@@ -137,6 +139,8 @@ func _test_general(id: StringName) -> void:
 	var shots := 0
 	var farthest := {}
 	for run_seed in RUN_SEEDS:
+		if run_seed != RUN_SEEDS[0] and (shots > 0 or id in [&"dragon_grappler", &"dragon_clawer"]):
+			break
 		var d := _boss_fight(id, run_seed)
 		var boss := _boss(d)
 		if boss == null:

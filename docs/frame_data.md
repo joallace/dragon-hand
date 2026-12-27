@@ -131,20 +131,17 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | titan_dash_punch | dash_attack | mid | 9 | 5 | 21 | 34 | 19.5 | 1.95 | KD | - | 14 | -12 | - | KKK | 51.7 | 6.0 | 3.0 | 8/0 |  |
 | titan_throw | throw | mid | 8 | 3 | 32 | 42 | 29.3 | 2.93 | KD | - | - | - | - | throw | - | 5.5 | 5.0 | 8/0 |  |
 | titan_counter | counter | mid | 5 | 4 | 25 | 33 | 22.8 | 2.28 | KD | - | 16 | -13 | -4 | OKK | 51.7 | 3.0 | 7.0 | 8/0 | super |
-| titan_ki_blast | ki_blast | mid | shot 11 | 0 | 18 | 28 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| titan_ki_blast_shot | shot of titan_ki_blast | mid | - | - | - | - | 8.1 | 0.81 | stun 16 | - | 8 | - | - | PPP | - | 2.0 | 0.0 | 3/0 | - |
+| titan_ki_blast | ki_blast | mid | shot 16 | 0 | 22 | 37 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
+| titan_ki_blast_shot | shot of titan_ki_blast | mid | - | - | - | - | 10.0 | 1.0 | stun 20 | - | 8 | - | - | PPP | - | 3.0 | 0.0 | 3/0 | - |
 | titan_ki_blast_charged |  | mid | shot 14 | 0 | 23 | 36 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
 | titan_ki_blast_charged @full |  | mid | shot 14 +30 held | 0 | 23 | 36 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| titan_ki_blast_charged_shot | shot of titan_ki_blast_charged | mid | - | - | - | - | 19.5 | 1.95 | KD | - | 14 | - | - | KKK | 51.7 | 6.0 | 4.0 | 8/0 | - |
-| titan_rush | super1 | mid | 11 | 6 | 35 | 51 | 13.0 | 1.3 | stun 40 | chain | 12 | -29 | - | KKK | 115.0 | 0.5 | 0.0 | 3/0 | auto titan_rush_2 on hit |
-| titan_rush_2 |  | mid | 5 | 2 | 7 | 13 | 11.4 | 1.14 | stun 30 | chain | 12 | +3 | - | KKK | 17.3 | 0.5 | 0.0 | 3/0 | auto titan_rush_3 on hit |
-| titan_rush_3 |  | mid | 5 | 2 | 7 | 13 | 11.4 | 1.14 | stun 30 | chain | 12 | +3 | - | KKK | 17.3 | 0.5 | 0.0 | 3/0 | auto titan_rush_4 on hit |
-| titan_rush_4 |  | mid | 5 | 2 | 7 | 13 | 11.4 | 1.14 | stun 30 | chain | 12 | +3 | - | KKK | 17.3 | 0.5 | 0.0 | 3/0 | auto titan_rush_finish on hit |
-| titan_rush_finish |  | mid | 9 | 3 | 32 | 43 | 39.0 | 3.9 | KD | - | 12 | -23 | - | KKK | 17.3 | 9.0 | 8.0 | 14/0 |  |
-| titan_beam | super2 | mid | shot 24 | 0 | 92 | 115 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| titan_beam_shot | shot of titan_beam | mid | - | - | - | - | 5.9 | 0.58 | stun 18 | - | 12 | - | - | KKK | 13.8 | 1.0 | 0.0 | 1/0 | - |
-| titan_ultimate | ultimate | mid | shot 40 | 0 | 138 | 177 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| titan_ultimate_shot | shot of titan_ultimate | mid | - | - | - | - | 7.2 | 0.72 | stun 18 | - | 14 | - | - | KKK | 28.7 | 1.0 | 0.0 | 1/0 | - |
+| titan_ki_blast_charged_shot | shot of titan_ki_blast_charged | mid | - | - | - | - | 20.0 | 2.0 | KD | - | 14 | - | - | KKK | 51.7 | 6.0 | 4.0 | 8/0 | - |
+| titan_rising_colossus | super1 | mid | 16 | 9 | 36 | 60 | 32.5 | 3.25 | stun 44 | chain | 16 | -29 | - | KKK | 100.0 | 1.0 | 0.0 | 8/0 | auto titan_rising_colossus_hammer on hit |
+| titan_rising_colossus_hammer |  | mid | 29 | 4 | 36 | 68 | 52.5 | 5.25 | KD | - | 18 | -22 | - | KKK | 60.0 | 3.0 | -11.0 | 14/0 |  |
+| titan_skyline | super2 | mid | shot 25 | 0 | 62 | 86 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
+| titan_skyline_shot | shot of titan_skyline | mid | - | - | - | - | 52.5 | 5.25 | KD | - | 18 | - | - | KKK | 60.0 | 9.0 | 5.0 | 10/0 | - |
+| titan_eclipse | ultimate | mid | shot 37 | 0 | 50 | 86 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
+| titan_eclipse_ball | shot of titan_eclipse | mid | - | - | - | - | 110.0 | 11.0 | KD | - | 24 | - | - | KKK | 120.0 | 9.0 | 9.0 | 14/0 | - |
 
 ### Bulk
 

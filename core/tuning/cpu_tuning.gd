@@ -175,6 +175,9 @@ extends Resource
 ## ...and no farther than the shot or beam head travels in this many frames
 ## (24 = 8.8 m for a ki blast): from farther off it closes in first.
 @export_range(1, 240) var ranged_max_travel_frames: int = 24
+## A lob that bursts in a ring (Titan's Eclipse) comes down on its target's
+## spot in its own time from any distance: used from up to this far (m).
+@export_range(1.0, 40.0) var ranged_burst_lob_range: float = 14.0
 ## Homing shots (slow, they chase) are used within this share of their reach.
 @export_range(0.0, 1.0) var ranged_homing_share: float = 0.5
 ## Extra meters added to an attack's reach when judging threats / range.

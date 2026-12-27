@@ -15,6 +15,9 @@ var _core: MeshInstance3D
 var _shell: MeshInstance3D
 var _tail: MeshInstance3D
 var _flare: MeshInstance3D
+## Length (m) trailing behind the head (MoveData.hitbox_length): the ball is
+## drawn stretched into a lance. Set before setup().
+var length := 0.0
 var _tail_length := 1.0
 var _tail_alpha := 0.9
 var _flare_alpha := 0.9
@@ -61,6 +64,8 @@ func setup(blast: KiBlast, radius: float, tint: Color, elem: FxMaterials.Element
 	if fire:
 		FxMaterials.set_fire(_core, elem)
 		FxMaterials.set_fire(_shell, elem)
+	_core.scale.z += length
+	_shell.scale.z += length
 	_core_scale = _core.scale
 	_shell_scale = _shell.scale
 	_tail_length = radius * v.blast_tail_length
@@ -129,7 +134,13 @@ func _orient() -> void:
 		return
 	var dir := _dir()
 	FxMaterials.param(_tail,&"fx_dir", dir)
-	_tail.global_position = global_position - dir * _tail.scale.y * 0.5
+	_tail.global_position = global_position - dir * (length + _tail.scale.y * 0.5)
+	if length > 0.0:
+		var up := Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
+		for mi: MeshInstance3D in [_core, _shell]:
+			var s := mi.scale
+			mi.global_transform = Transform3D(Basis.looking_at(dir, up) * Basis.from_scale(s),
+					global_position - dir * length * 0.5)
 	var flow := dir * Tuning.vfx.energy_flow_speed
 	FxMaterials.param(_core,&"fx_flow", flow)
 	FxMaterials.param(_shell,&"fx_flow", flow)

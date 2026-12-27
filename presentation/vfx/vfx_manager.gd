@@ -172,6 +172,7 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				match _hit_fx(f, data):
 					&"shock": c = v.shock_heavy_color if data.get("heavy", false) else v.shock_hit_color
 					&"star": c = v.star_heavy_color if data.get("heavy", false) else v.star_hit_color
+					&"slash": c = v.slash_heavy_color if data.get("heavy", false) else v.slash_hit_color
 				if data.get("blocked", false):
 					c = v.blocked_color
 				hit_spark(pos, c, v.hit_flash_size * v.hit_repeat_scale, v.hit_duration, v.spark_count_light / 2)
@@ -183,6 +184,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				shock_hit(pos, data.get("heavy", false))
 			elif _hit_fx(f, data) == &"star":
 				star_hit(pos, data.get("heavy", false))
+			elif _hit_fx(f, data) == &"slash":
+				slash_hit(pos, f.global_basis.x, data.get("heavy", false))
 			elif data.get("heavy", false):
 				hit_spark(pos, v.heavy_hit_color, v.heavy_flash_size, v.heavy_duration, v.spark_count_heavy, true)
 			else:
@@ -444,6 +447,28 @@ func star_hit(pos: Vector3, heavy: bool) -> void:
 		fx.pos_to = pos + dir * v.star_spread
 		fx.pos_trans = Tween.TRANS_CUBIC
 		fx.pos_ease = Tween.EASE_OUT
+
+
+## A &"slash" hit (Titan): a small flash and a long cut across the target,
+## slanted at random in the plane of its shoulders (`across`).
+func slash_hit(pos: Vector3, across: Vector3, heavy: bool) -> void:
+	var v := Tuning.vfx
+	var c := v.slash_heavy_color if heavy else v.slash_hit_color
+	var secs := v.heavy_duration if heavy else v.hit_duration
+	hit_spark(pos, c, (v.heavy_flash_size if heavy else v.hit_flash_size) * v.slash_flash_scale, secs, v.spark_count_light)
+	var slant := deg_to_rad(randf_range(-v.slash_slant_deg, v.slash_slant_deg))
+	var length := v.slash_length_heavy if heavy else v.slash_length_light
+	_cut(pos, across * cos(slant) + Vector3.UP * sin(slant), c, length, secs * v.slash_life)
+	if heavy:
+		_cut(pos, across * -sin(slant) + Vector3.UP * cos(slant), c.lightened(0.3), length * v.slash_cross_share,
+				secs * v.slash_life)
+
+
+## One cut: a thin streak that opens to its full length and thins out.
+func _cut(pos: Vector3, dir: Vector3, color: Color, length: float, secs: float) -> void:
+	var w := Tuning.vfx.slash_width
+	sprite(Shape.STREAK, color, pos, Vector2(w, length * 0.4), Vector2(w * 0.3, length), secs,
+			Tuning.vfx.hit_pull, Facing.AXIS, dir)
 
 
 ## A &"shock" hit (Bulk): a blunt flash with little debris and, on a heavy, a

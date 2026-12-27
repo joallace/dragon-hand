@@ -7,7 +7,7 @@
 script = ExtResource("1_pp6is")
 id = &"titan_ki_blast_charged"
 button = 4
-pose = &"ki_blast"
+pose = &"lance"
 startup = 13
 active = 0
 recovery = 23

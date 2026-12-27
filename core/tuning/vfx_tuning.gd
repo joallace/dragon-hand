@@ -66,6 +66,19 @@ extends Resource
 @export var star_size: float = 0.4
 @export var star_spread: float = 0.8
 @export var star_life: float = 1.6
+## Clean hits of a &"slash" fighter (Titan): a small flash and one long cut
+## across the target (length m light / heavy, width m, its slant from level in
+## degrees at most, and how much longer than the flash it lasts); heavies
+## cross it with a second, shorter one.
+@export var slash_hit_color: Color = Color(0.82, 0.68, 1.0)
+@export var slash_heavy_color: Color = Color(0.62, 0.35, 1.0)
+@export var slash_flash_scale: float = 0.6
+@export var slash_length_light: float = 1.5
+@export var slash_length_heavy: float = 3.0
+@export var slash_width: float = 0.3
+@export var slash_slant_deg: float = 50.0
+@export var slash_life: float = 1.5
+@export var slash_cross_share: float = 0.6
 
 @export_group("Dust")
 ## Dust puffs kicked up by ground rings, landings and dodges.

@@ -62,6 +62,22 @@ const ROPE_RADIUS := 0.026
 ## How far inside the camera's far plane the last tower stands.
 const FAR_MARGIN := 40.0
 
+## Walking between the tables (ringside_path): out of a chair, sideways and
+## back; the way along a row passes this far behind its tables, in steps of
+## these radians; behind who already stands at the rope.
+const PAST_ARMREST := 0.6
+const PAST_BACKREST := 0.9
+const BEHIND_CHAIRS := 1.6
+const LANE_STEP := 0.12
+const BEHIND_ROPE := 0.8
+## Someone up from a chair this far before a row isn't of that row.
+const OWN_ROW := 1.0
+
+## The tables' chairs that stand upright, not on the ring's side of their
+## table (those face away from the fight) (_build_tables).
+var _table_chairs: Array[Transform3D] = []
+
+
 func look() -> ArenaTuning:
 	return Tuning.arena_beach
 
@@ -154,17 +170,77 @@ static func umbrella_spots(play_radius: float) -> PackedVector2Array:
 static func _arc_spots(play_radius: float, gaps: PackedFloat32Array, spacing: float, arc_deg: float,
 		side: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	var half := deg_to_rad(arc_deg) * 0.5
 	for row in gaps.size():
 		var r := play_radius + gaps[row]
-		var step := spacing / r
-		var count := int(half * 2.0 / step)
-		var start := -step * (count - 1) * 0.5 + (step * 0.5 if row % 2 == 1 else 0.0)
-		for i in count:
-			var a := start + step * i
-			if absf(a) <= half:
-				out.append(Vector2(sin(a), cos(a) * side) * r)
+		for a in _row_angles(r, row, spacing, arc_deg):
+			out.append(Vector2(sin(a), cos(a) * side) * r)
 	return out
+
+
+## Angles (radians from the z axis) of row `row`'s spots, `r` from the centre.
+static func _row_angles(r: float, row: int, spacing: float, arc_deg: float) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var half := deg_to_rad(arc_deg) * 0.5
+	var step := spacing / r
+	var count := int(half * 2.0 / step)
+	var start := -step * (count - 1) * 0.5 + (step * 0.5 if row % 2 == 1 else 0.0)
+	for i in count:
+		var a := start + step * i
+		if absf(a) <= half:
+			out.append(a)
+	return out
+
+
+func ringside_chairs() -> Array[Transform3D]:
+	return _table_chairs
+
+
+func ringside_seat_height() -> float:
+	return CHAIR_SEAT_HEIGHT
+
+
+## Sideways past the armrest and back behind the chair, then along behind the
+## tables and through the gap between two of each row on the way.
+func ringside_path(from: Transform3D, to: Vector3) -> PackedVector3Array:
+	var b := Tuning.arena_beach
+	var at := Vector2(from.origin.x, from.origin.z).length()
+	var end := atan2(to.x, -to.z)
+	var a := atan2(from.origin.x, -from.origin.z)
+	# The side away from the ring, or the one it is going to.
+	var out_dir := _polar(a, 1.0)
+	var along := Vector3(cos(a), 0.0, sin(a)) * signf(end - a)
+	var side := from.basis.x * (1.0 if from.basis.x.dot(out_dir + along) >= 0.0 else -1.0)
+	var beside := from.origin + side * PAST_ARMREST
+	var behind := beside + from.basis.z * PAST_BACKREST
+	var out := PackedVector3Array([from.origin, beside, behind])
+	a = atan2(behind.x, -behind.z)
+	for row in range(b.table_row_gaps.size() - 1, -1, -1):
+		var r := radius + b.table_row_gaps[row]
+		if at < r - OWN_ROW:
+			continue
+		# Through the first row right by its place, so nobody at the rope is
+		# passed; through the ones before it by the nearest gap.
+		var near := end if row == 0 else a
+		var gap := a
+		var best := INF
+		var half := b.table_spacing / r * 0.5
+		for t in _row_angles(r, row, b.table_spacing, b.table_arc_deg):
+			for g: float in [t - half, t + half]:
+				if absf(g - near) < best:
+					best = absf(g - near)
+					gap = g
+		var steps := maxi(ceili(absf(gap - a) / LANE_STEP), 1)
+		for i in steps + 1:
+			out.append(_polar(lerpf(a, gap, float(i) / steps), r + BEHIND_CHAIRS))
+		a = gap
+	out.append(_polar(a, Vector2(to.x, to.z).length() + BEHIND_ROPE))
+	out.append(to)
+	return out
+
+
+## On the ground at `r` from the centre, `a` radians from -Z (+ = +X).
+static func _polar(a: float, r: float) -> Vector3:
+	return Vector3(sin(a), 0.0, -cos(a)) * r
 
 
 # --- stage ----------------------------------------------------------------------
@@ -262,6 +338,8 @@ func _build_tables() -> void:
 				# On its back, a little further out.
 				basis = basis * Basis(Vector3.RIGHT, -PI * 0.5)
 				seat_pos += Vector3(sin(a), 0.0, cos(a)) * 0.6 + Vector3.UP * 0.22
+			elif seat_pos.length() >= pos.length():
+				_table_chairs.append(Transform3D(basis, seat_pos))
 			chairs.append([Transform3D(basis, seat_pos), color])
 		for n in _rng.randi_range(1, 3):
 			var off := Vector3(_rng.randf_range(-0.28, 0.28), TABLE_HEIGHT + 0.02, _rng.randf_range(-0.28, 0.28))

@@ -345,6 +345,23 @@ func ringside_spot(dir: Vector3) -> Vector3:
 	return dir * (radius + Tuning.arena.ringside_gap)
 
 
+## Free chairs of the stage (on the ground, facing +z), for fighters who
+## wait their turn seated. A wave there are none for shows up when it is next.
+func ringside_chairs() -> Array[Transform3D]:
+	return []
+
+
+## Height (m) of those chairs' seats.
+func ringside_seat_height() -> float:
+	return 0.0
+
+
+## The way on foot to a ringside_spot, around the props, `from` in front of a
+## chair, just up from it (-z = off the chair).
+func ringside_path(from: Transform3D, to: Vector3) -> PackedVector3Array:
+	return PackedVector3Array([from.origin, to])
+
+
 func _build_scenery() -> void:
 	var a := Tuning.arena
 	var rng := RandomNumberGenerator.new()

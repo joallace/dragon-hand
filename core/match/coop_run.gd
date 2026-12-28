@@ -40,9 +40,12 @@ extends RefCounted
 ## Everyone who will come is known from the start (_plan_roster: characters
 ## as _spawn_enemy would draw them, so a seed's enemies don't depend on it),
 ## each has a seat (a bearing), and enters on the ring edge in front of it.
+## They keep together: every wave's seats are side by side around the
+## general's. The next wave to enter (front_wave) waits on its feet, the
+## later ones behind it.
 ## Derived from the config, not state. Presentation (StorySpectators) reads
-## who waits where: minion_waiting, boss_waiting, seat_of_slot,
-## seat_direction.
+## who waits where: minion_waiting, front_wave, minion_wave, boss_waiting,
+## seat_of_slot, seat_direction.
 ##
 ## Story stages (director.story): spawns report to StoryStage (gold and
 ## health carriers), and a clear first holds the stage clear window
@@ -53,10 +56,6 @@ const ENEMY_TEAM := 1
 ## seat_of_slot(): the boss's seat / a fighter without one.
 const BOSS_SEAT := -1
 const NO_SEAT := -2
-
-## Fixed-point scale of a wave member's place around the ring (integers
-## sort the same everywhere).
-const SEAT_ORDER_SCALE := 10000
 
 var director: MatchDirector
 var cfg: CoopConfig
@@ -243,24 +242,19 @@ func is_ringside() -> bool:
 	return director.config.story != null and director.config.story.ringside and not cfg.endless
 
 
-## Characters in spawn order and seats: each wave spread around the ring,
-## the boss's bearing kept clear.
+## Characters in spawn order and seats: each wave side by side on both
+## sides of the boss, whose bearing is kept clear (waves share bearings: one
+## at a time stands there).
 func _plan_roster() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = director.config.rng_seed
-	var order: Array[Vector2i] = []  # (place around the ring, spawn index)
-	for w in wave_total():
-		var n := _enemies_for_wave(w)
-		for j in n:
-			order.append(Vector2i((j * wave_total() + w) * SEAT_ORDER_SCALE / (n * wave_total()), _roster.size()))
-			_roster.append(_draw_character(w, rng))
-	order.sort()
-	_seat_angles.resize(_roster.size())
 	var t := Tuning.story
-	var from := t.general_seat_degrees + t.general_seat_clear_degrees
-	var step := (360.0 - 2.0 * t.general_seat_clear_degrees) / maxi(order.size(), 1)
-	for k in order.size():
-		_seat_angles[order[k].y] = DetMath.deg_to_rad(from + step * (k + 0.5))
+	for w in wave_total():
+		for j in _enemies_for_wave(w):
+			_roster.append(_draw_character(w, rng))
+			var side := 1.0 if (j + w) % 2 == 0 else -1.0
+			var off := t.general_seat_clear_degrees + t.ringside_spacing_degrees * ((j >> 1) + 0.5)
+			_seat_angles.append(DetMath.deg_to_rad(t.general_seat_degrees + side * off))
 
 
 func roster_character(minion: int) -> StringName:
@@ -279,6 +273,27 @@ func minion_waiting(i: int) -> bool:
 	for w in wave:
 		entered += _enemies_for_wave(w)
 	return i >= entered
+
+
+## Wave of ringside minion `i` (spawn order).
+func minion_wave(i: int) -> int:
+	var end := 0
+	for w in wave_total():
+		end += _enemies_for_wave(w)
+		if i < end:
+			return w
+	return wave_total()
+
+
+## The wave next in line: the first with a minion still waiting
+## (wave_total() = none left).
+func front_wave() -> int:
+	var end := 0
+	for w in wave_total():
+		end += _enemies_for_wave(w)
+		if minion_waiting(end - 1):
+			return w
+	return wave_total()
 
 
 func boss_waiting() -> bool:

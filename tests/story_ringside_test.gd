@@ -18,7 +18,7 @@ var _failures := 0
 func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_config, _test_roster, _test_seats, _test_general_last, _test_entrance_rules, _test_entrance_shield, _test_short_entry,
-		_test_rollback, _test_leap_path, _test_view_blocking, _test_scene,
+		_test_rollback, _test_leap_path, _test_view_blocking, _test_paths, _test_full_field, _test_scene,
 	]
 	for t in tests:
 		await t.call()
@@ -106,14 +106,31 @@ func _test_seats() -> void:
 	var clear := deg_to_rad(Tuning.story.general_seat_clear_degrees)
 	var boss_at := coop.seat_direction(CoopRun.BOSS_SEAT)
 	var apart := INF
+	var spread := 0.0
 	var ok := true
 	for i in coop.planned_minions():
 		var a := coop.seat_direction(i)
 		ok = ok and a.angle_to(boss_at) > clear
+		spread = maxf(spread, a.angle_to(boss_at))
 		for k in i:
-			apart = minf(apart, a.angle_to(coop.seat_direction(k)))
-	_check(ok, "nobody sits by the general")
-	_check(apart > deg_to_rad(10.0), "seats are apart (%.1f deg)" % rad_to_deg(apart))
+			if coop.minion_wave(k) == coop.minion_wave(i):
+				apart = minf(apart, a.angle_to(coop.seat_direction(k)))
+	_check(ok, "nobody stands on the general")
+	_check(apart * coop.director.arena_radius > 2.0 * Tuning.fighter.body_radius,
+			"a wave's places are apart (%.1f deg)" % rad_to_deg(apart))
+	_check(spread < deg_to_rad(Tuning.arena_beach.table_arc_deg * 0.5),
+			"everyone is together, in front of the tables (%.1f deg)" % rad_to_deg(spread))
+	d = _director()
+	var fronts: Array[int] = []
+	var in_line := true
+	_play(d, func() -> bool:
+		var front := d.coop.front_wave()
+		if fronts.is_empty() or fronts[-1] != front:
+			fronts.append(front)
+		if d.coop._queue == 0:
+			in_line = in_line and front == d.coop.wave + 1
+		return _boss(d) != null)
+	_check(fronts == [1, 2, 3] and in_line, "the wave after the one in the ring is next in line (%s)" % [fronts])
 	d = _director()
 	ok = true
 	var seen := 0
@@ -264,22 +281,139 @@ func _test_view_blocking() -> void:
 	_check(not StorySpectators.blocks(cam, framed, Vector3(0, 0, -23), 1.0), "nor one behind the fight")
 
 
-func _test_scene() -> void:
+## On the Beach Bar: every way from a chair to the rope goes around the
+## tables, the chairs and whoever stands at the rope.
+func _test_paths() -> void:
+	var coop := _director(true, 3).coop
+	var spots: Array[Vector3] = [coop.seat_direction(CoopRun.BOSS_SEAT)]
+	for i in coop.planned_minions():
+		if coop.minion_wave(i) == 2:
+			spots.append(coop.seat_direction(i))
+	for radius: float in [21.0, 22.5, 24.0, 27.0]:
+		var arena := Arena.create(ArenaCatalog.BEACH_BAR)
+		arena.radius = radius
+		add_child(arena)
+		var tables := BeachArena.table_spots(radius)
+		var chairs := arena.ringside_chairs()
+		var nearest := INF
+		var by_chair := INF
+		var by_body := INF
+		var outside := true
+		for chair in chairs:
+			# Up from it, as StorySpectators does.
+			var from := Transform3D(chair.basis.rotated(Vector3.UP, PI), chair.origin) \
+					.translated_local(Vector3.FORWARD * Tuning.anim.spectator_rise_step)
+			for s in range(1, spots.size()):
+				var path := arena.ringside_path(from, arena.ringside_spot(spots[s]))
+				for i in path.size() - 1:
+					for u in 11:
+						var p := path[i].lerp(path[i + 1], u / 10.0)
+						outside = outside and Vector2(p.x, p.z).length() > radius + 0.5
+						for t in tables:
+							nearest = minf(nearest, t.distance_to(Vector2(p.x, p.z)))
+						for c in chairs:
+							if i > 0:  # past the first step, out of its own
+								by_chair = minf(by_chair, c.origin.distance_to(p))
+						for k in spots.size():
+							if k != s:
+								by_body = minf(by_body, arena.ringside_spot(spots[k]).distance_to(p))
+		_check(chairs.size() >= 10 and nearest > BeachArena.TABLE_SIZE * 0.5 and by_chair > 0.4 and by_body > 0.7 and outside,
+				"radius %.1f: %d chairs, the way clear of tables (%.2f m), chairs (%.2f), the others (%.2f), the ring" % [
+				radius, chairs.size(), nearest, by_chair, by_body])
+		arena.queue_free()
+
+
+## No room for all of the first wave: the rest of it is next in line, and the
+## second sits meanwhile.
+func _test_full_field() -> void:
 	for c in get_children():
 		c.queue_free()
 	await get_tree().process_frame
+	var was := Tuning.coop.field_cap
+	Tuning.coop.field_cap = 3
+	var scene := _scene(21)
+	Tuning.coop.field_cap = was
+	var sp := scene.spectators
+	var ok := scene.director.coop.front_wave() == 0
+	for b: StorySpectators.Body in sp._bodies:
+		if b.wave > 0:
+			ok = ok and b.phase == StorySpectators.Phase.SEATED
+	_check(ok, "with part of the first wave still waiting, the second sits")
+	Game.current_config = null
+	scene.queue_free()
+	await get_tree().process_frame
+
+
+func _scene(run_seed: int) -> MatchScene:
 	var chars: Array[StringName] = [&"brawler"]
-	var cfg := StoryRun.create(21, chars).stage_config()
+	var cfg := StoryRun.create(run_seed, chars).stage_config()
 	cfg.arena_id = ArenaCatalog.BEACH_BAR
 	cfg.story.ringside = true
 	Game.current_config = cfg
 	var scene: MatchScene = load("res://scenes/match/match.tscn").instantiate()
 	add_child(scene)
+	scene.director.auto_step = false
+	return scene
+
+
+## The later waves sit on real chairs, get up when they are next and walk to
+## the rope; a restart sits them down again.
+func _test_scene_seats(scene: MatchScene) -> void:
 	var d := scene.director
-	d.auto_step = false
+	var sp := scene.spectators
+	var free := scene.arena.ringside_chairs().duplicate()
+	var ok := true
+	var hips := true
+	var seated := 0
+	for b: StorySpectators.Body in sp._bodies:
+		if b.wave < 2:
+			ok = ok and b.phase == StorySpectators.Phase.STANDING
+			continue
+		seated += 1
+		ok = ok and b.phase == StorySpectators.Phase.SEATED
+		var at := free.find_custom(func(c: Transform3D) -> bool:
+			return Vector2(c.origin.x, c.origin.z).distance_to(Vector2(b.chair.origin.x, b.chair.origin.z)) < 0.01)
+		ok = ok and at >= 0
+		if at >= 0:
+			free.remove_at(at)
+		var hip := (b.visual._joints[&"hip_l"] as Node3D).global_position.y - BeachArena.CHAIR_SEAT_HEIGHT
+		hips = hips and hip > 0.05 and hip < 0.25
+	_check(ok and seated > 0, "the next wave stands, the later ones each have a chair (%d)" % seated)
+	_check(hips, "with the hips on it")
+	_play(d, func() -> bool: return d.coop.front_wave() == 2)
+	var last := d.coop.planned_minions() - 1
+	var seen := {}
+	var smooth := true
+	var was := sp.position_of(last)
+	for i in 60 * 15:
+		sp._update(1.0 / 60.0)
+		seen[sp.phase_of(last)] = true
+		var shadow := (sp._body(last).visual._shadow as Node3D).global_position
+		smooth = smooth and sp.position_of(last).distance_to(was) < 0.1
+		if sp._body(last).mask != 0 and sp._on_screen(sp.position_of(last) + Vector3.UP):
+			smooth = smooth and Vector2(shadow.x, shadow.z).distance_to(Vector2(sp.position_of(last).x, sp.position_of(last).z)) < 0.3
+		was = sp.position_of(last)
+	_check(seen.size() == 3 and not seen.has(StorySpectators.Phase.SEATED) and smooth,"the third gets up, walks and stands once the second is in")
+	_check(was.distance_to(sp.spot(last)) < 0.01, "at its place at the rope")
+	var snap := d.save_state().duplicate(true)
+	scene.restart()
+	sp._update(0.0)
+	_check(sp.phase_of(last) == StorySpectators.Phase.SEATED, "a restart sits it down again")
+	d.load_state(snap)
+	sp._update(0.0)
+	scene.restart()
+
+
+func _test_scene() -> void:
+	for c in get_children():
+		c.queue_free()
+	await get_tree().process_frame
+	var scene := _scene(21)
+	var d := scene.director
 	var sp := scene.spectators
 	var wave := d.coop._enemies_for_wave(0)
 	_check(sp.seat_count() == d.coop.planned_minions() + 1, "a body for every minion and the general")
+	_test_scene_seats(scene)
 	var waiting := func() -> int:
 		var n := 0
 		for i in d.coop.planned_minions():

@@ -1,12 +1,14 @@
 extends Node
 ## Screenshots of a story stage's ringside and the general's entrance on the
 ## real match scene (needs a window: tools/offscreen.sh story_shot):
-##   -- out=<dir> [arena=beach_bar players=1 general=<id> seed=21 only=crowd,wave,entrance,fight]
+##   -- out=<dir> [arena=beach_bar players=1 general=<id> seed=21 only=crowd,wave,entrance,fight stage=0]
+## only=bench (alone): the waiting crowd from its own camera, before and
+## while the seated wave gets up.
 ## Minions are downed as they come in; the players stand idle.
 
 const Util := preload("res://tests/story_stage_util.gd")
 
-var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21",
+var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0",
 		"only": "crowd,wave,entrance,fight"}
 var _scene: MatchScene
 var _down := false
@@ -21,7 +23,9 @@ func _ready() -> void:
 	var chars: Array[StringName] = []
 	for i in int(_args["players"]):
 		chars.append([&"brawler", &"sprite", &"bulk", &"titan"][i % 4])
-	var cfg := StoryRun.create(int(_args["seed"]), chars).stage_config()
+	var run := StoryRun.create(int(_args["seed"]), chars)
+	run.goto_stage(int(_args["stage"]))
+	var cfg := run.stage_config()
 	cfg.arena_id = StringName(_args["arena"])
 	cfg.story.ringside = cfg.arena_id in Tuning.story.ringside_arenas
 	if _args["general"] != "":
@@ -43,9 +47,50 @@ func _physics_process(_delta: float) -> void:
 				f.health = 0.0
 
 
+## The waiting crowd from a camera of its own: seated, then (the wave at the
+## rope gone in) the seated ones getting up and walking to it.
+func _bench() -> void:
+	var d := _scene.director
+	var sp := _scene.spectators
+	var world := sp._cameras[0].get_parent()
+	sp._cameras.clear()  # everyone drawn and posed, whatever the players see
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	cam.current = true
+	var middle := sp.spot(CoopRun.BOSS_SEAT)
+	var out := middle.normalized()
+	var right := out.cross(Vector3.UP)
+	var views := {
+		"front": [middle - out * 9.0 + Vector3.UP * 3.2, middle + out * 2.0],
+		"side": [middle + right * 11.0 + out * 1.0 + Vector3.UP * 3.0, middle + out * 2.0],
+	}
+	# Up close, from the side of the first chairs taken.
+	for b: StorySpectators.Body in sp._bodies:
+		if b.has_chair and views.size() < 5:
+			var c := b.chair
+			views["chair%d" % b.index] = [c * Vector3(2.0, 1.2, -0.5), c.origin]
+	var shoot := func(shot_name: String) -> void:
+		for view: String in views:
+			cam.look_at_from_position(views[view][0], views[view][1] + Vector3.UP * 0.5)
+			await get_tree().process_frame
+			await _shot("bench_%s_%s" % [view, shot_name])
+	await _ticks(90)
+	await shoot.call("0")
+	_down = true
+	_skip(func() -> bool: return d.coop.wave >= 1)
+	_down = false
+	for i in 9:
+		await _ticks(30)
+		await shoot.call(str(i + 1))
+	get_tree().quit()
+
+
 func _run() -> void:
 	var only: PackedStringArray = _args["only"].split(",")
 	var d := _scene.director
+	if "bench" in only:
+		await _bench()
+		return
 	for i in 5:
 		if "crowd" in only:
 			await _shot("crowd_%d" % i)

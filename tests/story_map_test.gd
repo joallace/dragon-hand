@@ -306,11 +306,21 @@ func _test_globe() -> void:
 	var m := StoryMap.load_map(Tuning.story.map_id)
 	var on_land := true
 	for i in m.size():
-		var ll := m.node(i).lat_lon
+		var ll := m.node(i).map_lat_lon()
 		if not StoryGlobeLand.is_land(ll.x, ll.y):
 			on_land = false
 			print("  off the land mask: node %d %s %s" % [i, m.node(i).place_name, ll])
 	_check(on_land, "every map node stands on land")
+	_check(m.node(0).arena_id == ArenaCatalog.BEACH_BAR and m.node(0).place_name == "João Pessoa"
+			and m.node(1).kind == StoryMapNode.Kind.SHOP and m.node(1).place_name == "Shopping Terceirão"
+			and m.node(0).lat_lon.distance_to(m.node(1).lat_lon) < 0.1,
+			"the Beach Bar and the first shop are both in João Pessoa")
+	# Two stops in one city: drawn apart, at least a dot of path between.
+	var u := UiTheme.tuning()
+	var room := u.story_map_node_radius * 1.15 * (u.story_map_face_off_plinth.x + 1.0) + u.story_map_path_dot
+	var apart := StoryMapView.lat_lon_dir(m.node(0).map_lat_lon()).angle_to(
+			StoryMapView.lat_lon_dir(m.node(1).map_lat_lon())) * u.story_map_globe_radius
+	_check(apart >= room, "and their plinths don't touch (%.2f m apart, %.2f needed)" % [apart, room])
 
 
 ## The miniature walks on the globe, not on world y = 0: all along the walk

@@ -22,6 +22,14 @@ enum Kind { START, STAGE, SHOP, GIVE, HQ }
 ## Where it is on the globe: x = latitude (deg, + north), y = longitude
 ## (deg, + east). The map screen is a globe (presentation only).
 @export var lat_lon: Vector2 = Vector2.ZERO
+## Added to lat_lon where the globe draws the node (deg, same axes): keeps
+## two stops in one city from standing on each other (presentation only).
+@export var map_offset: Vector2 = Vector2.ZERO
+
+
+## Where the globe draws it (latitude, longitude; deg).
+func map_lat_lon() -> Vector2:
+	return lat_lon + map_offset
 
 
 func is_fight() -> bool:

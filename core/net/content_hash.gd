@@ -27,7 +27,7 @@ const SKIP_PROPS: Array[String] = [
 	# sim never reads them).
 	"palette", "ki_fx", "hit_fx", "metallic_gold",
 	# StoryMapNode's drawing (the world map screen's; the run never reads it).
-	"place_name", "lat_lon",
+	"place_name", "lat_lon", "map_offset",
 ]
 
 

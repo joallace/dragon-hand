@@ -21,7 +21,7 @@ const OUTLINES := [
 	# Greenland.
 	[Vector2(-52, 60), Vector2(-43, 60), Vector2(-22, 70), Vector2(-18, 77), Vector2(-25, 82),
 		Vector2(-45, 83), Vector2(-62, 81), Vector2(-70, 77), Vector2(-56, 70)],
-	# Cuba (Havana's island) and Hispaniola.
+	# Cuba and Hispaniola.
 	[Vector2(-85, 21.8), Vector2(-84.5, 22.4), Vector2(-82.3, 23.3), Vector2(-80, 23.3), Vector2(-74, 20),
 		Vector2(-77, 19.8), Vector2(-82, 21.5)],
 	# Cape Verde.
@@ -29,7 +29,7 @@ const OUTLINES := [
 	[Vector2(-74.5, 19.8), Vector2(-69, 19.8), Vector2(-68.5, 18.4), Vector2(-74.5, 18.2)],
 	# South America.
 	[Vector2(-77, 8), Vector2(-72, 12), Vector2(-62, 11), Vector2(-52, 5), Vector2(-50, 0),
-		Vector2(-44, -2), Vector2(-35, -5), Vector2(-37, -12), Vector2(-39, -15), Vector2(-40, -20),
+		Vector2(-44, -2), Vector2(-35, -5), Vector2(-34.7, -7.2), Vector2(-37, -12), Vector2(-39, -15), Vector2(-40, -20),
 		Vector2(-42, -23.5), Vector2(-48, -26), Vector2(-53, -34), Vector2(-58, -38), Vector2(-62, -39),
 		Vector2(-65, -42), Vector2(-68, -50), Vector2(-68, -55), Vector2(-74, -53), Vector2(-75, -46),
 		Vector2(-73, -37), Vector2(-71, -30), Vector2(-70, -18), Vector2(-76, -14), Vector2(-81, -6),

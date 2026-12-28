@@ -465,7 +465,7 @@ func _reveal_panel() -> void:
 
 
 ## An exit's button: "Go to Great Wall\nvs Furnace" (a fork offers two),
-## "Go to Havana market\nShop", "Go to Dragon Clan HQ\nClan leader".
+## "Go to Shopping Terceirão\nShop", "Go to Dragon Clan HQ\nClan leader".
 static func exit_text(run: StoryRun, j: int) -> String:
 	var m := run.map()
 	var n := m.node(j)

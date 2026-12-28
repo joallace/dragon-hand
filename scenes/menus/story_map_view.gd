@@ -2,7 +2,7 @@ class_name StoryMapView
 extends SubViewportContainer
 ## The story world map (docs/SPEC_story.md §8): a low-poly globe the
 ## miniature walks over, Crash Bandicoot's island map fitted onto a "real"
-## Earth. Every node stands at its real place (StoryMapNode.lat_lon: the
+## Earth. Every node stands at its real place (StoryMapNode.map_lat_lon: the
 ## Great Wall in China, the Cristo Redentor in Rio...) on a plinth with a
 ## landmark per kind (a pillar per fight, a hut per shop, a gate per give
 ## node, the clan's gold mountain at the HQ); the path between them is a
@@ -135,7 +135,7 @@ func _radius() -> float:
 
 func node_dir(i: int) -> Vector3:
 	var n := _map.node(i) if _map != null else null
-	return lat_lon_dir(n.lat_lon) if n != null else Vector3.BACK
+	return lat_lon_dir(n.map_lat_lon()) if n != null else Vector3.BACK
 
 
 ## The middle of node `i`'s plinth.
@@ -718,7 +718,7 @@ static func kind_color(kind: StoryMapNode.Kind) -> Color:
 
 
 ## Short name of node `i`: "Great Wall" for a fight (its arena), else its
-## place ("Havana market"); the HQ by its place name.
+## place ("Shopping Terceirão"); the HQ by its place name.
 static func node_name(map: StoryMap, i: int) -> String:
 	var n := map.node(i) if map != null else null
 	if n == null:

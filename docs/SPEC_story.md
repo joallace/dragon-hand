@@ -320,10 +320,10 @@ platform.
 
 - `data/story/maps/<id>.tres` (`StoryMap` of `StoryMapNode`s; the run
   walks `StoryTuning.map_id`, `world`): nodes (kind START / STAGE / SHOP /
-  GIVE / HQ, arena id, the real place it stands for and its latitude /
-  longitude) and forward edges. Shape rules (`StoryMap.validate`): node 0
+  GIVE / HQ, arena id, the real place it stands for, its latitude / longitude, and
+  a `map_offset` for two stops in one city) and forward edges. Shape rules (`StoryMap.validate`): node 0
   is where the run sets off, a START (an empty stop) or the first STAGE
-  (the run begins standing on that fight: the world map's, Cancún), edges
+  (the run begins standing on that fight: the world map's, João Pessoa), edges
   only go forward, every path ends at the one HQ and
   meets the same number of fights, so a fight's stage index is the same
   whichever way the run came. A fork is a node with two exits; the
@@ -358,7 +358,8 @@ platform.
   Mouse / finger drag and the right stick spin the globe; moving the cursor
   or walking brings the view back. A new run opens with the camera swinging
   in from far off (any press skips it). Presentation only.
-  World route: Cancún (Beach Bar, where the run begins), Havana market,
+  World route: João Pessoa (Beach Bar, where the run begins), Shopping
+  Terceirão (João Pessoa's centre, drawn inland of the beach),
   New York (Times Square) or Rio (Cristo Redentor), Cape Verde village
   (give), Marrakesh bazaar, Paris (Eiffel Tower), Istanbul night market,
   Agra (Taj Mahal) or Mutianyu (Great Wall), Kathmandu shrine (give), Siwa

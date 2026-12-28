@@ -153,6 +153,8 @@ func _test_state_tracks() -> void:
 		var s := StateTracks.sample(key, 1e6, Tuning.fighter, FighterVisual.POSES[&"idle"])
 		_check(s.size() == FighterVisual.rest_pose().size(), "state track %s holds a full pose past its end" % key)
 	_check(StateTracks.key_for(&"dodge", &"sway_l") == &"sway_l", "a sway dodge plays its track")
+	_check(StateTracks.key_for(&"dodge", &"backflip", Fighter.DodgeKind.ROLL) == &"backflip",
+		"a get-up roll plays the dodge's track")
 	_check(StateTracks.key_for(&"dodge", &"duck") == &"", "ducks keep their variant poses")
 	_check(StateTracks.key_for(&"dodge", &"backflip", Fighter.DodgeKind.AIR_TECH) == &"",
 		"an air tech keeps the static backflip tuck")

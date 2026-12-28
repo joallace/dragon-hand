@@ -76,8 +76,8 @@ extends Resource
 ## the floor and fastest tucked, backflip_spin_ease the curve's power (1 =
 ## one speed throughout), easing to a stop at touchdown; the drawn travel
 ## slides on backflip_skid_frames after it. The landing kicks the springs
-## like a jump's (Landing), from the arc's fall speed. An air tech or a
-## get-up roll flipping back keeps one even turn over its travel, its hop
+## like a jump's (Landing), from the arc's fall speed. An air tech
+## flipping back keeps one even turn over its travel, its hop
 ## backflip_height high too.
 @export var backflip_takeoff_frame: float = 7.0
 @export var backflip_push_frames: float = 3.5

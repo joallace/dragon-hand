@@ -9,7 +9,8 @@ extends Node
 ## point and each boot's (m; below 0 = through the floor, above it while
 ## standing = floating).
 ##   godot res://tools/dodge_sheet.tscn -- dodge=back|left|right|forward
-##       [char=titan out=<dir> view=side|front every=2 frames=<n> smoothing=0|1]
+##       [from=lying char=titan out=<dir> view=side|front every=2 frames=<n> smoothing=0|1]
+## `from=lying` dodges out of a knockdown (the get-up roll).
 ## `frames` defaults to the dodge's length plus TAIL_FRAMES; `view` to side
 ## for the backflip and the duck, front for the sways. With `smoothing=1`
 ## the visual blends between ticks as in a match (motion smoothing on), at
@@ -19,6 +20,8 @@ extends Node
 const DT := 1.0 / 60.0
 ## Idle ticks before the flick (the springs settle into the stance).
 const WARMUP_TICKS := 40
+## Ticks lying before the flick, past the least a knockdown lasts.
+const LYING_TICKS := 4
 ## Frames drawn past the dodge's own length (the settle into idle).
 const TAIL_FRAMES := 8
 const CELL := Vector2i(480, 360)
@@ -86,7 +89,12 @@ func _ready() -> void:
 	var floor_y := int(_cam.unproject_position(centre).y)
 
 	var src := _director.sources[0] as ScriptedInput
-	_step(WARMUP_TICKS)
+	var lying: bool = args.get("from", "") == "lying"
+	if lying:
+		f._enter(Fighter.State.KNOCKDOWN)
+		_step(t.knockdown_min_frames + LYING_TICKS)
+	else:
+		_step(WARMUP_TICKS)
 	src.flick(_director.tick + 1 - src.start_tick, dir)
 	var start := f.global_position
 	var back := f.global_transform.basis.z
@@ -114,7 +122,7 @@ func _ready() -> void:
 		if i % every == 0:
 			shots.append(await _shot())
 			labels.append(i)
-	var stem := "%s/%s_%s_%s" % [out, char_id, dodge_name, view]
+	var stem := "%s/%s_%s%s_%s" % [out, char_id, "lying_" if lying else "", dodge_name, view]
 	_grid(shots, floor_y).save_png(stem + "_grid.png")
 	_trail(shots, floor_y).save_png(stem + "_trail.png")
 	print("DODGE_SHEET_OUT ", ProjectSettings.globalize_path(stem + "_grid.png"))

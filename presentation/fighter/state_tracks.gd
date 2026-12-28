@@ -158,13 +158,14 @@ const TRACKS := {
 
 
 ## The track key for a fighter's current state, or &"" when it has none.
-## Only a grounded dodge plays a dodge track: an air tech also reports the
+## Only a dodge off the ground (standing, or lying after a fall: the get-up
+## roll) plays a dodge track: an air tech also reports the
 ## backflip pose, but starts in the air and lasts until it lands.
 ## `character` (CharacterDef.id) plays its own "<state>_<id>" track if any.
 static func key_for(state_name: StringName, pose: StringName,
 		dodge_kind: Fighter.DodgeKind = Fighter.DodgeKind.DODGE, character: StringName = &"") -> StringName:
 	if state_name == &"dodge":
-		return pose if dodge_kind == Fighter.DodgeKind.DODGE and TRACKS.has(pose) else &""
+		return pose if dodge_kind != Fighter.DodgeKind.AIR_TECH and TRACKS.has(pose) else &""
 	if character != &"" and state_name in PER_CHARACTER:
 		var own := StringName("%s_%s" % [state_name, character])
 		if TRACKS.has(own):

@@ -32,6 +32,9 @@ const E_PUSH := 1.4
 const PER_CHARACTER: Array[StringName] = [&"taunt", &"victory", &"defeat"]
 const VICTORY := &"victory"
 const DEFEAT := &"defeat"
+## The air tech's track: lasts until the fighter lands, so the visual plays
+## it by the share of the fall done (FighterVisual._state_track_pose).
+const AIR_FLIP := &"air_flip"
 
 const TRACKS := {
 	# Sways (GH: a low lunge +2..+10, rising +12..+20): drop under the blow
@@ -60,6 +63,14 @@ const TRACKS := {
 		[0.194, &"backflip_launch", E_PUSH], [0.33, &"backflip", E_OUT], [0.54, &"backflip", LIN],
 		[0.722, &"backflip_open", E_IN_OUT], [0.835, &"backflip_land", E_OUT], [0.875, &"backflip_land", LIN],
 		[1.0, &"idle", E_IN_OUT],
+	]},
+	# Air tech (a dodge flicked in the air, knocked down): the backflip from
+	# the fall instead of the floor: off its back into the tuck, held upside
+	# down, opened for the landing. Its length here is the flight's nominal
+	# one: in a match it is stretched over the real fall (AIR_FLIP).
+	AIR_FLIP: {"frames": &"backflip_move_frames", "flight": DodgeFlight.AIR_FLIP, "keys": [
+		[0.0, &"launched", LIN], [0.25, &"backflip", E_OUT], [0.6, &"backflip", LIN],
+		[1.0, &"backflip_open", E_IN_OUT],
 	]},
 	# Ki charge: gather in over the wind-up, then burst into the power-up.
 	&"charge": {"frames": &"charge_windup_frames", "keys": [
@@ -158,14 +169,15 @@ const TRACKS := {
 
 
 ## The track key for a fighter's current state, or &"" when it has none.
-## Only a dodge off the ground (standing, or lying after a fall: the get-up
-## roll) plays a dodge track: an air tech also reports the
-## backflip pose, but starts in the air and lasts until it lands.
+## A get-up roll plays the standing dodges' tracks; an air tech, which starts
+## in the air and lasts until it lands, its own (AIR_FLIP).
 ## `character` (CharacterDef.id) plays its own "<state>_<id>" track if any.
 static func key_for(state_name: StringName, pose: StringName,
 		dodge_kind: Fighter.DodgeKind = Fighter.DodgeKind.DODGE, character: StringName = &"") -> StringName:
 	if state_name == &"dodge":
-		return pose if dodge_kind != Fighter.DodgeKind.AIR_TECH and TRACKS.has(pose) else &""
+		if dodge_kind == Fighter.DodgeKind.AIR_TECH:
+			return AIR_FLIP
+		return pose if TRACKS.has(pose) else &""
 	if character != &"" and state_name in PER_CHARACTER:
 		var own := StringName("%s_%s" % [state_name, character])
 		if TRACKS.has(own):

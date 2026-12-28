@@ -24,10 +24,16 @@ extends RefCounted
 ##   landing: on its feet at touchdown, the travel sliding on a little
 ##   (backflip_skid_frames) as the knees take it (FighterVisual kicks the
 ##   springs: the Landing dip).
+## - AIR_FLIP (an air tech), over backflip_move_frames, which the visual
+##   stretches over the real fall: the backflip's turn and lift without its
+##   crouch, from leaning back as it falls (the launched pose's tilt) to
+##   upright at the landing, on top of the sim's own height; it travels as
+##   the sim does.
 ## - SWAY_L / SWAY_R: no turn or lift; the travel keeps the sim's speed,
 ##   then eases into the stop around the sim's dead one (sway_skid_frames).
 
 const BACKFLIP := &"backflip"
+const AIR_FLIP := &"air_flip"
 const SWAY_L := &"sway_l"
 const SWAY_R := &"sway_r"
 
@@ -40,6 +46,8 @@ static func sample(kind: StringName, frame: float, tuning: FighterTuning) -> Vec
 	match kind:
 		BACKFLIP:
 			return backflip(frame, tuning)
+		AIR_FLIP:
+			return air_flip(sim_share(kind, frame, tuning))
 		SWAY_L, SWAY_R:
 			return Vector3(0.0, 0.0, sway_travel(frame, tuning))
 	return Vector3.ZERO
@@ -51,7 +59,7 @@ static func sample(kind: StringName, frame: float, tuning: FighterTuning) -> Vec
 static func sim_share(kind: StringName, frame: float, tuning: FighterTuning) -> float:
 	var frames := 1
 	match kind:
-		BACKFLIP:
+		BACKFLIP, AIR_FLIP:
 			frames = tuning.backflip_move_frames
 		SWAY_L, SWAY_R:
 			frames = tuning.sway_move_frames
@@ -91,6 +99,12 @@ static func backflip(frame: float, tuning: FighterTuning) -> Vector3:
 	var u := clampf((frame - t0) / (land - t0), 0.0, 1.0)
 	return Vector3(360.0 * spin_share(u), a.backflip_height * lift_share(u),
 		backflip_travel(frame, t0, land))
+
+
+## The air tech's flip `u` (0..1) of the way through the fall (see sample).
+static func air_flip(u: float) -> Vector3:
+	var tilt: float = FighterVisual.POSES[&"launched"][&"spin"].x
+	return Vector3(lerpf(tilt, 360.0, spin_share(u)), Tuning.anim.backflip_height * lift_share(u), u)
 
 
 ## Turn done (0..1) `u` of the way through the flight: an ease in to

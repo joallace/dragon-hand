@@ -156,8 +156,8 @@ func _test_state_tracks() -> void:
 	_check(StateTracks.key_for(&"dodge", &"backflip", Fighter.DodgeKind.ROLL) == &"backflip",
 		"a get-up roll plays the dodge's track")
 	_check(StateTracks.key_for(&"dodge", &"duck") == &"", "ducks keep their variant poses")
-	_check(StateTracks.key_for(&"dodge", &"backflip", Fighter.DodgeKind.AIR_TECH) == &"",
-		"an air tech keeps the static backflip tuck")
+	_check(StateTracks.key_for(&"dodge", &"backflip", Fighter.DodgeKind.AIR_TECH) == StateTracks.AIR_FLIP,
+		"an air tech plays its own flip track")
 	_check(StateTracks.key_for(&"charge", &"charge") == &"charge", "the ki charge plays its track")
 	_check(StateTracks.key_for(&"idle", &"idle") == &"", "idle has no state track")
 

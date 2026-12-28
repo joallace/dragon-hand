@@ -26,6 +26,13 @@ in parallel), `boss=1` full boss stats, `mirrors=0`; `boss.<prop>=<n>`,
 `<character>.<stat>=<n>`, `cpu.<general>.<prop>=<weak>:<strong>` try a
 number without editing data.
 
+`tools/hit_rate_probe.tscn`: can a player land this character's attacks on
+the CPU: a scripted attacker (no reads) starts one string / heavy / throw up
+close, many times over; share hit, blocked, nothing, perfect dodged, damage
+dealt / taken. `godot --headless res://tools/hit_rate_probe.tscn --
+chars=titan,brawler [foes= level=7 runs=20 only=string,heavy gap=1.9]`,
+~45 s per character. Past ~3 m Y is a ki blast, not a heavy.
+
 `tools/special_damage.tscn`: what each special really does to a standing
 victim at 1.3-8 m (multi-hits, holds, rings, knockdowns included, which the
 frame data sheet can't add up): `godot --headless

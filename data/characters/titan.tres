@@ -78,7 +78,7 @@ gait = {
 hit_fx = &"slash"
 tagline = "Long-reach striker"
 difficulty = 2
-traits = PackedStringArray("Longest reach, hardest hits", "Slow swings, a big target")
+traits = PackedStringArray("Longest reach, hardest hits", "Quick jab, slow heavies, a big target")
 moves = Array[ExtResource("1_6ikce")]([ExtResource("2_l4ygt"), ExtResource("3_5axvv"), ExtResource("4_imokh"), ExtResource("5_pi3yo"), ExtResource("6_pxmsu"), ExtResource("7_cwe8j"), ExtResource("8_ltg8s"), ExtResource("9_7geow"), ExtResource("10_sf766"), ExtResource("11_lqu8u"), ExtResource("12_kgw5v"), ExtResource("13_dnfya"), ExtResource("14_w4ipq"), ExtResource("15_u2bkt"), ExtResource("16_fvoh3"), ExtResource("17_81ck2"), ExtResource("18_bn16a"), ExtResource("19_hwmip"), ExtResource("20_3nfh0"), ExtResource("21_4str0"), ExtResource("22_rdldt"), ExtResource("23_q6r4g"), ExtResource("24_4rikl"), ExtResource("25_cxeng"), ExtResource("26_sccgy"), ExtResource("27_dkh5n"), ExtResource("28_l6k7h"), ExtResource("29_8nekl"), ExtResource("30_507h5"), ExtResource("31_hjomj"), ExtResource("32_uk1xd"), ExtResource("33_1nc6b"), ExtResource("34_ag36c"), ExtResource("35_sqiju"), ExtResource("36_xrerq"), ExtResource("37_2o47d"), ExtResource("38_uvrij"), ExtResource("39_uvkmx"), ExtResource("40_xu676"), ExtResource("41_wl40e")])
 light_string = Array[StringName]([&"titan_jab1", &"titan_jab2", &"titan_hook", &"titan_kick", &"titan_ender"])
 heavy = &"titan_kick_mid"
@@ -98,17 +98,17 @@ super1 = &"titan_rising_colossus"
 super2 = &"titan_skyline"
 ultimate = &"titan_eclipse"
 stat_overrides = {
-"attack_track_turn_deg": 300.0,
-"backflip_distance": 2.4,
+"attack_track_turn_deg": 360.0,
+"backflip_distance": 2.6,
 "body_height": 2.25,
 "body_radius": 0.5,
 "dash_speed": 13.5,
 "duck_height": 1.1,
-"getup_attack_invuln_frames": 18,
+"getup_attack_invuln_frames": 17,
 "jump_velocity": 6.8,
 "knockback_taken_mult": 0.9,
 "lying_height": 0.5,
 "max_health": 1050.0,
-"sway_distance": 1.4,
-"walk_speed": 4.8
+"sway_distance": 1.6,
+"walk_speed": 5.4
 }

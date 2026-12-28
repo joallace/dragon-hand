@@ -233,6 +233,8 @@ func _draw() -> void:
 	if camera == null or not is_instance_valid(camera) or not camera.is_inside_tree() or not _valid(fighter):
 		return
 	var t := Tuning.hud
+	if director.coop != null and director.coop.in_entrance():
+		return  # the camera is on the general
 	var rect := Rect2(Vector2.ZERO, size)
 	for e in enemies():
 		if e.is_ko() or e.is_vanished():
@@ -241,6 +243,8 @@ func _draw() -> void:
 		if not camera.is_position_behind(pos):
 			var p := _to_view(pos)
 			if rect.has_point(p):
+				if has_fixed_bar(e):
+					continue
 				_draw_pip(p, e)
 				_pip_slots.append(e.slot)
 				_pip_points[e.slot] = p
@@ -254,6 +258,12 @@ func _draw() -> void:
 			var pos := SmoothedVisual.render_transform_of(m).origin + Vector3.UP * t.revive_marker_height
 			if not camera.is_position_behind(pos):
 				_draw_revive_ring(_to_view(pos), m)
+
+
+## A story boss's health is on MatchHud's fixed bar, not over its head; its
+## illusions have none either (a pip would give them away).
+func has_fixed_bar(e: Fighter) -> bool:
+	return e.boss or (e.is_illusion() and director.coop != null and director.coop.is_boss_slot(e.illusion_of))
 
 
 ## HP bar (health layers like HudHealthBar, a gold frame on this view's

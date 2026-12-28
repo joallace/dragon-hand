@@ -457,3 +457,28 @@ extends Resource
 @export var tail_bounce_impulse: float = 540.0
 ## Minimum height (m, body space) kept under tail vertices by _ground_tail.
 @export var tail_floor_clearance: float = 0.02
+
+@export_group("Ringside leap")
+## A story enemy's leap into the ring (EntryLeap), as shares of its ENTERING
+## state: off the ground, landed; height of the arc (m).
+@export_range(0.0, 1.0) var entry_leap_takeoff: float = 0.25
+@export_range(0.0, 1.0) var entry_leap_touchdown: float = 0.85
+@export_range(0.0, 10.0) var entry_leap_height: float = 1.5
+## Share of the state it crouches for before taking off.
+@export_range(0.0, 1.0) var entry_leap_crouch: float = 0.08
+## The general's: it stands its ground first, then leaps high and taunts
+## until general_taunt_end.
+@export_range(0.0, 1.0) var general_leap_takeoff: float = 0.3
+@export_range(0.0, 1.0) var general_leap_touchdown: float = 0.46
+@export_range(0.0, 10.0) var general_leap_height: float = 2.6
+@export_range(0.0, 1.0) var general_taunt_end: float = 0.95
+
+@export_group("Ringside crowd")
+## Pose updates per second of a fighter waiting outside the ring (each one
+## costs about a fighter's animation; web).
+@export_range(1.0, 60.0) var spectator_hz: float = 12.0
+## Seconds between one's cheers, at random (shortest, longest).
+@export var spectator_cheer_gap: Vector2 = Vector2(1.5, 6.0)
+## One this close (m) to the line from a camera to what it frames isn't
+## drawn in that view.
+@export_range(0.0, 5.0) var spectator_clear_view: float = 1.1

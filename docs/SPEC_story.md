@@ -188,8 +188,22 @@ tuned, not luck:
 ### 6.1 Shape
 
 - 3 waves of minions + the general in the last wave, targeting 4-6 minutes per stage at the stage's tuned level. The general
-  enters when the last wave's minions are half down (its ENTERING state,
-  a name banner), so the stage ends on the boss, not on a straggler.
+  enters last, `general_entry_delay_frames` after every minion of the last
+  wave is down (`general_entry_ratio` 1; 0.5 = beside half of them, the
+  rule until 2026-12-28), so the stage ends on a duel. One loss: the Grip
+  General's Lackey toss needs a minion, so it never comes up at 1.
+- **Entrance:** ENTERING for `general_entrance_frames`, the players without
+  control (nothing in flight, coins and bleed-outs on hold, clock stopped);
+  every camera goes to it, black bands and a name card, then its fixed
+  health bar (§13) fills. All read from `CoopRun.in_entrance()`.
+- **Ringside** (`Tuning.story.ringside_arenas`, so far the Beach Bar): who
+  hasn't entered yet waits outside the rope, the general on its own spot
+  from the start, and leaps in with its wave. The sim only knows a roster
+  and a bearing per fighter (`CoopRun`, derived from the seed and config)
+  and has them on their landing spot at once; the waiting bodies
+  (`StorySpectators`) and the leap (`EntryLeap`) are drawn. Elsewhere they
+  appear at the ring's edge. Next: sitting poses and reactions, then the
+  other stages' spots (`Arena.ringside_spot`).
 - Per-stage tables in `StoryTuning` (§14): wave counts, enemies per wave,
   CPU level, enemy health percent, enemies on field. Stage length is
   measured with `coop_sim` (new `story=` preset, §15) and tuned there.
@@ -507,7 +521,8 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 
 - HUD: gold counter per player (coin icon + number), coin pickup pops, a
   heal flash on the health bar for an orb; a boss bar with name and 5
-  layers for generals and the final boss.
+  layers for generals and the final boss, fixed at the bottom of the screen
+  over every view (`HudBossBar`), no pip over the boss or its illusions.
 - Map screen (§8), shop screen (list + preview of the move on the
   player's character with `FighterVisual.preview_play_track`), results
   card per stage (gold picked up, health, pieces), ending screen.
@@ -533,7 +548,8 @@ Starting values are placeholders for `coop_sim` to tune.
 | Pickups | `gold_per_drop`, `coin_lifetime_frames`, `health_lifetime_frames`, `pickup_blink_frames`, `coin_grab_delay_frames`, `pickup_radius`, `coin_magnet_radius`, `coin_magnet_speed`, `coin_max_alive`, `pickup_scatter_speed`, `stage_clear_frames` |
 | Health | `stage_health_drops` (one per stage index), `health_drop_permille`, `boss_health_drop_permille`, `general_health_drop_at`, `stage_start_heal_ratio`, `drink_heal_ratio` |
 | Shop | `price_growth`, `max_health_step`, `armor_step`, `max_ki_bars`, `ally_price`, `continue_price`, `shop_move_offers` |
-| Bosses | `boss_phase_transition_frames`, `phase2_health_ratio`, `general_entry_ratio` |
+| Bosses | `boss_phase_transition_frames`, `phase2_health_ratio`, `general_entry_ratio`, `general_entry_delay_frames`, `general_entrance_frames` |
+| Ringside | `ringside_arenas`, `ringside_entry_frames`, `general_seat_degrees`, `general_seat_clear_degrees` |
 | Endings | `hoard_ratio` |
 | Generals | `general_pool` (ids), `generals_per_run` (4) |
 

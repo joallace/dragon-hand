@@ -32,6 +32,10 @@ extends Resource
 @export var mountain_distance: float = 150.0
 @export var mountain_color: Color = Color(0.45, 0.5, 0.6)
 
+@export_group("Ringside")
+## Distance (m) from the ring's edge to the story fighters waiting outside.
+@export var ringside_gap: float = 0.9
+
 @export_group("Sky & light")
 @export var sky_top_color: Color = Color(0.15, 0.45, 0.95)
 @export var sky_horizon_color: Color = Color(0.7, 0.85, 1.0)

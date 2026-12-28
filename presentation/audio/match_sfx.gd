@@ -109,6 +109,12 @@ func _listen_to_feet() -> void:
 			continue
 		_feet_heard[v.get_instance_id()] = true
 		v.footstep.connect(_on_footstep.bind(f))
+		v.entry_landed.connect(_on_entry_landed.bind(f))
+
+
+## A story enemy came down in the ring after its leap.
+func _on_entry_landed(f: Fighter) -> void:
+	_play_weighted(f, land_sound(_surface()))
 
 
 ## A walk footfall, if the footstep budget has room (Tuning.sfx

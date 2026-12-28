@@ -381,6 +381,7 @@ func stage_config(devices: Array = []) -> MatchConfig:
 	c.story = StoryStageConfig.new()
 	c.story.stage_index = i
 	c.story.general = boss_for(i)
+	c.story.ringside = c.arena_id in t.ringside_arenas
 	c.story.gold_budget = maxi(StoryTuning.pick(t.stage_gold, i), 0) if not t.stage_gold.is_empty() else 0
 	c.story.health_drops = maxi(StoryTuning.pick(t.stage_health_drops, i), 0) \
 			if not t.stage_health_drops.is_empty() else 0

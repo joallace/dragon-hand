@@ -254,6 +254,38 @@ extends Resource
 @export var text_wave_counter: String = "WAVE  %d / %d"
 @export var text_wave_counter_endless: String = "WAVE  %d"
 
+@export_group("Story boss")
+## The boss's fixed bar (HudBossBar): width as a share of the screen's (px
+## range), distance from the bottom, the plate around health and ki.
+@export_range(0.1, 1.0) var boss_bar_width_ratio: float = 0.48
+@export var boss_bar_width_range: Vector2 = Vector2(320.0, 760.0)
+@export var boss_bar_bottom: float = 26.0
+@export var boss_bar_height: float = 20.0
+@export var boss_bar_gap: float = 7.0
+@export var boss_ki_height: float = 7.0
+@export_range(0.1, 1.0) var boss_ki_width_ratio: float = 0.62
+@export var boss_bar_padding: Vector2 = Vector2(12.0, 9.0)
+@export var boss_name_font_size: int = 26
+@export var boss_name_color: Color = Color(1.0, 0.86, 0.5)
+@export var boss_plate_color: Color = Color(0.09, 0.03, 0.03, 0.88)
+@export var boss_frame_color: Color = Color(0.914, 0.725, 0.286)
+@export var boss_frame_width: float = 2.5
+## Length of the plate's pointed ends and the stud on each.
+@export var boss_bar_tip: float = 22.0
+@export var boss_stud_size: float = 7.0
+@export var boss_stud_color: Color = Color(0.86, 0.24, 0.16)
+## The bar comes in as the general lands and fills over this share of its
+## entrance.
+@export_range(0.01, 1.0) var boss_bar_fill_share: float = 0.25
+## Its entrance: black bands (share of the screen's height, each) and the
+## name card (y as a share of the height).
+@export_range(0.0, 0.4) var entrance_band_ratio: float = 0.1
+@export_range(0.0, 1.0) var entrance_title_y: float = 0.62
+@export var entrance_title_font_size: int = 64
+@export var entrance_subtitle_font_size: int = 26
+@export var text_entrance_general: String = "OF THE DRAGON CLAN"
+@export var text_entrance_final_boss: String = "LEADER OF THE DRAGON CLAN"
+
 @export_group("Online")
 ## "⏸ <name>" tag on a player's panel while that peer has the pause overlay open.
 @export var pause_tag_font_size: int = 18

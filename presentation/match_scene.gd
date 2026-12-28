@@ -7,7 +7,8 @@ extends Node
 ##   ├─ World (Node3D)            lives in the root viewport's World3D
 ##   │  ├─ Arena                  floor, ring, wall, scenery, sky, sun
 ##   │  ├─ MatchDirector          simulation; spawns Fighter1/Fighter2
-##   │  └─ Vfx (VfxManager)       visual-only effects
+##   │  ├─ Vfx (VfxManager)       visual-only effects
+##   │  └─ StorySpectators        story only: fighters waiting outside the ring
 ##   ├─ MatchEventHub             sim events for presentation: immediate
 ##   │                            (cosmetic) and confirmed (match flow) streams
 ##   ├─ MatchSfx                  sound effects (via the Sfx autoload)
@@ -47,6 +48,7 @@ var sfx: MatchSfx
 var music: MatchMusic
 var coop_huds: Dictionary = {}  # view slot -> CoopViewHud (co-op only)
 var mode_badges: Dictionary = {}  # view slot -> CameraModeBadge (every mode)
+var spectators: StorySpectators  # story only: fighters waiting ringside
 var run_stats: RunStats  # co-op only
 var driver: RollbackDriver  # online only
 var net_overlay: NetOverlay  # online only
@@ -100,6 +102,12 @@ func _ready() -> void:
 	hud = MatchHud.new()
 	add_child(hud)
 	hud.setup(director, hub)
+	hud.views = views
+
+	if config.story != null:
+		spectators = StorySpectators.new()
+		world.add_child(spectators)
+		spectators.setup(director, arena, views, vfx)
 
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
@@ -126,6 +134,8 @@ func _ready() -> void:
 		_start_online()
 	else:
 		director.setup(config)
+	if spectators != null:
+		spectators.build()
 	recorder = ReplayRecorder.new()  # auto-keeps user://replays/last_<n>.ghr
 	add_child(recorder)
 	recorder.attach(director)

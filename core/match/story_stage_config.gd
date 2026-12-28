@@ -19,6 +19,9 @@ const FULL_PERMILLE := 1000
 @export var health_drops: int = 0
 ## Gold the general carries on top of the budget (SPEC_story §5.1).
 @export var general_gold: int = 0
+## The stage's enemies wait outside the ring and leap in with their wave
+## (CoopRun ringside; Tuning.story.ringside_arenas).
+@export var ringside: bool = false
 ## Per team-0 slot: {"slot": int, "health_permille": int, "build":
 ## StoryBuild dict, "purse_slot": int} = the health (of max, in permille)
 ## the slot starts the stage with, its shop build (applied at spawn,
@@ -64,6 +67,7 @@ func to_dict() -> Dictionary:
 	return {
 		"stage_index": stage_index, "general": String(general),
 		"gold_budget": gold_budget, "health_drops": health_drops, "general_gold": general_gold,
+		"ringside": ringside,
 		"builds": bs,
 	}
 
@@ -79,9 +83,10 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 	var gold_v: Variant = MatchConfig.dict_int(d, "gold_budget", 0, 0, 1 << 30)
 	var drops_v: Variant = MatchConfig.dict_int(d, "health_drops", 0, 0, 1 << 10)
 	var general_gold_v: Variant = MatchConfig.dict_int(d, "general_gold", 0, 0, 1 << 30)
+	var ringside_v: Variant = d.get("ringside", false)  # missing: an older replay
 	var bs: Variant = d.get("builds", [])
 	if stage_v == null or general_v == null or gold_v == null or drops_v == null or general_gold_v == null \
-			or not bs is Array or (bs as Array).size() > MatchConfig.MAX_PLAYERS:
+			or not ringside_v is bool or not bs is Array or (bs as Array).size() > MatchConfig.MAX_PLAYERS:
 		return null
 	var seen := {}
 	for bd: Variant in bs:
@@ -103,4 +108,5 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 	s.gold_budget = gold_v
 	s.health_drops = drops_v
 	s.general_gold = general_gold_v
+	s.ringside = ringside_v
 	return s

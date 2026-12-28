@@ -14,6 +14,9 @@ var _save_path := ""
 func _ready() -> void:
 	_save_path = OS.get_cache_dir().path_join("dragon_hand_story_test_%d.dat" % OS.get_process_id())
 	StorySave.path = _save_path
+	# Half a wave down, to see it beside minions (the default, all of them:
+	# story_ringside_test).
+	Tuning.story.general_entry_ratio = 0.5
 	var tests: Array[Callable] = [
 		_test_draw, _test_round_trip, _test_from_dict_rejects, _test_stage_config,
 		_test_apply_result, _test_boss_entry, _test_boss_save_load, _test_start_health,
@@ -296,7 +299,7 @@ func _test_result_from() -> void:
 	p.health = p.tuning.max_health * 0.5
 	for f in _enemies(d):
 		f.health = 0.0
-	for i in 10:
+	for i in Tuning.story.general_entry_delay_frames + 10:
 		d.step()
 	var b := _boss(d)
 	if b != null:

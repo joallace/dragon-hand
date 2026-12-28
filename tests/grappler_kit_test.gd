@@ -12,6 +12,7 @@ var _failures := 0
 
 
 func _ready() -> void:
+	Tuning.story.general_entry_ratio = 0.5  # Lackey toss needs a minion beside the general
 	var tests: Array[Callable] = [
 		_test_def_and_shop,
 		_test_grab_heights_and_breaks,

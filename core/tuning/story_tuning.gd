@@ -52,13 +52,30 @@ extends Resource
 ## joins the playable roster once beaten in story mode (StoryUnlocks.generals).
 @export var generals_always_playable: bool = true
 ## The general enters once this share of the last wave's minions is down
-## (or at once when that wave has none left standing).
-@export_range(0.0, 1.0) var general_entry_ratio: float = 0.5
+## (1 = all of them: a duel), never before every one of them has entered.
+@export_range(0.0, 1.0) var general_entry_ratio: float = 1.0
+## Frames after the last minion falls before the general comes in (the KO
+## gets its moment).
+@export_range(0, 119) var general_entry_delay_frames: int = 45
+## Length of the general's entrance when nobody else is left standing: it is
+## intangible, the players can't act and the cameras go to it.
+@export_range(1, 600) var general_entrance_frames: int = 200
 ## A general drops a big health orb when its health falls to this permille
 ## of its max (mid-fight), and another when beaten (§5.3).
 @export_range(0, 1000) var general_health_drop_at: int = 500
 ## Heal of a boss's big orb, permille of max health.
 @export_range(0, 1000) var boss_health_drop_permille: int = 300
+
+@export_group("Ringside")
+## Stages whose fighters wait outside the ring and leap in with their wave
+## (ArenaCatalog ids; elsewhere they appear at the ring's edge).
+@export var ringside_arenas: Array[StringName] = [&"beach_bar"]
+## Frames a minion's leap into the ring takes (intangible, can't act).
+@export_range(1, 300) var ringside_entry_frames: int = 48
+## The general waits at this bearing (degrees: 0 = +Z, 90 = +X, 180 = -Z),
+## and nobody else within the clear angle on each side of it.
+@export_range(0.0, 360.0) var general_seat_degrees: float = 180.0
+@export_range(0.0, 90.0) var general_seat_clear_degrees: float = 16.0
 
 @export_group("Health")
 ## Health ratio (of max) added when a stage starts, on top of the health

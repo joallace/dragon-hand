@@ -168,6 +168,10 @@ extends Resource
 @export var entry_color: Color = Color(1.0, 0.45, 0.35)
 @export var entry_size: float = 1.6
 @export var entry_duration: float = 0.35
+## The story general landing in the ring after its leap.
+@export var general_land_color: Color = Color(1.0, 0.72, 0.3)
+@export var general_land_size: float = 3.6
+@export var general_land_duration: float = 0.5
 ## Downed / revived bursts on the fighter.
 @export var downed_color: Color = Color(1.0, 0.55, 0.2, 0.8)
 @export var downed_size: float = 1.4

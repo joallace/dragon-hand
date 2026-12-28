@@ -89,6 +89,7 @@ extends Resource
 @export var trauma_ground_bounce: float = 0.4
 @export var trauma_ko: float = 0.85
 @export var trauma_ultimate: float = 0.3
+@export var trauma_general_land: float = 0.55
 ## The view of the fighter NOT directly involved gets this fraction.
 @export_range(0.0, 1.0) var shake_other_view_scale: float = 0.6
 
@@ -110,3 +111,14 @@ extends Resource
 @export var ultimate_look_height: float = 1.2
 ## Fraction of the duration spent blending in (and again out).
 @export_range(0.05, 0.5) var ultimate_blend: float = 0.2
+
+@export_group("General's entrance")
+## Every camera goes to the story general while it makes its entrance
+## (CoopRun.in_entrance): in front of it, swinging from -orbit/2 to +orbit/2
+## around its facing, then back. Shares of the entrance.
+@export var entrance_distance: float = 4.2
+@export var entrance_height: float = 0.9
+@export var entrance_look_height: float = 1.35
+@export var entrance_orbit_deg: float = 50.0
+@export_range(0.01, 0.5) var entrance_blend_in: float = 0.1
+@export_range(0.01, 0.5) var entrance_blend_out: float = 0.12

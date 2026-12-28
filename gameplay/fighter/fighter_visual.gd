@@ -624,6 +624,8 @@ const THROWN_SWAY_DEG := 8.0
 ## (StateTracks "sfx": Sfx name, pitch). The visual plays nothing itself:
 ## its screen decides (the results screen plays them).
 signal preview_cue(sound: StringName, pitch: float)
+## The drawn body touched down in the ring after its entry leap.
+signal entry_landed
 
 var _fighter: Fighter
 ## Look to build when there is no Fighter parent (tests and tools); set
@@ -642,6 +644,15 @@ var own_floor := false
 ## Body colour of a preview (alpha 0 = preview_def's own); set before
 ## adding the visual to the tree (body and aura take it when built).
 var preview_tint := Color(0, 0, 0, 0)
+## Pose a preview stands in when it plays nothing (&"" = idle; the general
+## waiting outside the ring).
+var preview_stance := &""
+## Where the entry leap starts (world; INF = none: it just appears), the
+## pose held before it and whether the body has been in the air
+## (begin_entry_leap).
+var _entry_from := Vector3.INF
+var _entry_stance := &""
+var _entry_aloft := false
 var _preview_move: MoveData
 var _preview_frame := 0.0
 var _preview_charging := false
@@ -858,8 +869,77 @@ func _process(delta: float) -> void:
 	_update_ko_fade(delta)
 
 
+## This fighter comes in from `from` (world, outside the ring) while it is
+## ENTERING: drawn there first, in `stance` (&"" = idle), then leaping to
+## where the sim has it (EntryLeap). StorySpectators calls it on the spawn.
+func begin_entry_leap(from: Vector3, stance: StringName) -> void:
+	_entry_from = from
+	_entry_stance = stance
+	_entry_aloft = false
+	if stance != &"":
+		# It stood like that until now: no easing in from the idle stance.
+		var pose := complete_pose(POSES[stance])
+		for j in JOINTS:
+			_springs.reset(j, pose.get(j, _rest[j]))
+		_springs.reset(ROOT, pose.get(ROOT, _rest[ROOT]))
+
+
+## Drawn on the entry leap's path (not where the sim is) right now.
+func is_entry_leaping() -> bool:
+	return _entry_from.is_finite() and _fighter != null and _fighter.is_entering()
+
+
+func _entry_progress(fraction: float) -> float:
+	return _fighter.entry_progress(fraction - 1.0 if SmoothedVisual.enabled else 0.0)
+
+
+## SmoothedVisual.transform_at, on the leap's path while entering by it.
+func transform_at(fraction: float) -> Transform3D:
+	var t := super(fraction)
+	if is_entry_leaping():
+		t.origin = EntryLeap.position_at(_entry_from, t.origin, _entry_progress(fraction), _fighter.boss)
+	return t
+
+
+## Pose of the way in: the stance, a crouch, the leap; then a general's
+## taunt while its entrance lasts. Empty = nothing special.
+func _entry_pose() -> Dictionary:
+	var f := _fighter
+	if not f.is_entering() or (not _entry_from.is_finite() and not f.boss):
+		return {}
+	var p := _entry_progress(Engine.get_physics_interpolation_fraction())
+	if _entry_from.is_finite():
+		var up := EntryLeap.in_air(p, f.boss)
+		if _entry_aloft and not up:
+			_land_kick(Tuning.anim.land_full_speed)
+			entry_landed.emit()
+		_entry_aloft = up
+		if up:
+			return POSES[&"jump"]
+		var off := EntryLeap.takeoff(f.boss)
+		if p <= off:
+			if p > off - Tuning.anim.entry_leap_crouch:
+				return POSES[&"dash_start"]
+			return POSES[_entry_stance if _entry_stance != &"" else &"idle"]
+	if not f.boss:
+		return {}
+	var from := EntryLeap.touchdown(true)
+	var key := StateTracks.key_for(&"taunt", &"", Fighter.DodgeKind.DODGE, f.def.id if f.def != null else &"")
+	var u := clampf(inverse_lerp(from, Tuning.anim.general_taunt_end, p), 0.0, 1.0)
+	if u >= 1.0:
+		return {}
+	_tracked = true
+	return StateTracks.sample(key, u * StateTracks.frames_of(key, f.tuning), f.tuning, POSES[&"idle"])
+
+
 func _target_pose() -> Dictionary:
 	var f := _fighter
+	_tracked = false
+	var entry := _entry_pose()
+	if not entry.is_empty():
+		_state_key = &""
+		_anim_serial = -1
+		return entry
 	var m0 := f.current_move()
 	var pose_key := f.current_pose() if m0 != null else &""
 	if not _has_tail:
@@ -1431,6 +1511,9 @@ func _update_walk(delta: float) -> void:
 			turned = 0.0
 	_walk_from = g
 	_walk_seen = true
+	if is_entry_leaping():
+		_gait.reset()  # carried by the leap, no steps
+		return
 	var st := _fighter.current_state_name()
 	# Dashing, the gait runs (startup and travel) and skids (end lag).
 	var dash := _fighter.dash_phase()
@@ -2023,7 +2106,8 @@ func _update_flash(delta: float) -> void:
 	else:
 		# Not on an illusion: a glow while it forms would tell it from the real one.
 		var invuln := _fighter.is_invulnerable() and _fighter.current_state_name() != &"ko" \
-				and not _fighter.is_illusion()
+				and not _fighter.is_illusion() \
+				and not (_fighter.is_entering() and (_fighter.boss or _entry_from.is_finite()))  # own colours for the show
 		if invuln:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.4)
 		elif _fighter.is_frozen():
@@ -2419,6 +2503,12 @@ func _emit_cues(from: float, to: float, length: int) -> void:
 			preview_cue.emit(c[1], c[2] if c.size() > 2 else 1.0)
 
 
+## One preview frame of `delta` seconds for an owner that poses it itself, at
+## its own rate (set_process(false); StorySpectators).
+func preview_step(delta: float) -> void:
+	_preview_process(delta)
+
+
 ## _process without a Fighter: the same springs, toward the preview's target.
 func _preview_process(delta: float) -> void:
 	_time += delta
@@ -2456,7 +2546,7 @@ func _preview_process(delta: float) -> void:
 	elif _preview_charging:
 		pose = _add_idle_motion(complete_pose(POSES[&"charge"]), true, _charge_depth(), 1.0 - _charge_mix)
 	else:
-		pose = _add_idle_motion(complete_pose(idle))
+		pose = _add_idle_motion(complete_pose(POSES[preview_stance] if preview_stance != &"" else idle))
 	var hz := a.track_spring_hz if _tracked else a.spring_hz
 	var zeta := a.track_spring_damping if _tracked else a.spring_damping
 	_springs.step(pose, _rest, delta, hz, zeta, a.max_substep, a.max_substeps)

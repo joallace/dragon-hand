@@ -29,9 +29,20 @@ extends RefCounted
 ##
 ## Boss (WaveConfig.boss, story mode's general): a wave with one holds it
 ## back until Tuning.story.general_entry_ratio of the wave's enemies are down
-## (or none is left standing), then it enters on the ring edge like the rest,
-## at full health, once the field has room. Until it is beaten the wave isn't
-## cleared; it counts in enemies_left() while waiting.
+## (none still queued), then it enters on the ring edge like the rest, at
+## full health, once the field has room. Until it is beaten the wave isn't
+## cleared; it counts in enemies_left() while waiting. With no other enemy
+## standing it makes an entrance (in_entrance): general_entry_delay_frames
+## after the last KO, ENTERING for general_entrance_frames, team 0 without
+## control and every projectile gone meanwhile.
+##
+## Ringside (MatchConfig.story.ringside): the enemies wait outside the ring.
+## Everyone who will come is known from the start (_plan_roster: characters
+## as _spawn_enemy would draw them, so a seed's enemies don't depend on it),
+## each has a seat (a bearing), and enters on the ring edge in front of it.
+## Derived from the config, not state. Presentation (StorySpectators) reads
+## who waits where: minion_waiting, boss_waiting, seat_of_slot,
+## seat_direction.
 ##
 ## Story stages (director.story): spawns report to StoryStage (gold and
 ## health carriers), and a clear first holds the stage clear window
@@ -39,6 +50,13 @@ extends RefCounted
 
 const HUMAN_TEAM := 0
 const ENEMY_TEAM := 1
+## seat_of_slot(): the boss's seat / a fighter without one.
+const BOSS_SEAT := -1
+const NO_SEAT := -2
+
+## Fixed-point scale of a wave member's place around the ring (integers
+## sort the same everywhere).
+const SEAT_ORDER_SCALE := 10000
 
 var director: MatchDirector
 var cfg: CoopConfig
@@ -67,6 +85,10 @@ var _boss_slots := PackedInt32Array()
 ## Story stage clear window open (StoryStage.hold_clear).
 var _clearing := false
 var _rng := RandomNumberGenerator.new()
+## Ringside: every minion's character and bearing (radians), in spawn order
+## (derived in _init, not state). Empty without a ringside.
+var _roster: Array[StringName] = []
+var _seat_angles := PackedFloat32Array()
 
 
 func _init(p_director: MatchDirector) -> void:
@@ -75,6 +97,8 @@ func _init(p_director: MatchDirector) -> void:
 	_rng.seed = director.config.rng_seed
 	for p in director.config.players:
 		_next_slot = maxi(_next_slot, p.slot + 1)
+	if is_ringside():
+		_plan_roster()
 
 
 ## Most fighters this config can have on the field at once (sizes the arena).
@@ -161,6 +185,7 @@ func tick_fight() -> void:
 		return
 	_tick_refill()
 	_tick_boss()
+	_tick_entrance()
 	_emit_left()
 	if _queue == 0 and _alive(ENEMY_TEAM) == 0 and not _boss_pending:
 		_on_field_cleared()
@@ -182,6 +207,102 @@ func is_boss_slot(slot: int) -> bool:
 ## The current wave's boss is still to enter.
 func boss_pending() -> bool:
 	return _boss_pending
+
+
+## A boss is making its entrance: it is the only enemy standing and still
+## ENTERING. Read from the fighters, so a rollback needs nothing.
+func in_entrance() -> bool:
+	var f := entering_boss()
+	return f != null and _alive(ENEMY_TEAM) == 1
+
+
+## The boss while it is ENTERING, or null.
+func entering_boss() -> Fighter:
+	if _boss_slots.is_empty():
+		return null
+	for f in director.fighters:
+		if f.boss and f.is_entering():
+			return f
+	return null
+
+
+## Team 0 can't act during an entrance (the cameras are on the boss).
+func _tick_entrance() -> void:
+	if _boss_slots.is_empty():
+		return
+	var on := not in_entrance()
+	for f in director.fighters:
+		if f.team == HUMAN_TEAM and f.is_control_enabled() != on:
+			f.set_control_enabled(on)
+
+
+# --- ringside --------------------------------------------------------------------
+
+## This stage's enemies wait outside the ring (never when endless).
+func is_ringside() -> bool:
+	return director.config.story != null and director.config.story.ringside and not cfg.endless
+
+
+## Characters in spawn order and seats: each wave spread around the ring,
+## the boss's bearing kept clear.
+func _plan_roster() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = director.config.rng_seed
+	var order: Array[Vector2i] = []  # (place around the ring, spawn index)
+	for w in wave_total():
+		var n := _enemies_for_wave(w)
+		for j in n:
+			order.append(Vector2i((j * wave_total() + w) * SEAT_ORDER_SCALE / (n * wave_total()), _roster.size()))
+			_roster.append(_draw_character(w, rng))
+	order.sort()
+	_seat_angles.resize(_roster.size())
+	var t := Tuning.story
+	var from := t.general_seat_degrees + t.general_seat_clear_degrees
+	var step := (360.0 - 2.0 * t.general_seat_clear_degrees) / maxi(order.size(), 1)
+	for k in order.size():
+		_seat_angles[order[k].y] = DetMath.deg_to_rad(from + step * (k + 0.5))
+
+
+func roster_character(minion: int) -> StringName:
+	return _roster[minion]
+
+
+## The run's boss (&"" = none): the last wave's.
+func roster_boss() -> StringName:
+	var w := _wave_config(wave_total() - 1)
+	return w.boss if w != null else &""
+
+
+## Ringside minion `i` (spawn order) hasn't entered yet.
+func minion_waiting(i: int) -> bool:
+	var entered := _enemies_for_wave(wave) - _queue
+	for w in wave:
+		entered += _enemies_for_wave(w)
+	return i >= entered
+
+
+func boss_waiting() -> bool:
+	return roster_boss() != &"" and _boss_slots.is_empty()
+
+
+## Seat of the fighter in `slot`: its minion index, BOSS_SEAT, or NO_SEAT
+## (players, illusions, no ringside).
+func seat_of_slot(slot: int) -> int:
+	if not is_ringside():
+		return NO_SEAT
+	if is_boss_slot(slot):
+		return BOSS_SEAT
+	var first := 0
+	for p in director.config.players:
+		first = maxi(first, p.slot + 1)
+	var i := slot - first
+	return i if i >= 0 and i < _roster.size() else NO_SEAT
+
+
+## Bearing of a seat from the ring's centre (unit, ground plane).
+func seat_direction(seat: int) -> Vector3:
+	var a := DetMath.deg_to_rad(Tuning.story.general_seat_degrees) if seat == BOSS_SEAT else _seat_angles[seat]
+	return Vector3(DetMath.sin(a), 0.0, DetMath.cos(a))
 
 
 func is_ended() -> bool:
@@ -336,26 +457,37 @@ func _tick_refill() -> void:
 
 
 ## The waiting boss enters once enough of its wave is down (or nobody of it
-## is standing) and the field has room.
+## is standing), every minion has come in and the field has room.
 func _tick_boss() -> void:
-	if not _boss_pending or director.field_size() >= field_cap_for(director.config):
+	if not _boss_pending or _queue > 0 or director.field_size() >= field_cap_for(director.config):
 		return
 	var w := _wave_config(wave)
 	var alive := _alive(ENEMY_TEAM)
 	var total := _enemies_for_wave(wave)
 	var downed := total - _queue - alive
 	var needed := ceili(total * Tuning.story.general_entry_ratio)
-	if downed < needed and not (_queue == 0 and alive == 0):
+	if downed < needed and alive > 0:
 		return
+	if alive == 0:
+		# The last KO's moment: counted on the fallen still fading.
+		for left: int in _fading.values():
+			if left > Tuning.coop.enemy_fade_frames - Tuning.story.general_entry_delay_frames:
+				return
 	_boss_pending = false
 	var slot := _take_slot()
 	_boss_slots.append(slot)  # before the spawn: _apply_mode_flags reads it
 	var f := director.spawn_fighter(slot, w.boss, Tuning.cpu.clamp_level(w.boss_level), ENEMY_TEAM)
 	if f == null:
 		return
-	f.reset_for_round(_edge_transform(0))
+	f.reset_for_round(_entry_transform(slot, 0))
 	f.target = director.pick_default_target(f)
-	f.begin_entry(Tuning.coop.entry_frames)
+	if alive == 0:
+		f.begin_entry(Tuning.story.general_entrance_frames, is_ringside())
+		for e in director.entities:
+			if e is CombatEntity:
+				e.sim_dead = true  # nothing in flight at players who can't act
+	else:
+		f.begin_entry(_entry_frames(), is_ringside())
 	if director.story != null:
 		director.story.on_boss_spawned(f)
 
@@ -364,18 +496,36 @@ func _tick_boss() -> void:
 func _spawn_enemy(k: int) -> void:
 	_queue -= 1
 	var slot := _take_slot()
-	var character := _character_for_wave(wave)
-	if character == &"":
-		var ids := CharacterRegistry.ids()
-		character = ids[_rng.randi_range(0, ids.size() - 1)]
+	var character := _draw_character(wave, _rng)
 	var f := director.spawn_fighter(slot, character, _level_for_wave(wave), ENEMY_TEAM)
 	if director.story != null:
 		director.story.on_minion_queued(f)
 	if f == null:
 		return
-	f.reset_for_round(_edge_transform(k))
+	f.reset_for_round(_entry_transform(slot, k))
 	f.target = director.pick_default_target(f)
-	f.begin_entry(Tuning.coop.entry_frames)
+	f.begin_entry(_entry_frames(), is_ringside())
+
+
+## Wave `i`'s character, drawn from `rng` when the wave leaves it open.
+func _draw_character(i: int, rng: RandomNumberGenerator) -> StringName:
+	var character := _character_for_wave(i)
+	if character != &"":
+		return character
+	var ids := CharacterRegistry.ids()
+	return ids[rng.randi_range(0, ids.size() - 1)]
+
+
+func _entry_frames() -> int:
+	return Tuning.story.ringside_entry_frames if is_ringside() else Tuning.coop.entry_frames
+
+
+## Where the enemy in `slot` enters: in front of its seat, else _edge_transform.
+func _entry_transform(slot: int, k: int) -> Transform3D:
+	var seat := seat_of_slot(slot)
+	if seat == NO_SEAT:
+		return _edge_transform(k)
+	return _edge_at(seat_direction(seat))
 
 
 ## The next enemy slot, stepping over the ones kept for illusions.
@@ -405,7 +555,12 @@ func _edge_transform(k: int) -> Transform3D:
 	var step := DetMath.deg_to_rad(t.spawn_spread_degrees) * ((k + 1) >> 1) * (1.0 if k % 2 == 1 else -1.0)
 	var a := DetMath.atan2(away.x, away.z) + step
 	var dir := Vector3(DetMath.sin(a), 0.0, DetMath.cos(a))
-	var r := director.arena_radius - Tuning.fighter.body_radius - t.spawn_edge_inset
+	return _edge_at(dir)
+
+
+## On the ring edge toward `dir` (unit, ground plane), facing the centre.
+func _edge_at(dir: Vector3) -> Transform3D:
+	var r := director.arena_radius - Tuning.fighter.body_radius - Tuning.coop.spawn_edge_inset
 	return Transform3D(DetMath.looking_at(-dir), dir * r)
 
 

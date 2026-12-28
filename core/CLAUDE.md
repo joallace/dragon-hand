@@ -98,7 +98,10 @@
   `start_story_stage`, `fold_story_result` (from `finish_match`). The
   general is `WaveConfig.boss`: `CoopRun` holds it until
   `Tuning.story.general_entry_ratio` of its wave is down, full health
-  (`is_boss_slot`). Numbers in `Tuning.story`. `StoryStage`
+  (`is_boss_slot`); alone, it makes an entrance (`in_entrance()`: team 0
+  has no control). Ringside stages (`MatchConfig.story.ringside`): the
+  roster and a seat bearing per enemy are derived in `CoopRun._init`, not
+  state; `presentation/story_spectators.gd` draws who still waits. Numbers in `Tuning.story`. `StoryStage`
   (`director.story`, story stages only, saved with the director under
   `"story"`, a key absent elsewhere so other snapshots keep their shape):
   gold budget split over the minions + the general's bonus, released as

@@ -136,8 +136,14 @@ func _test_boss_flag() -> void:
 
 
 func _test_tokens() -> void:
+	# At the ring's edge in the player's view: no token from outside it.
+	var arenas := Tuning.story.ringside_arenas
+	Tuning.story.ringside_arenas = []
 	var d := _director()
+	Tuning.story.ringside_arenas = arenas
+	Tuning.story.general_entry_ratio = 0.5  # the default is a duel (story_ringside_test)
 	var boss := _to_boss(d, true)
+	Tuning.story.general_entry_ratio = 1.0
 	if not _check(boss != null, "the general comes out with a minion"):
 		return
 	var minion: Fighter = null

@@ -55,6 +55,16 @@ var pause_list_label: Label
 ## Online: brief notices ("<name> disconnected").
 var notice_label: Label
 
+## Story: the boss's fixed health bar, and its entrance's black bands (top,
+## bottom), name and subtitle.
+var boss_bar: HudBossBar
+var entrance_bands: Array[ColorRect] = []
+var entrance_title: Label
+var entrance_subtitle: Label
+## The 3D views (set by the match scene): the boss bar sits at their bottom,
+## clear of the portrait touch deck and of split views' teammate panels.
+var views: ViewLayout
+
 var _announce_tween: Tween
 var _notice_tween: Tween
 var _paused_peers: Array[int] = []
@@ -139,6 +149,86 @@ func _build_coop() -> void:
 		wave_label.name = "Wave"
 		wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		root.add_child(wave_label)
+	if boss_bar == null and director.story != null:
+		_build_boss()
+
+
+func _build_boss() -> void:
+	var t := Tuning.hud
+	for i in 2:
+		var band := ColorRect.new()
+		band.name = "EntranceBand%d" % i
+		band.color = Color.BLACK
+		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(band)
+		entrance_bands.append(band)
+	entrance_title = _label(t.entrance_title_font_size, t.boss_name_color)
+	entrance_title.name = "EntranceTitle"
+	entrance_subtitle = _label(t.entrance_subtitle_font_size, t.text_color, true)
+	entrance_subtitle.name = "EntranceSubtitle"
+	for l: Label in [entrance_title, entrance_subtitle]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		root.add_child(l)
+	boss_bar = HudBossBar.new()
+	root.add_child(boss_bar)
+	boss_bar.setup(_label(t.boss_name_font_size, t.boss_name_color))
+	_sync_boss()
+
+
+## Boss bar and entrance, all read from the sim (nothing to reset).
+func _sync_boss() -> void:
+	var t := Tuning.hud
+	var coop := director.coop
+	var boss: Fighter = null
+	for f in director.fighters:
+		if f.boss:
+			boss = f
+	var entrance := coop.in_entrance()
+	var p := boss.entry_progress() if entrance else 1.0
+	var landed := EntryLeap.touchdown(true)
+	boss_bar.follow(boss if p >= landed else null, inverse_lerp(landed, landed + t.boss_bar_fill_share, p))
+	var area := views.view_rect() if views != null else Rect2(Vector2.ZERO, root.size)
+	if boss_bar.visible:
+		var w := minf(clampf(area.size.x * t.boss_bar_width_ratio, t.boss_bar_width_range.x, t.boss_bar_width_range.y),
+				area.size.x - 2.0 * (t.side_margin + t.boss_bar_tip))
+		var bottom := t.boss_bar_bottom
+		if views != null and views.panels.size() > 1:
+			# Each view lists the other players in its bottom corner.
+			var mates := -1
+			for f in director.fighters:
+				mates += int(f.team == CoopRun.HUMAN_TEAM and not f.is_illusion())
+			bottom += mates * t.coop_partner_spacing + t.coop_partner_margin
+		boss_bar.size = Vector2(w, HudBossBar.plate_height())
+		boss_bar.position = Vector2(area.get_center().x - w * 0.5, area.end.y - bottom - boss_bar.size.y)
+	var k := smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.92, 1.0, p)) if entrance else 0.0
+	var band_h := area.size.y * t.entrance_band_ratio * k
+	for i in entrance_bands.size():
+		entrance_bands[i].visible = k > 0.0
+		entrance_bands[i].size = Vector2(area.size.x, band_h)
+		entrance_bands[i].position = Vector2(area.position.x, area.position.y if i == 0 else area.end.y - band_h)
+	var shown := smoothstep(landed, landed + 0.05, p) * (1.0 - smoothstep(0.88, 0.96, p)) if entrance else 0.0
+	boss_bar.name_label.modulate.a = 1.0 - shown  # the card says it larger
+	for l: Label in [entrance_title, entrance_subtitle]:
+		l.visible = shown > 0.0
+		l.modulate.a = shown
+	if shown > 0.0:
+		entrance_title.text = CharacterRegistry.display_name(boss.def.id).to_upper()
+		entrance_subtitle.text = t.text_entrance_general if CharacterRegistry.is_general(boss.def.id) \
+				else t.text_entrance_final_boss
+		var ls := entrance_title.label_settings
+		var wide := ls.font.get_string_size(entrance_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+				t.entrance_title_font_size).x
+		var room := area.size.x - 2.0 * t.side_margin
+		var font_size := mini(t.entrance_title_font_size, int(t.entrance_title_font_size * room / maxf(wide, 1.0)))
+		if ls.font_size != font_size:  # an upright phone is narrower than the name
+			ls.font_size = font_size
+		entrance_title.size = Vector2(area.size.x, t.entrance_title_font_size * 1.4)
+		entrance_subtitle.size = Vector2(area.size.x, t.entrance_subtitle_font_size * 1.4)
+		# Above the bar wherever that sits.
+		var y := minf(area.position.y + area.size.y * t.entrance_title_y,
+				boss_bar.position.y - entrance_title.size.y - entrance_subtitle.size.y - t.boss_bar_gap)
+		entrance_title.position = Vector2(area.position.x, y)
+		entrance_subtitle.position = entrance_title.position + Vector2(0.0, entrance_title.size.y)
 
 
 ## The pixel display face has wider digits: a smaller timer keeps three of
@@ -592,6 +682,8 @@ func _sync_state() -> void:
 			_on_enemies_left_changed(left)
 	if director.story != null:
 		_sync_gold()
+		if boss_bar != null and director.coop != null:
+			_sync_boss()
 	for slot: int in panels:
 		var p: Dictionary = panels[slot]
 		if not p.has("heat"):

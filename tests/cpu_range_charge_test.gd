@@ -30,6 +30,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	Tuning.story.general_entry_ratio = 0.5  # minions fight beside the general here
+	Tuning.story.ringside_arenas = []  # few charges per seed: seats would only reshuffle them
 	_test_options()
 	_test_close_super()
 	_test_new_token()

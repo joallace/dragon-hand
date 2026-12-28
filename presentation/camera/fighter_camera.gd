@@ -238,4 +238,21 @@ func _desired(delta: float) -> Array:
 		var clook := u + Vector3.UP * t.ultimate_look_height
 		pos = pos.lerp(cpos, w)
 		look = look.lerp(clook, w)
+	var coop := fighter.director.coop
+	if coop != null and coop.in_entrance():
+		return _entrance_framing(coop.entering_boss(), pos, look)
 	return [pos, look]
+
+
+## A story general's entrance: low in front of it, following its leap, a
+## slow swing around its face; `pos` / `look` (the usual framing) at both
+## ends. Read from the sim every frame, so nothing to start or undo.
+func _entrance_framing(boss: Fighter, pos: Vector3, look: Vector3) -> Array:
+	var t := Tuning.camera
+	var p := boss.entry_progress()
+	var w := minf(smoothstep(0.0, t.entrance_blend_in, p), 1.0 - smoothstep(1.0 - t.entrance_blend_out, 1.0, p))
+	var bt := SmoothedVisual.render_transform_of(boss)
+	var a := atan2(-bt.basis.z.x, -bt.basis.z.z) + deg_to_rad(t.entrance_orbit_deg) * (p - 0.5)
+	var size := boss.def.body_scale.y if boss.def != null else 1.0
+	var cpos := bt.origin + (Vector3(sin(a), 0.0, cos(a)) * t.entrance_distance + Vector3.UP * t.entrance_height) * size
+	return [pos.lerp(cpos, w), look.lerp(bt.origin + Vector3.UP * t.entrance_look_height * size, w)]

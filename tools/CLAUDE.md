@@ -80,6 +80,7 @@ first match frames; `arena= chars= shadows=0|1|2 warm=0 coop=1`;
 `rematch=N`: then N times results screen -> Rematch through the curtain;
 `next=<id>,...`: then a match on each of those stages, a later stage of
 the session),
+`mode=crowd` (story's waiting fighters: script, draw calls, build cost),
 `mode=stages` (script cost of every stage's build parts, `part_ms=`, and
 what each stage draws: triangles, biggest meshes, distinct shaders),
 `mode=settings` (`tools/settings_probe.gd`: each render setting's frame
@@ -168,6 +169,10 @@ lossless, several times its size in the web download: run `godot --headless
 `tools/results_shot.tscn` the results screen per outcome at a few moments
 of the victory / defeat animations (needs a window): `-- out=<dir>
 [only=versus,ffa,teams,draw,coop,wipe,online_coop at=0.5,1.4,3.5]`;
+`tools/story_shot.tscn` a story stage's fighters waiting ringside, a wave
+leaping in, the general's entrance and its fixed bar (needs a window):
+`-- out=<dir> [arena=beach_bar players=2 general=dragon_warden seed=21
+only=crowd,wave,entrance,fight]`;
 `tools/touch_shot.tscn` the touch screen controls and menus by touch, in a
 pretend browser (needs a window): a match with a touch player (stick
 pushed, a finger slid Guard -> Light), upright deck / overlay, Heavy

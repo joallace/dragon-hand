@@ -26,6 +26,9 @@ extends Node
 ##   `HEADLESS=1 tools/web_probe.sh mode=load frames=600`. `shadows=0|1|2`
 ##   sets the shadow quality for the run (not saved), `warm=0` skips the
 ##   main menu's lobby warm-up, `coop=1` makes the match co-op.
+## - crowd: story mode's fighters waiting outside the ring (StorySpectators)
+##   on the Beach Bar: script ms per frame, draw calls and primitives with
+##   them drawn and hidden, and what building them costs.
 ## - stages: every stage built a part at a time (Arena.build_next), its
 ##   parts over `part_ms` named (the curtain spends a frame per part).
 ## Lines start with FRAME_PROBE; the last one is "FRAME_PROBE DONE".
@@ -45,6 +48,7 @@ const PIPELINE_MONITORS := [
 ## Frames skipped before measuring (loading, warm-up, round intro).
 const SETTLE := 240
 const BENCH_BATCH := 20
+const CROWD_BLOCK := 60
 
 var _args := {"mode": "fight", "frames": 2400, "level": 9, "spike_ms": 25.0, "gap": 40, "reps": 3,
 		"max_spikes": 40, "arena": "cristo_redentor", "chars": 0, "shadows": -1, "part_ms": 8.0, "warm": 1, "coop": 0,
@@ -57,6 +61,9 @@ var _wall: PackedFloat64Array = []
 var _tagged: PackedByteArray = []
 var _spikes_printed := 0
 var _pipes_prev := 0
+## mode=crowd samples: [hidden, drawn].
+var _crowd: Array[Dictionary] = [{"ms": [], "draws": [], "prims": [], "script": []},
+		{"ms": [], "draws": [], "prims": [], "script": []}]
 var _pipe_frames := 0
 var _queue: Array[StringName] = []
 var _pending := ""
@@ -86,6 +93,11 @@ func _ready() -> void:
 		p.input_kind = PlayerSlotConfig.InputKind.CPU
 		p.cpu_level = int(_args.level) if mode == "fight" else 0
 		cfg.players.append(p)
+	if mode == "crowd":
+		var chars: Array[StringName] = [&"brawler"]
+		cfg = StoryRun.create(21, chars).stage_config()
+		cfg.arena_id = ArenaCatalog.BEACH_BAR
+		cfg.story.ringside = true
 	Game.current_config = cfg
 	_match = (load(Game.SCENE_MATCH) as PackedScene).instantiate()
 	add_child(_match)
@@ -123,6 +135,8 @@ func _process(_delta: float) -> void:
 			if _frame == SETTLE:
 				_bench()
 				_finish()
+		"crowd":
+			_tick_crowd(ms)
 		_:
 			_tick_fight(ms)
 	_events.clear()
@@ -260,6 +274,53 @@ func _bench() -> void:
 		p.play()
 	_bench_line("AudioStreamPlayer.play (same stream)", t)
 	p.queue_free()
+
+
+## Alternates CROWD_BLOCK frames with the bodies drawn and hidden; the player is
+## idle and kept alive, so the first wave stays in and nobody else enters.
+func _tick_crowd(ms: float) -> void:
+	for f in _match.director.fighters:
+		f.health = f.tuning.max_health
+	var sp := _match.spectators
+	if _frame < SETTLE:
+		return
+	if _frame == SETTLE:
+		sp.set_process(false)  # timed by hand below
+	var at := _frame - SETTLE
+	var on := (at / CROWD_BLOCK) % 2 == 0
+	if at % CROWD_BLOCK == 0:
+		sp.visible = on
+	elif at % CROWD_BLOCK > 2:
+		var row: Dictionary = _crowd[int(on)]
+		row["ms"].append(ms)
+		row["draws"].append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		row["prims"].append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	if on:
+		var t := Time.get_ticks_usec()
+		sp._update(1.0 / 60.0)
+		_crowd[1]["script"].append((Time.get_ticks_usec() - t) / 1000.0)
+	if at < int(_args.frames):
+		return
+	for i in [1, 0]:
+		var row: Dictionary = _crowd[i]
+		var line := "crowd %s:" % ["drawn " if i == 1 else "hidden"]
+		for key: String in row:
+			var v: Array = row[key]
+			if v.is_empty():
+				continue
+			v.sort()
+			line += " %s median %.2f p95 %.2f" % [key, v[v.size() / 2], v[int(v.size() * 0.95)]]
+		_out(line)
+	_out("crowd: %d bodies, %d waiting and in view" % [sp.seat_count(), sp.shown_count()])
+	var again := StorySpectators.new()
+	add_child(again)
+	again.director = _match.director
+	again.arena = _match.arena
+	again.views = _match.views
+	var t := Time.get_ticks_usec()
+	again.build()
+	_out("crowd: build %.1f ms" % ((Time.get_ticks_usec() - t) / 1000.0))
+	_finish()
 
 
 func _bench_line(what: String, t: int) -> void:

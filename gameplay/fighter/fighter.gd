@@ -877,6 +877,10 @@ func set_control_enabled(enabled: bool) -> void:
 		_clear_buffer()
 
 
+func is_control_enabled() -> bool:
+	return _control_enabled
+
+
 func is_ko() -> bool:
 	return health <= 0.0
 
@@ -1026,12 +1030,22 @@ func restore(health_ratio: float, ki_amount: float) -> void:
 
 ## Start the ENTERING state (spawned enemy appearing at the ring edge) for
 ## `frames`: intangible, untargetable, no body push, can't act (presses made
-## meanwhile are dropped); turns toward its target, then IDLE.
-func begin_entry(frames: int) -> void:
+## meanwhile are dropped); turns toward its target, then IDLE. `leap`: it
+## comes from outside the ring (told to presentation only: the sim has it on
+## its landing spot at once).
+func begin_entry(frames: int, leap := false) -> void:
 	_enter(State.ENTERING)
 	_state_len = frames
 	_vel = Vector3.ZERO
-	event.emit(&"entry", {"slot": slot, "position": global_position})
+	event.emit(&"entry", {"slot": slot, "position": global_position, "leap": leap})
+
+
+## How far through ENTERING it is, 0..1 (1 in any other state); `ahead`:
+## frames on top (SmoothedVisual's blend).
+func entry_progress(ahead := 0.0) -> float:
+	if state != State.ENTERING:
+		return 1.0
+	return clampf((_state_frame + ahead) / maxi(_state_len, 1), 0.0, 1.0)
 
 
 func _tick_entering() -> void:
@@ -4737,6 +4751,8 @@ func _tick_downed() -> void:
 	_tick_knockdown()
 	if _land_frame < 0 or _reviver_slot >= 0:
 		return
+	if director != null and director.coop != null and director.coop.in_entrance():
+		return  # nobody can come to help
 	_down_frames += 1
 	if _down_frames >= bleed_out_limit():
 		_enter(State.OUT)

@@ -338,6 +338,13 @@ func _build_ring() -> void:
 	add_child(wall)
 
 
+## Where someone watching from bearing `dir` (unit, ground plane) stands: the
+## feet, just outside the rope (story mode's waiting fighters). A stage with
+## places of its own overrides it.
+func ringside_spot(dir: Vector3) -> Vector3:
+	return dir * (radius + Tuning.arena.ringside_gap)
+
+
 func _build_scenery() -> void:
 	var a := Tuning.arena
 	var rng := RandomNumberGenerator.new()

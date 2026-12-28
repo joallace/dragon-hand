@@ -275,7 +275,7 @@ func _tick_entity(e: SimEntity) -> void:
 
 
 func _tick_fight() -> void:
-	if not config.is_infinite_time() and world_freeze == 0:
+	if not config.is_infinite_time() and world_freeze == 0 and not (coop != null and coop.in_entrance()):
 		round_frames_left -= 1
 		_emit_timer()
 	if coop != null:

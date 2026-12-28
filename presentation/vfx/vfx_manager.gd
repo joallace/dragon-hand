@@ -391,7 +391,7 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			var p := f.global_position + up
 			ring(p, ki_color(f), v.muzzle_size * 2.0, v.muzzle_duration * 2.0)
 			ground_ring(f.global_position, ki_color(f), v.muzzle_size * 3.0, v.muzzle_duration * 2.5)
-		&"entry":
+		&"entry" when not data.get("leap", false):  # a leap raises dust as it lands (StorySpectators)
 			var feet := hub.event_position(f, data, 0.0)
 			zip(feet + up, v.entry_color, v.entry_size, v.entry_duration)
 			shockwave(Vector3(feet.x, 0.0, feet.z), v.entry_color, v.entry_size * 1.5, v.entry_duration)

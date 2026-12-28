@@ -341,6 +341,7 @@ func _resolve() -> bool:
 		me.event.connect(_on_my_event)
 		if me.def != null:  # a boss plays its own style (CpuTuning.boss_profiles)
 			cfg = Tuning.cpu.for_character(me.def.id)
+			skill = cfg.level_skill(level)
 	var want := me.target.slot if me.target else -1
 	if want != _opp_slot:
 		if _opp_slot >= 0:
@@ -1634,8 +1635,8 @@ func _start_string(at: int) -> void:
 	# Better players finish more of the string before the finisher.
 	var jitter := rng.randi_range(-cfg.string_length_jitter, cfg.string_length_jitter)
 	_string_left = clampi(roundi(lerpf(0.0, longest, skill)) + jitter, 0, longest)
-	if cfg.max_string_hits > 0:
-		_string_left = mini(_string_left, maxi(cfg.max_string_hits - 1, 0))
+	if cfg.max_string_hits != Vector2.ZERO:
+		_string_left = mini(_string_left, maxi(roundi(_p(cfg.max_string_hits)) - 1, 0))
 	_my_serial = -1
 	_tap(B.LIGHT, at)
 

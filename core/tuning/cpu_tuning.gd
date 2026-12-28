@@ -405,8 +405,9 @@ extends Resource
 @export_range(0.3, 1.0) var sweep_aim_stick: float = 0.8
 ## Walk-down pressure (Grappler): steady forward approach, never retreats in neutral.
 @export var walk_down: bool = false
-## Cap on consecutive light-string hits queued in _start_string (0 = uncapped).
-@export_range(0, 8) var max_string_hits: int = 0
+## Cap on consecutive light-string hits queued in _start_string (rounded;
+## zero = uncapped).
+@export var max_string_hits: Vector2 = Vector2(0.0, 0.0)
 ## Share of grabs that mix in `heavy_low` (low grab) instead of `throw` (high grab).
 @export var low_grab_mix_share: Vector2 = Vector2(0.0, 0.0)
 ## Chance to punish a ducking / habitual-ducking opponent with `heavy_low` (low grab).
@@ -466,6 +467,12 @@ extends Resource
 @export var poke_chance: Vector2 = Vector2(0.0, 0.0)
 
 
+## Skill (0..1) at each level, one entry per `level_names`; empty = evenly
+## spaced. Some kits gain far more from sharp reactions than others, so each
+## general has its own curve to stay an even match at every level.
+@export var level_skills: PackedFloat32Array = PackedFloat32Array()
+
+
 @export_group("Boss profiles")
 ## Play style of each story boss (SPEC_story §10.1): character id ->
 ## {CpuTuning property: value} laid over this tuning for a CPU driving that
@@ -474,12 +481,16 @@ extends Resource
 ## `coop_sim story=` to tune.
 @export var boss_profiles: Dictionary = {
 	&"dragon_grappler": {
+		"level_skills": PackedFloat32Array([0.0, 0.14, 0.28, 0.41, 0.56, 0.714, 0.86, 1.0]),
 		"throw_chance": Vector2(0.45, 0.85), "back_throw_share": 0.35, "approach_strafe": 0.15,
 		"aggression": Vector2(0.7, 0.92), "blast_chance": Vector2(0.0, 0.0),
 		"close_guard_share": 0.05, "defend_chance": Vector2(0.15, 0.55),
 		"counter_guard_chance": Vector2(0.2, 0.55),
 		"special_chance": Vector2(0.35, 0.85), "rush_weight": 1.6, "beam_weight": 1.2,
-		"walk_down": true, "max_string_hits": 2,
+		"walk_down": true,
+		# Two hits, then a grab; sharp opponents break grabs, so the top levels
+		# finish the string.
+		"max_string_hits": Vector2(0.5, 5.0),
 		"low_grab_mix_share": Vector2(0.25, 0.5),
 		"duck_punish_low_grab": Vector2(0.45, 0.95),
 		"anti_air_grab_chance": Vector2(0.35, 0.9),
@@ -487,15 +498,17 @@ extends Resource
 		"lackey_toss_chance": Vector2(0.45, 0.9),
 	},
 	&"dragon_zoner": {
+		"level_skills": PackedFloat32Array([0.0, 0.11, 0.22, 0.32, 0.5, 0.714, 0.84, 0.96]),
 		"blast_chance": Vector2(0.45, 0.75), "beam_weight": 2.2, "rush_weight": 1.3,
-		"special_chance": Vector2(0.35, 0.85), "charge_chance": Vector2(0.5, 0.8),
+		"special_chance": Vector2(0.1, 0.95), "charge_chance": Vector2(0.5, 0.8),
 		"contest_blast_share": 0.85, "aggression": Vector2(0.2, 0.4),
 		"tokenless_min_distance": 5.0, "tokenless_max_distance": 8.0,
 		"keep_range_min": 5.0, "cool_off_heat_ratio": Vector2(1.05, 0.72),
-		"close_burst_chance": Vector2(0.35, 0.8), "lob_stationary_chance": Vector2(0.3, 0.75),
+		"close_burst_chance": Vector2(0.0, 0.95), "lob_stationary_chance": Vector2(0.3, 0.75),
 		"retreat_breath_chance": Vector2(0.25, 0.75), "ground_hazard_weight": 0.75,
 	},
 	&"dragon_clawer": {
+		"level_skills": PackedFloat32Array([0.0, 0.18, 0.35, 0.52, 0.62, 0.714, 0.8, 0.87]),
 		# Always on you, dodges instead of guarding, feints a reacting target,
 		# pounces from mid range, punishes whiffs at once.
 		"mixup_chance": Vector2(0.15, 0.35), "punish_chance": Vector2(0.5, 0.98), "rush_weight": 1.2,
@@ -507,6 +520,7 @@ extends Resource
 		"tokenless_guard_share": 0.0,
 	},
 	&"dragon_warden": {
+		"level_skills": PackedFloat32Array([0.0, 0.2, 0.4, 0.58, 0.65, 0.714, 0.78, 0.84]),
 		# Walks in behind the shield, answers what you commit to, sends ki back,
 		# bashes out of a block, goes and gets its shield.
 		"counter_guard_chance": Vector2(0.2, 0.55), "defend_chance": Vector2(0.3, 0.95),
@@ -517,6 +531,7 @@ extends Resource
 		"fetch_shield_chance": Vector2(0.6, 0.95), "blast_chance": Vector2(0.05, 0.12),
 	},
 	&"dragon_phantom": {
+		"level_skills": PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.66, 0.714, 0.77, 0.82]),
 		"teleport_chase_chance": Vector2(0.4, 0.95), "vanish_escape_chance": Vector2(0.2, 0.7),
 		"vanish_respond_chance": Vector2(0.3, 0.95), "guard_vanish_chance": Vector2(0.15, 0.5),
 		"teleport_flank_share": 0.6,
@@ -528,6 +543,7 @@ extends Resource
 		"blast_chance": Vector2(0.0, 0.1), "throw_chance": Vector2(0.1, 0.35),
 	},
 	&"dragon_bulwark": {
+		"level_skills": PackedFloat32Array([0.0, 0.14, 0.28, 0.42, 0.57, 0.714, 0.85, 0.975]),
 		"charge_strike_share": 0.6, "guard_crush_charge_share": 0.8, "close_guard_share": 0.05,
 		"wary_chance": Vector2(0.0, 0.3), "aggression": Vector2(0.65, 0.9),
 		"dodge_preference": Vector2(0.0, 0.0), "smart_dodge_chance": Vector2(0.0, 0.0),
@@ -573,6 +589,8 @@ func clamp_level(level: int) -> int:
 ## 0 (weakest) .. 1 (strongest) for a level index.
 func level_skill(level: int) -> float:
 	var n := level_count()
+	if level_skills.size() == n:
+		return clampf(level_skills[clamp_level(level)], 0.0, 1.0)
 	return 0.0 if n <= 1 else clamp_level(level) / float(n - 1)
 
 

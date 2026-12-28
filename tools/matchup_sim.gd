@@ -12,7 +12,8 @@ extends Node
 ## against itself (one pairing per process runs them in parallel).
 ## Try a number without editing data: `boss.<property>=<n>` (BossTuning),
 ## `<character>.<stat>=<n>` (its stat_overrides, max_health...), or
-## `cpu.<general>.<property>=<weak>:<strong>` (its CPU profile).
+## `cpu.<general>.<property>=<weak>:<strong>` (its CPU profile;
+## `level_skills` takes eight numbers split by commas).
 
 var _args := {"runs": "20", "levels": "3,5,7", "seed": "1", "only": "", "time": "", "ids": "", "boss": "0", "mirrors": "1"}
 
@@ -82,7 +83,12 @@ func _override(key: String, value: String) -> void:
 		Tuning.boss.set(path[1], float(value))
 	elif path[0] == "cpu":
 		var v: Variant = float(value)
-		if ":" in value:
+		if path[2] == "level_skills":
+			var skills := PackedFloat32Array()
+			for s in value.split(","):
+				skills.append(float(s))
+			v = skills
+		elif ":" in value:
 			v = Vector2(float(value.get_slice(":", 0)), float(value.get_slice(":", 1)))
 		Tuning.cpu.boss_profiles[StringName(path[1])][StringName(path[2])] = v
 	else:

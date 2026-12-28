@@ -17,7 +17,7 @@ var _failures := 0
 
 func _ready() -> void:
 	var tests: Array[Callable] = [
-		_test_config, _test_roster, _test_seats, _test_general_last, _test_entrance_rules,
+		_test_config, _test_roster, _test_seats, _test_general_last, _test_entrance_rules, _test_entrance_shield, _test_short_entry,
 		_test_rollback, _test_leap_path, _test_view_blocking, _test_scene,
 	]
 	for t in tests:
@@ -169,6 +169,55 @@ func _test_entrance_rules() -> void:
 			break
 		d.step()
 	_check(d.phase == MatchDirector.Phase.MATCH_OVER, "beating it clears the stage")
+
+
+## A player's Warden shield off its arm isn't a shot: the entrance leaves it.
+func _test_entrance_shield() -> void:
+	for dropped: bool in [false, true]:
+		for c in get_children():
+			c.queue_free()
+		var chars: Array[StringName] = [&"dragon_warden"]
+		var d := Util.director(self, 21, chars, 0, _set_ringside.bind(true))
+		_play(d, func() -> bool: return (d.coop.is_last_wave() and d.coop._queue == 0
+				and d.coop._alive(CoopRun.ENEMY_TEAM) == 0))
+		for i in Tuning.story.general_entry_delay_frames - 10:
+			d.step()
+		var w := d.fighters[0]
+		w._throw_shield(w.def.move(w.def.super1))
+		if dropped:
+			w.drop_shield()
+		_check(w._shield_bodies().size() == 1 and _boss(d) == null, "the shield is off the arm as the general comes")
+		_play(d, func() -> bool: return _boss(d) != null and not d.coop.in_entrance())
+		_check(w.shield_place() == Fighter.Shield.HELD or w._shield_bodies().size() == 1,
+				"a %s shield can still come back after the entrance" % ["dropped" if dropped else "flying"])
+
+
+## Beside a minion it gets the short way in; that minion falling meanwhile
+## doesn't turn the rest of it into an entrance.
+func _test_short_entry() -> void:
+	Tuning.story.general_entry_ratio = 0.5
+	var d := _director()
+	for i in MAX_STEPS:
+		if _boss(d) != null:
+			break
+		Util.shield_team(d)
+		var kept := false
+		for f in Util.enemies(d):
+			if f.is_ko() or f.is_entering() or f.boss:
+				continue
+			if d.coop.is_last_wave() and not kept:
+				kept = true
+			else:
+				f.health = 0.0
+		d.step()
+	Tuning.story.general_entry_ratio = 1.0
+	for f in Util.enemies(d):
+		if not f.boss:
+			f.health = 0.0
+	for i in 5:
+		d.step()
+	_check(_boss(d).is_entering() and d.coop.enemies_left() == 1 and not d.coop.in_entrance()
+			and d.fighters[0].is_control_enabled(), "a short way in never becomes an entrance")
 
 
 func _test_rollback() -> void:

@@ -905,14 +905,15 @@ func transform_at(fraction: float) -> Transform3D:
 ## taunt while its entrance lasts. Empty = nothing special.
 func _entry_pose() -> Dictionary:
 	var f := _fighter
+	if _entry_aloft and not f.is_entering():
+		_entry_land()  # a slow frame went past the touchdown
 	if not f.is_entering() or (not _entry_from.is_finite() and not f.boss):
 		return {}
 	var p := _entry_progress(Engine.get_physics_interpolation_fraction())
 	if _entry_from.is_finite():
 		var up := EntryLeap.in_air(p, f.boss)
 		if _entry_aloft and not up:
-			_land_kick(Tuning.anim.land_full_speed)
-			entry_landed.emit()
+			_entry_land()
 		_entry_aloft = up
 		if up:
 			return POSES[&"jump"]
@@ -930,6 +931,12 @@ func _entry_pose() -> Dictionary:
 		return {}
 	_tracked = true
 	return StateTracks.sample(key, u * StateTracks.frames_of(key, f.tuning), f.tuning, POSES[&"idle"])
+
+
+func _entry_land() -> void:
+	_entry_aloft = false
+	_land_kick(Tuning.anim.land_full_speed)
+	entry_landed.emit()
 
 
 func _target_pose() -> Dictionary:

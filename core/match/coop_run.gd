@@ -210,10 +210,10 @@ func boss_pending() -> bool:
 
 
 ## A boss is making its entrance: it is the only enemy standing and still
-## ENTERING. Read from the fighters, so a rollback needs nothing.
+## ENTERING, by the long way in (beside minions it gets theirs). Read from the fighters, so a rollback needs nothing.
 func in_entrance() -> bool:
 	var f := entering_boss()
-	return f != null and _alive(ENEMY_TEAM) == 1
+	return f != null and _alive(ENEMY_TEAM) == 1 and f.entry_length() == Tuning.story.general_entrance_frames
 
 
 ## The boss while it is ENTERING, or null.
@@ -484,8 +484,10 @@ func _tick_boss() -> void:
 	if alive == 0:
 		f.begin_entry(Tuning.story.general_entrance_frames, is_ringside())
 		for e in director.entities:
-			if e is CombatEntity:
-				e.sim_dead = true  # nothing in flight at players who can't act
+			# Nothing in flight at players who can't act. A Warden's real shield
+			# is no shot: only its body can give it back.
+			if e is CombatEntity and not (e is WardenShield and not e.ice):
+				e.sim_dead = true
 	else:
 		f.begin_entry(_entry_frames(), is_ringside())
 	if director.story != null:

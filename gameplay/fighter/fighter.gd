@@ -1048,6 +1048,11 @@ func entry_progress(ahead := 0.0) -> float:
 	return clampf((_state_frame + ahead) / maxi(_state_len, 1), 0.0, 1.0)
 
 
+## Frames its way in takes (0 in any other state).
+func entry_length() -> int:
+	return _state_len if state == State.ENTERING else 0
+
+
 func _tick_entering() -> void:
 	_set_ground_velocity(Vector3.ZERO)
 	_face_target(_turn_step())

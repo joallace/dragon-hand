@@ -188,6 +188,7 @@ func _sync_boss() -> void:
 	var landed := EntryLeap.touchdown(true)
 	boss_bar.follow(boss if p >= landed else null, inverse_lerp(landed, landed + t.boss_bar_fill_share, p))
 	var area := views.view_rect() if views != null else Rect2(Vector2.ZERO, root.size)
+	var rows := _view_rows()
 	if boss_bar.visible:
 		var w := minf(clampf(area.size.x * t.boss_bar_width_ratio, t.boss_bar_width_range.x, t.boss_bar_width_range.y),
 				area.size.x - 2.0 * (t.side_margin + t.boss_bar_tip))
@@ -199,7 +200,11 @@ func _sync_boss() -> void:
 				mates += int(f.team == CoopRun.HUMAN_TEAM and not f.is_illusion())
 			bottom += mates * t.coop_partner_spacing + t.coop_partner_margin
 		boss_bar.size = Vector2(w, HudBossBar.plate_height())
-		boss_bar.position = Vector2(area.get_center().x - w * 0.5, area.end.y - bottom - boss_bar.size.y)
+		var y := area.end.y - bottom - boss_bar.size.y
+		if rows > 1:
+			# Two rows of views: under the seam, over the lower views' sky.
+			y = area.get_center().y + boss_bar.name_label.size.y + t.boss_bar_gap
+		boss_bar.position = Vector2(area.get_center().x - w * 0.5, y)
 	var k := smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.92, 1.0, p)) if entrance else 0.0
 	var band_h := area.size.y * t.entrance_band_ratio * k
 	for i in entrance_bands.size():
@@ -224,8 +229,9 @@ func _sync_boss() -> void:
 			ls.font_size = font_size
 		entrance_title.size = Vector2(area.size.x, t.entrance_title_font_size * 1.4)
 		entrance_subtitle.size = Vector2(area.size.x, t.entrance_subtitle_font_size * 1.4)
-		# Above the bar wherever that sits.
-		var y := minf(area.position.y + area.size.y * t.entrance_title_y,
+		# Above the bar, or below one on the seam.
+		var y := boss_bar.position.y + boss_bar.size.y + t.boss_bar_gap if rows > 1 else minf(
+				area.position.y + area.size.y * t.entrance_title_y,
 				boss_bar.position.y - entrance_title.size.y - entrance_subtitle.size.y - t.boss_bar_gap)
 		entrance_title.position = Vector2(area.position.x, y)
 		entrance_subtitle.position = entrance_title.position + Vector2(0.0, entrance_title.size.y)
@@ -241,6 +247,16 @@ func _fit_timer_font() -> void:
 
 ## `small`: names and counts, in the body font (the display face clogs at
 ## small sizes under an outline).
+## Rows the split views are laid out in.
+func _view_rows() -> int:
+	if views == null:
+		return 1
+	var tops := {}
+	for p: Control in views.panels.values():
+		tops[roundi(p.global_position.y)] = true
+	return maxi(tops.size(), 1)
+
+
 func _label(font_size: int, color: Color, small := false) -> Label:
 	var t := Tuning.hud
 	var l := Label.new()

@@ -66,6 +66,8 @@ func build() -> void:
 			if k != i:
 				_cameras[i].cull_mask &= ~(1 << (VIEW_LAYER_BIT + k))
 	_update(0.0)
+	for s in _seats:
+		_show(s)  # _update only does on a change
 
 
 func _add_seat(index: int, character: StringName) -> void:

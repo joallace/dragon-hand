@@ -32,6 +32,11 @@ func _ready() -> void:
 			var cur: Variant = Tuning.coop.get(prop)
 			Tuning.coop.set(prop, float(kv[1]) if cur is float else int(kv[1]))
 			print("override coop.%s = %s" % [prop, Tuning.coop.get(prop)])
+		elif kv.size() == 2 and kv[0].begins_with("story."):
+			var prop := kv[0].trim_prefix("story.")
+			var cur: Variant = Tuning.story.get(prop)
+			Tuning.story.set(prop, float(kv[1]) if cur is float else int(kv[1]))
+			print("override story.%s = %s" % [prop, Tuning.story.get(prop)])
 	print("coop_sim ", _args)
 	if _args["story"] >= 0:
 		Tuning.coop.offscreen_attack_rule = false

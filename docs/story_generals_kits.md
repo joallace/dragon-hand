@@ -693,10 +693,29 @@ pair, two seeds; before: 16 rounds, one seed): Grappler 61 -> 49, Zoner
 35 -> 50. Single pairings still lean hard (Grappler over Phantom, Clawer over
 Grappler).
 
-Not even at other levels, before or after: the CPU reads grabs almost
-perfectly at level 7 (Grappler wins 3 %, Phantom 90 %), and at level 3 the
-Zoner wins 85 %, the Warden 15 %. Widening or narrowing the
-`boss_profiles` ranges barely moved it.
+**Every story level (3-7).** Some kits gain far more from sharp reactions
+than others (at level 7 the Grappler won 3 %, the Phantom 90 %; at level 3
+the Zoner 85 %, the Warden 15 %), so each general's CPU has its own skill
+per level (`level_skills` in `CpuTuning.boss_profiles`, 0..1; the roster's
+is even steps). Level 5 is the anchor, 0.714 for all. Mean win % now:
+
+| Level | Grappler | Zoner | Clawer | Warden | Phantom | Bulwark | rounds per pair |
+|---|---|---|---|---|---|---|---|
+| 3 | 48 | 58 | 50 | 43 | 40 | 61 | 24 |
+| 4 | 46 | 62 | 40 | 48 | 52 | 52 | 10 |
+| 5 | 50 | 46 | 62 | 38 | 48 | 56 | 10 |
+| 6 | 54 | 46 | 46 | 40 | 56 | 58 | 10 |
+| 7 | 48 | 62 | 41 | 49 | 54 | 46 | 24 |
+
+(4 to 6 were measured before the last small nudges to levels 3, 4, 6 and 7.)
+- The Grappler's strings grow with its skill (`max_string_hits`, two hits at
+  level 3, the whole string at 7): sharp opponents break its grabs, and two
+  hits a string was all the rest of its damage.
+- The Zoner uses fewer Flame bursts and supers at low levels: they did most
+  of its damage there.
+- The top is steep: 0.02 of skill near 1.0 moves a win rate by 10-20 points.
+- Only against each other. Against the roster (Balanced stats) all six win
+  80-100 % at level 3 and 2-40 % at level 7.
 
 ## 5. Building blocks
 

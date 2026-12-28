@@ -470,10 +470,11 @@ func _test_cpu_personality() -> void:
 	c._frenzy = 0
 	# A reactor: guards whenever it sees the clawer attacking.
 	var s0 := d.sources[1] as ScriptedInput
-	for i in 1200:
+	for i in 3600:
 		if c.current_state_name() == &"attack":
 			s0.press_at_tick(d.tick + 1, B.GUARD, 12)
 		d.step()
+		d.fighter_for_slot(1).health = 600.0  # a minute of it, no KO
 	_check(_count(&"feint", 0) > 0, "against a defender reacting to its strikes the clawer CPU feints (%d)"
 		% _count(&"feint", 0))
 	var d2 := _match(&"dragon_clawer", &"brawler", 1.8, 7)

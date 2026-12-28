@@ -185,6 +185,17 @@ func _test_cpu_profile() -> void:
 	var t := Tuning.cpu.for_character(&"dragon_grappler")
 	_check(t.throw_chance == Tuning.cpu.boss_profiles[&"dragon_grappler"]["throw_chance"]
 			and t.throw_chance != Tuning.cpu.throw_chance, "a profile's values are laid over the shared tuning")
+	var own := src.brain.level
+	_check(is_equal_approx(src.brain.skill, prof.level_skills[own]),
+			"its brain plays at its own skill for level %d (%.2f)" % [own, src.brain.skill])
+	for id in CharacterRegistry.GENERAL_IDS:
+		var p := Tuning.cpu.for_character(id)
+		var rising := p.level_skills.size() == p.level_count()
+		for i in range(1, p.level_skills.size()):
+			rising = rising and p.level_skill(i) > p.level_skill(i - 1)
+		_check(rising, "%s: one skill per level, each above the last" % id)
+	_check(is_equal_approx(Tuning.cpu.level_skill(7), 1.0) and is_equal_approx(Tuning.cpu.level_skill(0), 0.0),
+			"the roster keeps the evenly spaced skills")
 
 
 func _test_mid_and_ko_orbs() -> void:

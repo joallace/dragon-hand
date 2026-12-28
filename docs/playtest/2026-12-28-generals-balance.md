@@ -31,12 +31,18 @@ Pose strips, before / after: `builds/pose_before/`, `builds/pose_after/`
 - [ ] Claw General: hits harder, more health. Still the light one?
 - [ ] Fortress General: Avalanche and Fault line now hurt. Can you jump them
       often enough?
+- [ ] CPU Flame General at level 3 (Normal): slower to react than the others.
+      Still a fight, or a pushover?
+- [ ] CPU Shadow and Shield Generals at level 3: sharper than before. Too hard
+      for a first story general?
+- [ ] CPU Grip General at level 7: full strings now, not two hits and a grab.
+      Still a wrestler?
 
 ## Not verified by the agent
 - Anything in motion: only still strips were looked at.
 - The holds with a victim in them (clinch, swing, carry).
 - The web renderer, gamepad feel, balance against people.
-- CPU vs CPU is even at level 5 only: the Grip General still loses nearly
-  everything at level 7, the Flame General wins most at level 3.
+- How hard each general now feels per level: their CPUs have their own skill
+  curves (`level_skills`), fitted against each other, not against a person.
 
 ## Notes

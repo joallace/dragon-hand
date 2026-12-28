@@ -12,6 +12,8 @@ a timeout or no image. `-s 648x1400` = a phone's window, `-c` =
 Compatibility (web) renderer, `-m` = one contact sheet (`sheet.png`) to look
 at instead of every image. A throwaway scene works too (`tools/offscreen.sh
 res://tests/_tmp/shot.tscn`, saving to its `out=`). Linux with KWin only.
+If KWin aborts (no image, "X connection broken"), run it with
+`KWIN_COMPOSE=Q` (software compositing; the game still draws on the GPU).
 Not for timing (`frame_probe`): the virtual screen isn't real pacing.
 
 `tools/matchup_sim.tscn`: headless roster balance: CPU vs CPU rounds for every
@@ -19,6 +21,16 @@ character pairing, sides swapped. `godot --headless res://tools/matchup_sim.tscn
 -- runs=24 levels=2,4,6,7 [seed=1 only=titan]`; a pairing needs ~50 rounds to
 get below ~10 points of noise (compare the mirror matches), and the CPU
 doesn't play to a character's strengths, so low levels undersell Sprite.
+`ids=generals|all|<id>,<id>` picks the fighters (one pair per process runs
+in parallel), `boss=1` full boss stats, `mirrors=0`; `boss.<prop>=<n>`,
+`<character>.<stat>=<n>`, `cpu.<general>.<prop>=<weak>:<strong>` try a
+number without editing data.
+
+`tools/special_damage.tscn`: what each special really does to a standing
+victim at 1.3-8 m (multi-hits, holds, rings, knockdowns included, which the
+frame data sheet can't add up): `godot --headless
+res://tools/special_damage.tscn -- [chars=dragon_zoner,titan moves=1
+only=ultimate]`, seconds per character.
 
 `tools/cpu_probe.tscn`: how CPU vs CPU rounds are won, for one pairing per
 level: damage share by move, landed / blocked hits, every fighter event per

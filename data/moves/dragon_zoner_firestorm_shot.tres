@@ -6,7 +6,7 @@
 script = ExtResource("1_ntxuh")
 id = &"dragon_zoner_firestorm_shot"
 active = 1
-damage = 10.0
+damage = 15.0
 hitstun = 20
 guard_stun = 12
 knockback = Vector3(0, 2, 4)
@@ -20,3 +20,4 @@ travel_speed = 21.0
 lifetime_frames = 75
 ki_power = 3
 exclusive = true
+homing_deg = 60.0

@@ -19,4 +19,4 @@ travel_speed = 4.6
 lifetime_frames = 240
 ki_power = 2
 exclusive = true
-homing_deg = 75.0
+homing_deg = 110.0

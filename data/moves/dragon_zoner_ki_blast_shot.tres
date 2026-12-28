@@ -7,7 +7,7 @@
 script = ExtResource("1_5jpht")
 id = &"dragon_zoner_ki_blast_shot"
 active = 1
-damage = 6.0
+damage = 7.5
 hitstun = 16
 guard_stun = 8
 knockback = Vector3(0, 0, 2)

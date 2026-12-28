@@ -6,9 +6,15 @@ extends Node
 ## catches a broken pairing; it doesn't replace playing them.
 ##   godot --headless res://tools/matchup_sim.tscn -- runs=20 levels=3,5,7 [seed=1 only=titan time=0]
 ## `time` overrides the round time in seconds (0 = infinite: natural round
-## length); empty = the default rules.
+## length); empty = the default rules. `ids=generals|all|<id>,<id>` picks other
+## characters than the roster; `boss=1` gives the generals their full boss
+## stats (default: Balanced, as in versus); `mirrors=0` skips a character
+## against itself (one pairing per process runs them in parallel).
+## Try a number without editing data: `boss.<property>=<n>` (BossTuning),
+## `<character>.<stat>=<n>` (its stat_overrides, max_health...), or
+## `cpu.<general>.<property>=<weak>:<strong>` (its CPU profile).
 
-var _args := {"runs": "20", "levels": "3,5,7", "seed": "1", "only": "", "time": ""}
+var _args := {"runs": "20", "levels": "3,5,7", "seed": "1", "only": "", "time": "", "ids": "", "boss": "0", "mirrors": "1"}
 
 
 func _ready() -> void:
@@ -16,8 +22,21 @@ func _ready() -> void:
 		var kv := a.split("=")
 		if kv.size() == 2 and _args.has(kv[0]):
 			_args[kv[0]] = kv[1]
+		elif kv.size() == 2 and "." in kv[0]:
+			_override(kv[0], kv[1])
 	print("matchup_sim ", _args)
 	var ids := CharacterRegistry.ids()
+	match String(_args["ids"]):
+		"":
+			pass
+		"generals":
+			ids = CharacterRegistry.GENERAL_IDS.duplicate()
+		"all":
+			ids = CharacterRegistry.all_ids()
+		_:
+			ids.clear()
+			for c in String(_args["ids"]).split(",", false):
+				ids.append(StringName(c))
 	var levels: Array[int] = []
 	for l in String(_args["levels"]).split(","):
 		levels.append(int(l))
@@ -31,6 +50,8 @@ func _ready() -> void:
 		var table := {}
 		for i in ids.size():
 			for j in range(i, ids.size()):
+				if i == j and _args["mirrors"] == "0":
+					continue
 				if _args["only"] != "" and _args["only"] != String(ids[i]) and _args["only"] != String(ids[j]):
 					continue
 				var r := _pairing(ids[i], ids[j], li)
@@ -54,6 +75,20 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
+func _override(key: String, value: String) -> void:
+	var path := key.split(".")
+	if path[0] == "boss":
+		assert(path[1] in Tuning.boss)
+		Tuning.boss.set(path[1], float(value))
+	elif path[0] == "cpu":
+		var v: Variant = float(value)
+		if ":" in value:
+			v = Vector2(float(value.get_slice(":", 0)), float(value.get_slice(":", 1)))
+		Tuning.cpu.boss_profiles[StringName(path[1])][StringName(path[2])] = v
+	else:
+		CharacterRegistry.load_def(StringName(path[0])).stat_overrides[path[1]] = float(value)
+
+
 func _pairing(a: StringName, b: StringName, level: int) -> Dictionary:
 	var wins_a := 0
 	var decided := 0
@@ -73,6 +108,7 @@ func _pairing(a: StringName, b: StringName, level: int) -> Dictionary:
 func _match(a: StringName, b: StringName, level: int, seed_value: int) -> Dictionary:
 	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.VERSUS_CPU)
 	cfg.rng_seed = seed_value
+	cfg.boss_stats = _args["boss"] == "1"
 	if String(_args["time"]) != "":
 		cfg.round_time_seconds = int(_args["time"])
 	for i in 2:

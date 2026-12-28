@@ -16,6 +16,7 @@ knockdown = true
 is_throw = true
 ground_bounce = true
 is_heavy = true
+hitstop = 10
 shake = 0.7
 grants_hit_ki = false
 hitbox_offset = Vector3(0, 1.1, 1)

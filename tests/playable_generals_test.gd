@@ -105,7 +105,7 @@ func _test_boss_vs_balanced_stats() -> void:
 	var b_boss := d_boss.fighter_for_slot(1)
 	_check(not z_boss.balanced_general and not b_boss.balanced_general,
 			"Boss mode leaves balanced_general off")
-	_check(is_equal_approx(z_boss.tuning.max_health, 1300.0) and is_equal_approx(b_boss.tuning.max_health, 1700.0),
+	_check(is_equal_approx(z_boss.tuning.max_health, 1500.0) and is_equal_approx(b_boss.tuning.max_health, 1700.0),
 			"Boss mode keeps full boss HP (%.0f / %.0f)" % [z_boss.tuning.max_health, b_boss.tuning.max_health])
 	_check(HudHealthBar.bars_of(z_boss) == 5 and HudHealthBar.bars_of(b_boss) == 5,
 			"Boss mode keeps 5 HUD health bars")
@@ -121,7 +121,7 @@ func _test_boss_vs_balanced_stats() -> void:
 	var b_bal := d_bal.fighter_for_slot(1)
 	_check(z_bal.balanced_general and b_bal.balanced_general,
 			"Balanced mode marks playable generals balanced_general")
-	var exp_z_hp := roundf(1300.0 * bt.balanced_health_scale)
+	var exp_z_hp := roundf(1500.0 * bt.balanced_health_scale)
 	var exp_b_hp := roundf(1700.0 * bt.balanced_health_scale)
 	_check(is_equal_approx(z_bal.tuning.max_health, exp_z_hp) and is_equal_approx(b_bal.tuning.max_health, exp_b_hp),
 			"Balanced mode scales general HP (%.0f / %.0f)" % [z_bal.tuning.max_health, b_bal.tuning.max_health])

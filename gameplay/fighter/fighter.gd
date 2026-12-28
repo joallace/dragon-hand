@@ -572,6 +572,8 @@ var _frost: int = 0
 var _frost_wait: int = 0
 var _frost_tick: int = 0
 var _frost_immune: int = 0
+## Frames until burning ground (Hazard PATCH, anyone's) can burn it again.
+var _burn_wait: int = 0
 ## Veil (Phantom) state: frames until it can veil again; a blink in progress
 ## (gone), whether its end (_leap_to) is latched, and the Unmasked extra
 ## frames left of it; illusions asked for ([pos, yaw, mirror], spawned by the
@@ -801,6 +803,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_frenzy_idle = 0
 	_frenzy_cool_tick = 0
 	_recovery_extra = 0
+	_burn_wait = 0
 	_veil_cooldown = 0
 	_illusion_queue = []
 	_illusion_left = 0
@@ -1791,6 +1794,11 @@ func receive_hit(hb: Hitbox) -> Contact:
 			return Contact.PERFECT_DODGE
 	if (not low_grab_beats_duck and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
 		return Contact.NONE
+	# Overlapping fire patches burn as one.
+	if hb.source is Hazard and (hb.source as Hazard).shape == Hazard.Shape.PATCH:
+		if _burn_wait > 0:
+			return Contact.NONE
+		_burn_wait = (hb.source as Hazard).hit_interval_frames
 	if hb.is_throw:
 		if hb.z_counterable and _guard_result_for(hb) >= 0 and _try_guard_vanish(hb):
 			return Contact.NONE
@@ -4896,6 +4904,8 @@ func _tick_timers() -> void:
 		_shrug_frames -= 1
 	if _shield_crack_wait > 0:
 		_shield_crack_wait -= 1
+	if _burn_wait > 0:
+		_burn_wait -= 1
 	if _veil_cooldown > 0:
 		_veil_cooldown -= 1
 	if _hurled_frames > 0:
@@ -5298,6 +5308,7 @@ func save_state() -> Dictionary:
 		"shield": _shield, "shield_cracks": _shield_cracks, "shield_crack_wait": _shield_crack_wait,
 		"ward_stored": _ward_stored,
 		"frost": _frost, "frost_wait": _frost_wait, "frost_tick": _frost_tick, "frost_immune": _frost_immune,
+		"burn_wait": _burn_wait,
 		"veil_cooldown": _veil_cooldown, "blinking": _blinking, "blink_latched": _blink_latched,
 		"blink_hold": _blink_hold, "illusion_queue": _illusion_queue.duplicate(true),
 		"illusion_left": _illusion_left, "illusion_mirror": _illusion_mirror,
@@ -5437,6 +5448,7 @@ func load_state(s: Dictionary) -> void:
 	_frost_wait = s["frost_wait"]
 	_frost_tick = s["frost_tick"]
 	_frost_immune = s["frost_immune"]
+	_burn_wait = s["burn_wait"]
 	_veil_cooldown = s["veil_cooldown"]
 	_blinking = s["blinking"]
 	_blink_latched = s["blink_latched"]

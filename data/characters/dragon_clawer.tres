@@ -121,7 +121,7 @@ stat_overrides = {
 "jump_velocity": 8.0,
 "knockback_taken_mult": 1.0,
 "lying_height": 0.49500000000000005,
-"max_health": 1300.0,
+"max_health": 1650.0,
 "sway_distance": 1.6,
 "walk_speed": 6.8
 }

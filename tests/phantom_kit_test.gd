@@ -600,6 +600,7 @@ func _test_shadow_first() -> void:
 func _test_cpu() -> void:
 	var d := _match(PHANTOM, &"brawler", 3.6, 7)
 	var p := d.fighter_for_slot(0)
+	p.ki = p.ki_max()
 	var s1 := d.sources[1] as ScriptedInput
 	var pokes := 0
 	var last := &""

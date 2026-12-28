@@ -548,13 +548,13 @@ in `Tuning.boss` "Veil (Phantom)"), moves in `generate_moves.gd`
 `_apply_phantom_kit`, CPU knobs `recharge_*`, `poke_chance`
 (`Tuning.cpu`), test `tests/phantom_kit_test`. Choices the text above
 left open:
-- A veil costs 1 bar with a 150-frame cooldown; Unmasked, half a bar, but
+- A veil costs 1.5 bars with a 240-frame cooldown; Unmasked, 0.75, but
   every reappearance takes 8 frames longer. It can't veil during any part
   of its own attacks, recovery included.
 - An illusion is a real `Fighter` with `illusion_of` set, in slots of its
   own (`MatchDirector.ILLUSION_SLOT_BASE`, never a player's or a crowd
   enemy's). It copies the phantom's state each tick and isn't counted for
-  round ends, waves, the field cap or revives. At most 4 at once, 5 s
+  round ends, waves, the field cap or revives. At most 4 at once, 3 s
   each; popping one gives the phantom a quarter bar. "On the side it isn't
   attacking from" is where they are placed, not a CPU choice.
 - Moves that teleport are data: `MoveData.blink*` (vanish for the lunge,
@@ -659,6 +659,41 @@ moves in `generate_moves.gd` `_apply_bulwark_kit`, test
   CRACK); only the low guard holds them, at a ki price.
 - Not built: the plate wear shown on the boss bar, crack decals, falling
   plate props (the broken piece just disappears with a burst of debris).
+
+### Damage and balance (2026-12-28)
+
+What a landed special does to a standing Brawler (1000 health, full boss
+stats; `tools/special_damage.tscn`, held to a band by
+`tests/general_specials_test`: 2-bar supers 40-80, ultimates 70-115; the
+roster's do 47-85 and 81-110):
+
+| General | super1 | super2 | ultimate |
+|---|---|---|---|
+| Grappler | 50 | 60 | 107 (was 117) |
+| Zoner | 45 (was 30) | 43 | 95 (was 11: its one hit floored you) |
+| Clawer | 63 | 48 (was 34) | 75 (was 30), plus the ki it tears off |
+| Warden | 45 (was 35) | 76 full, 15 empty (was 9) | 95 (was 73) |
+| Phantom | 48 | 45 | 93 (was 83) |
+| Bulwark | 43 (was 14) | 46 (was 19) | 94 (was 56) |
+
+- **Fire burns once** per `fire_patch_hit_interval_frames`, however many
+  patches overlap (`Fighter._burn_wait`): Ground breath did 110, now 35.
+- Clawer's Pounce 44 -> 29; Grappler's Leg pick 30 -> 23, Clinch 35 -> 31,
+  and less on Bull catch and Reversal.
+- Bodies: Zoner and Clawer got health and damage, Phantom lost some of both
+  and pays more for veils and teleports, Warden trades a little health for
+  damage.
+
+CPU vs CPU, level 5, mean win % against the other generals (28 rounds per
+pair, two seeds; before: 16 rounds, one seed): Grappler 61 -> 49, Zoner
+70 -> 57, Clawer 7 -> 49, Warden 38 -> 54, Phantom 89 -> 40, Bulwark
+35 -> 50. Single pairings still lean hard (Grappler over Phantom, Clawer over
+Grappler).
+
+Not even at other levels, before or after: the CPU reads grabs almost
+perfectly at level 7 (Grappler wins 3 %, Phantom 90 %), and at level 3 the
+Zoner wins 85 %, the Warden 15 %. Widening or narrowing the
+`boss_profiles` ranges barely moved it.
 
 ## 5. Building blocks
 

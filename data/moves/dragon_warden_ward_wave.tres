@@ -6,7 +6,7 @@
 script = ExtResource("1_8yi7f")
 id = &"dragon_warden_ward_wave"
 active = 1
-damage = 8.75
+damage = 15.0
 hitstun = 20
 knockback = Vector3(0, 0, 3)
 guard_ki_cost = 8.0

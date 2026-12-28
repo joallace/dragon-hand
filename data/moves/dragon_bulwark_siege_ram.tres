@@ -20,6 +20,7 @@ guard_ki_cost = 26.0
 guard_results = Array[int]([1, 1, 1])
 is_heavy = true
 shake = 0.55
+z_counterable = true
 hitbox_offset = Vector3(0, 1.1, 1)
 hitbox_radius = 0.75
 lunge_speed = 16.0

@@ -6,7 +6,7 @@
 script = ExtResource("1_tcddi")
 id = &"dragon_zoner_ki_blast_charged_shot"
 active = 1
-damage = 14.25
+damage = 17.25
 hitstun = 24
 guard_stun = 14
 knockback = Vector3(0, 4, 6)

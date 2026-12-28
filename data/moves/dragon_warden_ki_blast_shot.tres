@@ -6,7 +6,7 @@
 script = ExtResource("1_dso84")
 id = &"dragon_warden_ki_blast_shot"
 active = 1
-damage = 6.5625
+damage = 6.875000000000001
 hitstun = 16
 guard_stun = 8
 knockback = Vector3(0, 0, 2)

@@ -113,11 +113,11 @@ stat_overrides = {
 "getup_attack_invuln_frames": 16,
 "knockback_taken_mult": 0.9,
 "lying_height": 0.5040000000000001,
-"max_health": 1300.0,
+"max_health": 1150.0,
 "sway_distance": 1.5714285714285716,
-"teleport_cost_bars": 0.5,
+"teleport_cost_bars": 0.75,
 "teleport_frames": 12,
-"teleport_max_per_combo": 4,
+"teleport_max_per_combo": 3,
 "vanish_escape_cost_bars": 1.25,
 "walk_speed": 6.2
 }

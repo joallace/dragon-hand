@@ -6,7 +6,7 @@
 script = ExtResource("1_af5kd")
 id = &"dragon_phantom_ki_blast_shot"
 active = 1
-damage = 5.9375
+damage = 5.0
 hitstun = 16
 guard_stun = 8
 knockback = Vector3(0, 0, 2)

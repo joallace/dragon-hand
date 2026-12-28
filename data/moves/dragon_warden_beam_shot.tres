@@ -6,7 +6,7 @@
 script = ExtResource("1_biq7o")
 id = &"dragon_warden_beam_shot"
 active = 72
-damage = 4.7250000000000005
+damage = 4.95
 guard_stun = 12
 knockback = Vector3(0, 0, 1)
 guard_ki_cost = 13.799999999999999

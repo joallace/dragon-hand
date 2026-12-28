@@ -258,6 +258,7 @@ func _test_lobbed_fireball_and_burning_ground() -> void:
 	for i in Tuning.boss.fire_patch_hit_interval_frames + 6:
 		d.step()
 	_check(burned_once and p.health < hp_mid, "burning ground hurts standing victim repeatedly")
+	_test_overlapping_fire()
 	# Place Brawler jumping above patch height: takes 0 damage while airborne above height.
 	var d2 := _match(&"dragon_zoner", &"brawler", 6.0)
 	var z2 := d2.fighter_for_slot(0)
@@ -278,6 +279,43 @@ func _test_lobbed_fireball_and_burning_ground() -> void:
 		if p2.global_position.y > Tuning.boss.fire_patch_height:
 			hp_air_end = p2.health
 	_check(jumped_high and is_equal_approx(hp_air_end, hp_jump0), "jumping clears burning ground cleanly")
+
+
+## Standing where several patches overlap burns like one patch: once per
+## interval, also across a save / load between two burns.
+func _test_overlapping_fire() -> void:
+	var interval := Tuning.boss.fire_patch_hit_interval_frames
+	var patch_move := CharacterRegistry.load_def(&"dragon_zoner").move(&"dragon_zoner_ground_breath").spawn_move
+	var burns: Array[int] = []
+	for patches: int in [1, 3]:
+		var d := _match(&"dragon_zoner", &"brawler", 8.0)
+		var p := d.fighter_for_slot(1)
+		for i in patches:
+			# Laid a few ticks apart, as a breath does: their intervals don't line up.
+			Hazard.spawn_fire_patch(d, d.fighter_for_slot(0), patch_move, p.global_position)
+			for k in 5:
+				d.step()
+		var n := 0
+		var hp := p.health
+		for i in interval * 4:
+			d.step()
+			if p.health < hp:
+				n += 1
+			hp = p.health
+		burns.append(n)
+		if patches == 3:
+			var snap := d.save_state().duplicate(true)
+			_check(p._burn_wait > 0, "saved between two burns (%d frames to go)" % p._burn_wait)
+			for i in interval * 2:
+				d.step()
+			var want := StateHash.of(d)
+			p._burn_wait = 0
+			d.load_state(snap.duplicate(true))
+			for i in interval * 2:
+				d.step()
+			_check(StateHash.of(d) == want, "the wait between burns survives save / load")
+	_check(burns[0] >= 3 and absi(burns[1] - burns[0]) <= 1,
+			"three overlapping patches burn like one (%d vs %d burns)" % [burns[1], burns[0]])
 
 
 # 5. Ground breath (heavy_low at range) & Flame burst (radial push-off, long recovery)

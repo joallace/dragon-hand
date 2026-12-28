@@ -6,7 +6,7 @@
 script = ExtResource("1_d6u8f")
 id = &"dragon_warden_shield_disc"
 active = 1
-damage = 17.5
+damage = 22.5
 hitstun = 34
 guard_stun = 14
 knockback = Vector3(0, 0, 2)

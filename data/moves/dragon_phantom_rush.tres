@@ -6,10 +6,10 @@
 script = ExtResource("1_eh4ck")
 id = &"dragon_phantom_rush"
 pose = &"dash_punch"
-startup = 7
+startup = 8
 active = 6
 recovery = 29
-damage = 9.5
+damage = 8.0
 hitstun = 40
 guard_stun = 12
 knockback = Vector3(0, 0, 0.5)

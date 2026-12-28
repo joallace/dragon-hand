@@ -650,7 +650,7 @@ func _generals() -> Array[Dictionary]:
 				"trim": Color(0.93, 0.88, 0.74), "hair": Color(0.22, 0.11, 0.05)},
 			"tagline": "Iron-grip grappler", "traits": ["High/low grabs & holds", "Can't be thrown; Heel turn chains"],
 			"scale": 1.25, "damage": 1.1, "frames": 1.12, "reach": 1.12, "height": 1.1, "guard_ki": 1.1,
-			"stats": {"max_health": 1500.0, "walk_speed": 5.0, "dash_speed": 13.5, "knockback_taken_mult": 0.7},
+			"stats": {"max_health": 1450.0, "walk_speed": 5.0, "dash_speed": 13.5, "knockback_taken_mult": 0.7},
 			"moves": {},
 		},
 		{  # Zoner ("the furnace", docs/story_generals_kits.md §4.2): heat + vent,
@@ -663,8 +663,8 @@ func _generals() -> Array[Dictionary]:
 			"palette": {"skin": Color(1.0, 0.66, 0.22), "cloth": Color(0.13, 0.1, 0.1),
 				"trim": Color(0.96, 0.9, 0.78), "hair": Color(0.17, 0.05, 0.04)},
 			"tagline": "Fire-breathing zoner", "traits": ["Furnace heat & burning ground", "Fire breath & firestorm"],
-			"scale": 1.18, "damage": 0.95, "frames": 1.0, "reach": 1.05, "height": 1.05, "guard_ki": 1.0,
-			"stats": {"max_health": 1300.0, "walk_speed": 5.6, "dash_speed": 15.0, "knockback_taken_mult": 0.8,
+			"scale": 1.18, "damage": 1.15, "frames": 1.0, "reach": 1.05, "height": 1.05, "guard_ki": 1.0,
+			"stats": {"max_health": 1500.0, "walk_speed": 5.6, "dash_speed": 15.0, "knockback_taken_mult": 0.8,
 				"ki_charge_per_frame": 100.0 / 50.0, "ki_blast_cost": 7.0},
 			"moves": {
 				# Fire breath (super2): 7 m cone, wide, fast, homes hard, ki guard drains ki.
@@ -674,7 +674,7 @@ func _generals() -> Array[Dictionary]:
 				"beam": {"startup": 12, "spawn_frame": 12, "recovery": 52, "heat_gain": 26, "exclusive": true},
 				# Ember (ki_blast): quick, cheap fireball that swallows ki blasts; held = Lobbed fireball.
 				"ki_blast_shot": {"ki_power": KI_POWER_BEAM, "hitbox_radius": 0.32, "travel_speed": 24.0,
-					"damage": 24.0 * DAMAGE_SCALE},
+					"damage": 30.0 * DAMAGE_SCALE},
 				"ki_blast": {"startup": 6, "spawn_frame": 6, "recovery": 12, "heat_gain": 10,
 					"charge_move": &"dragon_zoner_lobbed_fireball", "exclusive": true},
 				# Short 2-hit light string up close (jab1 -> jab2, no further chain).
@@ -691,9 +691,9 @@ func _generals() -> Array[Dictionary]:
 				"trim": Color(0.96, 0.95, 0.86), "hair": Color(0.05, 0.16, 0.08)},
 			"tagline": "Frenzied raider", "traits": ["Claws shred your guard: dodge",
 				"Frenzy grows with every hit it lands"],
-			"scale": 1.1, "damage": 0.95, "frames": 0.85, "reach": 0.98, "height": 1.0, "guard_ki": 0.95,
+			"scale": 1.1, "damage": 1.25, "frames": 0.85, "reach": 1.03, "height": 1.0, "guard_ki": 0.95,
 			# Thin skin: full knockback, the only general that juggles like you.
-			"stats": {"max_health": 1300.0, "walk_speed": 6.8, "dash_speed": 18.0, "jump_velocity": 8.0,
+			"stats": {"max_health": 1650.0, "walk_speed": 6.8, "dash_speed": 18.0, "jump_velocity": 8.0,
 				"knockback_taken_mult": 1.0},
 			"moves": {},
 		},
@@ -707,7 +707,7 @@ func _generals() -> Array[Dictionary]:
 				"trim": Color(0.95, 0.95, 0.98), "hair": Color(0.92, 0.92, 0.95)},
 			"tagline": "Frozen wall", "traits": ["Shield stops strikes and returns ki: flank or crack it",
 				"Its chill builds up until you freeze"],
-			"scale": 1.2, "damage": 1.05, "frames": 1.05, "reach": 1.08, "height": 1.05, "guard_ki": 1.15,
+			"scale": 1.2, "damage": 1.1, "frames": 1.05, "reach": 1.08, "height": 1.05, "guard_ki": 1.15,
 			"stats": {"max_health": 1450.0, "walk_speed": 5.2, "dash_speed": 14.0, "knockback_taken_mult": 0.75,
 				"counter_guard_window_frames": 4},
 			"moves": {},
@@ -721,10 +721,10 @@ func _generals() -> Array[Dictionary]:
 			"skills": [&"veil"],
 			"tagline": "The shell game", "traits": ["Spends ki to vanish out of hits",
 				"Illusions cast no shadow"],
-			"scale": 1.12, "damage": 0.95, "frames": 0.92, "reach": 1.0, "height": 1.0, "guard_ki": 0.95,
-			"stats": {"max_health": 1300.0, "walk_speed": 6.2, "dash_speed": 17.0, "knockback_taken_mult": 0.9,
+			"scale": 1.12, "damage": 0.8, "frames": 0.95, "reach": 1.0, "height": 1.0, "guard_ki": 0.95,
+			"stats": {"max_health": 1150.0, "walk_speed": 6.2, "dash_speed": 17.0, "knockback_taken_mult": 0.9,
 				"teleport_frames": 12,
-				"teleport_cost_bars": 0.5, "teleport_max_per_combo": 4, "vanish_escape_cost_bars": 1.25},
+				"teleport_cost_bars": 0.75, "teleport_max_per_combo": 3, "vanish_escape_cost_bars": 1.25},
 			"moves": {},
 		},
 		{  # Bulwark ("the fortress", docs/story_generals_kits.md §4.6): helm /
@@ -1072,7 +1072,7 @@ func _apply_zoner_kit(d: Resource) -> void:
 	# low Dragon's furnace sweep, and Stoked Embers).
 	var fire_patch := _mk({}, {
 		"id": &"dragon_zoner_fire_patch", "pose": &"", "height": LOW,
-		"active": 1, "damage": 22.0, "hitstun": 10, "hitstop": 0,
+		"active": 1, "damage": 20.0, "hitstun": 10, "hitstop": 0,
 		"knockback": Vector3(0, 0, 1.0), "guard_results": G_KI_LOW, "guard_stun": 6,
 		"guard_ki_cost": 6.0, "grants_hit_ki": false, "shake": 0.08, "exclusive": true,
 	})
@@ -1086,7 +1086,7 @@ func _apply_zoner_kit(d: Resource) -> void:
 	# Lobbed fireball (held ki_blast): ballistic arc to target's spot + fire patch.
 	var lob_shot := _mk({}, {
 		"id": &"dragon_zoner_lobbed_fireball_shot", "pose": &"", "active": 1,
-		"damage": 48.0, "hitstun": 22, "knockback": Vector3(0, 3.5, 4.5), "knockdown": true,
+		"damage": 56.0, "hitstun": 22, "knockback": Vector3(0, 3.5, 4.5), "knockdown": true,
 		"is_heavy": true, "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 28.0,
 		"hitbox_offset": Vector3(0.15, 1.5, 0.7), "hitbox_radius": 0.45,
 		"travel_speed": 14.0, "lifetime_frames": 90, "ki_gain": -2.0,
@@ -1105,8 +1105,8 @@ func _apply_zoner_kit(d: Resource) -> void:
 	# Flame burst (heavy, shop-taught): radial fire ring, push-off on guard, long recovery.
 	var flame_burst := _mk({}, {
 		"id": &"dragon_zoner_flame_burst", "button": HEAVY, "pose": &"flame_burst",
-		"guard_results": G_PUSH, "radial": true, "is_heavy": true, "armor_hits": 1,
-		"startup": 13, "active": 6, "recovery": 34, "damage": 65.0, "hitstun": 28,
+		"guard_results": G_PUSH, "radial": true, "z_counterable": true, "is_heavy": true, "armor_hits": 1,
+		"startup": 13, "active": 6, "recovery": 34, "damage": 75.0, "hitstun": 28,
 		"knockback": Vector3(0, 3.0, 10.0), "knockdown": true, "loop_group": &"blow_away",
 		"guard_stun": 16, "guard_ki_cost": 20.0, "hitbox_offset": Vector3(0, 1.0, 0),
 		"hitbox_radius": 2.3, "shake": 0.4, "heat_gain": 16, "exclusive": false,
@@ -1124,10 +1124,10 @@ func _apply_zoner_kit(d: Resource) -> void:
 	# Super 1: Firestorm — three fanned fireballs, each swallowing player ki blasts.
 	var storm_shot := _mk({}, {
 		"id": &"dragon_zoner_firestorm_shot", "pose": &"", "active": 1,
-		"damage": 40.0, "hitstun": 20, "knockback": Vector3(0, 2.0, 4.0),
+		"damage": 60.0, "hitstun": 20, "knockback": Vector3(0, 2.0, 4.0),
 		"is_heavy": true, "guard_results": G_KI, "guard_stun": 12, "guard_ki_cost": 18.0,
 		"hitbox_offset": Vector3(0.0, 1.4, 0.8), "hitbox_radius": 0.42,
-		"travel_speed": 21.0, "lifetime_frames": 75, "grants_hit_ki": false,
+		"travel_speed": 21.0, "lifetime_frames": 75, "homing_deg": 60.0, "grants_hit_ki": false,
 		"ki_power": KI_POWER_BEAM, "exclusive": true,
 	})
 	_save_move(storm_shot)
@@ -1142,10 +1142,10 @@ func _apply_zoner_kit(d: Resource) -> void:
 	# Ultimate: Dragon's furnace — 180-deg sweeping breath at HIGH (duck) or LOW (jump + fire).
 	var furnace_shot := _mk({}, {
 		"id": &"dragon_zoner_furnace_shot", "pose": &"", "active": 66,
-		"damage": 45.0, "hitstun": 24, "knockback": Vector3(0, 4.0, 7.0), "knockdown": true,
-		"is_heavy": true, "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 18.0,
+		"damage": 380.0, "hitstun": 40, "knockback": Vector3(0, 7.0, 9.0), "knockdown": true, "loop_group": &"blow_away",
+		"is_heavy": true, "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
 		"hitbox_offset": Vector3(0, 1.72, 0.8), "hitbox_radius": 0.45, "hitbox_length": 9.0,
-		"travel_speed": 50.0, "multi_hit_interval": 10, "hitstop": 2, "shake": 0.35,
+		"travel_speed": 50.0, "hitstop": 14, "shake": 0.8,
 		"grants_hit_ki": false, "ki_power": KI_POWER_ULTIMATE,
 		"beam_sweep_deg": 180.0, "spawns_hazard": true, "spawn_move": fire_patch_res,
 		"exclusive": true,
@@ -1183,7 +1183,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"id": &"dragon_grappler_clinch", "button": THROW, "pose": &"clinch",
 		"height": HIGH, "is_throw": true, "is_heavy": true, "armor_hits": 1,
 		"can_chain_throw": true, "startup": 8, "active": 4, "recovery": 32,
-		"damage": 140.0, "hitstun": 30, "knockback": Vector3(0, 5.0, 5.5),
+		"damage": 125.0, "hitstun": 30, "knockback": Vector3(0, 5.0, 5.5),
 		"knockdown": true, "guard_ki_cost": 5.5,
 		"hitbox_offset": Vector3(0, 1.55, 1.05), "hitbox_radius": 0.65,
 		"track_frames": 3, "shake": 0.45, "exclusive": true,
@@ -1194,7 +1194,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"id": &"dragon_grappler_leg_pick", "button": HEAVY, "pose": &"leg_pick",
 		"height": LOW, "is_throw": true, "is_heavy": true, "armor_hits": 1,
 		"low_profile": true, "can_chain_throw": true,
-		"startup": 10, "active": 5, "recovery": 32, "damage": 120.0,
+		"startup": 10, "active": 5, "recovery": 32, "damage": 90.0,
 		"hitstun": 24, "knockback": Vector3(0, 4.5, 6.0), "knockdown": true,
 		"hitbox_offset": Vector3(0, 0.45, 1.05), "hitbox_radius": 0.62,
 		"lunge_speed": 8.0, "lunge_start": 4, "lunge_frames": 8,
@@ -1207,7 +1207,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"height": HIGH, "is_throw": true, "anti_air_grab": true, "is_heavy": true,
 		"armor_hits": 1, "hold_unbreakable": true, "hold_frames": 16,
 		"hold_kind": &"powerbomb", "taunt_after_throw": true,
-		"startup": 8, "active": 8, "recovery": 30, "damage": 160.0,
+		"startup": 8, "active": 8, "recovery": 30, "damage": 130.0,
 		"hitstun": 28, "knockback": Vector3(0, 2.5, 5.0), "knockdown": true,
 		"ground_bounce": true, "hitbox_offset": Vector3(0, 1.95, 1.0), "hitbox_radius": 0.9,
 		"shake": 0.65, "exclusive": true,
@@ -1216,7 +1216,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 	# Spear (dash_attack, shop-taught): lunging tackle from 4-6 m, armour 1, knockdown; sway slides past.
 	var spear := _mk({}, {
 		"id": &"dragon_grappler_spear", "button": LIGHT, "pose": &"spear",
-		"is_heavy": true, "armor_hits": 1,
+		"is_heavy": true, "armor_hits": 1, "z_counterable": true,
 		"startup": 10, "active": 12, "recovery": 26, "damage": 95.0,
 		"hitstun": 24, "knockback": Vector3(0, 4.0, 10.5), "knockdown": true,
 		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 24.0,
@@ -1230,8 +1230,8 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"id": &"dragon_grappler_reversal", "button": LIGHT, "pose": &"armlock",
 		"is_throw": true, "is_heavy": true,
 		"hold_unbreakable": true, "hold_frames": 66, "hold_tick_interval": 12,
-		"hold_tick_damage": 4.5, "hold_mash_frames": 8, "hold_kind": &"armlock",
-		"startup": 3, "active": 5, "recovery": 24, "damage": 90.0,
+		"hold_tick_damage": 12.0 * DAMAGE_SCALE, "hold_mash_frames": 8, "hold_kind": &"armlock",
+		"startup": 3, "active": 5, "recovery": 24, "damage": 60.0,
 		"hitstun": 22, "knockback": Vector3(0, 3.0, 7.0), "knockdown": true,
 		"hitbox_offset": Vector3(0, 1.25, 0.95), "hitbox_radius": 0.7,
 		"shake": 0.4, "exclusive": true,
@@ -1260,7 +1260,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"hitstun": 28, "knockback": Vector3(0, 4.0, 7.5), "knockdown": true,
 		"ground_bounce": true, "hitbox_offset": Vector3(0, 1.1, 1.0), "hitbox_radius": 0.78,
 		"lunge_speed": 16.5, "lunge_start": 24, "lunge_frames": 26, "track_frames": 18,
-		"grants_hit_ki": false, "shake": 0.7, "exclusive": true,
+		"grants_hit_ki": false, "hitstop": 10, "shake": 0.7, "exclusive": true,
 	})
 	_save_move(mountain_carry)
 	# Super 2: Giant swing — spinning hold that sweeps teammates & minions nearby, then hurls victim.
@@ -1276,13 +1276,13 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"id": &"dragon_grappler_giant_swing", "pose": &"giant_swing",
 		"is_throw": true, "is_heavy": true, "armor_hits": 1,
 		"hold_unbreakable": true, "hold_frames": 72, "hold_tick_interval": 18,
-		"hold_tick_damage": 5.0, "hold_mash_frames": 6, "hold_kind": &"swing",
+		"hold_tick_damage": 20.0 * DAMAGE_SCALE, "hold_mash_frames": 6, "hold_kind": &"swing",
 		"taunt_after_throw": true, "spawn_move": load(swing_sweep.resource_path),
 		"startup": 14, "active": 6, "recovery": 34, "damage": 160.0,
 		"hitstun": 28, "knockback": Vector3(0, 5.5, 14.0), "knockdown": true,
 		"hitbox_offset": Vector3(0, 1.1, 1.05), "hitbox_radius": 0.75,
 		"lunge_speed": 9.0, "lunge_start": 6, "lunge_frames": 8,
-		"grants_hit_ki": false, "shake": 0.65, "exclusive": true,
+		"grants_hit_ki": false, "hitstop": 10, "shake": 0.65, "exclusive": true,
 	})
 	_save_move(giant_swing)
 	# Ultimate: Title match — 1 s chest-beat / horn-glow tell, then unblockable Z-counterable
@@ -1292,11 +1292,11 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"is_throw": true, "is_unblockable": true, "z_counterable": true,
 		"is_heavy": true, "armor_hits": 2, "hold_unbreakable": true,
 		"hold_kind": &"title_match", "taunt_after_throw": true,
-		"startup": 58, "active": 8, "recovery": 38, "damage": 220.0,
+		"startup": 58, "active": 8, "recovery": 38, "damage": 180.0,
 		"hitstun": 32, "knockback": Vector3(0, 3.0, 6.0), "knockdown": true,
 		"ground_bounce": true, "hitbox_offset": Vector3(0, 1.25, 1.05), "hitbox_radius": 0.85,
 		"lunge_speed": 13.0, "lunge_start": 52, "lunge_frames": 12,
-		"grants_hit_ki": false, "shake": 0.9, "exclusive": true,
+		"grants_hit_ki": false, "hitstop": 14, "shake": 0.9, "exclusive": true,
 	})
 	_save_move(title_match)
 	for extra: Resource in [clinch, leg_pick, bull_catch, spear, reversal, lackey_toss,
@@ -1337,9 +1337,9 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	# Fault line's crack: same rules, harder.
 	var crack := _mk({}, {
 		"id": &"dragon_bulwark_fault_crack", "pose": &"", "height": LOW,
-		"active": 1, "damage": 75.0, "hitstun": 24, "hitstop": 5,
+		"active": 1, "damage": 185.0, "hitstun": 24, "hitstop": 10,
 		"knockback": Vector3(0, 5.0, 4.0), "knockdown": true, "loop_group": &"launch",
-		"guard_results": [UNBL, UNBL, KI], "guard_stun": 14, "guard_ki_cost": 24.0,
+		"guard_results": [UNBL, UNBL, KI], "guard_stun": 14, "guard_ki_cost": 45.0,
 		"grants_hit_ki": false, "shake": 0.4, "exclusive": true,
 	})
 	_save_move(crack)
@@ -1377,7 +1377,7 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	# shoulder charge; sway it and it stumbles at the end.
 	var siege_ram := _mk({}, {
 		"id": &"dragon_bulwark_siege_ram", "button": LIGHT, "pose": &"siege_ram",
-		"is_heavy": true, "armor_hits": 2, "startup": 22, "active": 22, "recovery": 40,
+		"is_heavy": true, "armor_hits": 2, "z_counterable": true, "startup": 22, "active": 22, "recovery": 40,
 		"damage": 110.0, "hitstun": 26, "knockback": Vector3(0, 4.0, 11.0), "knockdown": true,
 		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 26.0,
 		"hitbox_offset": Vector3(0, 1.1, 1.0), "hitbox_radius": 0.75,
@@ -1396,11 +1396,21 @@ func _apply_bulwark_kit(d: Resource) -> void:
 		"shake": 0.4, "exclusive": true,
 	})
 	_save_move(quake_rise)
+	# Avalanche's own ring: a landed one floors you clear of the rest, so each
+	# is worth the super.
+	var avalanche_ring := _mk({}, {
+		"id": &"dragon_bulwark_avalanche_ring", "pose": &"", "height": LOW,
+		"active": 1, "damage": 170.0, "hitstun": 30, "hitstop": 10,
+		"knockback": Vector3(0, 9.0, 6.0), "knockdown": true, "loop_group": &"trip",
+		"guard_results": [UNBL, UNBL, KI], "guard_stun": 14, "guard_ki_cost": 30.0,
+		"grants_hit_ki": false, "is_heavy": true, "shake": 0.5, "exclusive": true,
+	})
+	_save_move(avalanche_ring)
 	# Super 1: Avalanche — three stomping steps at you, a ring per stomp, the last the biggest.
 	var avalanche := _mk({}, {
 		"id": &"dragon_bulwark_avalanche", "pose": &"avalanche", "armor_hits": 2,
 		"startup": 20, "active": 0, "recovery": 82, "damage": 0.0,
-		"spawn_kind": &"hazard_ring", "spawn_frame": 20, "spawn_move": shockwave_res,
+		"spawn_kind": &"hazard_ring", "spawn_frame": 20, "spawn_move": load(avalanche_ring.resource_path),
 		"spawn_count": 3, "spawn_interval": 26, "track_frames": 70,
 		"lunge_speed": 2.5, "lunge_start": 0, "lunge_frames": 72,
 		"grants_hit_ki": false, "air_hang_frames": -1, "exclusive": true,
@@ -1419,12 +1429,12 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	var fortress_fall := _mk({}, {
 		"id": &"dragon_bulwark_fortress_fall", "pose": &"fortress_fall", "armor_hits": 3,
 		"is_heavy": true, "radial": true, "startup": 60, "active": 6, "recovery": 72,
-		"damage": 170.0, "hitstun": 30, "knockback": Vector3(0, 4.5, 7.0), "knockdown": true,
-		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 40.0,
+		"damage": 320.0, "hitstun": 40, "knockback": Vector3(0, 4.5, 7.0), "knockdown": true,
+		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
 		"hitbox_offset": Vector3(0, 0.6, 0), "hitbox_radius": 2.2,
 		"lunge_start": 14, "lunge_frames": 46, "leap_height": 5.5, "track_frames": 13,
 		"spawn_kind": &"hazard_ring", "spawn_frame": 60, "spawn_move": shockwave_res,
-		"grants_hit_ki": false, "shake": 0.9, "exclusive": true,
+		"grants_hit_ki": false, "hitstop": 14, "shake": 0.9, "exclusive": true,
 	})
 	_save_move(fortress_fall)
 	for extra: Resource in [hammer_fist, helm_butt, club_tail, siege_ram, quake_rise,
@@ -1504,7 +1514,7 @@ func _apply_clawer_kit(d: Resource) -> void:
 		var next_id: StringName = &"" if last else maul_ids[mini(i + 1, maul_ids.size() - 1)]
 		var mm := _mk(maul, {
 			"id": maul_ids[i], "pose": maul_poses[i], "startup": 4, "active": 2,
-			"recovery": 24 if last else 6, "damage": 45.0 if last else 30.0, "hitstun": 26,
+			"recovery": 24 if last else 6, "damage": 35.0 if last else 18.0, "hitstun": 26,
 			"knockback": Vector3(0, 3.0, 6.0) if last else Vector3(0, 0, 0.5), "knockdown": last,
 			"loop_group": &"trip" if last else &"", "is_heavy": last, "auto_next_on_hit": next_id,
 		})
@@ -1514,7 +1524,7 @@ func _apply_clawer_kit(d: Resource) -> void:
 	# on a hit it lands on you for the maul. Overhead: a low guard fails.
 	var pounce := _mk({}, {
 		"id": &"dragon_clawer_pounce", "button": HEAVY, "pose": &"pounce", "is_heavy": true,
-		"startup": 26, "active": 4, "recovery": 30, "damage": 70.0, "hitstun": 34,
+		"startup": 26, "active": 4, "recovery": 30, "damage": 45.0, "hitstun": 34,
 		"knockback": Vector3(0, 0, 0.5), "guard_results": G_KI_HIGH, "guard_stun": 14, "guard_ki_cost": 30.0,
 		"hitbox_offset": Vector3(0, 0.9, 0.7), "hitbox_radius": 0.8,
 		"lunge_start": 8, "lunge_frames": 18, "leap_height": 1.6, "leap_range": 6.5, "track_frames": 7,
@@ -1573,7 +1583,7 @@ func _apply_clawer_kit(d: Resource) -> void:
 		_save_move(r)
 	# Super 2: Crosswind — three passes through you, turning between them.
 	var swoop := {"pose": &"claw_dash_punch", "is_heavy": true, "radial": true, "active": 12,
-		"damage": 45.0, "hitstun": 30, "knockback": Vector3(0, 0, 2.0), "guard_results": G_KI,
+		"damage": 50.0, "hitstun": 30, "knockback": Vector3(0, 0, 2.0), "guard_results": G_KI,
 		"guard_stun": 12, "guard_ki_cost": 25.0, "hitbox_offset": Vector3(0, 1.1, 0), "hitbox_radius": 1.0,
 		"dash_through": 2.2, "leap_range": 9.0, "lunge_frames": 12, "grants_hit_ki": false,
 		"exclusive": true}
@@ -1583,7 +1593,7 @@ func _apply_clawer_kit(d: Resource) -> void:
 		_mk(swoop, {"id": &"dragon_clawer_crosswind_2", "startup": 12, "lunge_start": 12, "track_frames": 11,
 			"recovery": 4, "chain_next": &"dragon_clawer_crosswind_3"}),
 		_mk(swoop, {"id": &"dragon_clawer_crosswind_3", "startup": 12, "lunge_start": 12, "track_frames": 11,
-			"recovery": 34, "knockdown": true, "knockback": Vector3(0, 4.0, 6.0), "loop_group": &"blow_away",
+			"recovery": 34, "damage": 90.0, "knockdown": true, "knockback": Vector3(0, 4.0, 6.0), "loop_group": &"blow_away",
 			"shake": 0.45}),
 	]
 	for c: Resource in crosswinds:
@@ -1592,7 +1602,7 @@ func _apply_clawer_kit(d: Resource) -> void:
 	# its frenzy; only with half its frenzy up.
 	var flay := _mk({}, {
 		"id": &"dragon_clawer_flay", "pose": &"claw_hook", "is_heavy": true,
-		"startup": 16, "active": 15, "recovery": 40, "damage": 40.0, "hitstun": 30,
+		"startup": 16, "active": 15, "recovery": 40, "damage": 100.0, "hitstun": 30,
 		"knockback": Vector3(0, 0, 1.5), "multi_hit_interval": 5, "guard_results": G_KI,
 		"guard_stun": 14, "guard_ki_cost": 30.0, "hitbox_offset": Vector3(0, 1.2, 0.95), "hitbox_radius": 0.75,
 		"lunge_speed": 12.0, "lunge_start": 12, "lunge_frames": 12, "track_frames": 14,
@@ -1692,7 +1702,7 @@ func _apply_warden_kit(d: Resource) -> void:
 	})
 	# Super 1: Shield throw. The disc hits once out, once back.
 	var disc := _mk({}, {
-		"id": &"dragon_warden_shield_disc", "active": 1, "damage": 70.0, "hitstun": 34, "hitstop": 6,
+		"id": &"dragon_warden_shield_disc", "active": 1, "damage": 90.0, "hitstun": 34, "hitstop": 6,
 		"knockback": Vector3(0, 0, 2.0), "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 25.0,
 		"grants_hit_ki": false, "is_heavy": true, "hitbox_radius": 0.55, "frost_on_hit": 25, "shake": 0.3,
 		"exclusive": true,
@@ -1714,7 +1724,7 @@ func _apply_warden_kit(d: Resource) -> void:
 	})
 	_save_move(ward_beam)
 	var ward_wave := _mk({}, {
-		"id": &"dragon_warden_ward_wave", "active": 1, "damage": 35.0, "hitstun": 20, "guard_stun": 10,
+		"id": &"dragon_warden_ward_wave", "active": 1, "damage": 60.0, "hitstun": 20, "guard_stun": 10,
 		"hitstop": 3, "knockback": Vector3(0, 0, 3.0), "guard_ki_cost": 8.0, "grants_hit_ki": false,
 		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.5, "travel_speed": 14.0, "lifetime_frames": 40,
 		"ki_power": KI_POWER_BLAST, "frost_on_hit": 25, "exclusive": true,
@@ -1731,7 +1741,7 @@ func _apply_warden_kit(d: Resource) -> void:
 	# shield dropped on you as you fall. Untouched: a frost ring, then open.
 	var drop := _mk({}, {
 		"id": &"dragon_warden_judgement_drop", "pose": &"hammer", "is_heavy": true, "startup": 16, "active": 5,
-		"recovery": 34, "damage": 160.0, "hitstun": 40, "knockback": Vector3(0, -9.0, 2.0), "knockdown": true,
+		"recovery": 34, "damage": 220.0, "hitstun": 40, "knockback": Vector3(0, -9.0, 2.0), "knockdown": true,
 		"ground_bounce": true, "loop_group": &"slam", "hitstop": 14, "shake": 0.8,
 		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 40.0,
 		"hitbox_offset": Vector3(0, 1.4, 0.9), "hitbox_radius": 1.0, "lunge_speed": 7.0, "lunge_frames": 16,
@@ -1739,7 +1749,7 @@ func _apply_warden_kit(d: Resource) -> void:
 	})
 	var toss := _mk({}, {
 		"id": &"dragon_warden_judgement_toss", "pose": &"antler_toss", "is_heavy": true, "startup": 8,
-		"active": 4, "recovery": 26, "damage": 70.0, "hitstun": 40, "knockback": Vector3(0, 9.0, 1.0),
+		"active": 4, "recovery": 26, "damage": 85.0, "hitstun": 40, "knockback": Vector3(0, 9.0, 1.0),
 		"knockdown": true, "loop_group": &"launch", "hitstop": 8, "shake": 0.5,
 		"guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
 		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.75, "lunge_speed": 6.0, "lunge_frames": 8,
@@ -1747,7 +1757,7 @@ func _apply_warden_kit(d: Resource) -> void:
 	})
 	var answer := _mk({}, {
 		"id": &"dragon_warden_judgement_bash", "pose": &"shield_bash", "is_heavy": true, "startup": 5,
-		"active": 14, "recovery": 26, "damage": 60.0, "hitstun": 40, "knockback": Vector3(0, 0, 1.0),
+		"active": 14, "recovery": 26, "damage": 75.0, "hitstun": 40, "knockback": Vector3(0, 0, 1.0),
 		"hitstop": 10, "shake": 0.5, "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
 		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.7, "lunge_speed": 20.0, "lunge_frames": 18,
 		"auto_next_on_hit": toss.id, "grants_hit_ki": false, "frost_on_hit": 15, "exclusive": true,
@@ -1845,7 +1855,7 @@ func _apply_phantom_kit(d: Resource) -> void:
 	var wisp := _mk({}, {
 		"id": &"dragon_phantom_wisp", "pose": &"", "active": 1, "damage": 60.0, "hitstun": 22,
 		"knockback": Vector3(0, 0, 2.0), "guard_results": G_KI, "guard_stun": 12, "guard_ki_cost": 18.0,
-		"hitbox_offset": Vector3(0, 1.25, 0.8), "hitbox_radius": 0.38, "travel_speed": 4.6, "homing_deg": 75.0,
+		"hitbox_offset": Vector3(0, 1.25, 0.8), "hitbox_radius": 0.38, "travel_speed": 4.6, "homing_deg": 110.0,
 		"lifetime_frames": 240, "grants_hit_ki": false, "ki_power": KI_POWER_CHARGED, "exclusive": true,
 	})
 	_save_move(wisp)
@@ -1864,7 +1874,7 @@ func _apply_phantom_kit(d: Resource) -> void:
 	})
 	var vanishing_slash := _mk({}, {
 		"id": &"dragon_phantom_vanishing_slash", "pose": &"claw_hammer", "is_heavy": true,
-		"startup": 14, "active": 5, "recovery": 62, "damage": 330.0, "hitstun": 44,
+		"startup": 14, "active": 5, "recovery": 62, "damage": 370.0, "hitstun": 44,
 		"knockback": Vector3(0, 8.0, 9.0), "knockdown": true, "loop_group": &"blow_away",
 		"guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
 		"hitbox_offset": Vector3(0, 1.2, 1.4), "hitbox_radius": 1.7, "hitstop": 14, "shake": 0.8,

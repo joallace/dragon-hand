@@ -113,7 +113,7 @@ stat_overrides = {
 "getup_attack_invuln_frames": 17,
 "knockback_taken_mult": 0.7,
 "lying_height": 0.5625,
-"max_health": 1500.0,
+"max_health": 1450.0,
 "sway_distance": 1.4080000000000001,
 "walk_speed": 5.0
 }

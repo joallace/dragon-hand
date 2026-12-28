@@ -288,11 +288,11 @@ extends Resource
 @export_group("Veil (Phantom)")
 ## Veil: a clean hit about to land makes it vanish instead, for this many ki
 ## bars; then no veil for `veil_cooldown_frames`.
-@export_range(0.0, 5.0) var veil_cost_bars: float = 1.0
-@export_range(0, 900) var veil_cooldown_frames: int = 150
+@export_range(0.0, 5.0) var veil_cost_bars: float = 1.5
+@export_range(0, 900) var veil_cooldown_frames: int = 240
 ## Unmasked (phase 1): cheaper veils, but every reappearance takes this many
 ## frames longer (its shadow is on the floor meanwhile).
-@export_range(0.0, 5.0) var unmasked_veil_cost_bars: float = 0.5
+@export_range(0.0, 5.0) var unmasked_veil_cost_bars: float = 0.75
 @export_range(0, 60) var unmasked_reappear_extra_frames: int = 8
 ## Illusions: left behind by each teleport while Unmasked, most alive at
 ## once per phantom (the oldest goes first), lifetime (frames), and frames
@@ -300,7 +300,7 @@ extends Resource
 ## out doesn't).
 @export_range(0, 6) var unmasked_illusions: int = 2
 @export_range(0, 8) var illusion_max: int = 4
-@export_range(10, 1200) var illusion_lifetime_frames: int = 300
+@export_range(10, 1200) var illusion_lifetime_frames: int = 180
 @export_range(0, 60) var illusion_solid_frames: int = 10
 ## Ki bars the phantom gets back when someone pops one.
 @export_range(0.0, 2.0) var illusion_pop_ki_bars: float = 0.25

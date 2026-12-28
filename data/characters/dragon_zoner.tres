@@ -110,7 +110,7 @@ stat_overrides = {
 "ki_charge_per_frame": 2.0,
 "knockback_taken_mult": 0.8,
 "lying_height": 0.531,
-"max_health": 1300.0,
+"max_health": 1500.0,
 "sway_distance": 1.4915254237288138,
 "walk_speed": 5.6
 }

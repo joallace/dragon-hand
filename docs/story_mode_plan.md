@@ -253,9 +253,8 @@ the default level, an idle player who can't go down, 60 s):
   lands about one hit a second on a player who does nothing (53-58 a
   minute).
 - Done: unit tests for the shared cap, breather and spent tokens, save/load,
-  full suite, `net_bench` determinism. Still to do: a `/playtest` session
-  for the feel (it may now be too easy; the delay and caps are tunable in
-  `data/tuning/coop.tres`).
+  full suite, `net_bench` determinism. If it feels too easy, the
+  delay and caps are tunable in `data/tuning/coop.tres`.
 
 ## 11. Open questions
 

@@ -47,9 +47,10 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
   it, then the fix. Sim change: `determinism_lint_test` and `rollback_test`
   pass, new sim state is covered by a save/load round trip, and touching the
   rollback hot path also runs `net_bench`'s determinism check. Visual/feel
-  changes the tests can't see: finish with `/playtest` (captures + a
-  `docs/playtest/` checklist for the user; `/playtest ingest` turns their
-  notes into tests/tuning) and say what was not verified.
+  changes the tests can't see: look at captures yourself (`tools/CLAUDE.md`)
+  and say in the report what was not verified. No checklists or session
+  files: the user tests and gives notes directly; no further notes means
+  they are satisfied (`docs/playtest/` is history, don't add to it).
 - **Merging is the user's;** `/integrate` reports unmerged branches, trial
   merges, merge-order conflicts and lost docs (`check <merge>`), and
   cleans up merged worktrees only on their say-so.

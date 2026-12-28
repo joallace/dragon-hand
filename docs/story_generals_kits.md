@@ -763,8 +763,8 @@ Shared pieces, so six kits don't mean six engines:
 Each step is a playable general with a test scene per skill (scripted
 inputs prove the rule: the reflected blast hits its caster, a HIGH hit
 wears the helm), a save/load round trip of the new state,
-`determinism_lint_test`, `rollback_test`, `net_bench` determinism, a
-`coop_sim story=` fight-length check and a `/playtest` session.
+`determinism_lint_test`, `rollback_test`, `net_bench` determinism and a
+`coop_sim story=` fight-length check.
 
 1. **Framework + Warden:** skills, general phases, shop exclusion, the
    first CPU verbs; shield guard, reflect, cracks, the returning shield,

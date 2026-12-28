@@ -112,7 +112,7 @@ Animation tools (rules in `gameplay/CLAUDE.md`): `tools/pose_fit.tscn`
 (headless: floor offset + hitbox contact per pose; `mode=fit` solves a limb
 onto a move's hitbox) and `tools/pose_sheet.tscn` (needs a window: pose
 strips as PNG; `track=<StateTracks key> char=<id>` for a taunt / victory /
-defeat; `-- char=titan walk=forward|back|right|left view=side|front` draws
+defeat; `dist=1.4` fits the tall generals; `-- char=titan walk=forward|back|right|left view=side|front` draws
 one walk cycle at the character's walk speed). Check by eye with
 `tools/anim_viewer.tscn` (needs a window: pick a character and play its
 taunt / victory / defeat / state tracks / walk (each way, slow, start /

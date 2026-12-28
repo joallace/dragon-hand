@@ -118,6 +118,10 @@ const SHIELD_STEP_MIN := 0.3
 ## then one crack per crack taken (the last breaks it).
 const SHIELD_PIECE_BIT := 1
 const SHIELD_CRACK_BITS: Array[int] = [2, 4]
+## The Grappler's championship belt on the model (build_fighter.py
+## PIECE_BELT), and where its fist holds it, in wrist space (m).
+const BELT_PIECE_BIT := 1
+const BELT_HAND_AT := Vector3(0.0, -0.08, 0.0)
 ## Eyes in head space, the shield's middle in forearm space (m).
 const EYE_AT := Vector3(0.075, 0.24, -0.2)
 const SHIELD_AT := Vector3(-0.2, -0.12, 0.0)
@@ -365,7 +369,18 @@ const POSES := {
 		&"sh_l": Vector3(160, 0, -20), &"el_l": Vector3(10, 0, 0),
 		&"sh_r": Vector3(160, 0, 20), &"el_r": Vector3(10, 0, 0),
 		&"hip_l": Vector3(-20, 0, 0), &"hip_r": Vector3(25, 0, 0), &"root": Vector3(0, 0.05, 0)},
-	# Iron grip hold poses (arm-lock, carry, giant swing, overhead powerbomb/lackey, title match).
+	# Belt lasso: braced on the taut belt, then hauling it in hand to chest.
+	&"throw_lasso_taut": {&"torso": Vector3(6, 14, 0), &"head": Vector3(2, -10, 0),
+		&"sh_l": Vector3(72, 0, 26), &"el_l": Vector3(38, 0, 0),
+		&"sh_r": Vector3(92, 0, -6), &"el_r": Vector3(10, 0, 0),
+		&"hip_l": Vector3(34, 0, -8), &"kn_l": Vector3(-40, 0, 0),
+		&"hip_r": Vector3(-20, 0, 8), &"kn_r": Vector3(-24, 0, 0), &"root": Vector3(0, -0.1, 0)},
+	&"throw_lasso_pull": {&"torso": Vector3(20, -20, 0), &"head": Vector3(-8, 16, 0),
+		&"sh_l": Vector3(80, 0, 22), &"el_l": Vector3(30, 0, 0),
+		&"sh_r": Vector3(22, 0, 10), &"el_r": Vector3(112, 0, 0),
+		&"hip_l": Vector3(40, 0, -8), &"kn_l": Vector3(-44, 0, 0),
+		&"hip_r": Vector3(-14, 0, 8), &"kn_r": Vector3(-34, 0, 0), &"root": Vector3(0, -0.11, 0.05)},
+	# Iron grip hold poses (arm-lock, carry, giant swing, overhead powerbomb, title match).
 	&"throw_armlock": {&"torso": Vector3(-16, -24, 0), &"head": Vector3(8, 18, 0),
 		&"sh_l": Vector3(72, 0, 34), &"el_l": Vector3(95, 0, 0),
 		&"sh_r": Vector3(86, 0, -28), &"el_r": Vector3(85, 0, 0),
@@ -705,6 +720,8 @@ var _body: Node3D
 ## Aegis (Warden): Judgement's two eye glows and the ward's glow on the shield.
 var _eye_glows: Array[MeshInstance3D] = []
 var _ward_glow: MeshInstance3D
+## Belt lasso (Grappler): the belt off its waist.
+var _belt_lash: BeltLash
 ## Block of ice round a frozen fighter (built the first time it freezes).
 var _ice_block: MeshInstance3D
 ## Glowing material: the model's toon material or the primitives' body colour.
@@ -1463,11 +1480,15 @@ static func pose_id_for(id: StringName, state_name: StringName, frame: int, tuni
 						return &"throw_carry"
 					&"swing":
 						return &"throw_swing"
-					&"powerbomb", &"lackey_toss", &"cloak":
+					&"lasso":
+						return &"throw_lasso_pull"
+					&"powerbomb", &"cloak":
 						return &"throw_overhead"
 					&"title_match":
 						return &"throw_overhead" if p_hold_stage != 1 else &"throw_carry"
 			var hold := tuning.throw_break_frames if tuning != null else 0
+			if p_hold_kind == &"lasso" and frame < hold:
+				return &"throw_lasso_taut"
 			return &"throw_hold" if frame < hold else &"throw_toss"
 	return id
 
@@ -2146,6 +2167,7 @@ func _update_flash(delta: float) -> void:
 	_update_talon_glows()
 	_update_plates()
 	_update_shield()
+	_update_belt()
 	_update_ice_block()
 	_update_mask()
 
@@ -2175,6 +2197,28 @@ func _update_shield() -> void:
 		_ward_glow.visible = _body.visible and _fighter.is_warding()
 		var full := float(_fighter.ward_stored()) / float(maxi(Tuning.boss.ward_max_stored, 1))
 		_ward_glow.scale = Vector3.ONE * lerpf(v.ward_glow_size.x, v.ward_glow_size.y, full) * pulse
+
+
+## Belt lasso (Grappler): the belt is off the waist while BeltLash draws it
+## (built the first time it comes off).
+func _update_belt() -> void:
+	if not _fighter.has_skill(&"iron_grip") or not (_mat is ShaderMaterial):
+		return
+	var out := _body.visible and BeltLash.is_out(_fighter)
+	if out and _belt_lash == null:
+		_belt_lash = BeltLash.new()
+		_belt_lash.set_meta(NO_AFTERIMAGE, true)
+		add_child(_belt_lash)
+		_belt_lash.setup(_fighter, _mat)
+	if _belt_lash != null:
+		_belt_lash.visible = out
+		if out:
+			var wrist := _joints[&"wr_r"] as Node3D
+			_belt_lash.refresh(wrist.global_transform * BELT_HAND_AT, global_basis)
+	var mask := BELT_PIECE_BIT if out else 0
+	if mask != _plate_mask:
+		_plate_mask = mask
+		FighterModel.set_hidden_pieces(_mat, mask)
 
 
 func _update_ice_block() -> void:

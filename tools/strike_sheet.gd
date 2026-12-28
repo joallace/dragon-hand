@@ -5,6 +5,8 @@ extends "res://tools/dodge_sheet.gd"
 ## grid of cells to see the legs through the lunge (WalkGait STRIKE).
 ##   godot res://tools/strike_sheet.tscn -- case=jabs|heavy|walk|dash
 ##       [char=titan gap=3 out=<dir> every=2 frames=40 distance=4]
+## case=lasso: the Grappler's Belt lasso in its Heel turn, both fighters in a
+## fixed view (gap=4.5 distance=7 frames=66 every=4; miss=1: off its line).
 
 ## Per case: [[frame, button(, frames held)]...], the stick held forward
 ## until this frame.
@@ -13,6 +15,7 @@ const CASES := {
 	"heavy": [[[1, InputFrame.Btn.HEAVY]], 0],
 	"walk": [[[16, InputFrame.Btn.LIGHT]], 16],
 	"dash": [[[1, InputFrame.Btn.DASH, 6], [10, InputFrame.Btn.LIGHT]], 0],
+	"lasso": [[[1, InputFrame.Btn.BLAST]], 0],
 }
 
 
@@ -23,7 +26,11 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var which: String = args.get("case", "jabs")
 	var char_id := StringName(args.get("char", "brawler"))
-	if not CASES.has(which) or char_id not in CharacterRegistry.ids():
+	var lasso := which == "lasso"
+	if lasso:
+		char_id = &"dragon_grappler"
+		args.merge({"gap": "4.5", "distance": "7", "frames": "66", "every": "4"})
+	if not CASES.has(which) or (char_id not in CharacterRegistry.ids() and not lasso):
 		printerr("strike_sheet: unknown case=%s (have %s) or char=%s (have %s)"
 			% [which, CASES.keys(), char_id, CharacterRegistry.ids()])
 		get_tree().quit(1)
@@ -39,6 +46,8 @@ func _ready() -> void:
 	_visual(foe).snap()
 	_visual(foe).visible = true
 	_step(WARMUP_TICKS)
+	if lasso:
+		_director.fighters[0].boss_phase = 1
 	var src := _director.sources[0] as ScriptedInput
 	var now := _director.tick - src.start_tick
 	for p: Array in CASES[which][0]:
@@ -53,9 +62,12 @@ func _ready() -> void:
 	var floor_y := 0
 	for i in int(args.get("frames", "40")):
 		_step(1)
+		var m := _director.fighters[0].current_move()
+		if args.has("miss") and m != null and _director.fighters[0].state_frame() == m.startup - 2:
+			foe.global_position.x = -1.5  # off its line as it is thrown, too late to re-aim
 		if i % every != 0:
 			continue
-		var centre := Vector3(0, 0, v.global_position.z)
+		var centre := at * 0.5 if lasso else Vector3(0, 0, v.global_position.z)
 		_cam.position = centre + Vector3(distance, CAMERA_HEIGHT, 0)
 		_cam.look_at(centre + Vector3.UP * LOOK_HEIGHT)
 		floor_y = int(_cam.unproject_position(centre).y)

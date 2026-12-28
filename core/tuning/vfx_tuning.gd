@@ -234,6 +234,23 @@ extends Resource
 ## Thrown shield spin (turns/s) and trail flare size (m).
 @export var shield_spin_turns: float = 2.5
 @export var shield_flare_size: float = 1.1
+## Belt lasso (Grappler, BeltLash): strap width and thickness and the end
+## plate's size (m); twirl overhead: radius and rise (m), turns/s; the loop
+## round a caught victim (radius, m); sag of the thrown strap (m).
+@export var lasso_strap_width: float = 0.13
+@export var lasso_strap_thickness: float = 0.03
+@export var lasso_plate_size: float = 0.26
+@export var lasso_twirl_radius: float = 0.95
+@export var lasso_twirl_lift: float = 0.2
+@export var lasso_twirl_turns: float = 4.0
+@export var lasso_loop_radius: float = 0.4
+@export var lasso_sag: float = 0.08
+## Frames before it leaves the waist, frames the throw takes to fly out
+## (ending on the first active frame), and the share of a miss's recovery
+## before it is back on.
+@export var lasso_unbuckle_frames: int = 3
+@export var lasso_throw_frames: int = 4
+@export_range(0.05, 1.0) var lasso_return_share: float = 0.6
 ## Rend (Clawer): talon glow from a little frenzy to the cap (the tell: bright
 ## talons = dodge, don't guard), its size range (m) on each hand, and the
 ## body glow it adds at the cap.

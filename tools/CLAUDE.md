@@ -129,7 +129,8 @@ boot's height: `-- dodge=back|left|right|forward char= out=<dir> view=side|front
 every=2 frames= smoothing=0|1 from=lying` (window size from `user://video.cfg`: isolate
 it with an `XDG_DATA_HOME` of your own). `tools/strike_sheet.tscn` (needs a
 window): the same grid for an attack with its lunge, camera alongside, to
-see the legs step (`-- case=jabs|heavy|walk|dash char= gap= out=<dir>`).
+see the legs step (`-- case=jabs|heavy|walk|dash char= gap= out=<dir>`;
+`case=lasso [miss=1]`: the Grappler's Belt lasso).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
 cam=side only=aura,blast,beam,charge2,fx,fall [p1=<character id>]`; `p1=dragon_zoner`

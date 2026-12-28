@@ -242,9 +242,9 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			p.y = 0.0
 			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * 1.15, v.ground_bounce_duration)
 			hit_spark(p + up * 0.4, v.heavy_hit_color, v.hit_flash_size * 1.1, v.hit_duration, v.spark_count_heavy)
-		&"lackey_toss":
-			var p := hub.event_position(f, data, 0.0) + up
-			ring(p, v.heavy_hit_color, v.muzzle_size * 1.6, v.muzzle_duration * 1.5)
+		&"lasso_reel":  # the victim's feet leave a scuff as the belt yanks
+			var victim := _director_fighter(f, data.get("target_slot", -1))
+			var p := victim.global_position if victim != null else hub.event_position(f, data, 0.0)
 			dust(Vector3(p.x, 0.1, p.z), 5, 0.4, 0.6)
 		&"plate_hit":  # Bulwark: a plate takes the hit (metal on metal)
 			var p := hub.event_position(f, data, v.fallback_hit_height)

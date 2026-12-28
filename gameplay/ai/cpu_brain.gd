@@ -125,7 +125,7 @@ const SAVED: Array[StringName] = [
 	&"_opp_attack_end", &"_habit_delay", &"_read_hit_at", &"_read_until",
 	&"_contest_key", &"_contest_on", &"_floor_charge", &"_opp_lying", &"_opp_lying_at",
 	&"_opp_seen_lying", &"_smash_decided", &"_smash_at",
-	&"_opp_duck_heat", &"_opp_duck_clock", &"_want_taunt",
+	&"_opp_duck_heat", &"_opp_duck_clock", &"_want_taunt", &"_lasso_ready_at",
 	&"_circle_dir", &"_leg", &"_leg_until", &"_behind_since", &"_turn_until", &"_rest_until",
 	&"_token_used", &"_detour_until", &"_no_charge_until",
 ]
@@ -175,6 +175,8 @@ var _opp_seen_duck: bool = false
 var _opp_duck_heat: float = 0.0
 var _opp_duck_clock: int = -1
 var _want_taunt: bool = false
+## No Belt lasso before this (CpuTuning.lasso_cooldown_frames).
+var _lasso_ready_at: int = 0
 ## Opponent move serial already answered defensively.
 var _threat_serial: int = -1
 ## Own move serial whose follow-up was already decided.
@@ -734,7 +736,8 @@ func _defend_throw(m: MoveData, a: Fighter) -> void:
 			_hold(B.GUARD, at, m.active + t.teleport_frames)
 			return
 	if (me.state in CAN_DODGE or me.state == S.CHARGE) and _roll(cfg.dodge_preference):
-		_dodge(D.BACK, _clock + hit_in)
+		# A long high grab (Belt lasso) reaches past a backflip: duck it.
+		_dodge(_dodge_for(m) if m.hitbox_length > 0.0 else D.BACK, _clock + hit_in)
 
 
 func _defend_blast(m: MoveData, a: Fighter) -> void:
@@ -1174,8 +1177,10 @@ func _neutral() -> void:
 				and _roll(cfg.anti_air_grab_chance):
 			_tap(B.HEAVY, _clock, 1.0)
 			return
-	if cfg.lackey_toss_chance.y > 0.0 and me.can_lackey_toss() and d > _reach(_jab()) and d <= _toss_range() \
-			and _may_attack(K.RANGED) and _roll(cfg.lackey_toss_chance):
+	if cfg.lasso_chance.y > 0.0 and me.can_lasso() and d >= cfg.lasso_min_range and _clock >= _lasso_ready_at \
+			and _seen() and not opp.is_airborne() and not _opp_floored() and _may_attack(K.RANGED) \
+			and _roll(cfg.lasso_chance) and (director.encounter == null or director.encounter.request_grab(me, opp)):
+		_lasso_ready_at = _clock + cfg.lasso_cooldown_frames
 		_tap(B.BLAST, _clock)
 		return
 	if _crowded():
@@ -1448,13 +1453,6 @@ func _useful_range(m: MoveData) -> float:
 		&"shield_throw":
 			return b.shield_throw_range - margin
 	return INF
-
-
-## Farthest target (m) a hurled minion is worth it at (as _useful_range).
-func _toss_range() -> float:
-	var b := Tuning.boss
-	return b.lackey_toss_speed * mini(b.lackey_toss_flight_frames, cfg.ranged_max_travel_frames) \
-			/ float(Tuning.match_rules.tick_rate)
 
 
 ## Ki to charge up to in one go.

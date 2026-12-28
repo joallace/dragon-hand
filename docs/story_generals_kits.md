@@ -130,7 +130,7 @@ now). A showman: after a big throw it plays to the crowd.
 | heavy_high | Bull catch | anti-air grab that only catches an airborne victim (a jump, a launch), into a powerbomb [rule] |
 | dash_attack | Spear | lunging tackle from 4-6 m, armour 1, knockdown; sway sideways and it slides past [data] |
 | counter | Reversal | the counter stance catches a strike and turns it into an arm-lock hold [rule: hold] |
-| (CPU only) | Lackey toss | grabs one of its own minions in reach and hurls it at you; the thrown minion takes the hit too and spills its gold (only while minions are up) [rule + cpu] |
+| ki_blast (Heel turn, target within 5.3 m) | Belt lasso | twirls its belt overhead (20 frames), then a high grab out to mid range: a break window on the taut belt, then it reels you to arm's length for little damage and you both recover together, so the clinch / leg pick that follows is a guess; duck it, sway off its line or break it; a miss leaves it open for 36 frames [rule: hold] |
 
 **Specials.**
 - **super1, Mountain carry:** stomps twice and lowers its horns (the
@@ -145,9 +145,11 @@ now). A showman: after a big throw it plays to the crowd.
 
 **The turn, Heel turn.** A landed grab can go straight into a second one
 unless you break between them (a second break window). Grab armour 2. It
-starts tossing lackeys.
+takes its belt off to lasso you (it replaced the Lackey toss, a minion
+hurled at you, once generals fought alone).
 
-**Tells and openings.** Arms high = clinch (duck). Crouched with hands
+**Tells and openings.** Arms high = clinch (duck). Belt twirling overhead =
+lasso (duck, or sway late: it aims for its first 12 frames). Crouched with hands
 low = leg pick (backflip, sway). Horns down and a stomp = spear or carry
 (sway sideways). Every whiffed grab has a long recovery. After landing a
 big throw it taunts, and taunts take extra damage (existing rule): time
@@ -163,7 +165,7 @@ swing.
 
 **CPU personality** [cpu]: walk-down (steady approach, guard down, never
 retreats), mixes grab heights, leg-picks a ducker, taunts after a landed
-big throw, tosses a lackey when one is in reach.
+big throw, lassos someone who keeps away (at most every 5 s).
 
 **Shop teaches:** Leg pick (heavy_low), Spear (dash_attack). **Keeps:**
 holds, Bull catch, Reversal, the three specials.
@@ -708,6 +710,9 @@ is even steps). Level 5 is the anchor, 0.714 for all. Mean win % now:
 | 7 | 48 | 62 | 41 | 49 | 54 | 46 | 24 |
 
 (4 to 6 were measured before the last small nudges to levels 3, 4, 6 and 7.)
+- The Belt lasso (added after this table) left the Grappler's mean where it
+  was, with / without it: 55 / 58 at level 3, 53 / 55 at 5, 48 / 48 at 7 (24
+  rounds per pair, same seeds).
 - The Grappler's strings grow with its skill (`max_string_hits`, two hits at
   level 3, the whole string at 7): sharp opponents break its grabs, and two
   hits a string was all the rest of its damage.
@@ -737,7 +742,7 @@ Shared pieces, so six kits don't mean six engines:
 | Feint, guard shred, cross-up | MoveData only: a move with no hitbox and cancels; a steep KI_GUARD cost; a lunge that passes the target | clawer | none | S |
 | Teleport inside a move | a move that teleports partway through (blink strike, cloak drag, mirror step) | phantom | uses the TELEPORT state | M |
 | Illusions | hollow team-1 fighters spawned through the wave spawner: one hit, no damage, no gold or orbs, no shadow, targetable | phantom | spawn records (as wave enemies) | L |
-| CPU verbs | behaviours a boss profile switches on, as data: walk-down, keep a range band, cool off, feint, dodge instead of guard, retrieve a prop, recharge when dry, walk through, taunt after a throw, lackey toss | all | brain state (`CpuBrain.save_state`) | M-L |
+| CPU verbs | behaviours a boss profile switches on, as data: walk-down, keep a range band, cool off, feint, dodge instead of guard, retrieve a prop, recharge when dry, walk through, taunt after a throw, lasso | all | brain state (`CpuBrain.save_state`) | M-L |
 | Shop exclusion | signature moves marked exclusive (`MoveData.exclusive` or a list in `StoryTuning`) and left out of `shop_moves` | all | none | S |
 
 - **Animation is the long pole**, more than the code: about 6-8 new
@@ -771,7 +776,7 @@ wears the helm), a save/load round trip of the new state,
    the ward, Judgement. Your example, and the general with the most rules.
 2. **Bulwark:** plates by height, the hazard entity (rings).
 3. **Zoner:** heat, fire patches (the same hazard), lobbed shots.
-4. **Grappler:** grab heights, holds, Bull catch, lackey toss. After this
+4. **Grappler:** grab heights, holds, Bull catch, lackey toss (now the Belt lasso). After this
    step a whole run (4 generals) has real kits.
 5. **Clawer:** shred, frenzy, feints, Crosswind.
 6. **Phantom:** veil, teleport moves, shadows, illusions (the biggest
@@ -792,7 +797,8 @@ working throughout.
    cheaper phantom with the veil and shadows only (Hall of mirrors and
    illusions cut)?
 4. **Lackey toss:** the grappler throwing its own minions at you, with
-   their gold spilling out: in or out?
+   their gold spilling out: in or out? (Out, 2026-12-28: generals fight
+   alone; the Belt lasso took its place.)
 5. **Build order:** warden first (your example), or another general?
 6. **Names:** still placeholders ("Grip General"...). The "story angle"
    lines are suggestions for their story pieces, not names.

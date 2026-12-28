@@ -190,8 +190,8 @@ tuned, not luck:
 - 3 waves of minions + the general in the last wave, targeting 4-6 minutes per stage at the stage's tuned level. The general
   enters last, `general_entry_delay_frames` after every minion of the last
   wave is down (`general_entry_ratio` 1; 0.5 = beside half of them, the
-  rule until 2026-12-28), so the stage ends on a duel. One loss: the Grip
-  General's Lackey toss needs a minion, so it never comes up at 1.
+  rule until 2026-12-28), so the stage ends on a duel. (The Grip
+  General's Lackey toss needed a minion: its Belt lasso replaced it.)
 - **Entrance:** ENTERING for `general_entrance_frames`, the players without
   control (nothing in flight, coins and bleed-outs on hold, clock stopped);
   every camera goes to it, black bands and a name card, then its fixed

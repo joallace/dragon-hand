@@ -119,17 +119,9 @@ extends Resource
 @export_range(1, 20) var title_match_mash_escape: int = 5
 @export_range(5.0, 200.0) var title_match_suplex_damage: float = 28.0
 @export_range(5.0, 200.0) var title_match_slam_damage: float = 34.0
-## Lackey toss (Heel turn): max reach to grab a friendly minion (m), launch speed
-## and upward lift (m/s), active flight window (frames), self-damage on hurl and
-## on impact/landing (spilling the minion's gold).
-@export_range(1.0, 6.0) var lackey_toss_range: float = 2.8
-@export_range(5.0, 35.0) var lackey_toss_speed: float = 19.0
-@export_range(0.5, 12.0) var lackey_toss_lift: float = 4.2
-@export_range(10, 120) var lackey_toss_flight_frames: int = 45
-@export_range(0.0, 200.0) var lackey_toss_minion_damage: float = 40.0
-@export_range(0.0, 200.0) var lackey_toss_impact_minion_damage: float = 50.0
-## Gold shaken loose from a hurled minion's carried story budget on impact.
-@export_range(0, 200) var lackey_toss_gold_spill: int = 20
+## Belt lasso (Heel turn): frames both fighters take to recover once the
+## victim is reeled in (the same for both: the follow-up is a guess).
+@export_range(1, 40) var lasso_release_frames: int = 10
 
 @export_group("Plate (Bulwark)")
 ## Points of each armour piece (helm = HIGH hits, breastplate = MID, greaves =

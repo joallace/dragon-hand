@@ -48,7 +48,7 @@ func resolve(_tick: int) -> void:
 		for hb in src.get_active_hitboxes():
 			if src.has_contacted(hb):
 				continue
-			for victim in director.fighters:
+			for victim in _reach_order(hb):
 				if victim == hb.attacker or (not hb.hits_allies and _is_friendly(hb, victim)) or src.has_contacted(hb, victim):
 					continue
 				if not hb.is_throw and hb.attacker != null and hb.attacker.grabbed_victim_slot() == victim.slot:
@@ -87,6 +87,21 @@ func resolve(_tick: int) -> void:
 			continue
 		hb.source.on_hitbox_contact(hb, victim, outcome)
 		director.request_hitstop([hb.attacker, victim, hb.source], _hitstop_for(hb, victim, outcome))
+
+
+## Who `hb` meets, in order: the fighters' own, but a long grab (Belt lasso)
+## takes the nearest first, never someone behind them (ties: fighters' order).
+func _reach_order(hb: Hitbox) -> Array[Fighter]:
+	if not hb.is_throw or hb.move == null or hb.move.hitbox_length <= 0.0:
+		return director.fighters
+	var out: Array[Fighter] = []
+	for f in director.fighters:
+		var d := f.global_position.distance_squared_to(hb.origin)
+		var at := out.size()
+		while at > 0 and out[at - 1].global_position.distance_squared_to(hb.origin) > d:
+			at -= 1
+		out.insert(at, f)
+	return out
 
 
 ## Ki clashes, before any fighter contact (so a swallowed blast can't hit

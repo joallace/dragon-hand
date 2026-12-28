@@ -54,8 +54,9 @@ stop instead of stopping dead. The duck drops in about 2 frames on stiff
 springs and rises slower. A dodge cut short (a counter, a hit) eases the
 drawn body onto the sim's instead of jumping there. `tests/dodge_anim_test`; captures:
 `tools/dodge_sheet.tscn`. Open: the sways' feet slide with the body (real
-side-steps need `WalkGait` STRIKE's forward-only lunge made 2D); the air
-tech keeps the old even turn (a get-up roll plays the dodge tracks).
+side-steps need `WalkGait` STRIKE's forward-only lunge made 2D).
+A get-up roll plays the same tracks; an air tech flips on the backflip's
+curves over its whole fall (`air_flip`).
 
 ## Step 5: richer rig (Blender model + rig joints) (done: chest, wrists, ankles)
 Split torso into pelvis/spine/chest, add neck, wrists and ankles (maybe a

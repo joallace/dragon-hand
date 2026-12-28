@@ -77,8 +77,7 @@ extends Resource
 ## one speed throughout), easing to a stop at touchdown; the drawn travel
 ## slides on backflip_skid_frames after it. The landing kicks the springs
 ## like a jump's (Landing), from the arc's fall speed. An air tech
-## flipping back keeps one even turn over its travel, its hop
-## backflip_height high too.
+## flips on the same turn and lift curves, over its whole fall.
 @export var backflip_takeoff_frame: float = 7.0
 @export var backflip_push_frames: float = 3.5
 @export var backflip_height: float = 0.8

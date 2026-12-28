@@ -12,6 +12,8 @@ extends Node
 ##   the drawn body ends on the sim's, the turn ends at 0 (the foot IK runs
 ##   again), the landing dips on dodge_land;
 ## - a dodge from lying after a fall plays the same tracks, on every body;
+## - an air tech, from any height, flips on from the falling pose without a
+##   snap, one turn over the whole fall, landing upright on its feet;
 ## - a backflip or sway stopped at the ring's edge is never drawn past it;
 ## - a sway rides low and meets the sim; the duck drops in about 2 frames
 ##   and rises slower;
@@ -42,6 +44,10 @@ const MEET_TOLERANCE := 0.005
 const CROUCH_DRIFT := 0.03
 ## Past the ring's edge allowed (m).
 const EDGE_TOLERANCE := 0.01
+## Heights an air tech starts from (m: just off the floor .. a high juggle).
+const AIR_TECH_HEIGHTS: Array[float] = [0.1, 1.0, 3.0]
+## Most the body may turn in one frame of an air tech (deg).
+const AIR_TECH_MAX_TURN := 40.0
 ## Curve sampling step (frames).
 const STEP := 0.25
 
@@ -64,6 +70,9 @@ func _ready() -> void:
 	for id in CharacterRegistry.all_ids():
 		_test_get_up(id, D.BACK)
 		_test_get_up(id, D.RIGHT)
+		for height: float in AIR_TECH_HEIGHTS:
+			_test_air_tech(id, height)
+	_test_air_tech(&"brawler", 1.0, true)
 	_test_cut_short()
 	_test_edge(D.BACK)
 	_test_edge(D.RIGHT)
@@ -254,6 +263,60 @@ func _test_get_up(id: StringName, dir: InputFrame.Dodge) -> void:
 	_check(absf((v._joints[&"spin"] as Node3D).rotation_degrees.x) < 1.0, "%s: ends upright" % name)
 	_check(_drawn(v).distance_to(_flat(v.global_position)) <= MEET_TOLERANCE, "%s: ends on the sim's position" % name)
 	d.queue_free()
+
+
+## A dodge flicked in the air after a knockdown (DodgeKind.AIR_TECH).
+func _test_air_tech(id: StringName, height: float, smoothed := false) -> void:
+	SmoothedVisual.enabled = smoothed
+	var d := _new_match(id, Vector3.ZERO, YAWED_AT)
+	var f := d.fighters[0]
+	var v := _visual(f)
+	var spin := v._joints[&"spin"] as Node3D
+	var name := "%s air tech from %.1f m%s" % [id, height, " (smoothed)" if smoothed else ""]
+	f._enter(Fighter.State.KNOCKDOWN)
+	f._land_frame = -1
+	while f.state_frame() < f.tuning.air_tech_min_frames:
+		f.global_position.y = height  # held up until the window opens
+		f._vel = Vector3.ZERO
+		_tick(d, 1)
+	f.global_position.y = height
+	_flick(d, D.BACK)
+	var prev := spin.rotation_degrees.x
+	var turn := 0.0
+	var max_turn := 0.0
+	var backward := 0.0
+	var lowest := INF
+	var teched := false
+	var fall := -1
+	var fall_moved := 0
+	var last := 0.0
+	for i in 120:
+		_tick(d, 1)
+		if f.current_state_name() != &"dodge":
+			break
+		teched = f.dodge_kind() == Fighter.DodgeKind.AIR_TECH and v._state_key == StateTracks.AIR_FLIP
+		var total := f.state_frame() + f.frames_to_land()
+		if fall >= 0:
+			fall_moved = maxi(fall_moved, absi(total - fall))
+		fall = total
+		last = f.state_frame()
+		var step := wrapf(spin.rotation_degrees.x - prev, -180.0, 180.0)
+		prev = spin.rotation_degrees.x
+		turn += step
+		max_turn = maxf(max_turn, absf(step))
+		backward = minf(backward, step)
+		lowest = minf(lowest, _lowest(v))
+	_check(teched, "%s: plays the air flip" % name)
+	_check(fall_moved == 0 and int(last) == fall - 1,
+			"%s: the fall's length is known from the start (%d frames, last seen %d)" % [name, fall, int(last)])
+	_check(max_turn <= AIR_TECH_MAX_TURN and backward > -5.0,
+			"%s: turns on from the fall, no snap (%.1f deg a frame at most, %.1f back)" % [name, max_turn, backward])
+	_check(absf(turn - 320.0) < 15.0, "%s: from the fall's lean round to upright (%.0f deg)" % [name, turn])
+	_check(lowest >= -FLOOR_TOLERANCE, "%s: never through the floor (lowest %.3f)" % [name, lowest])
+	_check(f.current_state_name() == &"idle" and absf(spin.rotation_degrees.x) < 1.0 and v.last_land_scale() > 0.0,
+			"%s: lands upright with a dip (%.1f deg)" % [name, spin.rotation_degrees.x])
+	d.queue_free()
+	SmoothedVisual.enabled = false
 
 
 ## A backflip ended early (as a counter off a perfect dodge does, or a hit):

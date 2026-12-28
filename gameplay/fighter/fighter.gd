@@ -1189,6 +1189,17 @@ func is_airborne() -> bool:
 	return global_position.y > 0.0 or _vel.y > 0.0
 
 
+## Ticks until a fighter falling free (FighterTuning.gravity, as
+## _apply_motion steps it) lands; 0 on the ground. For the presentation.
+func frames_to_land() -> int:
+	if not is_airborne():
+		return 0
+	var rate := float(Tuning.match_rules.tick_rate)
+	var g := maxf(tuning.gravity, 0.001)
+	var v := _vel.y - g / rate * 0.5  # gravity is added before the step
+	return maxi(ceili((v + sqrt(v * v + 2.0 * g * maxf(global_position.y, 0.0))) / g * rate), 1)
+
+
 func in_vanish_battle() -> bool:
 	return _vanish_battle != null and _vanish_battle.active
 

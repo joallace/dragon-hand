@@ -915,7 +915,17 @@ func _state_track_pose(key: StringName) -> Dictionary:
 		_state_key = key
 		_anim_frame = at
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
-	return StateTracks.sample(key, _anim_frame, _fighter.tuning, POSES[&"idle"])
+	return StateTracks.sample(key, _state_track_frame(), _fighter.tuning, POSES[&"idle"])
+
+
+## Where the state track is drawn, in its own frames: the smoothed state
+## frame, except an air tech's, stretched over its fall (it lasts until it
+## lands; the length is worked out anew each frame, so a rollback is fine).
+func _state_track_frame() -> float:
+	if _state_key != StateTracks.AIR_FLIP:
+		return _anim_frame
+	var fall := maxi(_fighter.state_frame() + _fighter.frames_to_land(), 1)
+	return _anim_frame / float(fall) * StateTracks.frames_of(_state_key, _fighter.tuning)
 
 
 ## Target of a tracked move: its track sampled at the smoothed frame.
@@ -1832,14 +1842,6 @@ func _apply_procedural(delta: float) -> void:
 			if StateTracks.flight_of(_state_key) != &"":
 				_apply_flight(StateTracks.flight_of(_state_key))
 				flying = true
-			elif f.dodge_direction() == InputFrame.Dodge.BACK:
-				# An air tech flipping back: one even turn over its travel, a
-				# hop on top of the sim's height.
-				var p := clampf(f.state_frame() / float(maxi(f.tuning.backflip_move_frames, 1)), 0.0, 1.0)
-				var spin: Node3D = _joints[&"spin"]
-				spin.rotation_degrees.x = 360.0 * p
-				_flight_lift = sin(PI * p) * Tuning.anim.backflip_height
-				_body.position.y += _flight_lift
 		&"attack":
 			var m := f.current_move()
 			if m != null and m.pose == &"getup_kick" and f.attack_phase() == 1:
@@ -1881,8 +1883,9 @@ func _carry_flight(own_was: Vector3, continued: bool, delta: float) -> void:
 ## meet, and a travel cut short by a wall is drawn short).
 func _apply_flight(kind: StringName) -> void:
 	var t := _fighter.tuning
-	var fl := DodgeFlight.sample(kind, _anim_frame, t)
-	var sim := DodgeFlight.sim_share(kind, _anim_frame, t)
+	var at := _state_track_frame()
+	var fl := DodgeFlight.sample(kind, at, t)
+	var sim := DodgeFlight.sim_share(kind, at, t)
 	if _state_track_restarted:
 		# First seen now (frame 0, or later after a rollback): back to where
 		# the sim's travel began.
@@ -2242,7 +2245,7 @@ func _on_event(kind: StringName, data: Dictionary) -> void:
 			# A backflip's (or a back roll's) drawn hop touched down.
 			if data.get("slot", -1) == _fighter.slot \
 					and not (_fighter.director != null and _fighter.director.resimulating):
-				_land_kick(_flip_fall_speed())
+				_land_kick(DodgeFlight.backflip_fall_speed(_fighter.tuning) * _body.scale.y)
 
 
 ## Fall speed while airborne, measured on the sim's ticks (not the drawn
@@ -2280,16 +2283,6 @@ func _land_reaction() -> void:
 		return
 	_land_kick(_fall_speed)
 	_fall_speed = 0.0
-
-
-## How fast the drawn body came down as a flip back touched down (m/s): a
-## dodge's backflip arc (DodgeFlight), or the even hop of an air tech.
-func _flip_fall_speed() -> float:
-	var t := _fighter.tuning
-	if _fighter.dodge_kind() != Fighter.DodgeKind.AIR_TECH:
-		return DodgeFlight.backflip_fall_speed(t) * _body.scale.y
-	var hop := maxi(t.backflip_move_frames, 1) / float(Tuning.match_rules.tick_rate)
-	return PI * Tuning.anim.backflip_height / hop
 
 
 ## The landing's spring kicks (Tuning.anim "Landing"), scaled by

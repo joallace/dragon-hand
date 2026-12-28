@@ -480,7 +480,7 @@ on ki: when it runs dry it must charge in the open.
 
 **Exclusive skill: Veil.**
 - **Veil** [rule]: when a clean hit would land, it vanishes instead and
-  reappears near you, like a vanish escape, for 1 ki bar and a cooldown.
+  reappears near you, like a vanish escape, for 1.5 ki bars and a cooldown.
   Not against throws, not during its own attack's active frames, not while
   charging ki, and never at 0 ki. Its ki bar is the fight's currency
   (drawn on its boss bar [fx]): every save is paid for, so it never stalls
@@ -677,7 +677,10 @@ roster's do 47-85 and 81-110):
 | Bulwark | 43 (was 14) | 46 (was 19) | 94 (was 56) |
 
 - **Fire burns once** per `fire_patch_hit_interval_frames`, however many
-  patches overlap (`Fighter._burn_wait`): Ground breath did 110, now 35.
+  patches overlap (`Fighter._burn_wait`): Ground breath did 110, now 50
+  to someone who stands in it for its whole 4 s.
+- Phantom's wisps do 45 at arm's length and from 4.5 m out, but 15 (one of
+  the three) at 2-3 m.
 - Clawer's Pounce 44 -> 29; Grappler's Leg pick 30 -> 23, Clinch 35 -> 31,
   and less on Bull catch and Reversal.
 - Bodies: Zoner and Clawer got health and damage, Phantom lost some of both

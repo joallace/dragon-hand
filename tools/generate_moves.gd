@@ -1323,7 +1323,7 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	for m: Resource in d.moves:
 		m.exclusive = true
 		_save_move(m)
-	# Shockwave ring payload (Avalanche, Quake rise, Fortress fall): only the
+	# Shockwave ring payload (Quake rise, Fortress fall): only the
 	# low guard holds it (at a ki price); jump it.
 	var shockwave := _mk({}, {
 		"id": &"dragon_bulwark_shockwave", "pose": &"", "height": LOW,

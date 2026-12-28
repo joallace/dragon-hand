@@ -1,6 +1,6 @@
 extends Node
-## The story generals' specials are worth their ki: landed point blank on a
-## standing Brawler, every 2-bar super and every ultimate does damage inside
+## The story generals' specials are worth their ki: landed near a standing
+## Brawler (`DIST`, or the move's own `DIST_OF`), every 2-bar super and every ultimate does damage inside
 ## one shared band (docs/story_generals_kits.md "Damage and balance").
 ##   godot --headless res://tests/general_specials_test.tscn
 

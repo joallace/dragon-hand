@@ -566,6 +566,28 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(45, 0, -10), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(45, 0, 10),
 		&"el_r": Vector3(70, 0, 0), &"hip_l": Vector3(75, 0, -5), &"kn_l": Vector3(-105, 0, 0),
 		&"hip_r": Vector3(35, 0, 5), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, 0.05, 0.1)},
+	# Horns first, square on both feet (Bulwark's Helm butt and Siege ram,
+	# Warden's antler toss).
+	&"horns_rear": {&"torso": Vector3(-16, 0, 0), &"head": Vector3(24, 0, 0),
+		&"sh_l": Vector3(30, 0, -45), &"el_l": Vector3(85, 0, 0), &"sh_r": Vector3(30, 0, 45),
+		&"el_r": Vector3(85, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0)},
+	&"horns_toss": {&"torso": Vector3(18, 0, 0), &"head": Vector3(28, 0, 0),
+		&"sh_l": Vector3(158, 0, -22), &"el_l": Vector3(18, 0, 0), &"sh_r": Vector3(158, 0, 22),
+		&"el_r": Vector3(18, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"horns_load": {&"torso": Vector3(-28, 0, 0), &"head": Vector3(-24, 0, 0),
+		&"sh_l": Vector3(-25, 0, -32), &"el_l": Vector3(80, 0, 0), &"sh_r": Vector3(-25, 0, 32),
+		&"el_r": Vector3(80, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-30, 0, 0), &"root": Vector3(0, -0.087, 0.0),
+		&"tail_1": Vector3(-34, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(34, 0, 0)},
+	&"horns_hit": {&"torso": Vector3(-42, 0, 0), &"head": Vector3(-22, 0, 0),
+		&"sh_l": Vector3(72, 0, 24), &"el_l": Vector3(45, 0, 0), &"sh_r": Vector3(72, 0, -24),
+		&"el_r": Vector3(45, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0),
+		&"tail_1": Vector3(-42, 0, 0), &"tail_2": Vector3(-18, 0, 0), &"tail_3": Vector3(-12, 0, 0),
+		&"tail_4": Vector3(11, 0, 0), &"tail_5": Vector3(36, 0, 0)},
 	# Coming back to stance from the Zoner's and Grappler's big moves.
 	&"kit_back": {&"torso": Vector3(-10, 6, 0), &"head": Vector3(6, -5, 0), &"sh_l": Vector3(45, 0, -18),
 		&"el_l": Vector3(95, 0, 0), &"sh_r": Vector3(38, 0, 18), &"el_r": Vector3(95, 0, 0),
@@ -1298,9 +1320,9 @@ const BASE_TRACKS := {
 		[2.4, &"hammer_over", LINEAR], [2.7, &"hammer_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
 	&"helm_butt": [
-		[0.0, &"bull_catch_load", EASE_OUT], [0.7, &"bull_catch_load", LINEAR],
-		[1.0, &"spear_hit", EASE_IN], [2.0, &"spear_hit", LINEAR],
-		[2.5, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+		[0.0, &"horns_rear", EASE_OUT], [0.7, &"horns_rear", LINEAR],
+		[1.0, &"horns_hit", EASE_IN], [2.0, &"horns_hit", LINEAR],
+		[2.5, &"horns_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
 	&"club_tail": [
 		[0.0, &"club_tail_load", EASE_OUT], [0.65, &"club_tail_load", LINEAR],
@@ -1351,9 +1373,9 @@ const BASE_TRACKS := {
 	# Two floor scrapes (the tell), then the shoulder charge.
 	&"siege_ram": [
 		[0.0, &"stomp_lift", EASE_OUT], [0.22, &"stomp_hit", EASE_IN], [0.44, &"stomp_lift", EASE_OUT],
-		[0.66, &"stomp_hit", EASE_IN], [0.85, &"spear_load", EASE_OUT],
-		[1.0, &"spear_hit", EASE_IN], [2.0, &"spear_hit", LINEAR],
-		[2.5, &"spear_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+		[0.66, &"stomp_hit", EASE_IN], [0.85, &"horns_load", EASE_OUT],
+		[1.0, &"horns_hit", EASE_IN], [2.0, &"horns_hit", LINEAR],
+		[2.5, &"horns_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
 	&"quake_rise": [
 		[0.0, &"stomp_lift", EASE_OUT], [0.7, &"stomp_lift", LINEAR],
@@ -1419,8 +1441,8 @@ const BASE_TRACKS := {
 	],
 	# Antler toss: hooked under with the head and thrown up.
 	&"antler_toss": [
-		[0.0, &"spear_hit", EASE_OUT], [0.5, &"spear_hit", LINEAR],
-		[1.0, &"bull_catch_hit", EASE_IN], [2.0, &"bull_catch_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+		[0.0, &"horns_hit", EASE_OUT], [0.5, &"horns_hit", LINEAR],
+		[1.0, &"horns_toss", EASE_IN], [2.0, &"horns_toss", LINEAR], [3.0, &"idle", EASE_IN_OUT],
 	],
 }
 

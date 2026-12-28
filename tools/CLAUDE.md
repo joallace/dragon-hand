@@ -113,7 +113,7 @@ match dodge once and writes `<char>_<dodge>_<view>_grid.png` (every
 `every` frames) and `_trail.png` (onion skin), and prints per frame the sim's
 and the drawn hips' travel, hip height, turn and the lowest point / each
 boot's height: `-- dodge=back|left|right|forward char= out=<dir> view=side|front
-every=2 frames= smoothing=0|1` (window size from `user://video.cfg`: isolate
+every=2 frames= smoothing=0|1 from=lying` (window size from `user://video.cfg`: isolate
 it with an `XDG_DATA_HOME` of your own). `tools/strike_sheet.tscn` (needs a
 window): the same grid for an attack with its lunge, camera alongside, to
 see the legs step (`-- case=jabs|heavy|walk|dash char= gap= out=<dir>`).

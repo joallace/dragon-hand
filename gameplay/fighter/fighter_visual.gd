@@ -840,7 +840,8 @@ func _process(delta: float) -> void:
 	_update_look(delta)
 	_walk_legs()
 	if st not in GROUNDED_STATES:
-		ground_feet(st in PLANTED_STATES and _gait.weight <= 0.0 and _turn_amount <= 0.0)
+		ground_feet(st in PLANTED_STATES and _gait.weight <= 0.0 and _turn_amount <= 0.0,
+				_is_rolling_up())
 	var tail_authored := (st == &"attack" and ((_tracked and MoveTracks.uses_tail(_move_track)) \
 			or (not _tracked and pose_uses_tail(pose)))) or st in GROUNDED_STATES
 	var dash_p := _fighter.dash_phase()
@@ -1714,15 +1715,16 @@ static func turn_overlay(cycles: float, dir: float, steps := 1.0, lead := 1.0) -
 ## foot_plant_height is lowered onto it too. The floor is world y = 0 under
 ## the drawn body, so a jumping or launched fighter's feet are left alone.
 ## No-op without a model or while the body spins (flips, the get-up
-## strike); lying states don't call it (their legs lie on the floor).
-func ground_feet(plant: bool) -> void:
+## strike) unless `tilted` (a get-up dodge coming off its back); lying
+## states don't call it (their legs lie on the floor).
+func ground_feet(plant: bool, tilted := false) -> void:
 	if _skeleton == null:
 		return
 	_ensure_soles()
 	var spin: Node3D = _joints[&"spin"]
 	# Flips (spin X/Z) tip the legs over; a Y spin (the get-up strike's
 	# sweep) leaves the floor contact as it is.
-	if not (is_zero_approx(spin.rotation.x) and is_zero_approx(spin.rotation.z)):
+	if not tilted and not (is_zero_approx(spin.rotation.x) and is_zero_approx(spin.rotation.z)):
 		return
 	var floor_y := _floor_y()
 	var pelvis := _pelvis()
@@ -1732,6 +1734,13 @@ func ground_feet(plant: bool) -> void:
 		for pass_i in GROUND_PASSES:
 			if not _ground_leg(i, pelvis, floor_y, plant):
 				break
+
+
+## Whether a get-up dodge is still on the floor: any tilt left is the lying
+## pose easing off, not a flip.
+func _is_rolling_up() -> bool:
+	return _fighter.current_state_name() == &"dodge" \
+			and _fighter.dodge_kind() == Fighter.DodgeKind.ROLL and _flight_lift <= 0.0
 
 
 ## Lowest point (body space) of leg `i`'s boot with its ankle at `ankle`.
@@ -1824,8 +1833,8 @@ func _apply_procedural(delta: float) -> void:
 				_apply_flight(StateTracks.flight_of(_state_key))
 				flying = true
 			elif f.dodge_direction() == InputFrame.Dodge.BACK:
-				# An air tech or a get-up roll flipping back: one even turn over
-				# its travel, a hop on top of the sim's height.
+				# An air tech flipping back: one even turn over its travel, a
+				# hop on top of the sim's height.
 				var p := clampf(f.state_frame() / float(maxi(f.tuning.backflip_move_frames, 1)), 0.0, 1.0)
 				var spin: Node3D = _joints[&"spin"]
 				spin.rotation_degrees.x = 360.0 * p
@@ -2274,11 +2283,10 @@ func _land_reaction() -> void:
 
 
 ## How fast the drawn body came down as a flip back touched down (m/s): a
-## dodge's backflip arc (DodgeFlight), or the even hop of an air tech or a
-## get-up roll.
+## dodge's backflip arc (DodgeFlight), or the even hop of an air tech.
 func _flip_fall_speed() -> float:
 	var t := _fighter.tuning
-	if _fighter.dodge_kind() == Fighter.DodgeKind.DODGE:
+	if _fighter.dodge_kind() != Fighter.DodgeKind.AIR_TECH:
 		return DodgeFlight.backflip_fall_speed(t) * _body.scale.y
 	var hop := maxi(t.backflip_move_frames, 1) / float(Tuning.match_rules.tick_rate)
 	return PI * Tuning.anim.backflip_height / hop

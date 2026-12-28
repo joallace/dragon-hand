@@ -11,6 +11,7 @@ extends Node
 ##   crouch, goes upside down high off the floor and never through it,
 ##   the drawn body ends on the sim's, the turn ends at 0 (the foot IK runs
 ##   again), the landing dips on dodge_land;
+## - a dodge from lying after a fall plays the same tracks, on every body;
 ## - a backflip or sway stopped at the ring's edge is never drawn past it;
 ## - a sway rides low and meets the sim; the duck drops in about 2 frames
 ##   and rises slower;
@@ -60,6 +61,9 @@ func _ready() -> void:
 	for id in CharacterRegistry.ids():
 		_test_backflip(id)
 	_test_backflip(&"brawler", true)
+	for id in CharacterRegistry.all_ids():
+		_test_get_up(id, D.BACK)
+		_test_get_up(id, D.RIGHT)
 	_test_cut_short()
 	_test_edge(D.BACK)
 	_test_edge(D.RIGHT)
@@ -204,6 +208,52 @@ func _test_backflip(id: StringName, smoothed := false) -> void:
 			"%s backflip: the drawn body is on the sim's once the skid ends (%.4f m off at most)" % [name, met])
 	d.queue_free()
 	SmoothedVisual.enabled = false
+
+
+## A dodge flicked while lying after a fall (DodgeKind.ROLL) plays the same
+## track and flight as one from standing, on every body, the generals'
+## too: gets off its back into the crouch before the flip leaves the floor,
+## its feet not through it, and ends upright on the sim's position.
+func _test_get_up(id: StringName, dir: InputFrame.Dodge) -> void:
+	var d := _new_match(id, Vector3.ZERO, YAWED_AT)
+	var f := d.fighters[0]
+	var v := _visual(f)
+	var t := f.tuning
+	var a := Tuning.anim
+	var back := dir == D.BACK
+	var name := "%s get-up %s" % [id, "backflip" if back else "sway"]
+	f._enter(Fighter.State.KNOCKDOWN)
+	_tick(d, t.knockdown_min_frames + 4)
+	var start := _drawn(v)
+	_flick(d, dir)
+	var total := t.backflip_total_frames if back else t.sway_total_frames
+	var rolled := false
+	var track := &""
+	var drift := 0.0
+	var takeoff_spin := INF
+	var lowest := INF
+	for i in total:
+		_tick(d, 1)
+		if f.current_state_name() != &"dodge":
+			continue
+		var sf := f.state_frame()
+		rolled = rolled or f.dodge_kind() == Fighter.DodgeKind.ROLL
+		track = v._state_key
+		if sf <= t.backflip_move_frames:  # the landing is the standing flip's
+			lowest = minf(lowest, _lowest(v))
+		if sf <= a.backflip_takeoff_frame - a.backflip_push_frames:
+			drift = maxf(drift, _drawn(v).distance_to(start))
+		if sf == int(a.backflip_takeoff_frame):
+			takeoff_spin = absf((v._joints[&"spin"] as Node3D).rotation_degrees.x)
+	_check(rolled, "%s: rolls out of the knockdown" % name)
+	_check(track == (&"backflip" if back else &"sway_r"), "%s: plays the dodge's track (%s)" % [name, track])
+	if back:
+		_check(drift <= CROUCH_DRIFT, "%s: holds its ground through the crouch (%.3f m)" % [name, drift])
+	_check(takeoff_spin < 15.0, "%s: off its back by takeoff (%.1f deg)" % [name, takeoff_spin])
+	_check(lowest >= -FLOOR_TOLERANCE, "%s: not through the floor getting up (lowest %.3f)" % [name, lowest])
+	_check(absf((v._joints[&"spin"] as Node3D).rotation_degrees.x) < 1.0, "%s: ends upright" % name)
+	_check(_drawn(v).distance_to(_flat(v.global_position)) <= MEET_TOLERANCE, "%s: ends on the sim's position" % name)
+	d.queue_free()
 
 
 ## A backflip ended early (as a counter off a perfect dodge does, or a hit):

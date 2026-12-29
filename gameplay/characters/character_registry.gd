@@ -19,7 +19,7 @@ const GENERAL_IDS: Array[StringName] = [
 ## The final boss's forms (docs/SPEC_story.md §10.3), in the order he takes
 ## them. Boss fields only: never playable, never a general.
 const EMPEROR: StringName = &"dragon_emperor"
-const BOSS_IDS: Array[StringName] = [EMPEROR, &"dragon_emperor_hand"]
+const BOSS_IDS: Array[StringName] = [EMPEROR, &"dragon_emperor_hand", &"dragon_emperor_gold"]
 ## Lobby portraits: PORTRAIT_DIR/<id>.webp (tools/character_portraits.tscn).
 const PORTRAIT_DIR := "res://assets/ui/portraits"
 

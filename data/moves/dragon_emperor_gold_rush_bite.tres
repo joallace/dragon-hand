@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ek32k"]
+
+[resource]
+script = ExtResource("1_ek32k")
+id = &"dragon_emperor_gold_rush_bite"
+pose = &"gold_bite"
+startup = 26
+active = 6
+recovery = 130
+damage = 55.0
+hitstun = 30
+knockback = Vector3(0, 5, 8)
+knockdown = true
+is_ultimate = true
+is_throw = true
+is_heavy = true
+shake = 0.5
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.3, 1.7)
+hitbox_radius = 0.8
+lunge_speed = 9.0
+lunge_start = 18
+lunge_frames = 12
+track_frames = 18
+exclusive = true
+hold_frames = 84
+hold_tick_interval = 14
+hold_tick_damage = 6.5
+hold_mash_frames = 7
+hold_unbreakable = true
+hold_kind = &"bite"

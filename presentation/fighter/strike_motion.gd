@@ -44,6 +44,8 @@ const BLOWS := {
 	&"blade_cut_late": Vector3(-1.0, 0.0, 0.5), &"blade_level": Vector3(-1.0, 0.0, 0.3),
 	&"blade_reap": Vector3(-1.0, 0.0, 0.3), &"blade_cleave": Vector3(0.0, -1.0, 0.4),
 	&"blade_fall": Vector3(0.0, -1.0, 0.4),
+	&"gold_punch_l": Vector3(0.5, -0.4, 1.0), &"gold_punch_r": Vector3(-0.5, -0.4, 1.0),
+	&"gold_straight": Vector3(-0.4, -0.3, 1.0),
 }
 
 ## Follow-through timing on the track's timeline (MoveTracks.timeline_u):

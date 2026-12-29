@@ -129,6 +129,27 @@ func _run() -> void:
 		await _shot("fight_1")
 		await _ticks(Tuning.boss.boss_phase_transition_frames)  # the boss's turn played out
 		await _shot("fight_2")
+	if "golden" in only:  # the final boss's last change, then his fight
+		for f in d.fighters:
+			if f.boss and not f.base_def().phase_defs.is_empty():
+				while f.boss_phase < 1:
+					f._set_health(f.tuning.max_health * 0.3)
+					await _ticks(1)
+				await _ticks(Tuning.boss.boss_phase_transition_frames + 5)
+				f._set_health(0.0)
+				if "kneel" in only:  # straight to his knee
+					await _ticks(Tuning.boss.golden_transition_frames + 10)
+				else:
+					for i in 8:
+						await _ticks(Tuning.boss.golden_transition_frames / 8)
+						await _shot("golden_turn_%d" % i)
+					for i in 8:
+						await _ticks(35)
+						await _shot("golden_fight_%d" % i)
+				f._gild_damage = Tuning.boss.gilded_stagger_damage
+				await _ticks(60)
+				await _shot("golden_kneel")
+				break
 	get_tree().quit()
 
 

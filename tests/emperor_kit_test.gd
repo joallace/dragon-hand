@@ -11,6 +11,7 @@ const Util := preload("res://tests/story_stage_util.gd")
 const B := InputFrame.Btn
 const SWORD := &"dragon_emperor"
 const HAND := &"dragon_emperor_hand"
+const GOLD := &"dragon_emperor_gold"
 
 var _failures := 0
 var _events: Array[Array] = []
@@ -21,6 +22,7 @@ func _ready() -> void:
 		_test_defs, _test_form_change, _test_round_reset, _test_reach_and_blind_spot, _test_pommel,
 		_test_level_cut_all_round, _test_blade_stuck, _test_slip, _test_slip_limits, _test_winded,
 		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
+		_test_golden_change, _test_gilded, _test_bite, _test_hugging,
 	]
 	for t in tests:
 		t.call()
@@ -36,7 +38,7 @@ func _check(cond: bool, label: String) -> bool:
 
 
 ## Slot 0 = the Emperor (a CPU at `cpu0` >= 0), slot 1 = a Brawler, `dist` apart.
-func _match(dist: float = 3.0, c0: StringName = SWORD, cpu0: int = -1) -> MatchDirector:
+func _match(dist: float = 3.0, c0: StringName = SWORD, cpu0: int = -1, c1: StringName = &"brawler") -> MatchDirector:
 	for c in get_children():
 		remove_child(c)
 		c.free()
@@ -47,7 +49,7 @@ func _match(dist: float = 3.0, c0: StringName = SWORD, cpu0: int = -1) -> MatchD
 	for i in 2:
 		var p := PlayerSlotConfig.new()
 		p.slot = i
-		p.character_id = c0 if i == 0 else &"brawler"
+		p.character_id = c0 if i == 0 else c1
 		if i == 0 and cpu0 >= 0:
 			p.input_kind = PlayerSlotConfig.InputKind.CPU
 			p.cpu_level = cpu0
@@ -97,12 +99,12 @@ func _to_second_form(d: MatchDirector) -> Fighter:
 func _test_defs() -> void:
 	var sword := CharacterRegistry.load_def(SWORD)
 	var hand := CharacterRegistry.load_def(HAND)
-	_check(sword.id == SWORD and hand.id == HAND and sword.phase_defs == ([HAND] as Array[StringName]),
-			"both forms exist, the first leads to the second")
+	_check(sword.id == SWORD and hand.id == HAND and sword.phase_defs == ([HAND, GOLD] as Array[StringName]),
+			"the forms exist, the first leads to the others")
 	_check(sword.display_name == "Dragon Emperor" and hand.display_name == "Dragon Emperor", "both are named Dragon Emperor")
 	_check(sword.stat_overrides["max_health"] == hand.stat_overrides["max_health"], "both forms share one health")
 	_check(Tuning.story.final_boss == SWORD, "he is the HQ's boss")
-	for id: StringName in [SWORD, HAND]:
+	for id: StringName in CharacterRegistry.BOSS_IDS:
 		_check(not id in CharacterRegistry.ids() and not CharacterRegistry.is_general(id)
 				and not id in CharacterRegistry.playable_ids(), "%s: not playable, not a general" % id)
 		var d := CharacterRegistry.load_def(id)
@@ -141,9 +143,9 @@ func _test_form_change() -> void:
 	_check(Vector2(f.thrown_blade_position().x, f.thrown_blade_position().z).length() <= d.arena_radius, "the sword stands in the ring")
 	_run(d, Tuning.boss.boss_phase_transition_frames + 5)
 	_check(f.current_state_name() == &"idle", "then he fights on")
-	f.health = 1.0
+	f.health = f.tuning.max_health * 0.05
 	_run(d, 3)
-	_check(f.boss_phase == 1 and _count(&"boss_phase_changed") == 1, "no third form yet")
+	_check(f.boss_phase == 1 and _count(&"boss_phase_changed") == 1, "nearly beaten, still the Dragon Hand")
 
 
 func _test_round_reset() -> void:
@@ -287,7 +289,7 @@ func _test_winded() -> void:
 
 
 func _test_specials_start() -> void:
-	for c: StringName in [SWORD, HAND]:
+	for c: StringName in CharacterRegistry.BOSS_IDS:
 		var def := CharacterRegistry.load_def(c)
 		for pair: Array in [[def.super1, 1.0], [def.super2, 0.0], [def.ultimate, -1.0]]:
 			var d := _match(3.5, c)
@@ -329,6 +331,16 @@ func _test_save_load() -> void:
 	d.load_state(after)
 	_run(d, 200)
 	_check(var_to_bytes(d.save_state()) == a, "and it plays on the same")
+	# Across the last change, and a while into the golden form.
+	f._set_health(0.0)
+	var last := d.save_state()
+	_run(d, Tuning.boss.golden_transition_frames + 240)
+	_check(f.def.id == GOLD, "the golden form")
+	a = var_to_bytes(d.save_state())
+	d.load_state(last)
+	_check(f.def.id == HAND, "back before it")
+	_run(d, Tuning.boss.golden_transition_frames + 240)
+	_check(var_to_bytes(d.save_state()) == a, "and through it again the same")
 
 
 func _test_stage_orbs() -> void:
@@ -360,6 +372,138 @@ func _test_stage_orbs() -> void:
 	_check(orbs.call() == 1 and boss.def.id == HAND, "his change drops one big orb")
 	_run(d, 30)
 	_check(orbs.call() == 1, "only one")
-	boss.health = 0.0
+	_run(d, Tuning.boss.boss_phase_transition_frames)
+	boss._set_health(0.0)
 	_run(d, 5)
-	_check(orbs.call() == 1, "none when beaten")
+	_check(orbs.call() == 2 and boss.def.id == GOLD and d.phase == MatchDirector.Phase.FIGHT and not d.coop.is_ended() and not d.coop.is_clearing(),
+			"beaten there, he drops another and the stage goes on")
+	_run(d, Tuning.boss.golden_transition_frames)
+	boss._set_health(0.0)
+	_run(d, 5)
+	_check(boss.is_ko() and orbs.call() == 2, "the Golden Emperor beaten is beaten, and drops none")
+
+
+## The Emperor in his last form, the change played out.
+func _to_gold(d: MatchDirector) -> Fighter:
+	var f := _to_second_form(d)
+	f._set_health(0.0)
+	_run(d, Tuning.boss.golden_transition_frames + 5)
+	return f
+
+
+func _test_golden_change() -> void:
+	var d := _match(1.6)
+	var f := _to_second_form(d)
+	var foe := d.fighter_for_slot(1)
+	f.health = 3.0
+	var id := f.sim_id
+	f._enter(Fighter.State.TAUNT)  # (nothing to slip or dodge with)
+	foe.global_position = f.global_position + f._fwd() * 1.6
+	foe._start_move_id(foe.def.heavy)
+	for i in 40:
+		d.step()
+		if f.boss_phase == 2:
+			break
+	_check(not f.is_ko() and f.boss_phase == 2 and f.def.id == GOLD and f.sim_id == id, "the last blow brings the Golden Emperor on")
+	_check(_count(&"ko") == 0 and is_equal_approx(f.health, f.tuning.max_health)
+			and is_equal_approx(f.tuning.max_health, CharacterRegistry.load_def(GOLD).stat_overrides["max_health"]),
+			"no KO: a full health bar of his own")
+	_check(f.def.display_name == "Golden Emperor" and f.tuning.body_height > 3.8, "named so, and about 4 m tall")
+	_check(f.get_hurtbox().is_empty(), "untouchable on his way through the hoard")
+	_run(d, Tuning.boss.golden_transition_frames + 25)  # (the blow's hitstop too)
+	_check(f.current_state_name() == &"idle" and _count(&"hoard_burst") == 1, "out of it, he fights on (%s, %d)" % [f.current_state_name(), _count(&"hoard_burst")])
+	# One monstrous blow in the first form still goes through the second.
+	d = _match()
+	f = d.fighter_for_slot(0)
+	f._set_health(-500.0)
+	_run(d, 3)
+	_check(f.boss_phase == 1 and f.def.id == HAND, "one form at a time, however hard the blow")
+
+
+func _test_gilded() -> void:
+	var d := _match(2.0)
+	var f := _to_gold(d)
+	var foe := d.fighter_for_slot(1)
+	foe.global_position = f.global_position + f._fwd() * 1.7
+	var before := f.health
+	f._start_move_id(&"dragon_emperor_gold_right")
+	foe._start_move_id(foe.def.light_string[0])
+	_run(d, 14)
+	_check(f.health < before and f.current_move() != null and f.current_move().id == &"dragon_emperor_gold_right",
+			"hit mid-swing, he swings on")
+	d = _match(2.0)
+	f = _to_gold(d)
+	foe = d.fighter_for_slot(1)
+	foe.global_position = f.global_position + f._fwd() * 1.7
+	foe._start_move_id(foe.def.throw)
+	_run(d, 20)
+	_check(f.current_state_name() == &"idle" and _count(&"grab_slip") == 1, "nobody throws him")
+	_press(d, 0, B.GUARD, Vector2.ZERO, 20)
+	_run(d, 10)
+	_check(f.current_state_name() != &"guard", "he never guards")
+	# The stagger, filled by real hits.
+	var hits := 0
+	for i in 1200:
+		if foe.current_state_name() == &"idle":
+			foe.global_position = f.global_position + f._fwd() * 1.7
+			foe._start_move_id(foe.def.heavy)
+			hits += 1
+		d.step()
+		if f.is_kneeling():
+			break
+	_check(f.is_kneeling() and hits > 1 and _count(&"kneel") == 1, "enough damage drops him to one knee (%d heavies)" % hits)
+	_check(f.gild_ratio() == 0.0, "the stagger starts over")
+	_press(d, 0, B.LIGHT, Vector2.ZERO, 2)
+	_run(d, Tuning.boss.gilded_kneel_frames - 20)
+	_check(f.is_kneeling(), "he can't mash out of it")
+	_run(d, 40)
+	_check(not f.is_kneeling(), "then he gets up")
+
+
+## The maw: a second lunge after a miss; held, the victim takes the ticks, and
+## mashing gets it out sooner.
+func _test_bite() -> void:
+	var bite := CharacterRegistry.load_def(GOLD).move(&"dragon_emperor_gold_bite")
+	var d := _match(2.2)
+	var f := _to_gold(d)
+	var foe := d.fighter_for_slot(1)
+	foe.global_position = Vector3(0.0, 0.0, -9.0)
+	f.global_position = Vector3(0.0, 0.0, 9.0)
+	f._start_move_id(bite.id)
+	_run(d, bite.total() + 4)
+	_check(f.current_move() != null and f.current_move().id == &"dragon_emperor_gold_bite_2", "a missed bite lunges again")
+	var held := [0, 0]
+	for mash in 2:
+		d = _match(2.2)
+		f = _to_gold(d)
+		foe = d.fighter_for_slot(1)
+		foe.global_position = f.global_position + f._fwd() * 2.2
+		var before := foe.health
+		f._start_move_id(bite.id)
+		for i in 240:
+			if mash == 1 and foe.current_state_name() == &"thrown" and i % 5 == 0:
+				_press(d, 1, B.LIGHT, Vector2.ZERO, 2)
+			d.step()
+			held[mash] += int(foe.current_state_name() == &"thrown")
+		_check(foe.health < before and not foe.is_ko(), "the bite hurts (%.0f) and doesn't kill" % (before - foe.health))
+	_check(held[0] >= bite.hold_frames and held[1] < held[0] - 15, "mashing gets out sooner (%s frames)" % [held])
+
+
+## Every cut, with every body pressed against him.
+func _test_hugging() -> void:
+	var hit := []
+	for c in CharacterRegistry.ids():
+		for id: StringName in [&"dragon_emperor_cut1", &"dragon_emperor_cut2", &"dragon_emperor_cut3", &"dragon_emperor_cleave",
+				&"dragon_emperor_level", &"dragon_emperor_reap"]:
+			var d := _match(1.6, SWORD, -1, c)
+			var f := d.fighter_for_slot(0)
+			var foe := d.fighter_for_slot(1)
+			var gap := f.tuning.body_radius + foe.tuning.body_radius + 0.02
+			f._start_move_id(id)
+			var before := foe.health
+			for i in f.current_move().total():
+				foe.global_position = f.global_position + f._fwd() * gap
+				d.step()
+			if foe.health < before:
+				hit.append("%s/%s" % [c, id])
+	_check(hit.is_empty(), "nobody hugging him is cut %s" % [hit])

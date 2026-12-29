@@ -34,6 +34,11 @@ extends Resource
 @export_range(0.0, 1.0) var look_bias: float = 0.48
 ## Look point never further than this from the fighter.
 @export var max_look_ahead: float = 7.0
+## An opponent taller than this (m; the Golden Emperor, not the generals) is
+## framed whole: per meter over it, the camera backs off and looks higher.
+@export var tall_from: float = 2.9
+@export var tall_distance_per_meter: float = 1.8
+@export var tall_look_per_meter: float = 0.8
 
 @export_group("Free roam")
 ## Free roam (Fighter.is_free_roaming, toggled by holding TARGET): God Hand

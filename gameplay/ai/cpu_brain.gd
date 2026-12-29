@@ -1399,7 +1399,7 @@ func _neutral_options(d: float) -> Dictionary:
 				too_far += _p(cfg.special_chance) * cfg.beam_weight
 	var ult := me.def.move(me.def.ultimate)
 	if me.ki >= t.ultimate_cost_bars * bar and ult != null and not (cool and ult.heat_gain > 0) \
-			and ult.min_frenzy <= me.frenzy():
+			and ult.min_frenzy <= me.frenzy() and me.health_ratio() <= cfg.ultimate_below_health:
 		var ult_ok := d <= _reach(ult) + 2.5 if ult.is_throw else true
 		if not ult.is_throw and ult.spawn_kind == &"" and ult.leap_height <= 0.0:
 			ult_ok = d <= _reach(ult) + 1.0  # a melee ultimate (Flay): get in reach first

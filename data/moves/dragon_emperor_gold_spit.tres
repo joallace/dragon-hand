@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_e5en8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_spit_shot.tres" id="2_cnor1"]
+
+[resource]
+script = ExtResource("1_e5en8")
+id = &"dragon_emperor_gold_spit"
+button = 4
+pose = &"gold_spew"
+startup = 28
+active = 0
+recovery = 40
+damage = 0.0
+grants_hit_ki = false
+spawn_kind = &"ki_blast"
+spawn_frame = 28
+spawn_move = ExtResource("2_cnor1")
+exclusive = true

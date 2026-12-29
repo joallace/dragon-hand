@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_i7ppk"]
+
+[resource]
+script = ExtResource("1_i7ppk")
+id = &"dragon_emperor_gold_fist1"
+button = 1
+pose = &"gold_punch_l"
+startup = 24
+active = 5
+recovery = 28
+damage = 23.75
+hitstun = 28
+guard_stun = 16
+knockback = Vector3(0, 0, 2.5)
+guard_ki_cost = 18.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.4
+hitbox_offset = Vector3(0, 1.2, 1.9)
+hitbox_radius = 0.8
+lunge_speed = 4.5
+lunge_frames = 18
+cancel_start = 32
+cancel_end = 50
+cancel_into = Array[StringName]([&"dragon_emperor_gold_fist2"])
+exclusive = true

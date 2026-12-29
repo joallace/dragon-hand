@@ -13,9 +13,7 @@ general, gold dropped by the minions, a shop between stages, and the clan's
 leader in three phases at the Dragon Clan HQ. Single player first; every
 rule is built so co-op and online runs follow without a rewrite.
 
-Not in this spec: the Arena mode (plan §4.3; it reuses §5-§8 later) and
-the giant gold dragon's fight design (§10.3, its own section once the
-first phases play).
+Not in this spec: the Arena mode (plan §4.3; it reuses §5-§8 later).
 
 ## 2. Two layers: the run and the stage match
 
@@ -528,31 +526,47 @@ drops both orbs; the HQ boss (not a general) drops none until step 7.
 
 ### 10.3 Final boss
 
-Three phases in one match, all inside the sim (plan §7):
+Three forms in one match, all inside the sim (plan §7). One `Fighter`, one
+slot and sim id; `CharacterDef.phase_defs` lists the later forms and the def
+follows `boss_phase` (`Fighter._apply_form`), so a rollback lands on the
+right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
+`_apply_emperor*_kit` in `generate_moves.gd`; numbers in `Tuning.boss`.
 
-1. **Golden greatsword** + fire breath at range: a character def with long
-   reach moves (new hitbox shapes, MoveData only).
-2. **Dragon Hand:** at `phase2_health_ratio`, a fixed transition throws the
-   sword away (a prop entity that stays on the ground, presentation); the
-   fighter swaps to its second def (`phase_defs[1]`) without being
-   respawned: same sim id, health keeps going down.
-3. **Gold dragon:** at 0 health in phase 2, the set piece. Out of scope
-   here (plan §11 open question); this spec only reserves the phase state
-   so the save format has it from the start.
+1. **Dragon Emperor, greatsword** (`dragon_emperor`, 2.7 m, skill
+   `heavy_blade`): swings tested along the blade and its arc
+   (`MoveData.hitbox_length`, `swing_deg`). Pressed against him, the cuts
+   pass behind you (his pommel shoves you back out); a missed heavy sticks
+   in the floor (`blade_stuck_frames`). Breathes fire at range.
+2. **Dragon Emperor, Dragon Hand** (`dragon_emperor_hand`, skill `slip`):
+   at 55% health he throws the sword, which stays standing in the ring.
+   Fast fists and claws. He slips light hits, a ring round his waist each;
+   out of rings he is winded (`slip_winded_frames`), wide open.
+3. **Golden Emperor** (`dragon_emperor_gold`, 4 m, skill `gilded`): beaten,
+   he sinks into the gold and rises as this with a health bar of his own
+   (`CharacterDef.fresh_health`: he can't be KO'd before it). After God
+   Hand's Demon Elvis: a big body on the shared rig, fought like any other.
+   No flinching, no throws on him, but he never guards or dodges; enough
+   damage (`gilded_stagger_damage`) drops him to one knee, where he takes
+   `gilded_kneel_damage_mult`. Walking punches, a stomp ring, horn rams,
+   molten gobs that burn the floor, a bite from the maw in his chest (it
+   lunges twice; mash out), and Gold rush: three rams and a bite, then he
+   is spent.
 
-Look (model only, awaiting the user's approval; no `CharacterDef`, moves or
-name yet, `dragon_emperor` is a placeholder id): a white dragon in gold plate
-with crimson enamel, crown, ermine-collared cape with the Dragon Hand on its
-back, pearls, rubies and sapphires (`build_fighter.py char=dragon_emperor`,
-`fighter_dragon_emperor.glb`), drawn at `body_scale` 1.5 (the tallest
-general's is 1.32). The greatsword is a prop of its own
-(`char=greatsword`, `greatsword.glb`, origin in the grip), so phase 2 can
-throw it. Colours: `tools/boss_shot.gd` `PALETTE`, to move into his
-`generate_moves.gd` profile. Jewels are a material tag (`GEM` in the
-builder, `PIECE_GEM` in `toon.gdshader`) in their palette slot's colour.
+Each change drops a big health orb (§5.3); beating him drops none. He is CPU
+only (`CharacterRegistry.BOSS_IDS`).
 
-Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
-`spawn_init` + `boss_phase`, so a rollback rebuild picks the right def.
+Looks: a white dragon in gold plate with crimson enamel, crown,
+ermine-collared cape with the Dragon Hand on its back, pearls, rubies and
+sapphires; the last form is the same body in molten gold, the cuirass and
+cape gone for the maw (`build_fighter.py char=dragon_emperor`,
+`dragon_emperor_gold`). `FighterVisual._take_form` replaces the drawn body
+halfway through the change. The greatsword is a prop of its own
+(`char=greatsword`, origin in the grip; `CharacterDef.weapon_path`). Jewels
+are a material tag (`GEM` in the builder, `PIECE_GEM` in `toon.gdshader`) in
+their palette slot's colour.
+
+Sim state: `boss_phase`, `phase_frames`, the slips left, `gild_damage`.
+Test: `tests/emperor_kit_test`.
 
 ## 11. Saves (user://, never sim state)
 
@@ -681,8 +695,7 @@ Decided by the user on 2026-12-17 (every draft proposal accepted):
    passives, the boss token rule, no mid-stage save, host resume offline,
    text cards for story.
 
-Still open: the giant gold dragon fight (plan §11; its own section before
-step 8), the generals' names and looks, stills for story text.
+Still open: the generals' names and looks, stills for story text.
 
 ## 17. Build steps (from the plan's §10, with this spec's pieces)
 
@@ -693,7 +706,7 @@ step 8), the generals' names and looks, stills for story text.
 | 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout` (moved to `StoryBuild.loadout_def` in step 5: `CharacterDef` stays plain data the move generator loads without autoloads), `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
 | 5 Generals (done 2026-12-18: the dragonkin body (`build_fighter.py char=dragon`, from the unmerged `worktree-dragon-boss` commit) under all six generals at once, `generate_moves.gd` `_generals()` (ids by style `dragon_grappler` / `_zoner` / `_clawer` / `_warden` / `_phantom` / `_bulwark`, placeholder display names), `CharacterRegistry.GENERAL_IDS` (out of the lobby; `MatchConfig.dict_character(.., generals = true)` for boss fields), `Fighter.boss` + its own colour, the boss token rule (`EncounterDirector._grant_boss`), `CpuTuning.boss_profiles` (`for_character`), general orbs in `StoryStage`, beaten generals in `StoryUnlocks` feeding the shop; test `story_general_test`. Not yet: a model pass on the dragon body (its tail rides the pelvis rigidly and goes through the floor lying down and dips into it walking; its antlers top a crouch past the bound; so `character_model_test` floor checks, `fighter_feet_test` and `strike_gait_test` skip the generals, `walk_gait_test` covers them with a shorter-stepping shared gait), the `coop_sim` tuning pass, story pieces. Since done: per-general bodies and palettes, claw-slash strike tracks, fire ki and the zoner's breath from the mouth (§10.2 "Looks"; `tests/general_looks_test`); still open: a claw trail and fire sounds) | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map (done 2026-12-21: `StoryMap` / `StoryMapNode` + `data/story/maps/world.tres` (in `ContentHash`, less the drawing fields), `StoryRun` map layer (`node`, `path`, `node_general`, `move_to` / `can_move`, `give` / `can_give`, `goto_stage` for tools and tests, shop on shop nodes only, arenas from the map; format 3), `StoryMapView` (the globe) + `StoryGlobeLand` in the story screen's map panel; `StoryTuning.map_id` / `give_step` (replacing `stage_arenas`), `UiTuning` `story_map_*`; test `story_map_test`. Not yet: online MAP phase (§12), story text cards on the map (step 9), a look pass by eye on the globe) | `StoryMap`, map screen, forks, give nodes | §8 |
-| 7 Final boss 1-2 (HQ arena done 2026-12-29, §6.2) | phase state, def swap | §10.3 |
-| 8 Final boss 3 | gold dragon (its own spec section) | — |
+| 7 Final boss 1-2 (HQ arena done 2026-12-29, §6.2; the fight done 2026-12-29) | phase state, def swap | §10.3 |
+| 8 Final boss 3 (done 2026-12-29) | the Golden Emperor | §10.3 |
 | 9 Story framing | pieces, endings, text cards | §4, §9, §13 |
 | Online | MAP/SHOP phases, run requests, result check | §12 |

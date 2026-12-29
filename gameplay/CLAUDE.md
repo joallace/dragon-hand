@@ -14,7 +14,7 @@ model is missing). Model: `tools/blender/build_fighter.py`, run with
 `~/opt/blender-5.3.0-linux-x64/blender --background --factory-startup
 --python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan|dragon|dragon_<style>
 preview=<dir>]` (`dragon`: the story generals' shared body; `dragon_grappler` ... `dragon_bulwark`:
-each general's, `DRAGON_STYLES`; `dragon_emperor`: the final boss, `greatsword`: his sword) (writes `assets/models/fighter_<char>.glb`; never
+each general's, `DRAGON_STYLES`; `dragon_emperor`, `dragon_emperor_gold`: the final boss and his last form, `greatsword`: his sword) (writes `assets/models/fighter_<char>.glb`; never
 hand-edit it), then `--import`. Colours past the primary: the shared ones
 in `Tuning.vfx`, or the character's `CharacterDef.palette` (the generals'). One body per character on the same rig
 (`CharacterDef.model_path`, set by the `model` key of a

@@ -223,6 +223,8 @@ extends Resource
 @export var charge_weight: float = 2.0
 @export var beam_weight: float = 0.4
 @export var ultimate_weight: float = 0.5
+## Health share it must be down to before its ultimate is an option (1 = any).
+@export_range(0.0, 1.0) var ultimate_below_health: float = 1.0
 @export var rush_weight: float = 0.3
 ## Contesting a charging target out of dash attack reach: share that fire a ki
 ## blast (with the ki) rather than close in.
@@ -573,6 +575,16 @@ extends Resource
 		"habit_guard_weight": 0.0, "tokenless_guard_share": 0.0, "dodge_preference": Vector2(0.6, 0.95),
 		"smart_dodge_chance": Vector2(0.3, 0.8), "blast_chance": Vector2(0.0, 0.05), "charge_strike_share": 0.3,
 		"throw_chance": Vector2(0.1, 0.3), "special_chance": Vector2(0.35, 0.85), "rush_weight": 1.4,
+	},
+	&"dragon_emperor_gold": {
+		# The Golden Emperor: walks at you, never defends, mixes every height,
+		# bites whoever stays in front of him; Gold rush once he is half beaten.
+		"aggression": Vector2(0.7, 0.95), "mixup_chance": Vector2(0.45, 0.7), "charge_strike_share": 0.0,
+		"guard_crush_charge_share": 0.0, "close_guard_share": 0.0, "defend_chance": Vector2(0.0, 0.0), "no_guard": true,
+		"habit_guard_weight": 0.0, "tokenless_guard_share": 0.0, "wary_chance": Vector2(0.0, 0.0),
+		"dodge_preference": Vector2(0.0, 0.0), "smart_dodge_chance": Vector2(0.0, 0.0), "walk_down": true,
+		"approach_strafe": 0.0, "blast_chance": Vector2(0.2, 0.4), "throw_chance": Vector2(0.15, 0.3),
+		"special_chance": Vector2(0.35, 0.8), "rush_weight": 1.2, "beam_weight": 1.0, "ultimate_below_health": 0.5,
 	},
 }
 

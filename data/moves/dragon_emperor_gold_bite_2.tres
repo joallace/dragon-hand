@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_lwqb1"]
+
+[resource]
+script = ExtResource("1_lwqb1")
+id = &"dragon_emperor_gold_bite_2"
+button = 1024
+pose = &"gold_bite"
+startup = 20
+active = 6
+recovery = 54
+damage = 22.5
+hitstun = 30
+knockback = Vector3(0, 5, 8)
+knockdown = true
+is_throw = true
+is_heavy = true
+shake = 0.5
+hitbox_offset = Vector3(0, 1.3, 1.7)
+hitbox_radius = 0.8
+lunge_speed = 9.0
+lunge_start = 12
+lunge_frames = 12
+track_frames = 12
+exclusive = true
+hold_frames = 84
+hold_tick_interval = 14
+hold_tick_damage = 6.5
+hold_mash_frames = 7
+hold_unbreakable = true
+hold_kind = &"bite"

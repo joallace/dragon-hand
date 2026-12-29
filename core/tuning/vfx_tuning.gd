@@ -237,6 +237,9 @@ extends Resource
 @export var blade_throw_frames: int = 26
 @export var blade_throw_height: float = 2.2
 @export var blade_throw_turns: float = 2.0
+## Into the hoard and out of it (his last change): how deep he is drawn, in
+## body heights (the horns go under too).
+@export var hoard_depth_heights: float = 1.5
 ## Slip (the Emperor's Dragon Hand): one gold ring round the front of his
 ## waist per slip left; size, arc radius and height over the waist (m, body
 ## scale on top), and the angle between two (deg).

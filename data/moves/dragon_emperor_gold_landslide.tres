@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_8xv6v"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_slide_ring.tres" id="2_uogo1"]
+
+[resource]
+script = ExtResource("1_8xv6v")
+id = &"dragon_emperor_gold_landslide"
+pose = &"fortress_fall"
+startup = 56
+active = 5
+recovery = 56
+damage = 62.5
+hitstun = 40
+guard_stun = 20
+knockback = Vector3(0, 6, 8)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 60.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 14
+shake = 0.9
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 0.7, 0)
+hitbox_radius = 2.4
+radial = true
+lunge_start = 18
+lunge_frames = 38
+track_frames = 17
+spawn_kind = &"hazard_ring"
+spawn_frame = 56
+spawn_move = ExtResource("2_uogo1")
+exclusive = true
+leap_height = 4.5

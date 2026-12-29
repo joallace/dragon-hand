@@ -72,7 +72,7 @@ extends Resource
 @export_group("Final boss")
 ## Health (permille of max) at which he takes each later form
 ## (CharacterDef.phase_defs, in order). He drops a big orb at each.
-@export var final_boss_phase_at: PackedInt32Array = PackedInt32Array([550])
+@export var final_boss_phase_at: PackedInt32Array = PackedInt32Array([550, 1])
 
 @export_group("Ringside")
 ## Stages whose fighters wait outside the ring and leap in with their wave

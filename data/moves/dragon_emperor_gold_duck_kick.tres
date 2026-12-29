@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ga8c8"]
+
+[resource]
+script = ExtResource("1_ga8c8")
+id = &"dragon_emperor_gold_duck_kick"
+button = 2
+pose = &"duck_kick"
+height = 2
+startup = 7
+active = 4
+recovery = 20
+damage = 15.812499999999998
+hitstun = 26
+guard_stun = 12
+knockback = Vector3(0, 2.5, 1.5)
+knockdown = true
+guard_ki_cost = 51.74999999999999
+guard_results = Array[int]([1, 4, 2])
+is_heavy = true
+hitbox_offset = Vector3(0.1, 0.34500003, 1.14)
+hitbox_radius = 0.6
+lunge_speed = 3.0
+lunge_frames = 6
+armor_hits = 1
+low_profile = true
+cancel_start = 9
+cancel_end = 29
+cancel_requires_hit = true
+special_cancelable = true
+exclusive = true

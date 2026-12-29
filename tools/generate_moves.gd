@@ -776,7 +776,7 @@ func _emperor() -> Array[Dictionary]:
 			"id": &"dragon_emperor", "skills": [&"heavy_blade"], "frames": 1.2, "armor_heavies": 2,
 			"tagline": "The greatsword", "traits": ["Long reach, blind up close", "A missed heavy sticks in the floor"],
 			"weapon": "res://assets/models/greatsword.glb", "stance": &"blade_idle",
-			"phase_defs": [&"dragon_emperor_hand"],
+			"phase_defs": [&"dragon_emperor_hand", &"dragon_emperor_gold"],
 			"stats": _over(stats, {"walk_speed": 4.2, "dash_speed": 12.0}),
 			"drops": ["jab1", "jab2", "hook", "kick", "ender", "finisher_1", "finisher_2", "finisher_3", "finisher_4",
 				"finisher", "finisher_1_charged", "finisher_2_charged", "finisher_3_charged", "finisher_4_charged",
@@ -795,6 +795,27 @@ func _emperor() -> Array[Dictionary]:
 				"kick": {"pose": &"claw_smash_right", "hitbox_offset": Vector3(0.15, 1.5, 1.05), "hitbox_radius": 0.62},
 				"ender": {"pose": &"uppercut", "hitbox_offset": Vector3(0.1, 1.6, 1.0)},
 			},
+		})),
+		# 3: the Golden Emperor, out of the hoard: about 4 m of molten gold
+		# with a maw in the chest and a health bar of its own (Gilded).
+		_general(_over(body, {
+			"id": &"dragon_emperor_gold", "name": "Golden Emperor", "color": Color(0.98, 0.72, 0.16),
+			"model": "res://assets/models/fighter_dragon_emperor_gold.glb",
+			"palette": {"primary_dark": Color(0.78, 0.46, 0.07), "skin": Color(1.0, 0.86, 0.42),
+				"cloth": Color(0.95, 0.2, 0.04), "trim": Color(1.0, 0.9, 0.6),
+				"hair": Color(0.12, 0.03, 0.02), "sole": Color(1.0, 0.45, 0.05)},
+			"scale": 2.2, "skills": [&"gilded"], "frames": 1.2, "fresh_health": true,
+			"weapon": "res://assets/models/greatsword.glb",
+			"tagline": "The hoard itself", "traits": ["Nothing makes him flinch", "Beat him down to one knee"],
+			"stats": _over(stats, {"max_health": 1500.0, "walk_speed": 3.2, "dash_speed": 11.0}),
+			"claws": false,
+			"gait": {"lift": 0.16, "bounce": 0.045},
+			"drops": ["jab1", "jab2", "hook", "kick", "ender", "finisher_1", "finisher_2", "finisher_3", "finisher_4",
+				"finisher", "finisher_1_charged", "finisher_2_charged", "finisher_3_charged", "finisher_4_charged",
+				"finisher_charged", "upper_hook", "upper_hook_charged", "sweep", "sweep_charged", "kick_mid",
+				"charge_punch", "smash_up", "smash_down", "smash_left", "smash_right", "charge_kick", "dash_punch",
+				"counter", "ki_blast", "ki_blast_charged", "rush", "rush_2", "rush_3", "rush_4", "rush_finish",
+				"beam", "ultimate", "throw"],
 		})),
 	]
 
@@ -866,6 +887,7 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 	d.weapon_path = p.get("weapon", "")
 	d.stance = p.get("stance", &"")
 	d.phase_defs.assign(p.get("phase_defs", []))
+	d.fresh_health = p.get("fresh_health", false)
 	var skill_list: Array[StringName] = []
 	for sk: StringName in p.get("skills", []):
 		skill_list.append(sk)
@@ -893,6 +915,8 @@ func _derive(base: Resource, p: Dictionary) -> Resource:
 		_apply_emperor_kit(d)
 	elif d.id == &"dragon_emperor_hand":
 		_apply_emperor_hand_kit(d)
+	elif d.id == &"dragon_emperor_gold":
+		_apply_emperor_gold_kit(d)
 	# The get-up strike stays invulnerable through its scaled spin.
 	var getup: Resource = d.move(d.getup_attack)
 	d.stat_overrides = p["stats"].duplicate()
@@ -917,10 +941,12 @@ func _apply_emperor_kit(d: Resource) -> void:
 	for m: Resource in d.moves:
 		m.exclusive = true
 		_save_move(m)
-	var blade := {"hitbox_radius": 0.4, "hitbox_length": 2.1, "exclusive": true, "is_heavy": true}
+	# (offset.z - radius must stay past the widest player's back at touching
+	# distance, Bulk's: 1.95; emperor_kit_test hugs him with every body.)
+	var blade := {"hitbox_radius": 0.4, "hitbox_length": 1.75, "exclusive": true, "is_heavy": true}
 	# Light string: two wide cuts, then a third that comes late.
 	var cut := _over(blade, {"button": LIGHT, "is_heavy": false, "active": 5, "guard_results": G_KI, "guard_stun": 14,
-		"guard_ki_cost": 10.0, "hitstun": 26, "hitbox_offset": Vector3(0, 1.35, 2.2), "lunge_speed": 3.5,
+		"guard_ki_cost": 10.0, "hitstun": 26, "hitbox_offset": Vector3(0, 1.35, 2.5), "lunge_speed": 3.5,
 		"lunge_frames": 10, "loop_group": &"blade", "shake": 0.25})
 	var cut1 := _mk(cut, {"id": &"dragon_emperor_cut1", "pose": &"blade_cut_right", "startup": 17, "recovery": 26,
 		"damage": 75.0, "knockback": Vector3(-1.5, 0, 2.0), "swing_deg": Vector2(75, -70),
@@ -948,17 +974,17 @@ func _apply_emperor_kit(d: Resource) -> void:
 	var cleave := _mk(heavy, {"id": &"dragon_emperor_cleave", "pose": &"blade_cleave", "startup": 36, "active": 4,
 		"recovery": 34, "damage": 190.0, "hitstun": 34, "knockback": Vector3(0, -4.0, 4.0), "ground_bounce": true,
 		"loop_group": &"bounce", "guard_results": G_KI, "crushes_guard": true, "guard_ki_cost": 40.0, "track_frames": 26,
-		"hitbox_offset": Vector3(0, 1.0, 2.0), "spawn_kind": &"hazard_crack", "spawn_frame": 36,
+		"hitbox_offset": Vector3(0, 1.0, 2.5), "spawn_kind": &"hazard_crack", "spawn_frame": 36,
 		"spawn_move": load(crack.resource_path), "hitstop": 12, "shake": 0.7})
 	# Level: all the way round at head height. Duck it.
 	var level := _mk(heavy, {"id": &"dragon_emperor_level", "pose": &"blade_level", "height": HIGH, "startup": 28,
 		"active": 9, "recovery": 36, "damage": 140.0, "hitstun": 30, "knockback": Vector3(-4.0, 4.0, 8.0),
 		"loop_group": &"blow_away", "guard_results": G_KI_HIGH, "guard_ki_cost": 30.0, "track_frames": 20,
-		"hitbox_offset": Vector3(0, 1.75, 2.0), "hitbox_radius": 0.35, "swing_deg": Vector2(100, -260), "shake": 0.5})
+		"hitbox_offset": Vector3(0, 1.75, 2.45), "hitbox_radius": 0.35, "swing_deg": Vector2(100, -260), "shake": 0.5})
 	# Reap: at the shins. Jump it or flip back.
 	var reap := _mk(heavy, {"id": &"dragon_emperor_reap", "pose": &"blade_reap", "height": LOW, "startup": 26, "active": 6,
 		"recovery": 34, "damage": 115.0, "hitstun": 28, "knockback": Vector3(-2.0, 4.0, 3.0), "loop_group": &"trip",
-		"guard_results": G_KI_LOW, "guard_ki_cost": 26.0, "hitbox_offset": Vector3(0, 0.35, 2.0), "hitbox_radius": 0.35,
+		"guard_results": G_KI_LOW, "guard_ki_cost": 26.0, "hitbox_offset": Vector3(0, 0.35, 2.45), "hitbox_radius": 0.35,
 		"swing_deg": Vector2(80, -80), "shake": 0.4})
 	# Thrust (dash attack): point first across the ring. Sway: he overruns.
 	var thrust := _mk(heavy, {"id": &"dragon_emperor_thrust", "button": LIGHT, "pose": &"blade_thrust", "startup": 24,
@@ -980,15 +1006,15 @@ func _apply_emperor_kit(d: Resource) -> void:
 		"grants_hit_ki": false, "knockdown": true, "lunge_speed": 5.0, "lunge_frames": 14, "hitstun": 34})
 	var triumph1 := _mk(triumph, {"id": &"dragon_emperor_triumph", "pose": &"blade_level", "height": HIGH, "startup": 26,
 		"active": 8, "recovery": 8, "damage": 140.0, "knockback": Vector3(-3.0, 4.0, 5.0), "loop_group": &"blow_away",
-		"hitbox_offset": Vector3(0, 1.75, 2.0), "hitbox_radius": 0.35, "swing_deg": Vector2(100, -260),
+		"hitbox_offset": Vector3(0, 1.75, 2.45), "hitbox_radius": 0.35, "swing_deg": Vector2(100, -260),
 		"chain_next": &"dragon_emperor_triumph_2", "shake": 0.5})
 	var triumph2 := _mk(triumph, {"id": &"dragon_emperor_triumph_2", "pose": &"blade_reap", "height": LOW, "startup": 24,
 		"active": 6, "recovery": 8, "damage": 140.0, "knockback": Vector3(-2.0, 5.0, 3.0), "loop_group": &"trip",
-		"hitbox_offset": Vector3(0, 0.35, 2.0), "hitbox_radius": 0.35, "swing_deg": Vector2(80, -80),
+		"hitbox_offset": Vector3(0, 0.35, 2.45), "hitbox_radius": 0.35, "swing_deg": Vector2(80, -80),
 		"chain_next": &"dragon_emperor_triumph_3", "shake": 0.5})
 	var triumph3 := _mk(triumph, {"id": &"dragon_emperor_triumph_3", "pose": &"blade_cleave", "startup": 30, "active": 4,
 		"recovery": 44, "damage": 170.0, "knockback": Vector3(0, 7.0, 7.0), "loop_group": &"launch", "track_frames": 22,
-		"crushes_guard": true, "whiff_punish": true, "hitbox_offset": Vector3(0, 1.0, 2.0), "hitstop": 14, "shake": 0.8})
+		"crushes_guard": true, "whiff_punish": true, "hitbox_offset": Vector3(0, 1.0, 2.5), "hitstop": 14, "shake": 0.8})
 	# Super 2, Sunfire: the breath swept across the front, high: duck it.
 	var sunfire_hit := _mk({}, {"id": &"dragon_emperor_sunfire_shot", "pose": &"", "active": 50, "damage": 250.0, "hitstun": 34,
 		"knockback": Vector3(0, 5.0, 8.0), "knockdown": true, "is_heavy": true, "loop_group": &"blow_away",
@@ -1089,6 +1115,130 @@ func _apply_emperor_hand_kit(d: Resource) -> void:
 	d.super1 = hands[0].id
 	d.super2 = twin1.id
 	d.ultimate = fist.id
+
+
+## Golden Emperor, form 3 (God Hand's Demon Form Elvis): slow, huge, never
+## flinching (the `gilded` skill), so every blow has a long tell and one
+## clean answer. Hitboxes sit at the player's height, not his own: he strikes
+## down at you. Touching distance is ~1.55 m.
+func _apply_emperor_gold_kit(d: Resource) -> void:
+	for m: Resource in d.moves:
+		m.exclusive = true
+		_save_move(m)
+	# Light: three walking punches, left, right, left.
+	var punch := {"button": LIGHT, "is_heavy": true, "active": 5, "guard_results": G_KI, "guard_stun": 16,
+		"guard_ki_cost": 18.0, "hitstun": 28, "hitbox_offset": Vector3(0, 1.2, 1.9), "hitbox_radius": 0.8,
+		"lunge_speed": 4.5, "lunge_frames": 18, "shake": 0.4}
+	var fist1 := _mk(punch, {"id": &"dragon_emperor_gold_fist1", "pose": &"gold_punch_l", "startup": 24, "recovery": 28,
+		"damage": 95.0, "knockback": Vector3(0, 0, 2.5), "cancel_start": 32, "cancel_end": 50,
+		"cancel_into": [&"dragon_emperor_gold_fist2"]})
+	var fist2 := _mk(punch, {"id": &"dragon_emperor_gold_fist2", "pose": &"gold_punch_r", "startup": 18, "recovery": 30,
+		"damage": 95.0, "knockback": Vector3(0, 0, 2.5), "cancel_start": 26, "cancel_end": 46,
+		"cancel_into": [&"dragon_emperor_gold_fist3"]})
+	var fist3 := _mk(punch, {"id": &"dragon_emperor_gold_fist3", "pose": &"gold_punch_l", "startup": 22, "recovery": 40,
+		"damage": 140.0, "knockback": Vector3(0, 4.0, 9.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_ki_cost": 34.0, "shake": 0.55})
+	# Heavy: one enormous right. Sway it.
+	var heavy := {"button": HEAVY, "is_heavy": true, "z_counterable": true, "knockdown": true, "strike_range": 4.5,
+		"guard_stun": 20, "hitstun": 34}
+	var right := _mk(heavy, {"id": &"dragon_emperor_gold_right", "pose": &"gold_straight", "startup": 40, "active": 5,
+		"recovery": 44, "damage": 240.0, "knockback": Vector3(0, 5.0, 15.0), "loop_group": &"blow_away",
+		"guard_results": G_KI, "crushes_guard": true, "guard_ki_cost": 50.0, "hitbox_offset": Vector3(0.1, 1.2, 2.0),
+		"hitbox_radius": 0.85, "lunge_speed": 9.0, "lunge_start": 32, "lunge_frames": 12, "track_frames": 30,
+		"hitstop": 14, "shake": 0.8})
+	# Low: a stomp, its ring running out. Jump it or guard low.
+	var ring := _mk({}, {"id": &"dragon_emperor_gold_ring", "pose": &"", "height": LOW, "active": 1, "damage": 80.0,
+		"hitstun": 22, "hitstop": 6, "knockback": Vector3(0, 4.5, 5.0), "knockdown": true, "loop_group": &"trip",
+		"guard_results": [UNBL, UNBL, KI], "guard_stun": 14, "guard_ki_cost": 24.0, "grants_hit_ki": false, "is_heavy": true,
+		"shake": 0.4, "exclusive": true})
+	_save_move(ring)
+	var ring_res: Resource = load(ring.resource_path)
+	var stomp := _mk(heavy, {"id": &"dragon_emperor_gold_stomp", "pose": &"quake_rise", "height": LOW, "radial": true,
+		"startup": 30, "active": 4, "recovery": 36, "damage": 120.0, "knockback": Vector3(0, 5.0, 5.0),
+		"loop_group": &"trip", "guard_results": [UNBL, UNBL, KI], "guard_ki_cost": 30.0,
+		"hitbox_offset": Vector3(0, 0.3, 0), "hitbox_radius": 2.0, "spawn_kind": &"hazard_ring", "spawn_frame": 30,
+		"spawn_move": ring_res, "hitstop": 8, "shake": 0.6})
+	# High: both fists into the floor right in front of him. Backflip.
+	var pound := _mk(heavy, {"id": &"dragon_emperor_gold_pound", "pose": &"hammer_fist", "height": HIGH, "startup": 36,
+		"active": 5, "recovery": 46, "damage": 200.0, "knockback": Vector3(0, -4.0, 4.0), "ground_bounce": true,
+		"loop_group": &"bounce", "guard_results": G_KI_HIGH, "crushes_guard": true, "guard_ki_cost": 44.0,
+		"hitbox_offset": Vector3(0, 1.3, 1.9), "hitbox_radius": 1.05, "track_frames": 24, "hitstop": 12, "shake": 0.8})
+	# Ram (dash attack): on one leg, the horns down, then across the ring.
+	var ram := {"button": LIGHT, "pose": &"gold_ram", "is_heavy": true, "z_counterable": true, "active": 26,
+		"hitstun": 32, "knockback": Vector3(0, 5.0, 13.0), "knockdown": true, "loop_group": &"blow_away",
+		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 40.0, "hitbox_offset": Vector3(0, 1.1, 1.3),
+		"hitbox_radius": 0.95, "lunge_speed": 17.0, "lunge_frames": 28, "shake": 0.7}
+	var charge := _mk(ram, {"id": &"dragon_emperor_gold_ram", "startup": 34, "lunge_start": 32, "track_frames": 28,
+		"recovery": 50, "damage": 180.0})
+	# From afar: a gob of molten gold, burning where it lands.
+	var pool := _mk({}, {"id": &"dragon_emperor_gold_pool", "pose": &"", "height": LOW, "active": 1, "damage": 10.0,
+		"hitstun": 14, "hitstop": 2, "knockback": Vector3(0, 0, 1.0), "guard_results": G_KI, "guard_stun": 8,
+		"guard_ki_cost": 6.0, "grants_hit_ki": false, "exclusive": true})
+	_save_move(pool)
+	var gob := {"pose": &"", "active": 1, "hitstun": 26, "knockdown": true, "is_heavy": true, "guard_results": G_KI,
+		"guard_stun": 14, "guard_ki_cost": 28.0, "hitbox_offset": Vector3(0, 2.5, 1.0), "hitbox_radius": 0.6,
+		"travel_speed": 15.0, "lifetime_frames": 100, "grants_hit_ki": false, "ki_power": KI_POWER_BEAM,
+		"projectile_gravity": 20.0, "spawns_hazard": true, "spawn_move": load(pool.resource_path), "exclusive": true}
+	var spit_shot := _mk(gob, {"id": &"dragon_emperor_gold_spit_shot", "damage": 90.0, "knockback": Vector3(0, 3.5, 4.5)})
+	_save_move(spit_shot)
+	var spit := _mk({}, {"id": &"dragon_emperor_gold_spit", "button": BLAST, "pose": &"gold_spew", "startup": 28,
+		"active": 0, "recovery": 40, "damage": 0.0, "spawn_kind": &"ki_blast", "spawn_frame": 28,
+		"spawn_move": load(spit_shot.resource_path), "grants_hit_ki": false})
+	# Chest bite (throw): the maw lunges, and lunges again if it missed. Held,
+	# mash to get out early.
+	var bite := {"button": THROW, "pose": &"gold_bite", "is_throw": true, "is_heavy": true, "active": 6,
+		"hitstun": 30, "knockback": Vector3(0, 5.0, 8.0), "knockdown": true, "hold_unbreakable": true, "hold_kind": &"bite",
+		"hold_frames": 84, "hold_tick_interval": 14, "hold_tick_damage": 26.0 * DAMAGE_SCALE, "hold_mash_frames": 7,
+		"hitbox_offset": Vector3(0, 1.3, 1.7), "hitbox_radius": 0.8, "lunge_speed": 9.0, "lunge_frames": 12, "shake": 0.5}
+	var bite1 := _mk(bite, {"id": &"dragon_emperor_gold_bite", "startup": 28, "lunge_start": 20, "track_frames": 20,
+		"recovery": 10, "damage": 90.0, "chain_next": &"dragon_emperor_gold_bite_2"})
+	var bite2 := _mk(bite, {"id": &"dragon_emperor_gold_bite_2", "startup": 20, "lunge_start": 12, "track_frames": 12,
+		"recovery": 54, "damage": 90.0})
+	# Super 1, Landslide: a leap onto where you stood, and a ring out of it.
+	var slide_ring := _mk({}, {"id": &"dragon_emperor_gold_slide_ring", "pose": &"", "height": LOW, "active": 1,
+		"damage": 110.0, "hitstun": 22, "hitstop": 6, "knockback": Vector3(0, 4.5, 5.0), "knockdown": true,
+		"loop_group": &"trip", "guard_results": [UNBL, UNBL, KI], "guard_stun": 14, "guard_ki_cost": 34.0,
+		"grants_hit_ki": false, "is_heavy": true, "shake": 0.5, "exclusive": true})
+	_save_move(slide_ring)
+	var slide := _mk({}, {"id": &"dragon_emperor_gold_landslide", "pose": &"fortress_fall", "is_heavy": true, "radial": true,
+		"startup": 56, "active": 5, "recovery": 56, "damage": 250.0, "hitstun": 40, "knockback": Vector3(0, 6.0, 8.0),
+		"knockdown": true, "loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 60.0,
+		"hitbox_offset": Vector3(0, 0.7, 0), "hitbox_radius": 2.4, "lunge_start": 18, "lunge_frames": 38, "leap_height": 4.5,
+		"track_frames": 17, "spawn_kind": &"hazard_ring", "spawn_frame": 56, "spawn_move": load(slide_ring.resource_path),
+		"grants_hit_ki": false, "hitstop": 14, "shake": 0.9})
+	# Super 2, Molten spew: a fan of gobs, the floor burning under them.
+	var spew_shot := _mk(gob, {"id": &"dragon_emperor_gold_spew_shot", "damage": 130.0, "knockback": Vector3(0, 6.0, 6.0),
+		"guard_ki_cost": 40.0, "hitbox_radius": 0.65})
+	_save_move(spew_shot)
+	var spew := _mk({}, {"id": &"dragon_emperor_gold_spew", "pose": &"gold_spew", "startup": 36, "active": 0,
+		"recovery": 60, "damage": 0.0, "spawn_kind": &"ki_blast", "spawn_frame": 36, "spawn_count": 3,
+		"spawn_spread_deg": 32.0, "spawn_move": load(spew_shot.resource_path), "grants_hit_ki": false})
+	# Ultimate, Gold rush: three rams, each aimed anew, then the maw. All of it
+	# dodged, he is spent.
+	var rush := _over(ram, {"button": 0, "grants_hit_ki": false, "z_counterable": false, "guard_ki_cost": 60.0,
+		"lunge_speed": 20.0, "damage": 200.0, "recovery": 4})
+	var rush1 := _mk(rush, {"id": &"dragon_emperor_gold_rush", "is_ultimate": true, "startup": 50, "lunge_start": 48,
+		"track_frames": 44, "chain_next": &"dragon_emperor_gold_rush_2"})
+	var rush2 := _mk(rush, {"id": &"dragon_emperor_gold_rush_2", "is_ultimate": true, "startup": 28, "lunge_start": 26,
+		"track_frames": 23, "chain_next": &"dragon_emperor_gold_rush_3"})
+	var rush3 := _mk(rush, {"id": &"dragon_emperor_gold_rush_3", "is_ultimate": true, "startup": 28, "lunge_start": 26,
+		"track_frames": 23, "chain_next": &"dragon_emperor_gold_rush_bite"})
+	var rush_bite := _mk(bite, {"id": &"dragon_emperor_gold_rush_bite", "button": 0, "is_ultimate": true, "startup": 26,
+		"lunge_start": 18, "track_frames": 18, "recovery": 130, "damage": 220.0, "grants_hit_ki": false})
+	_add_exclusive(d, [fist1, fist2, fist3, right, stomp, pound, charge, spit, bite1, bite2, slide, spew,
+		rush1, rush2, rush3, rush_bite])
+	d.light_string.assign([fist1.id, fist2.id, fist3.id])
+	d.heavy = right.id
+	d.heavy_high = pound.id
+	d.heavy_low = stomp.id
+	d.finisher = &""
+	d.dash_attack = charge.id
+	d.ki_blast = spit.id
+	d.throw = bite1.id
+	d.counter = &""
+	d.super1 = slide.id
+	d.super2 = spew.id
+	d.ultimate = rush1.id
 
 
 ## Titan kit ("owns the distance", docs/roster_kits.md): Lance (ki_blast, in

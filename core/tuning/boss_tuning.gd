@@ -29,6 +29,15 @@ extends Resource
 @export_range(1, 300) var slip_winded_frames: int = 90
 ## Frames without slipping before one ring comes back.
 @export_range(1, 1200) var slip_refill_frames: int = 240
+## The Golden Emperor: frames of his last change (into the hoard and out of
+## it, unhittable); then Gilded: damage that drops him to one knee, frames he
+## stays there, and what he takes there.
+@export_range(1, 600) var golden_transition_frames: int = 150
+@export_range(1.0, 2000.0) var gilded_stagger_damage: float = 260.0
+@export_range(1, 600) var gilded_kneel_frames: int = 170
+@export_range(1.0, 3.0) var gilded_kneel_damage_mult: float = 1.5
+## Where the chest bite holds its victim (hold_kind `bite`): m ahead of him, m up.
+@export var bite_hold_at: Vector2 = Vector2(1.0, 1.3)
 
 @export_group("Playable (Balanced)")
 ## Max health multiplier applied to playable generals when Boss stats is set

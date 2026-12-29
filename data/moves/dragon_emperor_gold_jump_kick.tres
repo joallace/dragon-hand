@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_h25b2"]
+
+[resource]
+script = ExtResource("1_h25b2")
+id = &"dragon_emperor_gold_jump_kick"
+button = 1
+pose = &"jump_kick"
+startup = 7
+active = 8
+recovery = 11
+damage = 14.374999999999998
+hitstun = 24
+guard_stun = 12
+knockback = Vector3(0, 0, 3)
+guard_ki_cost = 11.5
+guard_results = Array[int]([0, 0, 4])
+hitbox_offset = Vector3(0.1, 0.805, 0.96000004)
+hitbox_radius = 0.66
+land_cancel = true
+exclusive = true

@@ -90,4 +90,4 @@ stat_overrides = {
 "walk_speed": 4.2
 }
 skills = Array[StringName]([&"heavy_blade"])
-phase_defs = Array[StringName]([&"dragon_emperor_hand"])
+phase_defs = Array[StringName]([&"dragon_emperor_hand", &"dragon_emperor_gold"])

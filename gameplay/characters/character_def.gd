@@ -115,6 +115,9 @@ extends Resource
 ## Tuning.story.final_boss_phase_at. Same fighter, slot and health; the form's
 ## moves, skills and stats replace these.
 @export var phase_defs: Array[StringName] = []
+## As a later form: starts on a full health bar of its own, and the form
+## before it can't be knocked out (the last blow brings this one on).
+@export var fresh_health: bool = false
 
 
 func has_skill(skill: StringName) -> bool:

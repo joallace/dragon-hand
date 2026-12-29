@@ -298,8 +298,10 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			Sfx.play_varied(&"ground_bounce", 0.8)
 		&"slip":
 			Sfx.play_varied(&"vanish", 1.5)
-		&"winded":
+		&"winded", &"kneel":
 			Sfx.play_varied(&"guard_break", 0.8)
+		&"hoard_burst":
+			Sfx.play_varied(&"ground_bounce", 0.6)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":

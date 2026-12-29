@@ -546,6 +546,8 @@ var _base_def: CharacterDef
 var _slips: int = 0
 var _slip_refill: int = 0
 var _blade_at: Vector3 = Vector3.ZERO
+## Gilded: damage taken towards the stagger that drops him to one knee.
+var _gild_damage: float = 0.0
 var _phase_frames: int = 0
 var _heat: int = 0
 var _heat_cool_delay: int = 0
@@ -661,13 +663,30 @@ func _build_stats() -> void:
 func _apply_form() -> void:
 	if _base_def == null or _base_def.phase_defs.is_empty():
 		return
-	var forms := _base_def.phase_defs
-	var want := _base_def if boss_phase <= 0 \
-			else CharacterRegistry.load_def(forms[mini(boss_phase, forms.size()) - 1])
+	var want := _form_at(boss_phase)
 	if want == def:
 		return
 	def = want
 	_build_stats()
+
+
+## The def of phase `phase` (the last form past the end); null without forms.
+func _form_at(phase: int) -> CharacterDef:
+	if _base_def == null or _base_def.phase_defs.is_empty():
+		return null
+	var forms := _base_def.phase_defs
+	return _base_def if phase <= 0 else CharacterRegistry.load_def(forms[mini(phase, forms.size()) - 1])
+
+
+## A form with a health bar of its own is still to come: this one can't be
+## knocked out (CharacterDef.fresh_health).
+func _has_fresh_form() -> bool:
+	if _base_def == null:
+		return false
+	for i in range(boss_phase, _base_def.phase_defs.size()):
+		if CharacterRegistry.load_def(_base_def.phase_defs[i]).fresh_health:
+			return true
+	return false
 
 
 ## Story shop build (SPEC_story §7.4): max health x (1 + steps x step), ki
@@ -762,6 +781,7 @@ func sim_tick(_tick: int) -> void:
 	_tick_heat()
 	_tick_frenzy()
 	_tick_slip()
+	_tick_gilded()
 	_tick_frost()
 	_tick_targeting()
 	match state:
@@ -835,6 +855,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_reset_aegis()
 	_reset_slip()
 	_blade_at = Vector3.ZERO
+	_gild_damage = 0.0
 	_frost = 0
 	_frost_wait = 0
 	_frost_tick = 0
@@ -1113,13 +1134,16 @@ func _check_boss_phase() -> void:
 	var at := _next_phase_at()
 	if at < 0 or is_ko() or state == State.ENTERING:
 		return
+	if state == State.PHASE_TURN and not _base_def.phase_defs.is_empty():
+		return  # one form at a time, however hard the blow
 	var left := clampi(ceili(health_ratio() * StoryStageConfig.FULL_PERMILLE), 0, StoryStageConfig.FULL_PERMILLE)
 	if left > at and not _shield_broken():
 		return
 	if boss_phase == 0 and _base_def != null and not _base_def.phase_defs.is_empty():
 		_throw_blade()
 	boss_phase += 1
-	_phase_frames = Tuning.boss.boss_phase_transition_frames
+	var fresh := _form_at(boss_phase) != null and _form_at(boss_phase).fresh_health
+	_phase_frames = Tuning.boss.golden_transition_frames if fresh else Tuning.boss.boss_phase_transition_frames
 	hitstop = 0
 	if has_skill(&"plates"):
 		_shed_plates()
@@ -1143,6 +1167,9 @@ func _check_boss_phase() -> void:
 	_move = null  # (an id of the old form's)
 	_apply_form()
 	_reset_slip()
+	_gild_damage = 0.0
+	if fresh:
+		_set_health(tuning.max_health)
 	event.emit(&"boss_phase_changed", {"slot": slot, "phase": boss_phase, "position": global_position})
 
 
@@ -1177,6 +1204,9 @@ func base_def() -> CharacterDef:
 
 ## States he can slip a hit from.
 const SLIP_FROM: Array[int] = [State.IDLE, State.WALK]
+## States a full stagger drops him to one knee from (a bite plays out first).
+const KNEEL_FROM: Array[int] = [State.IDLE, State.WALK, State.DASH, State.ATTACK, State.CHARGE, State.CHARGE_END,
+	State.TAUNT, State.RECOIL]
 
 
 func _reset_slip() -> void:
@@ -1194,7 +1224,8 @@ func slips_left() -> int:
 ## against heavies, charge smashes, ki or throws.
 func _try_slip(hb: Hitbox) -> bool:
 	if not has_skill(&"slip") or _slips <= 0 or not state in SLIP_FROM or is_airborne() \
-			or not hb.is_melee or hb.is_throw or hb.move.is_heavy or hb.move.is_charge_strike():
+			or not hb.is_melee or hb.is_throw or hb.move.is_heavy or hb.move.is_charge_strike() \
+			or not hb.move.grants_hit_ki:  # (a super's first hit)
 		return false
 	_slips -= 1
 	_slip_refill = 0
@@ -1232,10 +1263,50 @@ func _get_winded() -> void:
 	event.emit(&"winded", {"slot": slot, "position": global_position})
 
 
+## Gilded (the Golden Emperor): nothing makes him flinch, he never guards,
+## dodges or gets thrown. What he takes fills a stagger instead; full, he
+## drops to one knee (GUARD_BREAK), where everything hurts more.
+func is_gilded() -> bool:
+	return has_skill(&"gilded")
+
+
+## Down on one knee (Gilded).
+func is_kneeling() -> bool:
+	return is_gilded() and state == State.GUARD_BREAK
+
+
+## Share of the stagger filled, 0..1 (Gilded).
+func gild_ratio() -> float:
+	return clampf(_gild_damage / Tuning.boss.gilded_stagger_damage, 0.0, 1.0) if is_gilded() else 0.0
+
+
+## A blow landed for `dmg`: he keeps doing what he was doing.
+func _take_gilded(dmg: float) -> void:
+	if state == State.FROZEN:
+		_enter(State.IDLE)
+	if state != State.GUARD_BREAK:
+		_gild_damage += dmg
+
+
+## The stagger is full and his feet are on the floor: down he goes.
+func _tick_gilded() -> void:
+	if not is_gilded() or _gild_damage < Tuning.boss.gilded_stagger_damage or is_airborne() \
+			or not state in KNEEL_FROM:
+		return
+	_gild_damage = 0.0
+	_clear_buffer()
+	_vel.x = 0.0
+	_vel.z = 0.0
+	_stagger(Tuning.boss.gilded_kneel_frames)
+	event.emit(&"kneel", {"slot": slot, "position": global_position})
+
+
 func _tick_phase_turn() -> void:
 	_set_ground_velocity(Vector3.ZERO)
 	_face_target(_turn_step())
 	_phase_frames = maxi(_phase_frames - 1, 0)
+	if def.fresh_health and _phase_frames == Tuning.boss.golden_transition_frames / 2:
+		event.emit(&"hoard_burst", {"slot": slot, "position": global_position})
 	if _phase_frames <= 0:
 		_clear_buffer()
 		_enter(State.IDLE)
@@ -1818,6 +1889,8 @@ func current_move_serial() -> int:
 
 ## Body color: body_color, or the character's own outside a match.
 func tint() -> Color:
+	if def != null and def.fresh_health:
+		return def.color  # another body: not the colour the match gave the first
 	if body_color.a > 0.0:
 		return body_color
 	return def.color if def else Color.WHITE
@@ -2149,10 +2222,7 @@ func _try_actions(allow_guard: bool) -> bool:
 			return true
 		return _start_move_id(h_id)
 	if _consume(InputFrame.Btn.LIGHT):
-		var close := def.move(def.close_light)
-		if close != null and _in_strike_range(close):
-			return _start_move_id(close.id)
-		return _start_move_id(def.light_string[0] if not def.light_string.is_empty() else &"")
+		return _start_move_id(_opening_light())
 	if _consume(InputFrame.Btn.JUMP):
 		_start_jump()
 		return true
@@ -2162,7 +2232,7 @@ func _try_actions(allow_guard: bool) -> bool:
 	if _input.is_held(InputFrame.Btn.CHARGE):
 		_enter(State.CHARGE)
 		return true
-	if allow_guard and _input.is_held(InputFrame.Btn.GUARD):
+	if allow_guard and _input.is_held(InputFrame.Btn.GUARD) and not is_gilded():
 		_enter_guard()
 		return true
 	return false
@@ -2547,7 +2617,7 @@ func _dodge_buffered() -> bool:
 
 
 func _try_dodge(kind: DodgeKind = DodgeKind.DODGE) -> bool:
-	if not _dodge_buffered():
+	if not _dodge_buffered() or is_gilded():
 		return false
 	var chained := state == State.DODGE
 	_dodge_dir = InputFrame.Dodge.BACK if kind == DodgeKind.AIR_TECH else _dodge_buf_dir
@@ -2649,7 +2719,16 @@ func _try_dodge_attack(f: int) -> bool:
 		return _start_move_id(def.duck_heavy)
 	if btn == InputFrame.Btn.HEAVY:
 		return _start_move_id(_heavy_for_stick())
-	return _start_move_id(def.light_string[0] if not def.light_string.is_empty() else &"")
+	return _start_move_id(_opening_light())
+
+
+## LIGHT from neutral or out of a dodge: the string, or close_light on a
+## target that near.
+func _opening_light() -> StringName:
+	var close := def.move(def.close_light)
+	if close != null and _in_strike_range(close):
+		return close.id
+	return def.light_string[0] if not def.light_string.is_empty() else &""
 
 
 ## Move `step` meters along an arc around the target (sidestep).
@@ -2670,6 +2749,9 @@ func _sway_step(step: float, to_right: bool) -> void:
 
 ## Start guarding in the pose the stick holds right now.
 func _enter_guard() -> void:
+	if is_gilded():
+		_enter(State.IDLE)
+		return
 	_enter(State.GUARD)
 	_guard_pose = _height_for_stick(_input.move().y)
 	_guard_pose_want = _guard_pose
@@ -2721,7 +2803,7 @@ func _tick_guard_stun() -> void:
 ## Guard crash / stagger: mashing face buttons shortens it.
 func _tick_guard_break() -> void:
 	for btn in MASH_BUTTONS:
-		if _consume(btn):
+		if _consume(btn) and not is_gilded():
 			_state_len -= tuning.stun_mash_frames
 	if _state_frame >= _state_len:
 		if _guard_crashed:
@@ -2777,6 +2859,10 @@ func _start_throw() -> bool:
 func _try_grabbed(hb: Hitbox) -> bool:
 	var thrower := hb.attacker
 	if thrower == null or thrower.state != State.ATTACK:
+		return false
+	if is_gilded():  # too big, too heavy (told once, as off a breastplate)
+		if thrower._move != null and thrower._state_frame == thrower._move.startup:
+			event.emit(&"grab_slip", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
 		return false
 	var anti_air := hb.move != null and hb.move.anti_air_grab
 	if anti_air:
@@ -2888,6 +2974,9 @@ func _tick_thrown() -> void:
 			var lift := 0.72 if thrower._hold_stage == 0 else (0.45 if thrower._hold_stage == 1 else 0.82)
 			global_position = thrower.global_position + thrower._fwd() * 0.55 \
 					+ Vector3.UP * (thrower.tuning.body_height * lift)
+		&"bite":  # up in the maw in his chest
+			var at := Tuning.boss.bite_hold_at
+			global_position = thrower.global_position + thrower._fwd() * at.x + Vector3.UP * at.y
 		&"cloak":
 			global_position = thrower._cloak_held_at(self)
 		_:
@@ -3687,7 +3776,9 @@ func _spawn_from(m: MoveData) -> void:
 		&"hazard_ring":
 			_spawn_ring(m, 0)
 		&"hazard_crack":
-			var from := global_position + _fwd() * Tuning.boss.crack_start
+			# (Off a blade: from its point, past anyone hugging him.)
+			var out := m.hitbox_offset.z + m.hitbox_length if m.hitbox_length > 0.0 else Tuning.boss.crack_start
+			var from := global_position + _fwd() * out
 			Hazard.spawn_crack(director, self, m.spawn_move, from, _fwd())
 			event.emit(&"stomp", {"slot": slot, "position": global_position, "big": true})
 		&"shield_throw":
@@ -4758,6 +4849,8 @@ func _take_hit(hb: Hitbox) -> void:
 		dmg *= tuning.taunt_counter_damage_mult
 	elif state == State.VENT:
 		dmg *= Tuning.boss.vent_damage_mult
+	elif is_kneeling():
+		dmg *= Tuning.boss.gilded_kneel_damage_mult
 	elif state == State.FROZEN:
 		dmg *= Tuning.boss.frozen_damage_mult
 		event.emit(&"ice_shatter", {"slot": slot, "position": global_position})
@@ -4778,6 +4871,8 @@ func _take_hit(hb: Hitbox) -> void:
 	var loop := _is_loop_hit(hb, was_juggle)
 	if health <= 0.0:
 		_enter_ko(kb)
+	elif is_gilded():
+		_take_gilded(dmg)
 	elif loop:
 		_push_out(hb)
 	elif m.knockdown and hb.knockdown_ok and not was_juggle and has_passive(&"iron_skin") \
@@ -5044,11 +5139,16 @@ func _on_hit_dealt(m: MoveData, victim: Fighter) -> void:
 
 func _emit_hit(hb: Hitbox, dmg: float, blocked: bool, guard_result: int = -1) -> void:
 	var chest := global_position + Vector3.UP * (tuning.body_height * 0.6)
+	var at := Geometry3D.get_closest_point_to_segment(chest, hb.a, hb.b)
+	for i in range(0, hb.fan.size(), 2):  # a swing: wherever in its arc it met us
+		var p := Geometry3D.get_closest_point_to_segment(chest, hb.fan[i], hb.fan[i + 1])
+		if p.distance_squared_to(chest) < at.distance_squared_to(chest):
+			at = p
 	event.emit(&"hit", {
 		"slot": slot,
 		"attacker_slot": hb.attacker.slot if hb.attacker else -1,
 		"damage": dmg,
-		"position": Geometry3D.get_closest_point_to_segment(chest, hb.a, hb.b),
+		"position": at,
 		"heavy": hb.move.is_heavy,
 		"shake": hb.move.shake,
 		"charge": hb.charge,
@@ -5316,6 +5416,8 @@ func _to_world3(v: Vector3) -> Vector3:
 
 
 func _set_health(v: float) -> void:
+	if v < 1.0 and health > 0.0 and _has_fresh_form():
+		v = 1.0
 	health = clampf(v, 0.0, tuning.max_health)
 	health_changed.emit(health, tuning.max_health)
 
@@ -5480,6 +5582,7 @@ func save_state() -> Dictionary:
 		"charge_lag": _charge_lag, "dash_cooldown": _dash_cooldown,
 		"boss_phase": boss_phase, "phase_frames": _phase_frames,
 		"slips": _slips, "slip_refill": _slip_refill, "blade_at": _blade_at,
+		"gild_damage": _gild_damage,
 		"heat": _heat, "heat_cool_delay": _heat_cool_delay,
 		"heat_cool_tick": _heat_cool_tick, "furnace_low": _furnace_low,
 		"hold_remaining": _hold_remaining, "hold_tick": _hold_tick,
@@ -5607,6 +5710,7 @@ func load_state(s: Dictionary) -> void:
 	_slips = s["slips"]
 	_slip_refill = s["slip_refill"]
 	_blade_at = s["blade_at"]
+	_gild_damage = s["gild_damage"]
 	_phase_frames = s["phase_frames"]
 	_heat = s["heat"]
 	_heat_cool_delay = s["heat_cool_delay"]

@@ -1116,6 +1116,37 @@ const BASE_KEY_POSES := {
 		&"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(44, 0, 34), &"el_r": Vector3(118, 0, 0), &"wr_r": Vector3(10, 0, 0),
 		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
 		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
+	# --- Golden Emperor: 4 m tall, so every blow comes DOWN at you: the trunk
+	# folds over the lead knee and the arm goes out below the shoulder.
+	&"gold_l_load": {&"torso": Vector3(12, 34, 0), &"head": Vector3(-14, -30, 0), &"sh_l": Vector3(168, 0, -16),
+		&"el_l": Vector3(46, 0, 0), &"sh_r": Vector3(40, 0, 18), &"el_r": Vector3(80, 0, 0),
+		&"hip_l": Vector3(5, 0, -12), &"kn_l": Vector3(-14, 0, 0), &"hip_r": Vector3(-10, 0, 12),
+		&"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.05, 0.03)},
+	&"gold_l_hit": {&"torso": Vector3(-46, -34, 0), &"head": Vector3(36, 26, 0), &"sh_l": Vector3(96, 0, 6),
+		&"el_l": Vector3(4, 0, 0), &"sh_r": Vector3(-30, 0, 34), &"el_r": Vector3(50, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	&"gold_r_load": {&"torso": Vector3(8, -44, 0), &"head": Vector3(-10, 40, 0), &"sh_r": Vector3(-34, 0, 36),
+		&"el_r": Vector3(104, 0, 0), &"sh_l": Vector3(74, 0, -10), &"el_l": Vector3(30, 0, 0),
+		&"hip_l": Vector3(5, 0, -12), &"kn_l": Vector3(-14, 0, 0), &"hip_r": Vector3(-10, 0, 12),
+		&"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.05, 0.05)},
+	&"gold_r_hit": {&"torso": Vector3(-46, 36, 0), &"head": Vector3(36, -28, 0), &"sh_r": Vector3(96, 0, -6),
+		&"el_r": Vector3(4, 0, 0), &"sh_l": Vector3(-34, 0, -34), &"el_l": Vector3(50, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	# The maw: arms flung back, the chest thrust out over you, then hugging.
+	&"gold_maw_load": {&"torso": Vector3(24, 0, 0), &"head": Vector3(20, 0, 0), &"sh_l": Vector3(20, 0, -84),
+		&"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(20, 0, 84), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(5, 0, -18), &"kn_l": Vector3(-25, 0, 0), &"hip_r": Vector3(5, 0, 18),
+		&"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.07, 0.04)},
+	&"gold_maw_spit": {&"torso": Vector3(-22, 0, 0), &"head": Vector3(34, 0, 0), &"sh_l": Vector3(-40, 0, -50),
+		&"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-40, 0, 50), &"el_r": Vector3(30, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	&"gold_maw_bite": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(30, 0, 0), &"sh_l": Vector3(78, 0, 8),
+		&"el_l": Vector3(58, 0, 0), &"sh_r": Vector3(78, 0, -8), &"el_r": Vector3(58, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -1627,6 +1658,33 @@ const BASE_TRACKS := {
 		[0.92, &"blade_cleave_load", LINEAR], [1.0, &"blade_cleave_hit", EASE_IN],
 		[2.0, &"blade_cleave_over", EASE_OUT], [2.75, &"blade_cleave_over", LINEAR], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# --- Golden Emperor ---
+	&"gold_punch_l": [
+		[0.0, &"gold_l_load", EASE_OUT], [0.8, &"gold_l_load", LINEAR],
+		[1.0, &"gold_l_hit", EASE_IN], [2.3, &"gold_l_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_punch_r": [
+		[0.0, &"gold_r_load", EASE_OUT], [0.75, &"gold_r_load", LINEAR],
+		[1.0, &"gold_r_hit", EASE_IN], [2.3, &"gold_r_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_straight": [
+		[0.0, &"gold_r_load", EASE_OUT], [0.88, &"gold_r_load", LINEAR],
+		[1.0, &"gold_r_hit", EASE_IN], [2.6, &"gold_r_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Up on one leg (the tell), then the horns down and across the ring.
+	&"gold_ram": [
+		[0.0, &"stomp_lift", EASE_OUT], [0.78, &"stomp_lift", LINEAR], [0.9, &"horns_load", EASE_IN],
+		[1.0, &"horns_hit", EASE_IN], [2.0, &"horns_hit", LINEAR],
+		[2.6, &"horns_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_spew": [
+		[0.0, &"gold_maw_load", EASE_OUT], [0.85, &"gold_maw_load", LINEAR],
+		[1.0, &"gold_maw_spit", EASE_IN], [2.6, &"gold_maw_spit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_bite": [
+		[0.0, &"gold_maw_load", EASE_OUT], [0.8, &"gold_maw_load", LINEAR],
+		[1.0, &"gold_maw_bite", EASE_IN], [2.6, &"gold_maw_bite", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -1678,6 +1736,7 @@ const NO_CONTACT: Array[StringName] = [
 	&"lance", &"skyline", &"eclipse", &"flying_knee",
 	&"blade_cut_right", &"blade_cut_left", &"blade_cut_late", &"blade_pommel", &"blade_cleave", &"blade_level",
 	&"blade_reap", &"blade_thrust", &"blade_breath", &"blade_fall",
+	&"gold_punch_l", &"gold_punch_r", &"gold_straight", &"gold_ram", &"gold_spew", &"gold_bite",
 ]
 ## Tail tracks drawn as another one on a body that has no tail.
 const TAILLESS := {&"whip_tail": &"whip_kick"}

@@ -1496,7 +1496,9 @@ func current_pose() -> StringName:
 		State.ATTACK:
 			if _move.pose == &"furnace":
 				return &"furnace_low" if _furnace_low else &"furnace_high"
-			return _move.pose
+			# A held smash already winds up for the way it would be released.
+			var aimed := _aimed_smash(_move) if _charging else -1
+			return def.move(_move.smash_variants[aimed]).pose if aimed >= 0 else _move.pose
 		State.DODGE:
 			return DODGE_NAMES[_dodge_dir]
 		State.GUARD:
@@ -2233,21 +2235,27 @@ func _tick_charge_hold(m: MoveData) -> bool:
 	return false
 
 
-## On release, swap in the smash variant the stick points at (same timing,
-## so the frame and charge carry over). Returns the direction name.
-func _apply_smash_direction(m: MoveData) -> StringName:
+## The smash variant of `m` the stick points at now: its index in
+## smash_variants, -1 = none (neutral).
+func _aimed_smash(m: MoveData) -> int:
 	var v := _input.move()
 	if m.smash_variants.is_empty() or v.length() <= tuning.strike_dir_threshold:
-		return &"neutral"
+		return -1
 	var i := 2 if v.x < 0.0 else 3
 	if absf(v.y) >= absf(v.x):
 		i = 0 if v.y > 0.0 else 1
-	if i >= m.smash_variants.size():
+	if i >= m.smash_variants.size() or def.move(m.smash_variants[i]) == null:
+		return -1
+	return i
+
+
+## On release, swap in the smash variant the stick points at (same timing,
+## so the frame and charge carry over). Returns the direction name.
+func _apply_smash_direction(m: MoveData) -> StringName:
+	var i := _aimed_smash(m)
+	if i < 0:
 		return &"neutral"
-	var variant := def.move(m.smash_variants[i])
-	if variant == null:
-		return &"neutral"
-	_move = variant
+	_move = def.move(m.smash_variants[i])
 	return SMASH_DIR_NAMES[i]
 
 

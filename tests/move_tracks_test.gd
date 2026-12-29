@@ -47,6 +47,10 @@ const WHIFF_TURN_DEG := 8.0
 const REEL_APART_DEG := 20.0
 ## The hit flash lasts at most this many frames.
 const FLASH_FRAMES := 4
+## Held smash: frames LIGHT is held (short of a full charge), and the one the
+## stick is pointed on (already charging).
+const SMASH_HOLD := 50
+const SMASH_AIM_AT := 30
 
 var _failures := 0
 var _visual: FighterVisual
@@ -71,6 +75,7 @@ func _ready() -> void:
 	_visual.queue_free()
 	_test_live_jab()
 	_test_live_air_blast()
+	_test_live_smash_aim()
 	_test_live_taunts([&"sprite", &"bulk"])
 	_test_live_taunts([&"dragon_clawer", &"dragon_bulwark"])
 	print("MOVE TRACKS TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
@@ -737,6 +742,70 @@ func _live_air_case(c: Array, airborne: bool) -> void:
 		_check(air_at_contact == airborne, "%s fires %s" % [label, "in the air" if airborne else "grounded"])
 	_check(hand <= LIVE_TOLERANCE, "%s hand on the shot / hitbox (%.3f m)" % [label, hand])
 	d.queue_free()
+
+
+## A held smash winds up for the way the stick points, follows it when it
+## moves, and the release strikes with the load that was showing.
+func _test_live_smash_aim() -> void:
+	var loads := {}
+	for c: Array in [
+		["neutral", Vector2.ZERO, 0], ["forward", Vector2(0, 1), 1], ["back", Vector2(0, -1), 2],
+		["left", Vector2(-1, 0), 3], ["right", Vector2(1, 0), 4],
+	]:
+		var cfg := MatchConfig.from_defaults()
+		cfg.round_time_seconds = 0
+		for i in 2:
+			var p := PlayerSlotConfig.new()
+			p.slot = i
+			p.input_kind = PlayerSlotConfig.InputKind.CPU
+			cfg.players.append(p)
+		var d := MatchDirector.new()
+		d.auto_step = false
+		add_child(d)
+		d.setup(cfg)
+		for i in 2:
+			d.sources[i] = ScriptedInput.new()
+		while d.phase != MatchDirector.Phase.FIGHT:
+			d.step()
+		for i in 2:
+			var pos := Vector3(0, 0, 3.0 if i == 0 else -3.0)
+			d.fighters[i].reset_for_round(Transform3D(Basis.looking_at(-pos.normalized()), pos))
+			(d.sources[i] as ScriptedInput).start_tick = d.tick + 1
+		var f := d.fighters[0]
+		var v := _visual_of(f)
+		var src := d.sources[0] as ScriptedInput
+		src.press(0, B.LIGHT, SMASH_HOLD)
+		if c[1] != Vector2.ZERO:
+			src.stick(SMASH_AIM_AT, SMASH_HOLD + 10, c[1])
+		var base := f.def.move(f.def.move(&"brawler_jab1").charge_move)
+		var ids: Array[StringName] = [base.id]
+		ids.append_array(base.smash_variants)
+		var want := f.def.move(ids[c[2]])
+		var before := &""
+		var held := &""
+		var struck: MoveData = null
+		for t in SMASH_HOLD + 10:
+			d.step()
+			v.record()
+			v._process(1.0 / 60.0)
+			if f.is_charging_strike():
+				if t < SMASH_AIM_AT:
+					before = v._move_track
+				held = v._move_track
+				loads[c[0]] = v._target_pose()
+			elif held != &"" and struck == null:
+				struck = f.current_move()
+		_check(before == base.pose, "smash %s: neutral load until aimed (%s)" % [c[0], before])
+		_check(held == want.pose, "smash %s: held in its own load (%s, want %s)" % [c[0], held, want.pose])
+		_check(struck == want, "smash %s: releases %s" % [c[0], want.id])
+		d.queue_free()
+	var names := loads.keys()
+	for i in names.size():
+		for k in range(i + 1, names.size()):
+			var apart := 0.0
+			for j: StringName in [&"torso", &"sh_l", &"sh_r", &"el_l", &"el_r"]:
+				apart += (loads[names[i]][j] as Vector3).distance_to(loads[names[k]][j])
+			_check(apart >= LOAD_APART_DEG, "held %s and %s smashes read apart (%.0f deg)" % [names[i], names[k], apart])
 
 
 func _visual_of(f: Fighter) -> FighterVisual:

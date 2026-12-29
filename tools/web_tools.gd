@@ -20,6 +20,10 @@ extends Node
 ##   ?tool=stages&only=giza       tools/stage_shots in WebGL: every stage
 ##                                from fixed views, base64 PNG STAGE_SHOT
 ##                                lines (web_tools.sh saves them)
+##   ?tool=profile&mode=coop&humans=2&enemies=4
+##                                tools/native_sim/profile (NET_BENCH lines)
+##   ?tool=native_sim             tools/native_sim/bench (SIM_BENCH lines), only
+##                                through tools/native_sim/web_bench.sh
 ## Both read the rest of the query as their `key=value` args (ToolArgs).
 ## Each tool ends with its own `... DONE` line (REPLAY_HASH DONE, NET_BENCH
 ## DONE) before calling quit().
@@ -33,6 +37,8 @@ const TOOLS := {
 	"shader_probe": "res://tools/shader_probe.tscn",
 	"pads": "res://tools/pad_probe.tscn",
 	"stages": "res://tools/stage_shots.tscn",
+	"profile": "res://tools/native_sim/profile.tscn",
+	"native_sim":"res://tools/native_sim/bench.tscn",
 }
 
 

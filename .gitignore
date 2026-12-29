@@ -12,3 +12,7 @@ native/strudel/.build/
 native/strudel/js/node_modules/
 tools/__pycache__/
 tools/music/__pycache__/
+
+# Native sim core benchmark (built locally, not shipped)
+native/sim_bench/.build/
+native/sim_bench/bin/

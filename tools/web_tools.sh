@@ -14,6 +14,7 @@
 #       tools/music_check: the web music engine end to end, MUSIC_CHECK lines
 #   tools/web_tools.sh tool=pads [seconds=60 setup=1]
 #       tools/pad_probe: how the game reads the gamepads, PAD_PROBE lines
+#   tool=native_sim: through tools/native_sim/web_bench.sh (needs a GDExtension)
 #   NO_EXPORT=1 tools/web_tools.sh ...            # reuse builds/web-tools/
 #   CHROME=firefox tools/web_tools.sh ...         # headless Firefox instead
 # Exports the "Web Tools" preset (feature tag web_tools makes web_tools.tscn
@@ -85,14 +86,14 @@ else
 		--enable-logging=stderr --v=0 --window-size=1280,720 \
 		"http://127.0.0.1:$PORT/index.html?$QUERY" >"$LOG" 2>&1 &
 fi
-DONE_RE='(REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|STAGE_SHOTS) DONE|WEB_TOOLS unknown'
+DONE_RE='(REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|STAGE_SHOTS|SIM_BENCH) DONE|WEB_TOOLS unknown'
 for _ in $(seq "$LIMIT"); do
 	grep -qE "$DONE_RE" "$LOG" && break
 	sleep 1
 done
 # net_peer keeps feeding the far peer for a few seconds after DONE.
 [[ "$*" == *tool=net_peer* ]] && sleep 5
-grep -oE '(WEB_TOOLS|REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|STAGE_SHOTS|SHADER ERROR|SCRIPT ERROR|ERROR:).*' "$LOG" | sed 's/", source: .*//; s/"$//'
+grep -oE '(WEB_TOOLS|REPLAY_HASH|NET_BENCH|NET_PEER|MUSIC_CHECK|VFX_PREVIEW|PAD_PROBE|STAGE_SHOTS|SIM_BENCH|SHADER ERROR|SCRIPT ERROR|ERROR:).*' "$LOG" | sed 's/", source: .*//; s/"$//'
 # tool=vfx: each VFX_SHOT <name> <base64 jpeg> line -> $SHOTS/<name>.jpg.
 SHOTS="${SHOTS:-$OUT/shots}"
 if grep -q "VFX_SHOT " "$LOG"; then
@@ -110,6 +111,6 @@ if grep -q "STAGE_SHOT " "$LOG"; then
 	done
 	echo "STAGE_SHOT $(ls "$SHOTS"/*.png | wc -l) shots in $SHOTS"
 fi
-grep -q "REPLAY_HASH DONE MISMATCH\|NET_BENCH DONE FAIL\|NET_PEER DONE FAIL\|MUSIC_CHECK DONE FAIL" "$LOG" && exit 1
+grep -q "REPLAY_HASH DONE MISMATCH\|NET_BENCH DONE FAIL\|NET_PEER DONE FAIL\|MUSIC_CHECK DONE FAIL\|SIM_BENCH DONE FAIL" "$LOG" && exit 1
 grep -qE "$DONE_RE" "$LOG" || { echo "no DONE line within ${LIMIT}s, see $LOG"; exit 1; }
 exit 0

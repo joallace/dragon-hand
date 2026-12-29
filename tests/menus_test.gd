@@ -9,6 +9,8 @@ var _cfg_bytes := PackedByteArray()
 
 
 func _ready() -> void:
+	# Never the player's saved run (the lobby's Story tab reads it).
+	StorySave.party_path = OS.get_cache_dir().path_join("dragon_hand_menus_test_%d.dat" % OS.get_process_id())
 	_backup_cfg()
 	await _test_pad_ui_actions()
 	await _test_main_menu()
@@ -392,8 +394,8 @@ func _test_join_screen_cpu() -> void:
 	var requested: Array = []
 	j.match_requested.connect(func(c: MatchConfig) -> void: requested.append(c))
 	await frames(3)
-	check(j.model.mode == MatchConfig.Mode.LOCAL_VERSUS and j._tab_buttons.size() == 2 and j.cpu_slot() < 0,
-			"Versus CPU opens as Versus (two tabs, no pre-seated CPU)")
+	check(j.model.mode == MatchConfig.Mode.LOCAL_VERSUS and j._tab_buttons.size() == 3 and j.cpu_slot() < 0,
+			"Versus CPU opens as Versus (three tabs, no pre-seated CPU)")
 
 	await pad_tap(0, JOY_BUTTON_START)
 	check(j.slots[0].state == Lobby.SlotState.JOINED, "pad 0 joins the first slot")
@@ -477,14 +479,17 @@ func _test_join_screen_coop() -> void:
 
 	# The mode tabs work before anyone joined (LB / RB, Q / E).
 	await pad_tap(2, JOY_BUTTON_RIGHT_SHOULDER)
+	check(j.is_story(), "RB with nobody joined: the next mode (Story)")
+	await pad_tap(2, JOY_BUTTON_RIGHT_SHOULDER)
 	check(j.model.mode == MatchConfig.Mode.LOCAL_VERSUS and j.nobody_joined() and j._ui.size() == Tuning.net.max_fighters,
-			"RB with nobody joined: the next mode (wrapping to Versus), with its cards")
+			"RB again: wraps to Versus, with its cards")
 	await pad_tap(2, JOY_BUTTON_LEFT_SHOULDER)
-	check(j.is_coop(), "LB: back to Co-op")
+	await pad_tap(2, JOY_BUTTON_LEFT_SHOULDER)
+	check(j.is_coop(), "LB twice: back to Co-op")
 	await key_tap(KEY_Q)
 	check(j.model.mode == MatchConfig.Mode.LOCAL_VERSUS and j._ui.size() == Tuning.net.max_fighters, "Q: the previous mode (Versus)")
 	await key_tap(KEY_E)
-	check(j.is_coop() and j._tab_buttons.size() == 2, "E: Co-op again")
+	check(j.is_coop() and j._tab_buttons.size() == 3, "E: Co-op again")
 	j._tab_buttons[0].pressed.emit()
 	check(j.model.mode == MatchConfig.Mode.LOCAL_VERSUS, "a tab can be clicked")
 	j._tab_buttons[1].pressed.emit()

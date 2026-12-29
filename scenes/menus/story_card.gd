@@ -3,7 +3,8 @@ extends VBoxContainer
 ## The top of the story map's panel: the picture of the stage the player
 ## looks at (the node the run stands on, or the exit under the cursor:
 ## show_node) with its name over it, then a row per player: portrait, name,
-## gold (a coin and a number), health bar. Reads a StoryRun, never changes it.
+## gold (a coin and a number), health bar; a party's rows are slim, each
+## player's tag and name in their colour. Reads a StoryRun, never changes it.
 
 const COIN := preload("res://assets/ui/coin.svg")
 
@@ -118,7 +119,8 @@ func _build_banner(portrait: bool) -> Control:
 	frame.name = "Banner"
 	frame.clip_contents = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.custom_minimum_size.y = u.story_map_banner_height_portrait if portrait else u.story_map_banner_height
+	frame.custom_minimum_size.y = u.story_map_party_banner_height if run.is_party() \
+			else (u.story_map_banner_height_portrait if portrait else u.story_map_banner_height)
 	_back = ColorRect.new()
 	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_picture = _image(null, TextureRect.STRETCH_KEEP_ASPECT_COVERED)
@@ -179,13 +181,14 @@ static func _frame_box() -> LacquerBox:
 func _build_player(p: Dictionary) -> Control:
 	var u := UiTheme.tuning()
 	var id := StringName(p["character"])
+	var party := run.is_party()
 	var row := HBoxContainer.new()
 	row.name = "Player%d" % int(p.get("slot", 0))
 	row.add_theme_constant_override("separation", u.story_map_card_separation * 2)
 	var face := Control.new()
 	face.name = "Portrait"
 	face.clip_contents = true
-	face.custom_minimum_size = Vector2.ONE * u.story_map_portrait_size
+	face.custom_minimum_size = Vector2.ONE * (u.story_map_party_portrait_size if party else u.story_map_portrait_size)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new()
 	bg.color = u.color_panel_raised
@@ -202,7 +205,7 @@ func _build_player(p: Dictionary) -> Control:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", u.story_map_card_separation / 2)
+	col.add_theme_constant_override("separation", 0 if party else u.story_map_card_separation / 2)
 	row.add_child(col)
 	# Name and gold at the two ends of the bar under them.
 	var top := HBoxContainer.new()
@@ -212,15 +215,23 @@ func _build_player(p: Dictionary) -> Control:
 	who.add_theme_font_override("font", UiTheme.tight_bold_font())
 	top.add_child(who)
 	var gold := coin_label(int(p["gold"]), "Gold")
+	if party:
+		who.text = "P%d  %s" % [int(p["slot"]) + 1, who.text]
+		who.add_theme_color_override("font_color", StoryRun.color_of(p))
+		for l: Label in [who, gold.get_node("Gold")]:
+			l.add_theme_font_size_override("font_size", u.story_map_party_font)
+		(gold.get_node("Coin") as Control).custom_minimum_size = Vector2.ONE * u.story_map_party_font
 	_pictures.append(gold.get_node("Coin"))
 	top.add_child(gold)
 	col.add_child(top)
 	var ratio := int(p["health_permille"]) / 1000.0
 	var bar := HudHealthBar.new()
 	bar.name = "HealthBar"
-	bar.custom_minimum_size.y = u.story_map_health_height
+	bar.custom_minimum_size.y = u.story_map_party_health_height if party else u.story_map_health_height
 	bar.set_ratio(ratio, true)
 	col.add_child(bar)
+	if party:
+		return row
 	var under := HBoxContainer.new()
 	var percent := MenuHelpers.label("%d%%" % roundi(ratio * 100.0))
 	percent.name = "HealthPercent"

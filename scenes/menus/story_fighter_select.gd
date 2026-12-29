@@ -4,10 +4,10 @@ extends VBoxContainer
 ## fighter large in the middle (a one-slot LobbyLineup: shows off a move
 ## when picked, powers up while Start Run is focused), its card at the side
 ## (name, tagline, CharacterSheet stat bars + difficulty, strength /
-## weakness), the menu column on the other side (Difficulty, Start Run, Main
-## Menu), and under them a strip of roster portraits that scrolls sideways
-## to keep the pick centred (chevrons and fades past an edge, like the
-## stage picker's).
+## weakness), the menu column on the other side (Difficulty, Start Run, Play
+## Together = a party, in the lobby, Main Menu), and under them a strip of
+## roster portraits that scrolls sideways to keep the pick centred (chevrons
+## and fades past an edge, like the stage picker's).
 ##
 ## Left / right pick the fighter from the strip and from the Start Run /
 ## Main Menu buttons (the Difficulty row steps its own value); accept on the
@@ -19,6 +19,8 @@ extends VBoxContainer
 
 ## Start Run (the button, or accept on the strip).
 signal start_requested
+## Play Together: a party, gathered in the lobby.
+signal party_requested
 ## Main Menu.
 signal main_menu_requested
 
@@ -30,6 +32,7 @@ var ids: Array[StringName] = []
 var pick: int = 0
 var difficulty: OptionSelector
 var start_button: Button
+var party_button: Button
 var menu_button: Button
 ## The portrait strip (focusable: left / right pick).
 var roster: PanelContainer
@@ -80,7 +83,7 @@ func _ready() -> void:
 	difficulty.focus_previous = difficulty.get_path_to(roster)
 	menu_button.focus_next = menu_button.get_path_to(roster)
 	roster.focus_previous = roster.get_path_to(menu_button)
-	for c: Control in [roster, difficulty, start_button, menu_button]:
+	for c: Control in [roster, difficulty, start_button, party_button, menu_button]:
 		c.focus_neighbor_left = c.get_path_to(c)
 		c.focus_neighbor_right = c.get_path_to(c)
 	_show_pick(false)
@@ -188,15 +191,17 @@ func _build_menu(p_difficulty: int) -> VBoxContainer:
 	difficulty.name = "Difficulty"
 	start_button = MenuHelpers.button("Start Run", func() -> void: start_requested.emit(), false, START_SOUND)
 	start_button.name = "StartRun"
+	party_button = MenuHelpers.button("Play Together", func() -> void: party_requested.emit())
+	party_button.name = "PlayTogether"
 	menu_button = MenuHelpers.button("Main Menu", func() -> void: main_menu_requested.emit())
 	menu_button.name = "MainMenu"
-	var menu := MenuHelpers.vlist([difficulty, start_button, menu_button], _portrait)
+	var menu := MenuHelpers.vlist([difficulty, start_button, party_button, menu_button], _portrait)
 	menu.name = "Menu"
 	if not _portrait:
-		for c: Control in [difficulty, start_button, menu_button]:
+		for c: Control in [difficulty, start_button, party_button, menu_button]:
 			c.custom_minimum_size.x = u.story_select_side_width
 			c.size_flags_horizontal = Control.SIZE_FILL
-	for b: Control in [start_button, menu_button]:
+	for b: Control in [start_button, party_button, menu_button]:
 		b.gui_input.connect(_on_side_input)
 	# Power up while the run is one press away.
 	start_button.focus_entered.connect(_refresh_preview)

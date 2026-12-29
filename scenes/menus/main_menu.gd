@@ -147,7 +147,10 @@ func touch_back_visible() -> bool:
 	return false
 
 
+## The solo run: a party's (saved) is taken up again in the lobby's Story tab.
 func _on_story() -> void:
+	if Game.story_run != null and Game.story_run.is_party():
+		Game.story_run = null
 	Game.goto(Game.SCENE_STORY)
 
 

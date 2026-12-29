@@ -58,8 +58,8 @@ on; clear rate, hits from outside the view cone, token leaks). Run with
 `godot --headless res://tools/coop_sim.tscn -- runs=12 enemies=4
 coop.melee_tokens_per_player=1` (any `coop.<prop>=<n>` overrides tuning).
 `story=<stage> level=<n> seconds=420` plays that story stage
-(`StoryRun.stage_config`: its waves, general, levels) with one CPU stand-in
-for the player: clear rate, stage length, when the general came in, health
+(`StoryRun.stage_config`: its waves, general, levels) with `humans=` CPU
+stand-ins for the party (slow: one run per process, `seed=` apart): clear rate, stage length, when the general came in, health
 left; `story.<prop>=<n>` overrides `Tuning.story`; `general=<id>` (e.g. `dragon_bulwark`) swaps in that general for the
 drawn one. The stand-in plays crowds worse than a person (bounds, not targets).
 

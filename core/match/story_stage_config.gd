@@ -8,6 +8,9 @@ extends Resource
 ## Highest stage index from_dict() accepts (structural cap, not a rule).
 const MAX_STAGE := 15
 const FULL_PERMILLE := 1000
+## boss_health_percent of an unscaled boss, and the most from_dict() accepts.
+const FULL_BOSS_HEALTH := 100
+const MAX_BOSS_HEALTH := 1000
 
 ## 0-based; the last stage of a run is the HQ.
 @export var stage_index: int = 0
@@ -19,6 +22,9 @@ const FULL_PERMILLE := 1000
 @export var health_drops: int = 0
 ## Gold the general carries on top of the budget (SPEC_story §5.1).
 @export var general_gold: int = 0
+## The boss's max health, percent of its normal one (more for a party,
+## Tuning.story.party_boss_health_percent).
+@export var boss_health_percent: int = FULL_BOSS_HEALTH
 ## The stage's enemies wait outside the ring and leap in with their wave
 ## (CoopRun ringside; Tuning.story.ringside_arenas).
 @export var ringside: bool = false
@@ -36,6 +42,11 @@ func _entry(slot: int) -> Dictionary:
 		if int(b["slot"]) == slot:
 			return b
 	return {}
+
+
+## Boss max health as a multiplier of its normal one (Fighter.health_scale).
+func boss_health_scale() -> float:
+	return boss_health_percent / float(FULL_BOSS_HEALTH)
 
 
 ## Start health ratio of `slot` (1.0 when not listed).
@@ -67,7 +78,7 @@ func to_dict() -> Dictionary:
 	return {
 		"stage_index": stage_index, "general": String(general),
 		"gold_budget": gold_budget, "health_drops": health_drops, "general_gold": general_gold,
-		"ringside": ringside,
+		"boss_health_percent": boss_health_percent, "ringside": ringside,
 		"builds": bs,
 	}
 
@@ -83,9 +94,11 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 	var gold_v: Variant = MatchConfig.dict_int(d, "gold_budget", 0, 0, 1 << 30)
 	var drops_v: Variant = MatchConfig.dict_int(d, "health_drops", 0, 0, 1 << 10)
 	var general_gold_v: Variant = MatchConfig.dict_int(d, "general_gold", 0, 0, 1 << 30)
-	var ringside_v: Variant = d.get("ringside", false)  # missing: an older replay
+	# Missing (boss health, ringside): an older replay.
+	var boss_hp_v: Variant = MatchConfig.dict_int(d, "boss_health_percent", FULL_BOSS_HEALTH, 1, MAX_BOSS_HEALTH)
+	var ringside_v: Variant = d.get("ringside", false)
 	var bs: Variant = d.get("builds", [])
-	if stage_v == null or general_v == null or gold_v == null or drops_v == null or general_gold_v == null \
+	if boss_hp_v == null or stage_v == null or general_v == null or gold_v == null or drops_v == null or general_gold_v == null \
 			or not ringside_v is bool or not bs is Array or (bs as Array).size() > MatchConfig.MAX_PLAYERS:
 		return null
 	var seen := {}
@@ -108,5 +121,6 @@ static func from_dict(d: Variant) -> StoryStageConfig:
 	s.gold_budget = gold_v
 	s.health_drops = drops_v
 	s.general_gold = general_gold_v
+	s.boss_health_percent = boss_hp_v
 	s.ringside = ringside_v
 	return s

@@ -94,9 +94,12 @@
   `MatchConfig.story` = `StoryStageConfig` (stage, general, start health
   permille); `result_from(director)` reads the outcome at MATCH_OVER,
   `apply_result` folds it in) and `StorySave` (`user://story/suspend.dat`,
-  content-hashed; a run saved mid-stage loads lost). `Game.story_run`,
-  `start_story_stage`, `fold_story_result` (from `finish_match`). The
-  general is `WaveConfig.boss`: `CoopRun` holds it until
+  content-hashed; a run saved mid-stage loads lost; a party's run, 2-4
+  players, in `suspend_party.dat`). A party (§12.1) is gathered by
+  `LobbyModel`'s Story tab (`MatchConfig.Mode.STORY`: a tab, never a match's
+  mode), `Game.story_devices` says who plays whom (`{"cpu": true}` = away),
+  `party_*_percent` grow the stage. `Game.story_run`, `start_story_stage`,
+  `fold_story_result` (from `finish_match`). The general is `WaveConfig.boss`: `CoopRun` holds it until
   `Tuning.story.general_entry_ratio` of its wave is down, full health
   (`is_boss_slot`); alone, it makes an entrance (`in_entrance()`: team 0
   has no control). Ringside stages (`MatchConfig.story.ringside`): the

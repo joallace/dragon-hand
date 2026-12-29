@@ -135,6 +135,9 @@ func refresh() -> void:
 	_row_items.clear()
 	var p := run.player(slot)
 	_header.text = "SHOP  ·  %s" % MenuHelpers.character_name(StringName(p["character"]))
+	if run.is_party():
+		_header.text = "P%d  ·  %s" % [slot + 1, _header.text]
+		_header.add_theme_color_override("font_color", StoryRun.color_of(p))
 	for c in _purse.get_children():
 		_purse.remove_child(c)
 		c.queue_free()

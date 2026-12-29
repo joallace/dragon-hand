@@ -559,6 +559,7 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 | File | Content | When |
 |---|---|---|
 | `user://story/suspend.dat` | `StoryRun.to_dict()` + content hash + format version | written on every map node, deleted when the run ends |
+| `user://story/suspend_party.dat` | the same for a party's run (§12.1), beside the solo one | the same |
 | `user://story/unlocks.cfg` | moves unlocked (bought once), generals beaten, story pieces seen, endings seen, runs played / cleared | after every run |
 
 - A suspend file from another content hash (or one that doesn't parse) is
@@ -570,9 +571,32 @@ Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 
 ## 12. Online and co-op
 
-- **Same machine co-op** works from the first build: up to 4 humans as
-  `StoryPlayer`s (field cap permitting), per-player purses and builds.
-- **Online:** host-authoritative run state, like the lobby.
+### 12.1 One machine (done 2026-12-29, `tests/story_party_test`)
+
+- **Gathering:** the lobby's Story tab (`LobbyModel.is_story`; `Mode.STORY`
+  is that tab only, a stage is a `COOP` match). 2-4 players pick a fighter
+  and a colour; everyone ready goes straight to the map. No rules, CPUs,
+  stage picker or online room there. Main menu > Story stays the solo
+  screen; its Play Together opens the tab.
+- **Taking up a run:** a saved party run is offered first: a card per
+  fighter of the run, each player claims a free one (left / right hops),
+  a CPU plays the unclaimed ones, with their build and purse. The options'
+  Run row starts a new one instead, which replaces the save.
+- **Who acts** (`StoryScreen.acting`, input gated in `may_act`): the first
+  player here leads and picks the route; shop, give stop and powers go
+  round one player at a time, on their own device; Fight asks everyone
+  here to confirm. The leader picks the powers of a player who is away.
+  While the acting player's pad is unplugged anyone may go on.
+- **Purses, builds and powers are personal;** the hired ally is the party's.
+- **Scaling:** per player beyond the first, a stage's minions, general's
+  health, gold (minions' and general's) and health orbs grow by
+  `party_*_percent` (`StoryTuning.party_scaled`); solo is untouched. Wave
+  count and levels stay. The field cap (8 offline) still holds, so four
+  players meet at most four enemies at a time, the rest wait ringside.
+
+### 12.2 Online (not built)
+
+- Host-authoritative run state, like the lobby.
   - New `OnlineRoom` phases MAP and SHOP next to lobby / match / results.
   - Guests send run requests (`story` op: move to node, buy item, give
     gold, ready); the host validates them against `StoryRun` (gold, price,
@@ -624,6 +648,7 @@ Starting values are placeholders for `coop_sim` to tune.
 | Bosses | `boss_phase_transition_frames`, `phase2_health_ratio`, `general_entry_ratio`, `general_entry_delay_frames`, `general_entrance_frames` |
 | Ringside | `ringside_arenas`, `ringside_entry_frames`, `general_seat_degrees`, `general_seat_clear_degrees`, `ringside_spacing_degrees` |
 | Endings | `hoard_ratio` |
+| Party (§12.1) | `party_enemies_percent`, `party_boss_health_percent`, `party_gold_percent`, `party_health_drops_percent` |
 | Generals | `general_pool` (ids), `generals_per_run` (4) |
 
 Item prices and passive numbers live in their `StoryItem` resources.
@@ -696,4 +721,5 @@ step 8), the generals' names and looks, stills for story text.
 | 7 Final boss 1-2 (HQ arena done 2026-12-29, §6.2) | phase state, def swap | §10.3 |
 | 8 Final boss 3 | gold dragon (its own spec section) | — |
 | 9 Story framing | pieces, endings, text cards | §4, §9, §13 |
-| Online | MAP/SHOP phases, run requests, result check | §12 |
+| Couch co-op (done 2026-12-29: the lobby's Story tab, turns on `StoryScreen`, party save, `party_*` scaling; test `story_party_test`) | a party on one machine | §12.1 |
+| Online | MAP/SHOP phases, run requests, result check | §12.2 |

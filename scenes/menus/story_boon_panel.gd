@@ -109,6 +109,9 @@ func _ready() -> void:
 	_header.add_theme_constant_override("separation", u.boon_card_gap / 2)
 	_header.add_child(_medallion(general, u.boon_portrait_size))
 	_title = MenuHelpers.label("CHOOSE A POWER", &"HeaderLabel")
+	if run.is_party():
+		_title.text = "P%d: %s" % [slot + 1, _title.text]
+		_title.add_theme_color_override("font_color", StoryRun.color_of(run.player(slot)))
 	_title.name = "Title"
 	_header.add_child(_title)
 	_col.add_child(_header)
@@ -182,7 +185,7 @@ func _build_card(i: int, general: StringName) -> Button:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 0)
 	body.add_child(col)
-	var demo := BoonDemo.create(StringName(run.player(slot)["character"]), ref)
+	var demo := BoonDemo.create(StringName(run.player(slot)["character"]), ref, int(run.player(slot).get("color", -1)))
 	demo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(demo)
 	demos.append(demo)
@@ -271,7 +274,7 @@ func _fit() -> void:
 
 ## The cards come up one after the other.
 func _rise() -> void:
-	if picked >= 0:
+	if picked >= 0 or not is_inside_tree():
 		return
 	var u := UiTheme.tuning()
 	for i in cards.size():

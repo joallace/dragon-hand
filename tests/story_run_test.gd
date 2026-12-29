@@ -137,11 +137,11 @@ func _test_stage_config() -> void:
 	var bad := c.to_dict()
 	bad["mode"] = MatchConfig.Mode.LOCAL_VERSUS
 	_check(MatchConfig.from_dict(bad) == null, "a story block outside co-op is rejected")
-	# Story mode uses character default colours, not custom slot colours (minions stay enemy_color).
+	# Solo story uses character default colours, not slot colours (minions
+	# stay enemy_color); a party's picks: story_party_test.
 	var bulk_run := StoryRun.create(19, [&"bulk"] as Array[StringName])
 	bulk_run.ally = {"character": &"sprite", "owner": 0, "health_permille": StoryRun.FULL_PERMILLE, "revived": false}
 	var bc := bulk_run.stage_config()
-	bc.players[0].color_index = 4
 	_check(bc.color_of(0) == CharacterRegistry.load_def(&"bulk").color
 			and bc.color_of(0) != Tuning.colors.color(0)
 			and bc.color_of(1) == CharacterRegistry.load_def(&"sprite").color

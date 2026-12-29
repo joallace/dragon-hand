@@ -4,7 +4,9 @@ extends Resource
 ## Game.start_match(). Adding a mode = new Mode value + how menus fill this in;
 ## MatchDirector and fighters don't change.
 
-enum Mode { LOCAL_VERSUS, VERSUS_CPU, ONLINE, COOP }
+## STORY is the lobby's tab only (LobbyModel): a story stage is a COOP match
+## with a `story` block, and from_dict() refuses it.
+enum Mode { LOCAL_VERSUS, VERSUS_CPU, ONLINE, COOP, STORY }
 enum Layout { SPLIT_SCREEN, SINGLE_VIEW }
 
 ## from_dict() limits (structural sanity caps for untrusted data, not rules).
@@ -63,13 +65,13 @@ func layout() -> Layout:
 	return Layout.SPLIT_SCREEN if locals >= 2 else Layout.SINGLE_VIEW
 
 
-## Colour of the fighter in `slot`: in story mode, the character's default
-## colour; otherwise the player's pick, else the slot's palette default.
+## Colour of the fighter in `slot`: the player's pick; without one, in story
+## mode the character's default colour, else the slot's palette default.
 ## Slots that aren't config players are co-op enemies.
 func color_of(slot: int) -> Color:
 	for p in players:
 		if p.slot == slot:
-			if story != null:
+			if story != null and p.color_index < 0:
 				var d := CharacterRegistry.load_def(p.character_id)
 				return d.color if d != null else Tuning.colors.color(slot)
 			return Tuning.colors.color(p.color_index if p.color_index >= 0 else slot)
@@ -181,7 +183,7 @@ static func from_dict(d: Variant) -> MatchConfig:
 	if not d is Dictionary:
 		return null
 	var c := MatchConfig.new()
-	var mode_v: Variant = dict_int(d, "mode", Mode.LOCAL_VERSUS, 0, Mode.size() - 1, false)
+	var mode_v: Variant = dict_int(d, "mode", Mode.LOCAL_VERSUS, 0, Mode.COOP, false)
 	var rounds_v: Variant = dict_int(d, "rounds_to_win", c.rounds_to_win, 1, MAX_ROUNDS_TO_WIN)
 	var time_v: Variant = dict_int(d, "round_time_seconds", c.round_time_seconds, 0, MAX_ROUND_SECONDS)
 	var seed_v: Variant = d.get("rng_seed", 0)

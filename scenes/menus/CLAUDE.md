@@ -57,6 +57,10 @@ waits while the miniature walks);
 or the shop; a general just beaten: `StoryBoonPanel` first, a card per
 power with a `BoonDemo` (a private `MatchDirector` in a SubViewport looping
 that move on a sparring partner), then its choir celebration;
-`menu_shot only=story_select,story_boon,story_boon_taken`).
+`menu_shot only=story_select,story_boon,story_boon_taken`; a party (2-4
+players from the lobby's Story tab) shares the screen in turns: `acting()`
+says whose, `may_act` drops the others' input, `_turn_at` goes round for
+shop / give, `_readying` = everyone confirms the fight; shots with
+`party=4`, `story_ready`).
 
 Widgets, skin, fonts and button legends: `ui/CLAUDE.md`.

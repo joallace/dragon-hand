@@ -43,9 +43,10 @@ var stage: int = 0
 ## The generals drawn for this run, in stage order (the HQ's boss is
 ## Tuning.story.final_boss).
 var generals: Array[StringName] = []
-## One per human: {"slot", "character", "health_permille", "gold",
-## "revived", "build" (StoryBuild dict), "bought" ({item id: count}), "boon"
-## (the beaten general whose power they still have to pick, &"" = none)}.
+## One per human: {"slot", "character", "color" (palette index, -1 = the
+## character's own colour), "health_permille", "gold", "revived",
+## "build" (StoryBuild dict), "bought" ({item id: count}), "boon" (the
+## beaten general whose power they still have to pick, &"" = none)}.
 ## health_permille is the health carried out of the last stage;
 ## stage_config adds the stage start top-up, except for a player who ended
 ## the stage down ("revived": they start at their revive health alone,
@@ -86,8 +87,10 @@ var _node_generals: Dictionary = {}
 
 ## A new run for `characters` (one per human, slots 0..n-1) on the map
 ## Tuning.story.map_id, its fights' generals drawn from `run_seed` without
-## repeats while the pool lasts.
-static func create(run_seed: int, characters: Array[StringName], p_boss_stats := false) -> StoryRun:
+## repeats while the pool lasts. `colors`: each player's palette pick (a
+## party's; missing = the character's own colour).
+static func create(run_seed: int, characters: Array[StringName], p_boss_stats := false,
+		colors := PackedInt32Array()) -> StoryRun:
 	var r := StoryRun.new()
 	r.seed_value = run_seed
 	r.boss_stats = p_boss_stats
@@ -104,7 +107,8 @@ static func create(run_seed: int, characters: Array[StringName], p_boss_stats :=
 		r.generals = draw_generals(run_seed, Tuning.story.general_pool, Tuning.story.generals_per_run)
 	for i in mini(characters.size(), MAX_PLAYERS):
 		r.players.append({
-			"slot": i, "character": characters[i], "health_permille": FULL_PERMILLE, "gold": 0, "revived": false,
+			"slot": i, "character": characters[i], "color": colors[i] if i < colors.size() else -1,
+			"health_permille": FULL_PERMILLE, "gold": 0, "revived": false,
 			"build": StoryBuild.empty(), "bought": {}, "boon": &"",
 		})
 	return r
@@ -134,6 +138,20 @@ func stage_count() -> int:
 
 func is_over() -> bool:
 	return result != RUNNING
+
+
+## More than one player walks this run (its own save file, StorySave).
+func is_party() -> bool:
+	return players.size() > 1
+
+
+## Colour player `p` (a `players` entry) wears, as MatchConfig.color_of does.
+static func color_of(p: Dictionary) -> Color:
+	var pick := int(p.get("color", -1))
+	if pick >= 0:
+		return Tuning.colors.color(pick)
+	var def := CharacterRegistry.load_def(StringName(p.get("character", &"")))
+	return def.color if def != null else Tuning.colors.color(int(p.get("slot", 0)))
 
 
 ## The last stage, the clan leader's.
@@ -361,10 +379,14 @@ func ally_slot() -> int:
 
 ## The match for the next stage. `devices`: per player (same order), the
 ## local input {"device_kind", "device_id"} (per machine, not run data);
-## missing entries play on the keyboard.
+## missing entries play on the keyboard, {"cpu": true} is a player who isn't
+## here: a CPU of the hired allies' level stands in, with their build and
+## purse. The stage grows with the party (Tuning.story `party_*`), away
+## players included.
 func stage_config(devices: Array = []) -> MatchConfig:
 	var t := Tuning.story
 	var i := stage
+	var n := players.size()
 	var c := MatchConfig.from_defaults(MatchConfig.Mode.COOP)
 	c.rng_seed = stage_seed(i)
 	c.arena_id = arena_of_stage(i)
@@ -372,7 +394,8 @@ func stage_config(devices: Array = []) -> MatchConfig:
 	c.boss_stats = boss_stats
 	c.coop = CoopConfig.new()
 	c.coop.structure = CoopConfig.Structure.WAVES
-	c.coop.enemy_count = maxi(StoryTuning.pick(t.stage_enemies_per_wave, i), 1)
+	c.coop.enemy_count = clampi(StoryTuning.party_scaled(StoryTuning.pick(t.stage_enemies_per_wave, i),
+			t.party_enemies_percent, n), 1, Tuning.coop.max_enemy_count)
 	c.coop.enemy_level = StoryTuning.pick(t.stage_level, i)
 	c.coop.enemy_health_percent = clampi(StoryTuning.pick(t.stage_enemy_health_percent, i), 0,
 			CoopConfig.FULL_HEALTH_PERCENT)
@@ -391,13 +414,22 @@ func stage_config(devices: Array = []) -> MatchConfig:
 	c.story.health_drops = maxi(StoryTuning.pick(t.stage_health_drops, i), 0) \
 			if not t.stage_health_drops.is_empty() else 0
 	c.story.general_gold = maxi(StoryTuning.pick(t.general_gold, i), 0) if not t.general_gold.is_empty() else 0
+	c.story.gold_budget = StoryTuning.party_scaled(c.story.gold_budget, t.party_gold_percent, n)
+	c.story.general_gold = StoryTuning.party_scaled(c.story.general_gold, t.party_gold_percent, n)
+	c.story.health_drops = StoryTuning.party_scaled(c.story.health_drops, t.party_health_drops_percent, n)
+	c.story.boss_health_percent = StoryTuning.party_scaled(StoryStageConfig.FULL_BOSS_HEALTH,
+			t.party_boss_health_percent, n)
 	for k in players.size():
 		var p := players[k]
 		var ps := PlayerSlotConfig.new()
 		ps.slot = int(p["slot"])
 		ps.character_id = StringName(p["character"])
+		ps.color_index = int(p.get("color", -1))
 		ps.input_kind = PlayerSlotConfig.InputKind.LOCAL
 		var dev: Dictionary = devices[k] if k < devices.size() and devices[k] is Dictionary else {}
+		if bool(dev.get("cpu", false)):
+			ps.input_kind = PlayerSlotConfig.InputKind.CPU
+			ps.cpu_level = StoryTuning.pick(t.ally_level, i)
 		ps.device_kind = int(dev.get("device_kind", Bindings.Kind.KEYBOARD))
 		ps.device_id = int(dev.get("device_id", -1))
 		c.players.append(ps)
@@ -726,7 +758,7 @@ func to_dict() -> Dictionary:
 	var ps: Array = []
 	for p in players:
 		ps.append({
-			"slot": int(p["slot"]), "character": String(p["character"]),
+			"slot": int(p["slot"]), "character": String(p["character"]), "color": int(p.get("color", -1)),
 			"health_permille": int(p["health_permille"]), "gold": int(p["gold"]),
 			"revived": bool(p.get("revived", false)),
 			"build": StoryBuild.normalized(p.get("build", StoryBuild.empty())),
@@ -796,20 +828,22 @@ static func from_dict(d: Variant) -> StoryRun:
 		var ch: Variant = MatchConfig.dict_character(pd, "character", true)
 		var hp_v: Variant = MatchConfig.dict_int(pd, "health_permille", FULL_PERMILLE, 1, FULL_PERMILLE)
 		var gold_v: Variant = MatchConfig.dict_int(pd, "gold", 0, 0, MAX_GOLD)
+		var color_v: Variant = MatchConfig.dict_int(pd, "color", -1, -1, Tuning.colors.count() - 1)
 		var revived_v: Variant = (pd as Dictionary).get("revived", false)
 		var build_v: Variant = StoryBuild.from_dict((pd as Dictionary).get("build", {}))
 		var bought_v: Variant = _counts_from((pd as Dictionary).get("bought", {}))
 		var boon_v: Variant = (pd as Dictionary).get("boon", "")
 		# dict_int returns the default unchecked when the key is missing.
 		if not (pd as Dictionary).has("slot") or slot_v == null or ch == null or ch == &"" or hp_v == null \
-				or gold_v == null or not revived_v is bool or build_v == null or bought_v == null \
+				or gold_v == null or color_v == null or not revived_v is bool or build_v == null or bought_v == null \
 				or not (boon_v is String or boon_v is StringName) \
 				or not (StringName(boon_v) == &"" or CharacterRegistry.is_general(StringName(boon_v))) \
 				or seen.has(slot_v):
 			return null
 		seen[slot_v] = true
 		r.players.append({
-			"slot": slot_v, "character": ch, "health_permille": hp_v, "gold": gold_v, "revived": revived_v,
+			"slot": slot_v, "character": ch, "color": color_v, "health_permille": hp_v, "gold": gold_v,
+			"revived": revived_v,
 			"build": build_v, "bought": bought_v, "boon": StringName(boon_v),
 		})
 	if not (al as Dictionary).is_empty():

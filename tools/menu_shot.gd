@@ -9,7 +9,9 @@ extends Node
 ## shot (a later moment of the power demos). The pad_setup_* shots are the web
 ## controller setup (PadSetupScreen) over the main menu, fed a made-up pad:
 ## picking one of two, a step mid-capture, the test view with a button, a
-## stick and a Start hold read. For eyeballing the skin.
+## stick and a Start hold read. `party=<n>`: the story shots with a run of n
+## players (story_ready: everyone confirming a fight, 2 without it). For
+## eyeballing the skin.
 
 const SETTLE_FRAMES := 40
 const SCREENS := {
@@ -31,6 +33,7 @@ const SCREENS := {
 	"story_start": Game.SCENE_STORY,
 	"story_fight": Game.SCENE_STORY,
 	"story_hq": Game.SCENE_STORY,
+	"story_ready": Game.SCENE_STORY,
 	# The same run with the shop open (StoryShopPanel), some gold to spend.
 	"story_shop": Game.SCENE_STORY,
 	# A general just beaten: the choice of its powers, then one taken.
@@ -81,6 +84,7 @@ func _ready() -> void:
 	var stage := 1
 	var pick := &""
 	var settle := SETTLE_FRAMES
+	var party := 1
 	for pair in ToolArgs.pairs():
 		var kv := pair.split("=", true, 1)
 		if kv.size() != 2:
@@ -92,6 +96,7 @@ func _ready() -> void:
 			"stage": stage = int(kv[1])
 			"pick": pick = StringName(kv[1])
 			"settle": settle = int(kv[1])
+			"party": party = clampi(int(kv[1]), 1, StoryRun.MAX_PLAYERS)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	for key: String in SCREENS:
 		if not only.is_empty() and not key in only:
@@ -115,12 +120,23 @@ func _ready() -> void:
 				StorySave.path = "user://story/menu_shot_none.dat"
 			elif key.begins_with("story"):
 				var chars: Array[StringName] = [&"brawler"]
-				Game.story_run = StoryRun.create(1, chars)
+				var colors := PackedInt32Array()
+				var count := maxi(party, 2) if key == "story_ready" else party
+				Game.story_devices = []
+				if count > 1:
+					chars.assign(([&"brawler", &"titan", &"sprite", &"bulk"] as Array).slice(0, count))
+					colors = PackedInt32Array(range(count))
+					for i in count:  # touch: always there, no pad needed
+						Game.story_devices.append({"device_kind": Bindings.Kind.TOUCH, "device_id": -1})
+				Game.story_run = StoryRun.create(1, chars, false, colors)
+				for i in range(1, count):
+					Game.story_run.players[i]["health_permille"] = 1000 - 250 * i
+					Game.story_run.players[i]["gold"] = 85 * i
 				if not key in ["story_intro", "story_start"]:
 					Game.story_run.goto_stage(1 if key in ["story_fork", "story_walk"] else 2)
 				if key == "story_hq":
 					Game.story_run.goto_stage(Game.story_run.stage_count() - 1)
-				if key in ["story_fight", "story_hq"]:
+				if key in ["story_fight", "story_hq", "story_ready"]:
 					while not Game.story_run.at_fight():
 						Game.story_run.move_to(Game.story_run.exits()[0])
 				Game.story_run.players[0]["health_permille"] = 640
@@ -132,6 +148,9 @@ func _ready() -> void:
 		if key == "story_shop":
 			await get_tree().process_frame
 			(screen as StoryScreen).open_shop()
+		if key == "story_ready":
+			await get_tree().process_frame
+			(screen as StoryScreen)._on_fight()
 		if key in ["story_intro", "story_walk", "story_fork", "story_spin"]:
 			await get_tree().process_frame
 			_stage_story(screen as StoryScreen, key)

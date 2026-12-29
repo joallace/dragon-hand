@@ -707,6 +707,11 @@ extends Resource
 @export var story_map_name_min_font: int = 14
 @export var story_map_kicker_font: int = 16
 @export var story_map_portrait_size: float = 76.0
+## A party's card: a shorter picture and a slim row per player.
+@export var story_map_party_banner_height: float = 84.0
+@export var story_map_party_portrait_size: float = 40.0
+@export var story_map_party_health_height: float = 12.0
+@export var story_map_party_font: int = 16
 @export var story_map_health_height: float = 18.0
 @export var story_map_coin_size: float = 24.0
 @export var story_map_button_icon: int = 44
@@ -810,8 +815,10 @@ extends Resource
 ## tighter margins, row arrows and column gaps.
 @export var portrait_narrow_width: float = 600.0
 @export var join_step_arrow_height_narrow: float = 24.0
-## Lobby mode tabs upright: font size and separation.
+## Lobby mode tabs upright: font size (down to the min to stay beside Back)
+## and separation.
 @export var join_tab_font_portrait: int = 24
+@export var join_tab_min_font_portrait: int = 17
 @export var join_tab_separation_portrait: int = 16
 ## Smallest tab font size when fitting narrow upright screens (125%+ UI scale).
 @export var settings_tab_min_font: int = 14

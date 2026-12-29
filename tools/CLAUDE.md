@@ -179,7 +179,9 @@ preview FighterVisual, transparent; needs a window): `-- [only=<id>
 out=<dir>]`, then `--import`. A new picture (either kind) is imported
 lossless, several times its size in the web download: run `godot --headless
 --script res://tools/generate_picture_imports.gd`, then `--import` again
-(`tests/load_hitches_test` checks). `tools/lobby_shot.tscn` screenshots the lobby
+(`tests/load_hitches_test` checks). `tools/boss_shot.tscn` renders the final boss's model before he is in the
+roster: turnaround, close-ups, his sword, next to the generals (needs a
+window): `-- out=<dir> [only=front,lineup]`. `tools/lobby_shot.tscn` screenshots the lobby
 (needs a window): `-- out=<dir> [only=versus2,versus4,coop,options]`;
 `tools/results_shot.tscn` the results screen per outcome at a few moments
 of the victory / defeat animations (needs a window): `-- out=<dir>

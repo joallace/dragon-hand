@@ -503,6 +503,17 @@ Three phases in one match, all inside the sim (plan §7):
    here (plan §11 open question); this spec only reserves the phase state
    so the save format has it from the start.
 
+Look (model only, awaiting the user's approval; no `CharacterDef`, moves or
+name yet, `dragon_emperor` is a placeholder id): a white dragon in gold plate
+with crimson enamel, crown, ermine-collared cape with the Dragon Hand on its
+back, pearls, rubies and sapphires (`build_fighter.py char=dragon_emperor`,
+`fighter_dragon_emperor.glb`), drawn at `body_scale` 1.5 (the tallest
+general's is 1.32). The greatsword is a prop of its own
+(`char=greatsword`, `greatsword.glb`, origin in the grip), so phase 2 can
+throw it. Colours: `tools/boss_shot.gd` `PALETTE`, to move into his
+`generate_moves.gd` profile. Jewels are a material tag (`GEM` in the
+builder, `PIECE_GEM` in `toon.gdshader`) in their palette slot's colour.
+
 Sim state: `boss_phase`, `phase_frames`; the def swap is driven from
 `spawn_init` + `boss_phase`, so a rollback rebuild picks the right def.
 

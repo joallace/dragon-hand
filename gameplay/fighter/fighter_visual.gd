@@ -3110,6 +3110,11 @@ func _update_slip_rings() -> void:
 func _build_weapon(tint: Color, d: CharacterDef) -> void:
 	if d == null or d.weapon_path == "" or not ResourceLoader.exists(d.weapon_path) or not _joints.has(&"wr_r"):
 		return
+	if _fighter == null and not d.has_skill(&"heavy_blade"):
+		return  # a preview of a later form: the sword is long gone
+	if _fighter != null and not _fighter.base_def().phase_defs.is_empty():
+		d = _fighter.base_def()  # one sword, whatever the form
+		tint = d.color
 	_weapon = (load(d.weapon_path) as PackedScene).instantiate() as Node3D
 	_weapon.name = "Weapon"
 	var mat := FighterModel.make_material(tint, d.palette, d.metallic_gold)

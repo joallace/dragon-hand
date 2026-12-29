@@ -34,6 +34,8 @@ extends Resource
 ## stays there, and what he takes there.
 @export_range(1, 600) var golden_transition_frames: int = 150
 @export_range(1.0, 2000.0) var gilded_stagger_damage: float = 260.0
+## Added to that stagger by each blow of his ducked perfectly.
+@export_range(0.0, 2000.0) var gilded_duck_stagger: float = 65.0
 @export_range(1, 600) var gilded_kneel_frames: int = 170
 @export_range(1.0, 3.0) var gilded_kneel_damage_mult: float = 1.5
 ## Where the chest bite holds its victim (hold_kind `bite`): m ahead of him, m up.

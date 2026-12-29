@@ -1137,7 +1137,9 @@ func _check_boss_phase() -> void:
 	if state == State.PHASE_TURN and not _base_def.phase_defs.is_empty():
 		return  # one form at a time, however hard the blow
 	var left := clampi(ceili(health_ratio() * StoryStageConfig.FULL_PERMILLE), 0, StoryStageConfig.FULL_PERMILLE)
-	if left > at and not _shield_broken():
+	# (Held at 1 health for a fresh form: over the threshold on a small bar.)
+	var spent := health <= 1.0 and _has_fresh_form()
+	if left > at and not spent and not _shield_broken():
 		return
 	if boss_phase == 0 and _base_def != null and not _base_def.phase_defs.is_empty():
 		_throw_blade()
@@ -1263,9 +1265,10 @@ func _get_winded() -> void:
 	event.emit(&"winded", {"slot": slot, "position": global_position})
 
 
-## Gilded (the Golden Emperor): nothing makes him flinch, he never guards,
-## dodges or gets thrown. What he takes fills a stagger instead; full, he
-## drops to one knee (GUARD_BREAK), where everything hurts more.
+## Gilded (the Golden Emperor): nothing makes him flinch, he never guards or
+## dodges, never freezes or gets thrown. What he takes (and each blow ducked
+## perfectly) fills a stagger instead; full, he drops to one knee
+## (GUARD_BREAK), where everything hurts more.
 func is_gilded() -> bool:
 	return has_skill(&"gilded")
 
@@ -1280,10 +1283,9 @@ func gild_ratio() -> float:
 	return clampf(_gild_damage / Tuning.boss.gilded_stagger_damage, 0.0, 1.0) if is_gilded() else 0.0
 
 
-## A blow landed for `dmg`: he keeps doing what he was doing.
+## A blow landed for `dmg`: he keeps doing what he was doing (but lets go of a
+## bitten victim, as every thrower does: a teammate can free it).
 func _take_gilded(dmg: float) -> void:
-	if state == State.FROZEN:
-		_enter(State.IDLE)
 	if state != State.GUARD_BREAK:
 		_gild_damage += dmg
 
@@ -2889,7 +2891,7 @@ func _try_grabbed(hb: Hitbox) -> bool:
 		if thrower._move != null and thrower._state_frame == thrower._move.startup:
 			event.emit(&"grab_slip", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
 		return false
-	if has_skill(&"iron_grip") and not is_airborne():
+	if has_skill(&"iron_grip") and not is_airborne() and not thrower.is_gilded():
 		if thrower.has_skill(&"iron_grip"):
 			event.emit(&"throw_break", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
 			var away := _fwd() * -tuning.throw_break_push_speed
@@ -3399,6 +3401,9 @@ func _is_teleport_target() -> bool:
 ## Victim side of an offensive teleport: freeze in hitstun long enough for
 ## the attacker to reappear and link a follow-up.
 func _hold_for_teleport(frames: int) -> void:
+	if is_kneeling():
+		_clear_combo_segment()
+		return  # he stays down far longer than this
 	if state != State.HITSTUN:
 		_enter(State.HITSTUN)
 		_state_len = 0
@@ -4056,7 +4061,7 @@ func _tick_frost() -> void:
 	if _frost <= 0 or is_ko():
 		return
 	var bt := Tuning.boss
-	if _frost >= bt.frost_max and not is_airborne() \
+	if _frost >= bt.frost_max and not is_airborne() and not is_gilded() \
 			and state in [State.HITSTUN, State.GUARD_BREAK, State.RECOIL]:
 		_freeze()
 		return
@@ -4730,7 +4735,7 @@ func _try_counter_guard(hb: Hitbox) -> bool:
 	if director:
 		director.request_world_freeze(tuning.counter_guard_freeze_frames)
 	var cm := def.move(def.counter) if def != null and def.counter != &"" else null
-	if cm != null and cm.is_throw and not hb.attacker._is_down():
+	if cm != null and cm.is_throw and not hb.attacker._is_down() and not hb.attacker.is_gilded():
 		var attacker := hb.attacker
 		_move = cm
 		_move_serial += 1
@@ -4743,7 +4748,8 @@ func _try_counter_guard(hb: Hitbox) -> bool:
 		_on_grab(attacker)
 		return true
 	hb.attacker._recoil(tuning.counter_guard_recoil_frames, Vector3.ZERO)
-	_start_move_id(def.counter)
+	if cm == null or not cm.is_throw or not hb.attacker.is_gilded():  # (nobody holds him)
+		_start_move_id(def.counter)
 	return true
 
 
@@ -5102,7 +5108,10 @@ func _on_perfect_dodge(hb: Hitbox) -> void:
 	if hb.attacker != null and hb.attacker.has_skill(&"rend"):
 		hb.attacker._on_rend_dodged(hb)  # its stagger covers the perfect duck's
 	elif _dodge_dir == InputFrame.Dodge.FORWARD and hb.is_melee and hb.attacker != null:
-		hb.attacker._stagger(tuning.perfect_duck_stagger_frames)
+		if hb.attacker.is_gilded():
+			hb.attacker._gild_damage += Tuning.boss.gilded_duck_stagger
+		else:
+			hb.attacker._stagger(tuning.perfect_duck_stagger_frames)
 	if has_passive(&"perfect_payout") and hb.attacker != null and director != null and director.story != null:
 		director.story.shake_loose(hb.attacker, roundi(StoryBuild.passive_amount(&"perfect_payout")))
 

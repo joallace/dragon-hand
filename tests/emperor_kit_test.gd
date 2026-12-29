@@ -22,7 +22,7 @@ func _ready() -> void:
 		_test_defs, _test_form_change, _test_round_reset, _test_reach_and_blind_spot, _test_pommel,
 		_test_level_cut_all_round, _test_blade_stuck, _test_slip, _test_slip_limits, _test_winded,
 		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
-		_test_golden_change, _test_gilded, _test_bite, _test_hugging,
+		_test_golden_change, _test_gilded, _test_gilded_loopholes, _test_bite, _test_hugging,
 	]
 	for t in tests:
 		t.call()
@@ -458,6 +458,68 @@ func _test_gilded() -> void:
 	_check(f.is_kneeling(), "he can't mash out of it")
 	_run(d, 40)
 	_check(not f.is_kneeling(), "then he gets up")
+
+
+## Golden, on his knee, `c1` standing in front of him.
+func _kneeling(c1: StringName) -> MatchDirector:
+	var d := _match(2.0, SWORD, -1, c1)
+	var f := _to_gold(d)
+	d.fighter_for_slot(1).global_position = f.global_position + f._fwd() * 1.9
+	f._gild_damage = Tuning.boss.gilded_stagger_damage
+	_run(d, 3)
+	return d
+
+
+## Nothing takes the kneel away, and nobody gets round "never thrown".
+func _test_gilded_loopholes() -> void:
+	var d := _kneeling(&"brawler")
+	var f := d.fighter_for_slot(0)
+	f._hold_for_teleport(28)
+	_run(d, 60)
+	_check(f.is_kneeling(), "a teleport follow-up leaves him on his knee")
+	d = _kneeling(&"dragon_warden")
+	f = d.fighter_for_slot(0)
+	f._add_frost(Tuning.boss.frost_max)
+	_run(d, 10)
+	_check(f.is_kneeling(), "frost doesn't freeze him out of it")
+	# The Grappler: his iron grip, then his arm-lock counter.
+	d = _match(2.0, SWORD, -1, &"dragon_grappler")
+	f = _to_gold(d)
+	var foe := d.fighter_for_slot(1)
+	foe.global_position = f.global_position + f._fwd() * 2.0
+	f._start_move_id(&"dragon_emperor_gold_bite")
+	var thrown := false
+	var bitten := false
+	for i in 90:
+		d.step()
+		thrown = thrown or f.current_state_name() == &"thrown"
+		bitten = bitten or foe.current_state_name() == &"thrown"
+	_check(bitten and not thrown, "the maw bites a Grappler, no iron grip about it")
+	d = _match(2.0, SWORD, -1, &"dragon_grappler")
+	f = _to_gold(d)
+	foe = d.fighter_for_slot(1)
+	foe.global_position = f.global_position + f._fwd() * 2.0
+	foe._face_target(TAU)
+	var fist := CharacterRegistry.load_def(GOLD).move(&"dragon_emperor_gold_fist1")
+	f._start_move_id(fist.id)
+	thrown = false
+	for i in fist.total() + 30:
+		if f.state_frame() == fist.startup - 1 and _count(&"counter_guard", 1) == 0:
+			foe._enter(Fighter.State.COUNTER)
+		d.step()
+		thrown = thrown or f.current_state_name() == &"thrown"
+	_check(_count(&"counter_guard", 1) == 1 and not thrown, "a throw counter stops his fist, but doesn't hold him")
+	# A perfect duck: no free kneel, a share of the stagger.
+	d = _match(2.0)
+	f = _to_gold(d)
+	foe = d.fighter_for_slot(1)
+	var hb := Hitbox.new()
+	hb.attacker = f
+	hb.is_melee = true
+	foe._dodge_dir = InputFrame.Dodge.FORWARD
+	foe._on_perfect_dodge(hb)
+	_check(not f.is_kneeling() and is_equal_approx(f._gild_damage, Tuning.boss.gilded_duck_stagger),
+			"a perfect duck fills his stagger")
 
 
 ## The maw: a second lunge after a miss; held, the victim takes the ticks, and

@@ -99,7 +99,7 @@ func _story_batch(stage: int) -> void:
 		cfg.round_time_seconds = _args["seconds"]
 		var entered := [-1]
 		var r := _run(1000 + i, cfg, func(d: MatchDirector) -> void:
-			if entered[0] < 0 and d.coop != null and d.coop.is_last_wave() and not d.coop.boss_pending():
+			if entered[0] < 0 and d.fighters.any(func(f: Fighter) -> bool: return f.boss):
 				entered[0] = d.tick)
 		cleared += int(r["cleared"])
 		frames += r["frames"]
@@ -107,9 +107,9 @@ func _story_batch(stage: int) -> void:
 		if entered[0] >= 0:
 			entry += entered[0]
 			entries += 1
-	print("story stage %d%s  cleared %d/%d  mean %.1fs  general in at %.1fs (tick)  player health left %.0f%%" % [
+	print("story stage %d%s  cleared %d/%d  mean %.1fs  general in %d/%d runs, at %.1fs (tick)  player health left %.0f%%" % [
 		stage, " (HQ)" if stage >= Tuning.story.generals_per_run else "",
-		cleared, n, frames / 60.0 / n, entry / 60.0 / maxi(entries, 1), 100.0 * health / n])
+		cleared, n, frames / 60.0 / n, entries, n, entry / 60.0 / maxi(entries, 1), 100.0 * health / n])
 
 
 func _run(seed_value: int, story_cfg: MatchConfig = null, per_tick := Callable()) -> Dictionary:

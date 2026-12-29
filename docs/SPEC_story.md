@@ -545,8 +545,9 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
    he sinks into the gold and rises as this with a health bar of his own
    (`CharacterDef.fresh_health`: he can't be KO'd before it). After God
    Hand's Demon Elvis: a big body on the shared rig, fought like any other.
-   No flinching, no throws on him, but he never guards or dodges; enough
-   damage (`gilded_stagger_damage`) drops him to one knee, where he takes
+   No flinching, freezing or throws on him, but he never guards or dodges;
+   enough damage (`gilded_stagger_damage`; a perfect duck adds
+   `gilded_duck_stagger`) drops him to one knee, where he takes
    `gilded_kneel_damage_mult`. Walking punches, a stomp ring, horn rams,
    molten gobs that burn the floor, a bite from the maw in his chest (it
    lunges twice; mash out), and Gold rush: three rams and a bite, then he

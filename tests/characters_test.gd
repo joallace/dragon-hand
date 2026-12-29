@@ -59,6 +59,10 @@ func _test_identity() -> void:
 	_check(_tuning(titan).body_height > _tuning(brawler).body_height, "titan is taller")
 	_check(dmg.call(titan) > dmg.call(brawler) and startup.call(titan) > startup.call(brawler),
 		"titan hits harder and slower")
+	# Slower than this, the top CPU sees every string coming and answers it
+	# (tools/hit_rate_probe.tscn).
+	var top_reaction := roundi(Tuning.cpu.reaction_frames.y + Tuning.cpu.reaction_jitter_frames.y)
+	_check(titan.move(titan.light_string[0]).startup <= top_reaction, "titan's opener beats the top CPU's slowest reaction")
 	_check(_tuning(bulk).body_radius > _tuning(titan).body_radius, "bulk is the widest")
 	_check(_tuning(bulk).max_health > _tuning(titan).max_health, "bulk has the most health")
 	_check(_tuning(sprite).body_height < _tuning(brawler).body_height, "sprite is smaller")

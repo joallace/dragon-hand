@@ -505,17 +505,17 @@ func _brawler() -> Resource:
 func _profiles() -> Array[Dictionary]:
 	var roster: Array[Dictionary] = [
 		{  # Tall striker (Sagat, God Hand's big enemies): out-ranges and hits
-			# hardest, but every swing and step is slow and it's a big target.
+			# hardest, but its heavies and steps are slow and it's a big target.
 			"id": &"titan", "name": "Titan", "color": Color(0.55, 0.3, 0.75),
 			"tagline": "Long-reach striker", "difficulty": 2,
-			"traits": ["Longest reach, hardest hits", "Slow swings, a big target"],
+			"traits": ["Longest reach, hardest hits", "Quick jab, slow heavies, a big target"],
 			"body_scale": Vector3(1.12, 1.25, 1.12),
 			"model": "res://assets/models/fighter_titan.glb", "health_bars": 3,
-			"damage": 1.3, "frames": 1.3, "reach": 1.22, "height": 1.1, "guard_ki": 1.15,
+			"damage": 1.12, "frames": 1.12, "reach": 1.22, "height": 1.1, "guard_ki": 1.15,
 			"stats": {
-				"max_health": 1050.0, "walk_speed": 4.8, "dash_speed": 13.5, "jump_velocity": 6.8,
+				"max_health": 1050.0, "walk_speed": 5.4, "dash_speed": 13.5, "jump_velocity": 6.8,
 				"body_height": 2.25, "body_radius": 0.5, "duck_height": 1.1, "lying_height": 0.5,
-				"sway_distance": 1.4, "backflip_distance": 2.4, "attack_track_turn_deg": 300.0,
+				"sway_distance": 1.6, "backflip_distance": 2.6, "attack_track_turn_deg": 360.0,
 				"knockback_taken_mult": 0.9,
 			},
 			# Long, slow, heavy strides: knees bent, the body dropping hard on
@@ -531,6 +531,9 @@ func _profiles() -> Array[Dictionary]:
 			"hit_fx": &"slash",
 			"drops": ["rush", "rush_2", "rush_3", "rush_4", "rush_finish", "beam", "ultimate"],
 			"moves": {
+				# His opener keeps the Brawler's speed: any slower and it lands
+				# after a strong CPU's reaction time, so every string is answered.
+				"jab1": {"startup": 7, "cancel_start": 11},
 				# Lance: thin, fast and long, thrown after a slower wind-up.
 				"ki_blast": {"pose": &"lance", "startup": 15, "spawn_frame": 15, "recovery": 22},
 				"ki_blast_shot": {"damage": 40.0 * DAMAGE_SCALE, "hitstun": 20, "knockback": Vector3(0, 0, 3.0),

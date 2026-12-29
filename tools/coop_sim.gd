@@ -91,6 +91,8 @@ func _story_batch(stage: int) -> void:
 		run.stage = clampi(stage, 0, run.stage_count() - 1)
 		if _general != &"" and run.stage < run.generals.size():
 			run.generals[run.stage] = _general
+		elif _general != &"":  # the HQ's boss isn't drawn
+			Tuning.story.final_boss = _general
 		var cfg := run.stage_config()
 		cfg.players[0].input_kind = PlayerSlotConfig.InputKind.CPU
 		cfg.players[0].cpu_level = _args["level"]

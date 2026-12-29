@@ -987,7 +987,7 @@ func _apply_emperor_kit(d: Resource) -> void:
 		"hitbox_offset": Vector3(0, 0.35, 2.0), "hitbox_radius": 0.35, "swing_deg": Vector2(80, -80),
 		"chain_next": &"dragon_emperor_triumph_3", "shake": 0.5})
 	var triumph3 := _mk(triumph, {"id": &"dragon_emperor_triumph_3", "pose": &"blade_cleave", "startup": 30, "active": 4,
-		"recovery": 44, "damage": 220.0, "knockback": Vector3(0, 7.0, 7.0), "loop_group": &"launch", "track_frames": 22,
+		"recovery": 44, "damage": 170.0, "knockback": Vector3(0, 7.0, 7.0), "loop_group": &"launch", "track_frames": 22,
 		"crushes_guard": true, "whiff_punish": true, "hitbox_offset": Vector3(0, 1.0, 2.0), "hitstop": 14, "shake": 0.8})
 	# Super 2, Sunfire: the breath swept across the front, high: duck it.
 	var sunfire_hit := _mk({}, {"id": &"dragon_emperor_sunfire_shot", "pose": &"", "active": 50, "damage": 250.0, "hitstun": 34,

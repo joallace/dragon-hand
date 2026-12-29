@@ -144,7 +144,7 @@ var skill: float
 ## fighter is bound. Config, not state: a rebuilt brain binds it again.
 var cfg: CpuTuning
 ## Character `cfg` was picked for (_resolve); never saved, it follows the def.
-var _cfg_for: StringName = &""
+var cfg_for: StringName = &""
 var rng := RandomNumberGenerator.new()
 var director: MatchDirector
 var slot: int = -1
@@ -345,9 +345,9 @@ func _resolve() -> bool:
 		me.event.connect(_on_my_event)
 	# A boss plays its own style (CpuTuning.boss_profiles), one per form (read
 	# from the def, so a rollback across a change needs nothing saved here).
-	if me.def != null and me.def.id != _cfg_for:
-		_cfg_for = me.def.id
-		cfg = Tuning.cpu.for_character(_cfg_for)
+	if me.def != null and me.def.id != cfg_for:
+		cfg_for = me.def.id
+		cfg = Tuning.cpu.for_character(cfg_for)
 		skill = cfg.level_skill(level)
 	var want := me.target.slot if me.target else -1
 	if want != _opp_slot:

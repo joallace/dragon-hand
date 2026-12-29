@@ -369,6 +369,13 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"vent_start":
 			var p := hub.event_position(f, data, 0.0) + Vector3.UP * 1.3
 			dust(p, 8, 0.45, 0.9)
+		&"blade_stuck":  # Emperor: the missed greatsword buried in the floor
+			var p := hub.event_position(f, data, 0.0)
+			p.y = 0.0
+			shockwave(p, v.ground_bounce_color, v.ground_bounce_size, v.ground_bounce_duration)
+			dust(p, 6, 0.4, 0.8, 0.7)
+		&"winded":
+			dust(hub.event_position(f, data, 0.0) + up, 6, 0.4, 0.8)
 		&"boss_phase_changed":
 			var p := hub.event_position(f, data, 0.0)
 			var elem := FxMaterials.element(f.def)

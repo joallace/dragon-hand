@@ -230,9 +230,21 @@ extends Resource
 @export var judgement_eye_size: float = 0.3
 @export var ward_glow_size: Vector2 = Vector2(0.9, 1.9)
 ## The Emperor's thrown greatsword, standing point down in the floor: its
-## grip's height (m) and how far it leans (deg).
+## grip's height (m) and how far it leans (deg). Its way there from his hand:
+## frames of the phase turn, height of the arc (m) and turns end over end.
 @export var blade_stand_height: float = 2.5
 @export var blade_stand_lean_deg: float = 14.0
+@export var blade_throw_frames: int = 26
+@export var blade_throw_height: float = 2.2
+@export var blade_throw_turns: float = 2.0
+## Slip (the Emperor's Dragon Hand): one gold ring round the front of his
+## waist per slip left; size, arc radius and height over the waist (m, body
+## scale on top), and the angle between two (deg).
+@export var slip_ring_color: Color = Color(1.0, 0.8, 0.25, 0.95)
+@export var slip_ring_size: float = 0.3
+@export var slip_ring_arc: float = 0.55
+@export var slip_ring_height: float = 0.12
+@export var slip_ring_step_deg: float = 42.0
 ## Thrown shield spin (turns/s) and trail flare size (m).
 @export var shield_spin_turns: float = 2.5
 @export var shield_flare_size: float = 1.1

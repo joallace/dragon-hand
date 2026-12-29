@@ -127,6 +127,8 @@ func _run() -> void:
 				f.health = f.tuning.max_health * 0.37
 		await _ticks(20)
 		await _shot("fight_1")
+		await _ticks(Tuning.boss.boss_phase_transition_frames)  # the boss's turn played out
+		await _shot("fight_2")
 	get_tree().quit()
 
 

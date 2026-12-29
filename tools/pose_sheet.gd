@@ -54,8 +54,8 @@ func _ready() -> void:
 	var out: String = args.get("out", "user://pose_sheet")
 	DirAccess.make_dir_recursive_absolute(out)
 	var char_id := StringName(args.get("char", ""))
-	if char_id != &"" and char_id not in CharacterRegistry.all_ids():  # the story's generals too
-		printerr("pose_sheet: unknown char=%s (have %s)" % [char_id, CharacterRegistry.all_ids()])
+	if char_id != &"" and not CharacterRegistry.is_known(char_id):  # the story's bosses too
+		printerr("pose_sheet: unknown char=%s (have %s)" % [char_id, CharacterRegistry.all_ids() + CharacterRegistry.BOSS_IDS])
 		get_tree().quit(1)
 		return
 	_build_stage(char_id)
@@ -79,7 +79,7 @@ func _ready() -> void:
 			_aim_camera(view)
 			var strip := Image.create(CELL.x * US.size(), CELL.y, false, Image.FORMAT_RGBA8)
 			for i in US.size():
-				_apply(MoveTracks.sample(pose, US[i], FighterVisual.POSES[&"idle"]))
+				_apply(MoveTracks.sample(pose, US[i], _visual.stance_pose()))
 				strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
 			var path := "%s/%s_%s.png" % [out, pose, view]
 			strip.save_png(path)

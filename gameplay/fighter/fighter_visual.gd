@@ -148,6 +148,19 @@ const POSES := {
 		&"tail_1": Vector3.ZERO, &"tail_2": Vector3.ZERO, &"tail_3": Vector3.ZERO,
 		&"tail_4": Vector3.ZERO, &"tail_5": Vector3.ZERO,
 	},
+	# The Emperor's stance (CharacterDef.stance): upright, the greatsword
+	# resting on his right shoulder, the left hand loose.
+	&"blade_idle": {
+		&"torso": Vector3(-2, -16, 0), &"head": Vector3(2, 16, 0),
+		&"sh_l": Vector3(12, 0, -16), &"el_l": Vector3(38, 0, 0),
+		&"sh_r": Vector3(38, 0, 16), &"el_r": Vector3(112, 0, 0),
+		&"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0),
+		&"wr_l": Vector3.ZERO, &"wr_r": Vector3(6, 0, 0),
+		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.04, 0),
+		&"tail_1": Vector3.ZERO, &"tail_2": Vector3.ZERO, &"tail_3": Vector3.ZERO,
+		&"tail_4": Vector3.ZERO, &"tail_5": Vector3.ZERO,
+	},
 	# Hurt idle (last health bar): slumped forward over bent knees, leaning
 	# onto the lead leg, the lead fist dropped to a tired low guard, the rear
 	# forearm clutched over the ribs, the head lifted back up to keep the
@@ -902,6 +915,8 @@ var _belt_lash: BeltLash
 ## CharacterDef.weapon_path (the Emperor's greatsword): in the right hand, or
 ## standing in the floor once thrown (_update_weapon).
 var _weapon: Node3D
+## Slip: a ring per slip left (built the first time the form has the skill).
+var _slip_rings: Array[MeshInstance3D] = []
 ## Block of ice round a frozen fighter (built the first time it freezes).
 var _ice_block: MeshInstance3D
 ## Glowing material: the model's toon material or the primitives' body colour.
@@ -1182,12 +1197,12 @@ func _target_pose() -> Dictionary:
 		if POSES.has(windup):
 			id = windup
 		else:
-			return POSES[&"idle"]
+			return stance_pose()
 	elif f.attack_phase() == 2 and f.current_move() != null:
 		# Ease back to stance during the second half of recovery.
 		var m := f.current_move()
 		if f.state_frame() > m.startup + m.active + m.recovery / 2:
-			return POSES[&"idle"]
+			return stance_pose()
 	var pose_id := pose_id_for(id, f.current_state_name(), f.state_frame(), f.tuning, f.duck_variant(),
 			f.hold_kind(), f.is_holding(), f.hold_stage())
 	if pose_id == &"hitstun":
@@ -1196,7 +1211,15 @@ func _target_pose() -> Dictionary:
 		pose_id = &"idle_hurt"
 	elif pose_id in Fighter.GUARD_POSE_NAMES and f.shield_up():
 		pose_id = &"guard_shield"
+	if pose_id == &"idle":
+		return stance_pose()
 	return POSES.get(pose_id, POSES[&"idle"])
+
+
+## The character's own standing pose (CharacterDef.stance), else idle.
+func stance_pose() -> Dictionary:
+	var d: CharacterDef = _fighter.def if _fighter != null else preview_def
+	return POSES[d.stance] if d != null and d.stance != &"" else POSES[&"idle"]
 
 
 ## Hitstun pose `pose`, thrown the way the blow travelled.
@@ -1230,7 +1253,7 @@ func _state_track_pose(key: StringName) -> Dictionary:
 		_state_key = key
 		_anim_frame = at
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
-	return StateTracks.sample(key, _state_track_frame(), _fighter.tuning, POSES[&"idle"])
+	return StateTracks.sample(key, _state_track_frame(), _fighter.tuning, stance_pose())
 
 
 ## Where the state track is drawn, in its own frames: the smoothed state
@@ -1266,7 +1289,7 @@ func _track_pose(m: MoveData, pose_key: StringName = &"") -> Dictionary:
 	var u := MoveTracks.timeline_u(m, frame)
 	if m.is_charge_strike():
 		u = StrikeMotion.charge_u(_move_track, u, MoveTracks.timeline_u(m, m.charge_frame))
-	var pose := MoveTracks.sample(_move_track, u, POSES[&"idle"])
+	var pose := MoveTracks.sample(_move_track, u, stance_pose())
 	StrikeMotion.follow_through(_move_track, u, pose, _fighter.move_connected(), m.is_heavy)
 	return pose
 
@@ -2390,6 +2413,7 @@ func _update_flash(delta: float) -> void:
 	_update_ice_block()
 	_update_mask()
 	_update_weapon()
+	_update_slip_rings()
 
 
 ## Aegis (Warden): the shield and its cracks on the model, Judgement's eyes and
@@ -2992,6 +3016,25 @@ func _build() -> void:
 	_tail_phase = randf()
 
 
+## Slip (the Emperor's Dragon Hand): how many light hits he can still sway out of.
+func _update_slip_rings() -> void:
+	var on := _fighter.has_skill(&"slip")
+	var v := Tuning.vfx
+	if on and _slip_rings.is_empty():
+		for i in Tuning.boss.slip_rings:
+			var g := FxMaterials.sprite(FxMaterials.Shape.RING, v.slip_ring_color)
+			g.name = "SlipRing%d" % i
+			g.set_meta(NO_AFTERIMAGE, true)
+			var a := deg_to_rad((float(i) - float(Tuning.boss.slip_rings - 1) * 0.5) * v.slip_ring_step_deg)
+			g.position = Vector3(sin(a) * v.slip_ring_arc, v.slip_ring_height, -cos(a) * v.slip_ring_arc)
+			g.scale = Vector3.ONE * v.slip_ring_size
+			FxMaterials.param(g, &"fx_progress", 0.35)
+			(_joints[&"torso"] as Node3D).add_child(g)
+			_slip_rings.append(g)
+	for i in _slip_rings.size():
+		_slip_rings[i].visible = on and _body.visible and not _fighter.is_ko() and i < _fighter.slips_left()
+
+
 ## The character's weapon in its right hand (none without a weapon_path).
 func _build_weapon(tint: Color, d: CharacterDef) -> void:
 	if d == null or d.weapon_path == "" or not ResourceLoader.exists(d.weapon_path) or not _joints.has(&"wr_r"):
@@ -3026,8 +3069,13 @@ func _update_weapon() -> void:
 	if thrown:
 		var v := Tuning.vfx
 		var lean := Basis.from_euler(Vector3(PI + deg_to_rad(v.blade_stand_lean_deg), 0.0, 0.0))
-		_weapon.global_transform = Transform3D(lean.scaled(_body.scale),
-				_fighter.thrown_blade_position() + Vector3.UP * v.blade_stand_height)
+		var at := _fighter.thrown_blade_position() + Vector3.UP * v.blade_stand_height
+		if _fighter.current_state_name() == &"phase_turn" and _fighter.boss_phase == 1:
+			# Thrown over the shoulder, end over end.
+			var u := clampf(float(_fighter.state_frame()) / float(maxi(v.blade_throw_frames, 1)), 0.0, 1.0)
+			at = (hand.global_transform * WEAPON_GRIP_AT).lerp(at, u) + Vector3.UP * sin(u * PI) * v.blade_throw_height
+			lean = lean * Basis.from_euler(Vector3((1.0 - u) * v.blade_throw_turns * TAU, 0.0, 0.0))
+		_weapon.global_transform = Transform3D(lean.scaled(_body.scale), at)
 
 
 ## A hidden icy flare on `joint` (the Warden's tells).

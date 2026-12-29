@@ -109,8 +109,10 @@ extends Resource
 @export var loop_fade_out: float = 0.12
 
 @export_group("Crowd")
-## Seconds before the ringside crowd (CrowdSfx) does the same thing again.
-@export var crowd_react_gap: float = 3.0
+## Seconds before the ringside crowd (CrowdSfx) makes the same sound again:
+## two reactions at once may share one (Tuning.anim.spectator_react_gap paces
+## the reactions themselves).
+@export var crowd_react_gap: float = 1.0
 
 @export_group("Timer")
 ## Tick each second while the round timer is at or below this (0 = never).

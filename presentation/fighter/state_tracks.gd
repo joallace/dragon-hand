@@ -226,6 +226,66 @@ const TRACKS := {
 		[0.58, &"defeat_orz", E_IN], [0.66, &"defeat_orz", LIN],
 		[0.76, &"defeat_pound_load", E_OUT], [0.84, &"defeat_orz", E_IN], [1.0, &"defeat_orz", LIN],
 	], "sfx": [[0.36, &"knockdown"], [0.58, &"ground_bounce", 1.35], [0.84, &"hit_heavy", 0.8]]},
+	# A story fighter outside the ring (CrowdPoses, StorySpectators): seated
+	# and standing versions, each back to its stance at the end.
+	&"crowd_sit_watch": {"frames": &"crowd_watch_frames", "keys": [
+		[0.0, &"crowd_sit", LIN], [0.12, &"crowd_sit_lean", E_IN_OUT], [0.86, &"crowd_sit_lean", LIN],
+		[1.0, &"crowd_sit", E_IN_OUT],
+	]},
+	&"crowd_sit_clap": {"frames": &"crowd_clap_frames", "keys": [
+		[0.0, &"crowd_sit", LIN], [0.120, &"crowd_sit_clap_open", E_OUT], [0.189, &"crowd_sit_clap_shut", E_IN],
+		[0.258, &"crowd_sit_clap_open", E_OUT], [0.327, &"crowd_sit_clap_shut", E_IN],
+		[0.396, &"crowd_sit_clap_open", E_OUT], [0.465, &"crowd_sit_clap_shut", E_IN],
+		[0.535, &"crowd_sit_clap_open", E_OUT], [0.604, &"crowd_sit_clap_shut", E_IN],
+		[0.673, &"crowd_sit_clap_open", E_OUT], [0.742, &"crowd_sit_clap_shut", E_IN],
+		[0.811, &"crowd_sit_clap_open", E_OUT], [0.880, &"crowd_sit_clap_shut", E_IN],
+		[1.0, &"crowd_sit", E_IN_OUT],
+	]},
+	&"crowd_sit_cheer": {"frames": &"crowd_cheer_frames", "keys": [
+		[0.0, &"crowd_sit", LIN], [0.14, &"crowd_sit_pump_load", E_OUT], [0.24, &"crowd_sit_pump", E_OUT],
+		[0.38, &"crowd_sit_pump_load", E_IN_OUT], [0.48, &"crowd_sit_pump", E_OUT],
+		[0.62, &"crowd_sit_pump_load", E_IN_OUT], [0.72, &"crowd_sit_pump", E_OUT], [0.82, &"crowd_sit_pump", LIN],
+		[1.0, &"crowd_sit", E_IN_OUT],
+	]},
+	&"crowd_sit_roar": {"frames": &"crowd_roar_frames", "keys": [
+		[0.0, &"crowd_sit", LIN], [0.06, &"crowd_sit_lean", E_OUT], [0.14, &"crowd_up_low", E_IN_OUT],
+		[0.2, &"crowd_up_hop", E_OUT], [0.27, &"crowd_up_low", E_IN], [0.34, &"crowd_up_hop", E_OUT],
+		[0.41, &"crowd_up_low", E_IN], [0.48, &"crowd_up_hop", E_OUT], [0.55, &"crowd_up", E_IN],
+		[0.76, &"crowd_up", LIN], [0.88, &"crowd_sit_lean", E_IN_OUT], [1.0, &"crowd_sit", E_IN_OUT],
+	]},
+	&"crowd_sit_groan": {"frames": &"crowd_groan_frames", "keys": [
+		[0.0, &"crowd_sit", LIN], [0.14, &"crowd_sit_groan", E_OUT], [0.5, &"crowd_sit_groan", LIN],
+		[0.66, &"crowd_sit_slump", E_IN_OUT], [0.84, &"crowd_sit_slump", LIN], [1.0, &"crowd_sit", E_IN_OUT],
+	]},
+	&"crowd_stand_clap": {"frames": &"crowd_clap_frames", "keys": [
+		[0.0, &"crowd_stand", LIN], [0.120, &"crowd_stand_clap_open", E_OUT],
+		[0.189, &"crowd_stand_clap_shut", E_IN], [0.258, &"crowd_stand_clap_open", E_OUT],
+		[0.327, &"crowd_stand_clap_shut", E_IN], [0.396, &"crowd_stand_clap_open", E_OUT],
+		[0.465, &"crowd_stand_clap_shut", E_IN], [0.535, &"crowd_stand_clap_open", E_OUT],
+		[0.604, &"crowd_stand_clap_shut", E_IN], [0.673, &"crowd_stand_clap_open", E_OUT],
+		[0.742, &"crowd_stand_clap_shut", E_IN], [0.811, &"crowd_stand_clap_open", E_OUT],
+		[0.880, &"crowd_stand_clap_shut", E_IN], [1.0, &"crowd_stand", E_IN_OUT],
+	]},
+	&"crowd_stand_cheer": {"frames": &"crowd_cheer_frames", "keys": [
+		[0.0, &"crowd_stand", LIN], [0.16, &"crowd_stand_low", E_OUT], [0.28, &"crowd_stand_up", E_OUT],
+		[0.42, &"crowd_stand_low", E_IN_OUT], [0.54, &"crowd_stand_up", E_OUT], [0.8, &"crowd_stand_up", LIN],
+		[1.0, &"crowd_stand", E_IN_OUT],
+	]},
+	&"crowd_stand_roar": {"frames": &"crowd_roar_frames", "keys": [
+		[0.0, &"crowd_stand", LIN], [0.12, &"crowd_stand_low", E_OUT],
+		[0.18, &"crowd_stand_hop", E_OUT], [0.25, &"crowd_stand_low", E_IN], [0.32, &"crowd_stand_hop", E_OUT],
+		[0.39, &"crowd_stand_low", E_IN], [0.46, &"crowd_stand_hop", E_OUT], [0.53, &"crowd_stand_up", E_IN],
+		[0.82, &"crowd_stand_up", LIN], [1.0, &"crowd_stand", E_IN_OUT],
+	]},
+	&"crowd_stand_groan": {"frames": &"crowd_groan_frames", "keys": [
+		[0.0, &"crowd_stand", LIN], [0.14, &"crowd_stand_groan", E_OUT], [0.5, &"crowd_stand_groan", LIN],
+		[0.66, &"crowd_stand_slump", E_IN_OUT], [0.84, &"crowd_stand_slump", LIN], [1.0, &"crowd_stand", E_IN_OUT],
+	]},
+	# The general's: never uncrosses its arms, looks away from a lost wave.
+	&"crowd_general_scoff": {"frames": &"crowd_groan_frames", "keys": [
+		[0.0, &"taunt_titan_cross", LIN], [0.2, &"taunt_titan_scoff", E_OUT], [0.75, &"taunt_titan_scoff", LIN],
+		[1.0, &"taunt_titan_cross", E_IN_OUT],
+	]},
 }
 
 

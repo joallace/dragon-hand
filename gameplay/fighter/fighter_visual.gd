@@ -771,34 +771,14 @@ const POSES := {
 		&"root": Vector3(0, -0.378, 0),
 		&"tail_1": Vector3(-34, 18, 0), &"tail_2": Vector3(-16, 16, 0), &"tail_3": Vector3(-12, 14, 0),
 		&"tail_4": Vector3(10, 12, 0), &"tail_5": Vector3(32, 10, 0)},
-	# Seated (story fighters waiting at the tables; preview_seat_height puts
-	# the hips on the chair): leaning back with the hands on the thighs...
-	&"sit_rest": {&"torso": Vector3(8, 0, 0), &"head": Vector3(-6, 0, 0),
-		&"sh_l": Vector3(22, 0, -12), &"el_l": Vector3(42, 0, 0),
-		&"sh_r": Vector3(22, 0, 12), &"el_r": Vector3(42, 0, 0),
-		&"hip_l": Vector3(84, 0, -12), &"kn_l": Vector3(-84, 0, 0),
-		&"hip_r": Vector3(84, 0, 12), &"kn_r": Vector3(-84, 0, 0), &"root": Vector3(0, -0.38, 0)},
-	# ...leaning in over the table on the forearms...
-	&"sit_lean": {&"torso": Vector3(-20, 0, 0), &"head": Vector3(16, 0, 0),
-		&"sh_l": Vector3(52, 0, -14), &"el_l": Vector3(62, 0, 0),
-		&"sh_r": Vector3(52, 0, 14), &"el_r": Vector3(62, 0, 0),
-		&"hip_l": Vector3(86, 0, -14), &"kn_l": Vector3(-96, 0, 0),
-		&"hip_r": Vector3(86, 0, 14), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, -0.38, 0)},
-	# ...and a fist up, shouting.
-	&"sit_cheer": {&"torso": Vector3(4, -10, -4), &"head": Vector3(10, 8, 0),
-		&"sh_l": Vector3(24, 0, -14), &"el_l": Vector3(45, 0, 0),
-		&"sh_r": Vector3(158, 0, 14), &"el_r": Vector3(38, 0, 0),
-		&"hip_l": Vector3(84, 0, -14), &"kn_l": Vector3(-84, 0, 0),
-		&"hip_r": Vector3(84, 0, 14), &"kn_r": Vector3(-88, 0, 0), &"root": Vector3(0, -0.38, 0)},
-	# Getting up: bent forward over the feet, pushing off the armrests.
+	# A story fighter getting up from its seat (the other crowd poses:
+	# CrowdPoses): bent forward over the feet, pushing off the seat.
 	&"sit_rise": {&"torso": Vector3(-38, 0, 0), &"head": Vector3(26, 0, 0),
 		&"sh_l": Vector3(-18, 0, -14), &"el_l": Vector3(40, 0, 0),
 		&"sh_r": Vector3(-18, 0, 14), &"el_r": Vector3(40, 0, 0),
 		&"hip_l": Vector3(76, 0, -8), &"kn_l": Vector3(-88, 0, 0),
 		&"hip_r": Vector3(76, 0, 8), &"kn_r": Vector3(-88, 0, 0), &"root": Vector3(0, -0.24, 0)},
 }
-## Poses held on a chair (preview_seat_height).
-const SIT_POSES: Array[StringName] = [&"sit_rest", &"sit_lean", &"sit_cheer"]
 ## Taunt key poses off the floor (floor tests skip them).
 const TAUNT_AIRBORNE: Array[StringName] = [&"taunt_sprite_hop"]
 ## Results-screen key poses (StateTracks victory / defeat) off the floor, and
@@ -844,16 +824,22 @@ var preview_tint := Color(0, 0, 0, 0)
 ## Pose a preview stands in when it plays nothing (&"" = idle; the general
 ## waiting outside the ring).
 var preview_stance := &""
-## Height (m, world) of the chair under a preview in one of SIT_POSES, and
-## how far (degrees, + = left) it turns to watch something from there.
+## Height (m, world) of the seat under a preview whose stance is one of
+## CrowdPoses.SEATED.
 var preview_seat_height := 0.0
-var preview_seat_look := 0.0
+## How far (degrees, + = left) a preview turns to watch something: the head,
+## with some of the torso when seated.
+var preview_look := 0.0
 ## Where the entry leap starts (world; INF = none: it just appears), the
 ## pose held before it and whether the body has been in the air
 ## (begin_entry_leap).
 var _entry_from := Vector3.INF
 var _entry_stance := &""
 var _entry_aloft := false
+## Head turn it had there (preview_look), eased out by the takeoff; and
+## whether this way in has begun being drawn.
+var _entry_look := 0.0
+var _entry_seen := false
 var _preview_move: MoveData
 var _preview_frame := 0.0
 var _preview_charging := false
@@ -1078,13 +1064,19 @@ func _process(delta: float) -> void:
 ## This fighter comes in from `from` (world, outside the ring) while it is
 ## ENTERING: drawn there first, in `stance` (&"" = idle), then leaping to
 ## where the sim has it (EntryLeap). StorySpectators calls it on the spawn.
-func begin_entry_leap(from: Vector3, stance: StringName) -> void:
+func begin_entry_leap(from: Vector3, stance: StringName, look := 0.0) -> void:
 	_entry_from = from
 	_entry_stance = stance
+	_entry_look = look
 	_entry_aloft = false
-	if stance != &"":
-		# It stood like that until now: no easing in from the idle stance.
-		_reset_springs(complete_pose(POSES[stance]))
+	_entry_seen = false
+
+
+## The stance held at its spot, the head still turned (`k` 1..0).
+func _entry_stance_pose(k: float) -> Dictionary:
+	var pose := complete_pose(MoveTracks.pose_of(_entry_stance if _entry_stance != &"" else &"idle"))
+	pose[&"head"] = (pose.get(&"head", _rest[&"head"]) as Vector3) + Vector3(0, _entry_look * k, 0)
+	return pose
 
 
 ## At rest in `pose` (completed) at once.
@@ -1117,6 +1109,8 @@ func _entry_pose() -> Dictionary:
 	var f := _fighter
 	if _entry_aloft and not f.is_entering():
 		_entry_land()  # a slow frame went past the touchdown
+	if not f.is_entering():
+		_entry_seen = false
 	if not f.is_entering() or (not _entry_from.is_finite() and not f.boss):
 		return {}
 	var p := _entry_progress(Engine.get_physics_interpolation_fraction())
@@ -1128,10 +1122,15 @@ func _entry_pose() -> Dictionary:
 		if up:
 			return POSES[&"jump"]
 		var off := EntryLeap.takeoff(f.boss)
+		# It stood like that until now: no easing in from another pose. Done
+		# as the way in is first drawn, so also when a restart in place replays it.
+		if not _entry_seen and p <= off:
+			_reset_springs(_entry_stance_pose(1.0))
+		_entry_seen = true
 		if p <= off:
 			if p > off - Tuning.anim.entry_leap_crouch:
 				return POSES[&"dash_start"]
-			return POSES[_entry_stance if _entry_stance != &"" else &"idle"]
+			return _entry_stance_pose(1.0 - p / maxf(off, 0.001))
 	if not f.boss:
 		return {}
 	var from := EntryLeap.touchdown(true)
@@ -2770,21 +2769,35 @@ func preview_hold(stance: StringName, at_once := false) -> void:
 	preview_stance = stance
 	if at_once:
 		_gait.reset()
-		_reset_springs(_stance_pose())
+		_reset_springs(_watching(_stance_pose()))
 
 
 ## The pose a preview stands (or sits) in.
 func _stance_pose() -> Dictionary:
-	var pose: Dictionary = POSES[preview_stance if preview_stance != &"" else &"idle"]
-	if preview_stance not in SIT_POSES:
-		return complete_pose(pose)
-	var a := Tuning.anim
-	pose = pose.duplicate()
-	pose[&"torso"] += Vector3(0, preview_seat_look * a.sit_look_torso_share, 0)
-	pose[&"head"] += Vector3(0, preview_seat_look * (1.0 - a.sit_look_torso_share), 0)
-	# The chair doesn't grow with the body.
-	pose[ROOT] = Vector3(0, preview_seat_height / _body.scale.y + a.sit_hip_height - HIP_HEIGHT, 0)
-	return complete_pose(pose)
+	return complete_pose(MoveTracks.pose_of(preview_stance if preview_stance != &"" else &"idle"))
+
+
+## `pose` (this frame's own copy) of a preview turned to what it watches
+## (preview_look) and, as far as it is seated, on its real seat.
+func _watching(pose: Dictionary) -> Dictionary:
+	var idle: Dictionary = POSES[&"idle"]
+	var turn := 0.0  # the torso's share
+	if _is_on_seat():
+		var a := Tuning.anim
+		var k := CrowdPoses.seated_share(pose)
+		turn = a.sit_look_torso_share
+		# The seat doesn't grow with the body.
+		var root := preview_seat_height / _body.scale.y + a.sit_hip_height - HIP_HEIGHT
+		pose[ROOT] += Vector3(0, (root - CrowdPoses.SEAT_ROOT) * k, 0)
+	if preview_look != 0.0:
+		pose[&"torso"] = (pose.get(&"torso", idle[&"torso"]) as Vector3) + Vector3(0, preview_look * turn, 0)
+		pose[&"head"] = (pose.get(&"head", idle[&"head"]) as Vector3) + Vector3(0, preview_look * (1.0 - turn), 0)
+	return pose
+
+
+## A preview waiting on a seat (it may be up from it for a moment, in a track).
+func _is_on_seat() -> bool:
+	return preview_stance in CrowdPoses.SEATED
 
 
 ## The track preview_play_track started (&"" = none), playing or held.
@@ -2851,11 +2864,16 @@ func _preview_process(delta: float) -> void:
 		_tracked = _preview_track_frame < length
 		if not _tracked:
 			var held: StringName = (StateTracks.TRACKS[_preview_track]["keys"] as Array)[-1][1]
-			pose = _add_idle_motion(pose, held not in RESULT_KNEELING)
+			pose = _add_idle_motion(pose, held not in RESULT_KNEELING and held not in CrowdPoses.SEATED)
 	elif _preview_charging:
 		pose = _add_idle_motion(complete_pose(POSES[&"charge"]), true, _charge_depth(), 1.0 - _charge_mix)
 	else:
-		pose = _add_idle_motion(_stance_pose())
+		pose = _add_idle_motion(_stance_pose(), not _is_on_seat())
+	var seated := 0.0
+	if _is_on_seat():
+		seated = CrowdPoses.seated_share(pose)
+	if _is_on_seat() or preview_look != 0.0:
+		pose = _watching(pose)
 	var hz := a.track_spring_hz if _tracked else a.spring_hz
 	var zeta := a.track_spring_damping if _tracked else a.spring_damping
 	_springs.step(pose, _rest, delta, hz, zeta, a.max_substep, a.max_substeps)
@@ -2868,8 +2886,8 @@ func _preview_process(delta: float) -> void:
 		_set_flight(StateTracks.flight(_preview_track, _preview_track_frame, _preview_tuning))
 		# A track sinks to its knees (the defeat): boots stay out of the floor
 		# on the way down, as in a match (only lifted: a hop leaves them).
-		ground_feet(false)
-	elif m == null and preview_stance in SIT_POSES:
+		ground_feet(seated >= 1.0)
+	elif m == null and _is_on_seat():
 		ground_feet(true)
 	var preview_tail_authored := (m != null and _tracked and MoveTracks.uses_tail(m.pose)) or pose_uses_tail(pose)
 	var preview_charging := _preview_charging and m == null and _preview_track == &""

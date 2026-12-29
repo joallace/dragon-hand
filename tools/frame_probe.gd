@@ -28,7 +28,8 @@ extends Node
 ##   main menu's lobby warm-up, `coop=1` makes the match co-op.
 ## - crowd: story mode's fighters waiting outside the ring (StorySpectators)
 ##   on the Beach Bar: script ms per frame, draw calls and primitives with
-##   them drawn and hidden, and what building them costs.
+##   them drawn (every other time all of them jumping: `script_loud`) and
+##   hidden, and what building them costs.
 ## - stages: every stage built a part at a time (Arena.build_next), its
 ##   parts over `part_ms` named (the curtain spends a frame per part).
 ## Lines start with FRAME_PROBE; the last one is "FRAME_PROBE DONE".
@@ -63,7 +64,7 @@ var _spikes_printed := 0
 var _pipes_prev := 0
 ## mode=crowd samples: [hidden, drawn].
 var _crowd: Array[Dictionary] = [{"ms": [], "draws": [], "prims": [], "script": []},
-		{"ms": [], "draws": [], "prims": [], "script": []}]
+		{"ms": [], "draws": [], "prims": [], "script": [], "script_loud": []}]
 var _pipe_frames := 0
 var _queue: Array[StringName] = []
 var _pending := ""
@@ -286,6 +287,7 @@ func _tick_crowd(ms: float) -> void:
 		return
 	if _frame == SETTLE:
 		sp.set_process(false)  # timed by hand below
+		sp._cameras.clear()  # all of them posed, wherever the fight turns the camera
 	var at := _frame - SETTLE
 	var on := (at / CROWD_BLOCK) % 2 == 0
 	if at % CROWD_BLOCK == 0:
@@ -295,10 +297,15 @@ func _tick_crowd(ms: float) -> void:
 		row["ms"].append(ms)
 		row["draws"].append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 		row["prims"].append(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var loud := on and (at / CROWD_BLOCK) % 4 == 0
+	if on and at % CROWD_BLOCK == 0:
+		sp.reset()  # a roar outlasts its block
+		if loud:
+			sp.react(StorySpectators.React.ROAR)
 	if on:
 		var t := Time.get_ticks_usec()
 		sp._update(1.0 / 60.0)
-		_crowd[1]["script"].append((Time.get_ticks_usec() - t) / 1000.0)
+		_crowd[1]["script_loud" if loud else "script"].append((Time.get_ticks_usec() - t) / 1000.0)
 	if at < int(_args.frames):
 		return
 	for i in [1, 0]:
@@ -309,7 +316,9 @@ func _tick_crowd(ms: float) -> void:
 			if v.is_empty():
 				continue
 			v.sort()
-			line += " %s median %.2f p95 %.2f" % [key, v[v.size() / 2], v[int(v.size() * 0.95)]]
+			# The mean too: bodies are posed on some frames only.
+			line += " %s mean %.2f median %.2f p95 %.2f" % [key, v.reduce(func(x: float, y: float) -> float: return x + y) / v.size(),
+					v[v.size() / 2], v[int(v.size() * 0.95)]]
 		_out(line)
 	_out("crowd: %d bodies, %d waiting and in view" % [sp.seat_count(), sp.shown_count()])
 	var again := StorySpectators.new()

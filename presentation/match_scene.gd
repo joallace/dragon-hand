@@ -107,10 +107,10 @@ func _ready() -> void:
 	if config.story != null:
 		spectators = StorySpectators.new()
 		world.add_child(spectators)
-		spectators.setup(director, arena, views, vfx)
+		spectators.setup(director, arena, views, vfx, hub)
 		var crowd := CrowdSfx.new()
 		add_child(crowd)
-		crowd.setup(director, hub)
+		crowd.setup(director, spectators)
 
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
@@ -340,6 +340,8 @@ func restart() -> void:
 	# After the restart: its load drops blasts / beams, which VfxManager
 	# would otherwise keep fading where they were.
 	vfx.clear()
+	if spectators != null:
+		spectators.reset()
 	views.reset_effects()
 	views.snap_cameras()
 	recorder = ReplayRecorder.new()

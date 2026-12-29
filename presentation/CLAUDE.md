@@ -98,8 +98,10 @@ rest on SFX. Footsteps come from the drawn walk (`WalkGait.foot_down` ->
 `step_`/`land_` sounds, `tests/footstep_sfx_test` checks), shifted by
 `footstep_weight` per character and capped by a token bucket
 (`footstep_max_per_second` / `footstep_burst`; web cost). `CrowdSfx` (story):
-the ringside crowd's murmur loop and its reactions to fighter events
-(`REACTIONS`; `crowd_*` sounds, `Tuning.sfx.crowd_react_gap`).
+the ringside crowd's murmur loop and a sound per reaction of its bodies
+(`StorySpectators.reacted`, whose `REACTIONS` / `REACT_TRACKS` say what the
+crowd does at which event; poses in `fighter/crowd_poses.gd`, tracks
+`crowd_*` in `StateTracks`; `Tuning.sfx.crowd_react_gap`).
 
 `audio/music.gd`: `Music` autoload, songs written in Strudel code as on
 strudel.cc (`data/music/*.strudel`; `play(code)` / `play_file` / `stop`,

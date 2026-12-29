@@ -6,7 +6,7 @@ extends Node
 ## and nothing hurts or runs out meanwhile, a rollback in the middle replays
 ## the same; the match scene draws exactly who is still waiting, the leap
 ## starts at the seat and ends on the sim's spot, the boss has the fixed bar
-## and no pip. Run as a scene:
+## and no pip; the crowd watches, fidgets and reacts to the fight. Run as a scene:
 ##   godot --headless res://tests/story_ringside_test.tscn
 
 const Util := preload("res://tests/story_stage_util.gd")
@@ -18,12 +18,17 @@ var _failures := 0
 func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_config, _test_roster, _test_seats, _test_general_last, _test_entrance_rules, _test_entrance_shield, _test_short_entry,
-		_test_rollback, _test_leap_path, _test_view_blocking, _test_paths, _test_stage_seats, _test_full_field, _test_scene, _test_scene_elsewhere,
+		_test_rollback, _test_leap_path, _test_view_blocking, _test_paths, _test_stage_seats, _test_full_field, _test_scene, _test_crowd, _test_scene_elsewhere,
 	]
 	for t in tests:
 		await t.call()
-	# The crowd's loop fades out and the audio server lets go of it (sfx_test).
-	await get_tree().create_timer(Tuning.sfx.loop_fade_out + 0.5).timeout
+	# The crowd's loop fades out, its last shout ends and the audio server lets
+	# go of them (sfx_test).
+	for i in 10:
+		await get_tree().create_timer(Tuning.sfx.loop_fade_out + 0.5).timeout
+		if not Sfx.get_children().any(func(n: Node) -> bool: return n is AudioStreamPlayer and n.playing):
+			break
+	await get_tree().create_timer(0.5).timeout
 	print("STORY RINGSIDE TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -527,6 +532,136 @@ func _test_scene() -> void:
 	await get_tree().process_frame
 
 
+## What the crowd does: watches the players, fidgets, reacts to the fight, each
+## body from its own stance; drops what nobody sees, and gets up when it is
+## its turn whatever it was doing.
+func _test_crowd() -> void:
+	var scene := _scene(21)
+	var d := scene.director
+	var sp := scene.spectators
+	sp.set_process(false)
+	sp._cameras.clear()  # always in view
+	var player := d.fighter_for_slot(0)
+	var enemy := Util.enemies(d)[0]
+	var bodies: Array[StorySpectators.Body] = sp._bodies.filter(func(b: StorySpectators.Body) -> bool:
+		return sp.is_waiting(b.index))
+	var general := sp._body(CoopRun.BOSS_SEAT)
+	var run := func(seconds: float, fidgets := false) -> void:
+		for i in int(seconds * 60.0):
+			if not fidgets:
+				for b in bodies:
+					b.act = 99.0
+			sp._update(1.0 / 60.0)
+	var tracks := func() -> Array:
+		return bodies.map(func(b: StorySpectators.Body) -> StringName:
+			return b.visual.preview_track() if b.visual.preview_is_playing() else &"")
+	var still := func() -> bool:
+		return tracks.call().all(func(t: StringName) -> bool: return t == &"")
+	run.call(0.1)
+	sp.reset()
+
+	scene.hub.fighter_event.emit(enemy, &"downed", {})
+	scene.hub.fighter_event.emit(player, &"hit", {})
+	run.call(0.6)
+	_check(still.call(), "nothing to see: nobody moves")
+	scene.hub.fighter_event.emit(player, &"downed", {})
+	run.call(0.6)
+	var now: Array = tracks.call()
+	var fits := true
+	for i in bodies.size():
+		var b := bodies[i]
+		var want := &"crowd_sit_roar" if b.phase == StorySpectators.Phase.SEATED else &"crowd_stand_roar"
+		fits = fits and now[i] == (&"" if b == general else want)
+	_check(fits and now.has(&"crowd_sit_roar") and now.has(&"crowd_stand_roar"),
+			"a player down brings every minion to its feet, not the general (%s)" % [now])
+	var hop := -INF
+	for i in 60:
+		run.call(1.0 / 60.0)
+		for b in bodies:
+			if b.phase == StorySpectators.Phase.SEATED:
+				hop = maxf(hop, (b.visual._springs.value(FighterVisual.ROOT) as Vector3).y)
+	_check(hop > 0.0, "the seated ones leave their chairs (%.2f)" % hop)
+	scene.hub.fighter_event.emit(enemy, &"ko", {})
+	run.call(0.4)
+	_check(not tracks.call().has(&"crowd_sit_groan"), "a small reaction doesn't cut a big one short")
+	run.call(4.0)
+	var hips := true
+	for b in bodies:
+		if b.phase == StorySpectators.Phase.SEATED:
+			var hip := (b.visual._joints[&"hip_l"] as Node3D).global_position.y - scene.arena.ringside_seat_height()
+			hips = hips and hip > 0.05 and hip < 0.25
+	_check(still.call() and hips, "then they are back on their seats")
+
+	d.wave_cleared.emit(0)
+	run.call(0.6)
+	now = tracks.call()
+	_check(now[bodies.find(general)] == &"crowd_general_scoff" and now.count(&"crowd_sit_groan") > 0
+			and now.count(&"crowd_stand_groan") > 0, "a lost wave: the general scoffs, the minions groan (%s)" % [now])
+	sp.reset()
+	_check(still.call(), "a restart settles them")
+	for i in 2:
+		scene.hub.fighter_event.emit(player, &"knockdown", {})
+	var due := bodies.filter(func(b: StorySpectators.Body) -> bool: return b.due != &"").size()
+	_check(due < bodies.size(), "a knockdown is cheered by part of them (%d)" % due)
+	sp.reset()
+	sp.react(StorySpectators.React.WELCOME)
+	run.call(0.6)
+	_check(tracks.call().has(&"crowd_sit_clap") and tracks.call().has(&"crowd_stand_clap"), "a new wave is applauded")
+
+	sp.reset()
+	sp.react(StorySpectators.React.ROAR)
+	for i in 30:
+		for b in bodies:
+			sp._act(b, 1.0 / 60.0, false)
+	_check(bodies.all(func(b: StorySpectators.Body) -> bool: return b.due == &"" and b.rank == 0),
+			"what no view shows is dropped, not kept for later")
+
+	# One of a later wave without a chair isn't there: nothing kept for its turn.
+	sp.reset()
+	var last := bodies.filter(func(b: StorySpectators.Body) -> bool: return b.wave == 2)[0] as StorySpectators.Body
+	last.has_chair = false
+	sp.react(StorySpectators.React.ROAR)
+	_check(last.due == &"", "who isn't drawn yet doesn't react")
+	last.has_chair = true
+	sp.reset()
+
+	var idly := {}
+	for b in bodies:
+		b.act = sp._next_fidget()
+	for i in 60 * 12:
+		run.call(1.0 / 60.0, true)
+		for t: StringName in tracks.call():
+			idly[t] = true
+	_check(idly.has(&"crowd_sit_watch") and idly.has(&"crowd_sit_clap") and idly.has(&"crowd_stand_clap")
+			and idly.size() == 4, "left alone they lean in and clap (%s)" % [idly.keys()])
+
+	# Heads follow the player: the general's, 45 degrees to its left and right.
+	sp.reset()
+	for side: float in [-1.0, 1.0]:
+		player.global_position = general.anchor.global_transform * Vector3(side * 6.0, 0.0, -6.0)
+		SmoothedVisual.of(player).snap()
+		run.call(2.0)
+		_check(absf(general.visual.preview_look + side * 45.0) < 2.0,
+				"it turns its head to the player (%.0f deg)" % general.visual.preview_look)
+
+	# Its turn comes in the middle of a cheer: that first, then up.
+	var next := bodies.filter(func(b: StorySpectators.Body) -> bool: return b.wave == 2)
+	sp.react(StorySpectators.React.WELCOME)
+	run.call(0.6)
+	_play(d, func() -> bool: return d.coop.front_wave() == 2)
+	run.call(0.1)
+	var clapping := func(b: StorySpectators.Body) -> bool:
+		return b.phase == StorySpectators.Phase.RISING and b.visual.preview_is_playing()
+	_check(not next.is_empty() and next.all(clapping), "they finish their applause")
+	run.call(15.0)
+	var up := func(b: StorySpectators.Body) -> bool:
+		return b.phase == StorySpectators.Phase.STANDING and b.visual.preview_stance == StorySpectators.STAND_STANCE
+	_check(next.all(up), "then get up and stand at the rope")
+	Game.current_config = null
+	scene.queue_free()
+	await get_tree().process_frame
+
+
 ## A stage with rows of seats: the same crowd on them, and its sounds: a
 ## murmur while minions wait, a cheer against a player, a groan for one of
 ## theirs, not twice in a row, silence once the last wave is in.
@@ -551,9 +686,14 @@ func _test_scene_elsewhere() -> void:
 			"it cheers a player's fall once, groans at its own, roars at a player down (%s)" % [heard])
 	crowd._process(Tuning.sfx.crowd_react_gap)
 	scene.hub.fighter_event.emit(player, &"knockdown", {})
+	_check(heard.size() == 3, "a crowd that just cheered doesn't again")
+	scene.spectators._update(Tuning.anim.spectator_react_gap)
+	scene.hub.fighter_event.emit(player, &"knockdown", {})
 	_check(heard.size() == 4, "and cheers again after the gap")
+	scene.spectators._update(Tuning.anim.spectator_react_gap)
 	_play(d, func() -> bool: return not crowd.has_crowd())
 	crowd._process(Tuning.sfx.crowd_react_gap)
+	scene.spectators._update(Tuning.anim.spectator_react_gap)
 	heard.clear()
 	scene.hub.fighter_event.emit(player, &"knockdown", {})
 	_check(d.coop.boss_waiting() and not Sfx.is_looping(crowd) and heard.is_empty(),

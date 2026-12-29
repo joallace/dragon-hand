@@ -165,7 +165,7 @@ func _test_state_tracks() -> void:
 		var ok := true
 		for k: Array in tr["keys"]:
 			ok = ok and float(k[0]) >= prev and float(k[0]) <= 1.0
-			ok = ok and (MoveTracks.KEY_POSES.has(k[1]) or FighterVisual.POSES.has(k[1]))
+			ok = ok and (MoveTracks.KEY_POSES.has(k[1]) or FighterVisual.POSES.has(k[1]) or CrowdPoses.POSES.has(k[1]))
 			prev = float(k[0])
 		_check(ok, "state track %s: keys ordered in 0..1, poses defined" % key)
 		var s := StateTracks.sample(key, 1e6, Tuning.fighter, FighterVisual.POSES[&"idle"])

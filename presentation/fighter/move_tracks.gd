@@ -1749,7 +1749,9 @@ static func timeline_u(m: MoveData, frame: float) -> float:
 
 
 static func pose_of(id: StringName) -> Dictionary:
-	return KEY_POSES[id] if KEY_POSES.has(id) else FighterVisual.POSES[id]
+	if KEY_POSES.has(id):
+		return KEY_POSES[id]
+	return CrowdPoses.POSES[id] if CrowdPoses.POSES.has(id) else FighterVisual.POSES[id]
 
 
 ## The pose dictionary (every FighterVisual joint + root) of track `pose`

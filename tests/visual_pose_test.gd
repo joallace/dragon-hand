@@ -80,7 +80,9 @@ func _ready() -> void:
 	_test_move_poses()
 	_test_duck_variants()
 	_test_walk()
-	for id in STANDING + StateTracks.taunt_poses(true) + StateTracks.result_poses(true):
+	var crowd: Array[StringName] = []
+	crowd.assign(CrowdPoses.POSES.keys().filter(func(id: StringName) -> bool: return id not in CrowdPoses.AIRBORNE))
+	for id in STANDING + StateTracks.taunt_poses(true) + StateTracks.result_poses(true) + crowd:
 		_apply(id)
 		var low := _lowest(_visual._body)
 		print("%s lowest point y = %.3f" % [id, low])
@@ -227,7 +229,7 @@ func _highest(node: Node) -> float:
 
 ## Snap the visual straight to a named pose (no blending).
 func _apply(id: StringName) -> void:
-	_visual.snap_to_pose(FighterVisual.POSES[id])
+	_visual.snap_to_pose(MoveTracks.pose_of(id))
 
 
 ## Skeleton bone indices of `node`'s joint (and the joints under it when

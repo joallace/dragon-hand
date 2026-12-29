@@ -187,7 +187,8 @@ of the victory / defeat animations (needs a window): `-- out=<dir>
 leaping in, the general's entrance and its fixed bar (needs a window):
 `-- out=<dir> [arena=beach_bar players=2 general=dragon_warden seed=21
 stage=0 only=crowd,wave,entrance,fight]`; `only=bench` = the waiting crowd
-from its own cameras, and the seated wave getting up (`steps=9` shots);
+from its own cameras, through its reactions (`react=cheer,roar,groan,welcome,wave_lost`),
+and the seated wave getting up (`steps=9` shots, 0 = none);
 `tools/touch_shot.tscn` the touch screen controls and menus by touch, in a
 pretend browser (needs a window): a match with a touch player (stick
 pushed, a finger slid Guard -> Light), upright deck / overlay, Heavy

@@ -1,7 +1,7 @@
 class_name StorySpectators
 extends Node3D
 ## The story stage's fighters still to come, together on one side of the ring
-## (docs/SPEC_story.md §6.1): the next wave cheering on its feet at the rope,
+## (docs/SPEC_story.md §6.1): the next wave on its feet at the rope,
 ## the later ones seated at the stage's tables behind it
 ## (Arena.ringside_chairs), the general in the middle, arms crossed. Once a
 ## wave is in, the next gets up and walks to the rope
@@ -10,26 +10,58 @@ extends Node3D
 ## still waiting is CoopRun's roster, read every frame, so a rollback or a
 ## restart in place needs nothing here (whoever should sit again just does).
 ##
+## They turn after the nearest player, fidget, and react to the fight
+## (REACTIONS, off the hub's immediate stream); `reacted` tells CrowdSfx.
+##
 ## A fighter that enters leaves from where its body is by the leap its own
 ## visual draws (FighterVisual.begin_entry_leap, EntryLeap), started here
 ## because the spot is the stage's (Arena.ringside_spot).
 ##
-## Cost (web): each body is posed at Tuning.anim.spectator_hz, on staggered
-## frames (every frame only while it walks), and only while some view shows
-## it.
+## Cost (web): each body is posed at Tuning.anim.spectator_hz
+## (spectator_busy_hz while it reacts), on staggered frames (every frame only
+## while it walks), and only while some view shows it.
 ##
 ## The cameras go up to CameraTuning.radius_margin outside the ring, through
 ## the crowd: a body between a view's camera and its fighter or target isn't
 ## drawn in that view (a render layer per view).
 
+## The crowd as one did this (whether or not a view shows it).
+signal reacted(r: React)
+
 enum Phase { SEATED, RISING, WALKING, STANDING }
+enum React { CHEER, ROAR, GROAN, WELCOME, WAVE_LOST }
 
 ## Render layer (bit) of the first view; one per view from here.
 const VIEW_LAYER_BIT := 10
 const ALL_LAYERS := 0xFFFFF
 const CHEST_HEIGHT := 1.0
-## The general's stance while it waits (a FighterVisual pose).
+## Stances while they wait (poses): the general's, a seated and a standing one's.
 const GENERAL_STANCE := &"taunt_titan_cross"
+const SIT_STANCE := &"crowd_sit"
+const STAND_STANCE := &"crowd_stand"
+## Tracks whose own head turn is the point: it stops watching meanwhile.
+const LOOKS_AWAY: Array[StringName] = [&"crowd_sit_groan", &"crowd_stand_groan", &"crowd_general_scoff"]
+## Not posed for this long (s; out of every view): what it was doing is over.
+const AWAY_LIMIT := 0.3
+const NOTHING := -1
+## What a fighter's event is to the crowd: [when it is a player's, when it is
+## one of theirs].
+const REACTIONS := {
+	&"knockdown": [React.CHEER, React.GROAN],
+	&"guard_break": [React.CHEER, NOTHING],
+	&"downed": [React.ROAR, NOTHING],
+	&"ko": [React.ROAR, React.GROAN],
+}
+## Per reaction: track of the minions ("crowd_sit_" / "crowd_stand_" + this),
+## track of the general (&"" = it doesn't move), whether everybody joins in,
+## and its rank (it cuts lower ones short; a fidget is 0).
+const REACT_TRACKS := {
+	React.CHEER: [&"cheer", &"", false, 1],
+	React.ROAR: [&"roar", &"", true, 2],
+	React.GROAN: [&"groan", &"", false, 1],
+	React.WELCOME: [&"clap", &"", true, 1],
+	React.WAVE_LOST: [&"groan", &"crowd_general_scoff", true, 1],
+}
 
 
 ## One waiting body.
@@ -39,7 +71,6 @@ class Body:
 	var anchor: Node3D
 	var visual: FighterVisual
 	var meshes: Array[GeometryInstance3D] = []
-	var cheers: Array[StringName] = []  ## StateTracks keys.
 	var stand: Transform3D  ## Its place at the rope, facing the ring.
 	var chair: Transform3D  ## Where it sits, facing off the chair.
 	var has_chair := false
@@ -48,7 +79,11 @@ class Body:
 	var rise := 0.0  ## Seconds into getting up (negative: not yet).
 	var mask := 1  ## Views it is drawn in.
 	var clock := 0.0  ## Seconds since its last pose.
-	var act := 0.0  ## Seconds to its next cheer.
+	var act := 0.0  ## Seconds to its next fidget.
+	var due := &""  ## Track it is about to start...
+	var due_in := 0.0  ## ...in so many seconds.
+	var rank := 0  ## Of that, or of what it plays (REACT_TRACKS).
+	var away := 0.0  ## Seconds since a view last showed it.
 
 
 var director: MatchDirector
@@ -58,6 +93,8 @@ var vfx: VfxManager
 var _bodies: Array[Body] = []
 var _cameras: Array[FighterCamera] = []
 var _rng := RandomNumberGenerator.new()
+## React -> seconds until the crowd does it again.
+var _cooldown: Dictionary[int, float] = {}
 
 
 func _init() -> void:
@@ -65,12 +102,15 @@ func _init() -> void:
 
 
 ## Before director.setup(): the first wave spawns inside it.
-func setup(p_director: MatchDirector, p_arena: Arena, p_views: ViewLayout, p_vfx: VfxManager) -> void:
+func setup(p_director: MatchDirector, p_arena: Arena, p_views: ViewLayout, p_vfx: VfxManager,
+		hub: MatchEventHub) -> void:
 	director = p_director
 	arena = p_arena
 	views = p_views
 	vfx = p_vfx
 	director.entity_spawned.connect(_on_entity_spawned)
+	hub.fighter_event.connect(_on_fighter_event)
+	hub.director_event.connect(_on_director_event)
 
 
 ## After director.setup(): the bodies, for a stage with a ringside.
@@ -95,6 +135,13 @@ func build() -> void:
 		_show(b)  # _update only does on a change
 
 
+## The match starts over (MatchScene.restart): nothing left to react to.
+func reset() -> void:
+	_cooldown.clear()
+	for b in _bodies:
+		_settle(b)
+
+
 func _add_body(index: int, character: StringName) -> void:
 	var def := CharacterRegistry.load_def(character)
 	if def == null:
@@ -113,6 +160,7 @@ func _add_body(index: int, character: StringName) -> void:
 	if index == CoopRun.BOSS_SEAT:
 		v.preview_stance = GENERAL_STANCE
 	else:
+		v.preview_stance = STAND_STANCE
 		v.preview_tint = Tuning.colors.enemy_color
 	b.visual = v
 	b.anchor.add_child(v)
@@ -124,8 +172,7 @@ func _add_body(index: int, character: StringName) -> void:
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # its blob shadow is enough
 		b.meshes.append(g)
 	b.clock = _rng.randf() / maxf(Tuning.anim.spectator_hz, 1.0)
-	b.act = _next_cheer(b)
-	b.cheers = _cheers(character)
+	b.act = _next_fidget()
 	_bodies.append(b)
 
 
@@ -171,17 +218,9 @@ func _body(index: int) -> Body:
 	return null
 
 
-func _next_cheer(b: Body) -> float:
-	var a := Tuning.anim
-	var gap := a.spectator_cheer_gap if b.phase == Phase.SEATED else a.spectator_front_cheer_gap
+func _next_fidget() -> float:
+	var gap := Tuning.anim.spectator_fidget_gap
 	return _rng.randf_range(gap.x, gap.y)
-
-
-static func _cheers(character: StringName) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for state: StringName in [&"victory", &"taunt"]:
-		out.append(StateTracks.key_for(state, &"", Fighter.DodgeKind.DODGE, character))
-	return out
 
 
 func _process(delta: float) -> void:
@@ -189,13 +228,13 @@ func _process(delta: float) -> void:
 
 
 func _update(delta: float) -> void:
+	for r in _cooldown:
+		_cooldown[r] -= delta
 	if _bodies.is_empty():
 		return
-	var step := 1.0 / maxf(Tuning.anim.spectator_hz, 1.0)
 	var front := director.coop.front_wave()
 	for b in _bodies:
-		# A later wave without chairs isn't there yet: its places are taken.
-		var waiting := is_waiting(b.index) and (b.has_chair or b.wave <= front)
+		var waiting := _is_there(b, front)
 		if waiting:
 			_take_turn(b, front)
 		var at := b.anchor.global_position
@@ -211,33 +250,122 @@ func _update(delta: float) -> void:
 			continue
 		if b.phase == Phase.RISING:
 			_get_up(b, delta)
-		if mask == 0:
-			continue
-		b.act -= delta
-		b.clock = minf(b.clock + delta, step * 2.0)
-		if not seen or (b.clock < step and b.phase != Phase.RISING):
-			continue
-		if b.act <= 0.0 and b.index != CoopRun.BOSS_SEAT:
-			_cheer(b)
-		b.visual.preview_step(b.clock)
-		b.clock = 0.0
+		_act(b, delta, seen)
 
 
-## Something else to do, for one seated or on its feet.
-func _cheer(b: Body) -> void:
+## `b` is outside the ring now. A later wave than `front` without chairs isn't
+## yet: its places are taken.
+func _is_there(b: Body, front: int) -> bool:
+	return is_waiting(b.index) and (b.has_chair or b.wave <= front)
+
+
+## Pose one that isn't walking when its turn comes, and start what it does next.
+func _act(b: Body, delta: float, seen: bool) -> void:
+	var a := Tuning.anim
 	var v := b.visual
-	if b.phase == Phase.SEATED:
-		v.preview_hold(FighterVisual.SIT_POSES[_rng.randi() % FighterVisual.SIT_POSES.size()])
-	elif b.phase == Phase.STANDING and not v.preview_is_playing():
-		# One in three: back to standing.
-		var pick := _rng.randi_range(0, b.cheers.size())
-		if pick < b.cheers.size():
-			v.preview_play_track(b.cheers[pick])
-		else:
-			v.preview_play(null)
-	else:
+	if b.due != &"":
+		b.due_in -= delta
+	if not seen:
+		b.away += delta
+		if b.away > AWAY_LIMIT and (b.due != &"" or v.preview_track() != &""):
+			_settle(b)
 		return
-	b.act = _next_cheer(b)
+	b.away = 0.0
+	b.act -= delta
+	var getting_up := b.phase == Phase.RISING and b.rise >= 0.0
+	var busy := v.preview_is_playing()
+	var step := 1.0 / maxf(a.spectator_busy_hz if busy else a.spectator_hz, 1.0)
+	b.clock = minf(b.clock + delta, step * 2.0)
+	if b.clock < step and not getting_up:
+		return
+	if b.due != &"":
+		if b.due_in <= 0.0:
+			v.preview_play_track(b.due)
+			b.due = &""
+	elif not busy:
+		b.rank = 0
+		if b.act <= 0.0 and b.index != CoopRun.BOSS_SEAT and b.phase != Phase.RISING:
+			b.act = _next_fidget()
+			var idly: Array[StringName] = [&"crowd_stand_clap"]
+			if b.phase == Phase.SEATED:
+				idly = [&"crowd_sit_watch", &"crowd_sit_clap"]
+			v.preview_play_track(idly[_rng.randi() % idly.size()])
+	var away := v.preview_is_playing() and v.preview_track() in LOOKS_AWAY
+	v.preview_look = lerpf(v.preview_look, 0.0 if away else _look_yaw(b), minf(a.spectator_look_rate * b.clock, 1.0))
+	v.preview_step(b.clock)
+	b.clock = 0.0
+
+
+## Back to its stance, nothing pending.
+func _settle(b: Body) -> void:
+	b.visual.preview_play(null)
+	b.due = &""
+	b.rank = 0
+
+
+## Turn (deg, + = left) toward the player nearest to `b`.
+func _look_yaw(b: Body) -> float:
+	var best := INF
+	var yaw := 0.0
+	for f in director.fighters:
+		if f.team != CoopRun.HUMAN_TEAM:
+			continue
+		var to := b.anchor.global_transform.affine_inverse() * SmoothedVisual.render_transform_of(f).origin
+		var d := to.length_squared()
+		if d < best:
+			best = d
+			yaw = rad_to_deg(atan2(-to.x, -to.z))
+	var most := Tuning.anim.sit_look_max_deg if b.phase == Phase.SEATED else Tuning.anim.spectator_look_deg
+	return clampf(yaw, -most, most)
+
+
+# --- reactions -----------------------------------------------------------------
+
+func _on_fighter_event(f: Fighter, kind: StringName, _data: Dictionary) -> void:
+	if REACTIONS.has(kind) and not f.is_illusion():
+		var r: int = REACTIONS[kind][0 if f.team == CoopRun.HUMAN_TEAM else 1]
+		if r != NOTHING:
+			react(r as React)
+
+
+func _on_director_event(kind: StringName, data: Dictionary) -> void:
+	match kind:
+		&"wave_cleared":
+			react(React.WAVE_LOST)
+		&"wave_started":
+			if int(data["wave"]) > 0:
+				react(React.WELCOME)
+		&"run_ended":
+			if not data["cleared"]:
+				react(React.ROAR)
+
+
+## The crowd does `r`, each body a moment after the other, unless it just did.
+func react(r: React) -> void:
+	if _bodies.is_empty() or _cooldown.get(r, 0.0) > 0.0:
+		return
+	var a := Tuning.anim
+	_cooldown[r] = a.spectator_react_gap
+	reacted.emit(r)
+	var what: Array = REACT_TRACKS[r]
+	var front := director.coop.front_wave()
+	for b in _bodies:
+		if b.rank >= what[3] or not _is_there(b, front):
+			continue
+		# One whose turn it is applauds the wave going in, then gets up;
+		# nothing else keeps it from its place.
+		if b.phase == Phase.WALKING or (b.phase == Phase.RISING and (b.rise >= 0.0 or r != React.WELCOME)):
+			continue
+		var track: StringName = what[1]
+		if b.index != CoopRun.BOSS_SEAT:
+			if not what[2] and _rng.randf() > a.spectator_react_share:
+				continue
+			track = StringName(("crowd_stand_%s" if b.phase == Phase.STANDING else "crowd_sit_%s") % what[0])
+		if track == &"":
+			continue
+		b.due = track
+		b.due_in = _rng.randf() * a.spectator_react_delay
+		b.rank = what[3]
 
 
 ## Body `index` hasn't entered yet.
@@ -262,12 +390,11 @@ func _take_turn(b: Body, front: int) -> void:
 func _sit(b: Body) -> void:
 	b.phase = Phase.SEATED
 	_place(b, b.chair)
-	var to_ring := b.chair.basis.inverse() * Vector3(-b.chair.origin.x, 0.0, -b.chair.origin.z)
-	var most := Tuning.anim.sit_look_max_deg
 	b.visual.preview_seat_height = arena.ringside_seat_height()
-	b.visual.preview_seat_look = clampf(rad_to_deg(atan2(-to_ring.x, -to_ring.z)), -most, most)
-	b.visual.preview_hold(FighterVisual.SIT_POSES[_rng.randi() % FighterVisual.SIT_POSES.size()], true)
-	b.act = _next_cheer(b)
+	_settle(b)
+	b.visual.preview_look = _look_yaw(b)
+	b.visual.preview_hold(SIT_STANCE, true)
+	b.act = _next_fidget()
 
 
 func _place(b: Body, at: Transform3D) -> void:
@@ -278,14 +405,18 @@ func _place(b: Body, at: Transform3D) -> void:
 func _get_up(b: Body, delta: float) -> void:
 	var a := Tuning.anim
 	var was := b.rise
+	if was < 0.0 and (b.due != &"" or b.visual.preview_is_playing()):
+		return  # its applause first
 	b.rise += delta
 	if b.rise < 0.0:
 		return
 	if was < 0.0:
+		_settle(b)
 		b.visual.preview_hold(&"sit_rise")
 	var u := clampf(b.rise / a.spectator_rise_time, 0.0, 1.0)
 	_place(b, b.chair.translated_local(Vector3.FORWARD * a.spectator_rise_step * u))
 	if u >= 1.0:
+		b.visual.preview_look = 0.0  # it looks where it goes
 		b.visual.preview_hold(&"")
 		b.phase = Phase.WALKING
 		b.path = arena.ringside_path(b.anchor.global_transform, b.stand.origin)
@@ -317,9 +448,9 @@ func _walk(b: Body, delta: float, seen: bool) -> void:
 		b.visual.drive_walk(Vector2(local.x, -local.z), delta, turn / delta)
 	if b.path.is_empty() and absf(off - turn) < 0.01 and (not seen or b.visual.gait().weight <= 0.0):
 		_place(b, b.stand)
-		b.visual.preview_hold(&"", not seen)
+		b.visual.preview_hold(STAND_STANCE, not seen)
 		b.phase = Phase.STANDING
-		b.act = _next_cheer(b)
+		b.act = _next_fidget()
 
 
 # --- views ---------------------------------------------------------------------
@@ -403,7 +534,8 @@ func _on_entity_spawned(e: SimEntity) -> void:
 		return
 	var b := _body(index)
 	v.begin_entry_leap(b.anchor.global_position if b != null else spot(index),
-			GENERAL_STANCE if index == CoopRun.BOSS_SEAT else &"")
+			GENERAL_STANCE if index == CoopRun.BOSS_SEAT else STAND_STANCE,
+			b.visual.preview_look if b != null else 0.0)
 	v.entry_landed.connect(_on_landed.bind(f))
 
 

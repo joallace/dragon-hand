@@ -528,10 +528,27 @@ extends Resource
 ## Pose updates per second of a fighter waiting outside the ring (each one
 ## costs about a fighter's animation; web).
 @export_range(1.0, 60.0) var spectator_hz: float = 12.0
-## Seconds between one's cheers, at random (shortest, longest).
-@export var spectator_cheer_gap: Vector2 = Vector2(1.5, 6.0)
-## The same for the next wave, on its feet at the rope.
-@export var spectator_front_cheer_gap: Vector2 = Vector2(0.4, 2.0)
+## The same while it moves (claps, cheers): fast arms need more.
+@export_range(1.0, 60.0) var spectator_busy_hz: float = 24.0
+## Seconds between the small things one does by itself (leaning in, a clap),
+## at random (shortest, longest).
+@export var spectator_fidget_gap: Vector2 = Vector2(3.0, 9.0)
+## How far one standing turns its head after the nearest player (deg; seated:
+## sit_look_max_deg), and how fast it follows (share of the way per second).
+@export_range(0.0, 90.0) var spectator_look_deg: float = 55.0
+@export_range(0.0, 30.0) var spectator_look_rate: float = 4.0
+## Reactions: seconds until the last one starts (they don't move as one),
+## seconds between two of a kind, share of the crowd joining a small one (a
+## big one takes everybody).
+@export_range(0.0, 2.0) var spectator_react_delay: float = 0.35
+@export_range(0.0, 10.0) var spectator_react_gap: float = 2.5
+@export_range(0.0, 1.0) var spectator_react_share: float = 0.65
+## Track lengths (frames): leaning in, clapping, a cheer, on their feet, a groan.
+@export_range(1, 600) var crowd_watch_frames: int = 170
+@export_range(1, 600) var crowd_clap_frames: int = 110
+@export_range(1, 600) var crowd_cheer_frames: int = 95
+@export_range(1, 600) var crowd_roar_frames: int = 170
+@export_range(1, 600) var crowd_groan_frames: int = 120
 ## A seated wave's turn to stand: up to this many seconds until each gets
 ## up, how long getting up takes, how far (m) it slides off the chair.
 @export_range(0.0, 10.0) var spectator_rise_stagger: float = 1.2

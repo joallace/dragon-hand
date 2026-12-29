@@ -199,7 +199,7 @@ tuned, not luck:
 - **Ringside** (`Tuning.story.ringside_arenas`, every stage): who
   hasn't entered yet waits outside the rope, all together on one
   side (-Z): the general in the middle, arms crossed; the next wave on its feet
-  at the rope on both sides of it, cheering; the later ones seated at the
+  at the rope on both sides of it; the later ones seated at the
   tables behind (the Beach Bar's own chairs; elsewhere two rows of the
   stage's own kind of seat, low props kept clear of them:
   `Arena.ringside_seats`, `ArenaTuning` "Ringside"). Each wave leaps in from where it
@@ -209,11 +209,16 @@ tuned, not luck:
   config; `front_wave()` = who is next) and has them on their landing spot
   at once; the waiting bodies (`StorySpectators`) and the leap
   (`EntryLeap`) are drawn. A stage not in the list has them appear at the
-  ring's edge. Next: reactions to the fight in the bodies (a wave without
-  chairs isn't drawn until it is next).
-- **Crowd sounds** (`CrowdSfx`): a murmur while minions wait; they cheer a
-  player knocked down or guard broken and a new wave, roar at one downed or
-  a lost run, groan for their own; silence once only the general is left.
+  ring's edge. A wave without chairs isn't drawn until it is next.
+- **The crowd watches** (`StorySpectators`, `CrowdPoses`, `Tuning.anim`
+  "spectator_*" / "crowd_*"): heads follow the nearest player; left alone,
+  minions lean in or clap now and then. Some of them cheer a player knocked
+  down or guard broken and groan at one of theirs knocked down or beaten;
+  all jump up at a player downed or beaten (or the run lost), applaud a new
+  wave, and groan at a lost one, at which the general scoffs (its only
+  reaction). A wave called to the rope finishes what it is doing first.
+- **Crowd sounds** (`CrowdSfx`): a murmur while minions wait, and a cheer, roar
+  or groan with each of those reactions; silence once only the general is left.
 - Per-stage tables in `StoryTuning` (§14): wave counts, enemies per wave,
   CPU level, enemy health percent, enemies on field. Stage length is
   measured with `coop_sim` (new `story=` preset, §15) and tuned there.

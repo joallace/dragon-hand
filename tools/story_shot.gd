@@ -3,12 +3,13 @@ extends Node
 ## real match scene (needs a window: tools/offscreen.sh story_shot):
 ##   -- out=<dir> [arena=beach_bar players=1 general=<id> seed=21 only=crowd,wave,entrance,fight stage=0]
 ## only=bench (alone): the waiting crowd from its own camera, before and
-## while the seated wave gets up (steps=9 shots of that, half a second apart).
+## while the seated wave gets up (steps=9 shots of that, half a second apart);
+## react=cheer,roar,groan,welcome,wave_lost: first three shots through each.
 ## Minions are downed as they come in; the players stand idle.
 
 const Util := preload("res://tests/story_stage_util.gd")
 
-var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0", "steps": "9",
+var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0", "steps": "9", "react": "",
 		"only": "crowd,wave,entrance,fight"}
 var _scene: MatchScene
 var _down := false
@@ -76,6 +77,16 @@ func _bench() -> void:
 			await _shot("bench_%s_%s" % [view, shot_name])
 	await _ticks(90)
 	await shoot.call("0")
+	for r: String in _args["react"].to_upper().split(",", false):
+		sp.reset()
+		await _ticks(20)
+		sp.react(StorySpectators.React[r])
+		for i in 3:
+			await _ticks(28)
+			await shoot.call("%s_%d" % [r.to_lower(), i])
+	if int(_args["steps"]) <= 0:
+		get_tree().quit()
+		return
 	_down = true
 	_skip(func() -> bool: return d.coop.wave >= 1)
 	_down = false

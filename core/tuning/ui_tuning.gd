@@ -155,8 +155,14 @@ extends Resource
 ## Main menu emblem side (px) and the extra gap between tagline and buttons.
 @export var main_menu_emblem_size: float = 124.0
 @export var main_menu_title_gap: float = 4.0
-## Smallest the emblem shrinks to (px) when the menu is taller than a short
-## window (1152x648 landscape).
+## Space (px) kept free above and below the main menu.
+@export var main_menu_vertical_margin: float = 40.0
+## When the menu is taller than that leaves (16:9: 1152x648), its buttons turn
+## compact ("CompactButton": font size, plate padding, height)...
+@export var compact_button_font: int = 22
+@export var compact_button_padding_y: float = 3.0
+@export var compact_button_height: float = 42.0
+## ...then the emblem shrinks (px), down to this.
 @export var main_menu_emblem_min_size: float = 56.0
 ## Minimum side margin (px) around the main menu on narrow / upright screens,
 ## and the smallest font size the title steps down to when fitting the width.

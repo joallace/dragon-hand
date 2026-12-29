@@ -220,6 +220,16 @@ static func build() -> Theme:
 		bb.glow_size = 0.0
 		th.set_stylebox(st, "BarButton", bb)
 
+	# "CompactButton": a Button with less height (main menu on short screens).
+	th.set_type_variation("CompactButton", "Button")
+	th.set_font_size("font_size", "CompactButton", u.compact_button_font)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var cb := (th.get_stylebox(st, "Button") as LacquerBox).duplicate() as LacquerBox
+		var sink := cb.content_margin_top - th.get_stylebox("normal", "Button").content_margin_top
+		cb.content_margin_top = u.compact_button_padding_y + sink
+		cb.content_margin_bottom = maxf(u.compact_button_padding_y - sink, 0.0)
+		th.set_stylebox(st, "CompactButton", cb)
+
 	# --- Labels -----------------------------------------------------------------
 	th.set_color("font_color", "Label", u.color_text)
 	th.set_color("font_outline_color", "Label", u.color_outline)

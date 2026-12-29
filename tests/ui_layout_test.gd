@@ -182,6 +182,15 @@ func _check_main_menu(tag: String) -> void:
 		check(absf(r.get_center().x - _vp.size.x * 0.5) <= 2.0,
 				"main menu: DRAGON HAND title is centered (center=%.1f, mid=%.1f) %s" % [
 					r.get_center().x, _vp.size.x * 0.5, tag])
+	# Clear of the top and bottom edges, the emblem still readable.
+	var u := UiTheme.tuning()
+	var col := (n.get("_col") as Control).get_global_rect()
+	check(minf(col.position.y, _vp.size.y - col.end.y) >= u.main_menu_vertical_margin - TOLERANCE,
+			"main menu keeps its top / bottom margin (%.0f, %.0f) %s" % [
+				col.position.y, _vp.size.y - col.end.y, tag])
+	var emblem := n.get("_emblem") as Control
+	check(emblem.size.y > u.main_menu_emblem_min_size, "main menu emblem isn't squeezed to its floor (%.0f) %s" % [
+			emblem.size.y, tag])
 	n.queue_free()
 	await frames(1)
 

@@ -96,8 +96,9 @@ func _exit_tree() -> void:
 
 
 ## Fit width (narrow / upright screens: title, tagline and buttons never push
-## the centered column off-screen) and height (a short window shrinks the
-## emblem down to main_menu_emblem_min_size).
+## the centered column off-screen) and height (main_menu_vertical_margin stays
+## free above and below: a short window, 16:9 included, gets compact buttons,
+## then a smaller emblem, down to main_menu_emblem_min_size).
 func _fit() -> void:
 	if not is_inside_tree() or size.x <= 0.0:
 		return
@@ -106,16 +107,27 @@ func _fit() -> void:
 	MenuHelpers.fit_label_width(_title, avail_w, u.font_title, u.main_menu_title_min_font)
 	MenuHelpers.fit_ruled_label(_tagline, avail_w)
 	var btn_w := minf(u.button_min_size.x, avail_w)
-	for c in _list.get_children():
-		if c is Control:
-			(c as Control).custom_minimum_size.x = btn_w
+	_set_buttons(btn_w, false)
 	_message.custom_minimum_size.x = btn_w
 	_prompt.custom_minimum_size.x = btn_w
 	_emblem.custom_minimum_size = Vector2.ONE * u.main_menu_emblem_size
-	var over := _col.get_combined_minimum_size().y - size.y
+	var avail_h := size.y - 2.0 * u.main_menu_vertical_margin
+	if _col.get_combined_minimum_size().y > avail_h:
+		_set_buttons(btn_w, true)
+	var over := _col.get_combined_minimum_size().y - avail_h
 	if over > 0.0:
 		var side := maxf(u.main_menu_emblem_size - over, u.main_menu_emblem_min_size)
 		_emblem.custom_minimum_size = Vector2.ONE * side
+
+
+func _set_buttons(width: float, compact: bool) -> void:
+	var u := UiTheme.tuning()
+	for c in _list.get_children():
+		var b := c as Button
+		if b == null:
+			continue
+		b.theme_type_variation = &"CompactButton" if compact else &""
+		b.custom_minimum_size = Vector2(width, u.compact_button_height if compact else u.button_min_size.y)
 
 
 func _unhandled_input(event: InputEvent) -> void:

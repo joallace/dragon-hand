@@ -33,7 +33,7 @@ const COMPARE_FROM := 13.0
 const START_SIGNALS := {"fighting": 0.0, "health_min": 1.0, "health_local": 1.0, "ki_max": 0.0,
 	"charging": 0.0, "combo": 0.0, "timer": 1.0, "time_left": 99.0, "round_number": 1.0,
 	"match_point": 0.0, "final_round": 0.0, "paused": 0.0, "wave": 0.0, "last_wave": 0.0,
-	"breather": 0.0, "enemies_left": 0.0, "downed": 0.0}
+	"breather": 0.0, "enemies_left": 0.0, "downed": 0.0, "boss_in": 0.0}
 
 var _failures := 0
 var _notes: Array[PackedFloat64Array] = []
@@ -49,6 +49,14 @@ func _ready() -> void:
 	engine.song_loaded.connect(func(ok: bool, message: String) -> void: _loaded.append([ok, message]))
 	engine.record_sink = _record
 	engine.start(false)
+	await _test_tracks(engine)
+	engine.stop()
+	print("%s: %s" % [scene_file_path.get_file().get_basename(), "FAIL" if _failures > 0 else "PASS"])
+	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## The checks (tests/music_boss_test has its own).
+func _test_tracks(engine: StrudelEngine) -> void:
 	for track in _match_tracks():
 		var code := FileAccess.get_file_as_string(Music.track_path(track))
 		var after_ultimate := await _next_round(engine, code, true)
@@ -56,9 +64,6 @@ func _ready() -> void:
 		_check(not after_plain_ko.is_empty() and after_ultimate == after_plain_ko,
 				"%s: after an ultimate that wins a round, the next FIGHT! starts the song over as any FIGHT! does (%d vs %d notes%s)"
 				% [track, after_ultimate.size(), after_plain_ko.size(), _first_difference(after_ultimate, after_plain_ko)])
-	engine.stop()
-	print("music_reactions_test: %s" % ("FAIL" if _failures > 0 else "PASS"))
-	get_tree().quit(1 if _failures > 0 else 0)
 
 
 func _check(ok: bool, what: String) -> void:
@@ -87,6 +92,14 @@ func _next_round(engine: StrudelEngine, code: String, ultimate: bool) -> PackedS
 	]
 	if ultimate:
 		moments.insert(2, {"t": ULTIMATE, "fire": [&"ultimate"]})
+	if not await _run(engine, code, moments, SECONDS):
+		return PackedStringArray()
+	return _lines(COMPARE_FROM, SECONDS)
+
+
+## Plays `moments` (by time) into the song for `seconds`, its notes into
+## `_notes`; false (a failed check) when the song doesn't load.
+func _run(engine: StrudelEngine, code: String, moments: Array[Dictionary], seconds: float) -> bool:
 	_notes.clear()
 	_loaded.clear()
 	engine.restart()
@@ -101,12 +114,12 @@ func _next_round(engine: StrudelEngine, code: String, ultimate: bool) -> PackedS
 	await get_tree().process_frame
 	if _loaded.is_empty() or not _loaded[0][0]:
 		_check(false, "the song loads %s" % [_loaded])
-		return PackedStringArray()
+		return false
 	var chunk := int(RATE / FRAME_RATE)
 	var frame := float(chunk) / RATE
 	var wait := 0.0
 	var rendered := 0
-	while rendered < int(SECONDS * RATE):
+	while rendered < int(seconds * RATE):
 		# A moment heard at t reaches the engine with the synth an output
 		# buffer ahead; events and cue changes go at once, moving signals
 		# every state_interval (Music._push_state).
@@ -122,9 +135,15 @@ func _next_round(engine: StrudelEngine, code: String, ultimate: bool) -> PackedS
 				engine.set_state(snapshot, fresh)
 		engine.pump()
 		rendered += engine.render(chunk).size()
+	return true
+
+
+## The notes of the last _run that start in [from, to) seconds, sorted, one
+## line each.
+func _lines(from: float, to: float) -> PackedStringArray:
 	var lines := PackedStringArray()
 	for note in _notes:
-		if note[START] >= COMPARE_FROM and note[START] < SECONDS:
+		if note[START] >= from and note[START] < to:
 			lines.append("%.4f %.4f %d %.2f %.4f" % [note[START], note[DURATION], int(note[SOURCE]), note[FREQ], note[GAIN]])
 	lines.sort()
 	return lines

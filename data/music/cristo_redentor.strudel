@@ -26,6 +26,17 @@
 //             ring out, then an atabaque heartbeat until FIGHT!
 //   final KO  the beat stops and the song resolves to E minor; silence
 //             until the results
+//   boss      (story mode) everything stops on the next eighth under a church
+//             bell and the choir on E against F, a bar of atabaque roll, and
+//             from the second bar line the boss fight plays until the end,
+//             24 bars, looping:
+//     riff 8    the Dies irae, chanted low over the galloping E pedal (F and
+//               Bb leaning in), the bell tolling, a half-time backbeat; no
+//               pandeiro, the berimbau only marks the bar
+//     climax 8  Em C F B7 | Em Bb C B7b9   choir, horns, four on the floor
+//     break 4   the bell, the choir's C over B, a gallop underneath
+//     build 4   C C# D D#, rolls, toms, riser
+//             ultimate, danger and the KOs work as above, in its climax
 setcpm(140 / 4)
 
 // A layer's parts [A, B, break, build, A'] as the 32-bar form.
@@ -41,21 +52,33 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // from the second bar line), or until the next FIGHT! (an ultimate that
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
-  .mul(since("fight").gt(since("ultimate")))
+  .mul(since("fight").gt(since("ultimate"))).mul(since("boss").gt(since("ultimate")))
+// A story boss: 0 = none, 2 = its entrance (from the next eighth until the
+// second bar line; everything is out but the sting), 1 = the boss fight.
+const boss = cue("boss", 1 / 8)
+  .mul(since("boss", 1 / 8).lt(1).add(since("boss", 1).lt(1)).gt(0).add(1))
+// A part through the fight: `loop`, or `climax` in danger / after an ultimate.
+const fight = (loop, climax, band, danger) => ultimate.pick([
+  danger.pick([
+    loop,
+    band ? from("danger", climax.late(4)).mask(since("danger", 1).gte(4)) : from("danger", climax),
+  ]),
+  from("ultimate", climax.late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+])
 // A layer through the fight: its form, from A at every FIGHT!; the climax
 // while danger lasts (a band layer only after 4 bars of drums); after an
 // ultimate, out until the second bar line, then the climax for 8 bars.
 // `extra`: the layer's own moments.
 const layer = (p, band = false, extra = silence) => calm.pick([stack(
-  ultimate.pick([
-    cue("danger").pick([
-      from("fight", form(p)),
-      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
-    ]),
-    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
-  ]),
+  boss.pick([fight(from("fight", form(p)), p[1], band, cue("danger")), silence]),
   extra,
 ), silence])
+// A layer of the boss fight: [riff, climax, break, build] as a 24-bar form
+// from the end of the entrance. A danger older than the boss doesn't count:
+// the boss gets its riff first.
+const bossDanger = cue("danger").mul(since("danger", 1).lt(since("boss", 1)))
+const bossForm = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+const bossLayer = (p, band = false) => fight(from("boss", bossForm(p).late(1)), p[1], band, bossDanger)
 
 // Kick: 1, the and of 2, 3 in the riff; four on the floor in the climax;
 // ducks orbit 2 (strings, choir).
@@ -193,7 +216,7 @@ $: layer([
   silence,
   silence,
   note("<[g4@3 ~] [e4@3 ~] [fs4@3 ~] [ds4@2 fs4 a4] [b4@3 ~] [c5@3 ~] [a4@3 ~] [b4@2 c5 ds5]>"),
-], true, on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ ds4 fs4 a4 c5]")]), 1, 4).mask(cue("danger")))
+], true, on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ ds4 fs4 a4 c5]")]), 1, 4).mask(bossDanger))
   .s("sawtooth").superimpose((x) => x.add(note(.1)))
   .attack(.04).decay(.3).sustain(.75).release(.15)
   .lpf(2600).lpenv(1.5).lpattack(.05).lpdecay(.25).shape(.3).vib(5).vibmod(.08)
@@ -202,6 +225,127 @@ $: layer([
 // Riser into A.
 $: layer([silence, silence, silence, s("pink").slow(4), silence], true)
   .attack(5).sustain(1).release(.05).hpf(1200).gain(.35)
+
+// The boss's own voices. The church bell, an inharmonic FM toll; men's
+// voices chanting in octaves, a little breath in them.
+const bell = (p) => p.s("sine").fmi(3).fmh(1.4).fmdecay(1.2).fmsustain(.2)
+  .attack(.002).decay(2.6).sustain(0).release(.5).room(.6).roomsize(4)
+const chant = (p) => p.superimpose((x) => x.add(note(-12))).s("supersaw").unison(5).detune(.2).spread(.7)
+  .lpf(1300).attack(.07).decay(.3).sustain(.85).release(.18).shape(.25).vib(4.5).vibmod(.08)
+  .room(.45).roomsize(2.5)
+
+// Boss entrance: the bell, the choir on a half step, a bar of roll.
+$: stack(
+  bell(on("boss", note("e3"), 1 / 8)).postgain(.9),
+  choir(on("boss", note("[e2,b2,e3,f3]"), 1 / 8)).attack(.03).release(1.4).lpf(1900).postgain(.9),
+  on("boss", stack(s("sbd").note("e1").decay(1.3).pdecay(.08), s("cr").gain(.6)), 1 / 8),
+  tone(on("boss", note("e2*8 e2*16").gain(saw.range(.3, 1.2)), 1)).decay(.18),
+  on("boss", s("~ ~ [ht ht mt mt] [lt lt lt lt]").gain(.8), 1),
+).mask(cue("boss", 1 / 8)).mask(calm.lt(1))
+
+// The boss fight (one block, so it costs nothing without a boss).
+$: calm.pick([boss.pick([silence, stack(
+  // Kick and a half-time backbeat; four on the floor in the climax.
+  bossLayer([
+    s("sbd ~ ~ sbd ~ ~ ~ ~ ~ ~ sbd ~ ~ ~ sbd sbd"),
+    s("sbd sbd sbd [sbd ~ ~ sbd]").gain(1.1),
+    s("sbd ~ ~ ~"),
+    s("<sbd*4 sbd*4 sbd*8 sbd*8>"),
+  ]).note("e1").decay(.45).pdecay(.07).duck(2).duckattack(.2).duckdepth(.55).postgain(.9),
+  bossLayer([
+    stack(s("~ ~ sd ~"), s("~ ~ ~ [~ ~ sd sd]").gain(.35)),
+    stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28)),
+    silence,
+    s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .8).slow(4)),
+  ]).shape(.5).lpf(5500).room(.3).roomsize(1.4).postgain(.95),
+  // Atabaque: the roda's pattern doubled up, toms closing each four bars.
+  tone(bossLayer([
+    note("e2 ~ e2 e2 ~ e2 ~ e2 e2 ~ e2 e2 ~ e2 e2 ~"),
+    note("e2 ~ ~ e2 ~ ~ e2 ~ e2 ~ ~ e2 ~ e2 e2 ~"),
+    note("e2 ~ ~ e2 ~ ~ ~ ~ e2 ~ ~ e2 ~ ~ ~ ~").gain(.6),
+    note("<e2*8 e2*8 e2*16 e2*16>").gain(saw.range(.5, 1.1).slow(4)),
+  ])).decay(.2).pan(.4).postgain(.8),
+  bossLayer([
+    s("<~ ~ ~ [~ ~ ~ ~ ht mt lt lt]>"),
+    s("<~ ~ ~ [~ ~ ~ ~ ht mt lt lt]>"),
+    silence,
+    s("<~ ~ ~ [ht ht mt mt lt lt lt lt]>"),
+  ]).gain(.75),
+  bossLayer([
+    s("hh*16").gain("[.32 .08 .16 .08]*4"),
+    s("hh*16").gain("[.38 .14 .24 .14]*4"),
+    silence,
+    s("hh*16").gain(saw.range(.1, .38).slow(4)),
+  ]).pan(.6),
+  bossLayer([s("<cr ~!3>"), s("<cr ~!3>"), s("<cr ~!3>"), silence]).gain(.45),
+  bell(bossLayer([note("<e3 ~>"), note("<e3 ~ ~ ~>"), note("<b2 ~>"), silence], true)).postgain(.6),
+  // Berimbau: one stroke and its shadow, marking the bar.
+  berimbau(bossLayer([
+    note("[~ ~ e3 ~ f3 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]"),
+    toque,
+    note("[~ ~ e3 ~ f3 ~ ~ ~ ~ ~ e3 ~ f3 ~ ~ ~]"),
+    silence,
+  ])).postgain(.7),
+  // Bass: the gallop, leaning on F and Bb; the climax on the roots.
+  bossLayer([
+    note(`<
+      [e1 ~ e1 e1 e2 ~ e1 e1 e1 ~ e1 e1 f1 ~ e1 e1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 e1 ~ e1 e1 bb1 ~ a1 f1]
+      [e1 ~ e1 e1 d2 ~ e1 e1 e1 ~ e1 e1 f1 ~ e1 e1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 b1 ~ b1 b1 c2 ~ bb1 f1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 a1 ~ a1 a1 e1 ~ e1 e1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 e1 ~ e1 e1 f1 ~ a1 bb1]
+      [c2 ~ c2 c2 c1 ~ c2 c2 c2 ~ c2 c2 g1 ~ c2 cs2]
+      [b1 ~ b1 b1 b2 ~ b1 b1 b1 ~ b1 b1 c2 ~ ds2 fs2]>`).gain(.95),
+    note("0 ~ 0 0 12 ~ 0 0 0 ~ 0 0 12 ~ 7 12").add(note("<28 36 29 35 28 34 36 35>")).gain(1.05),
+    note("b1 ~ b1 b1 ~ ~ b1 b1").gain(.65),
+    note("<c2*8 cs2*8 d2*8 ds2*8>"),
+  ], true).s("sawtooth").lpf(450).lpenv(3).lpdecay(.11).lpsustain(.22).resonance(9)
+    .shape(.45).decay(.17).sustain(.5).release(.04).postgain(1.3),
+  // The chant: Dies irae, dies illa (the medieval tune), in E minor.
+  chant(bossLayer([
+    note("<[g3 fs3] [g3 e3] [fs3 d3] [e3@3 ~] [g3 a3] [g3 fs3] [e3 g3] [fs3@3 ~]>"),
+    silence, silence, silence,
+  ], true)).postgain(.72),
+  // Low strings: the ostinato nagging at the half step above B.
+  bossLayer([
+    note(`<
+      [e3 b3 e4 b3 g4 b3 fs4 b3] [e3 b3 e4 b3 g4 b3 e4 b3]
+      [d3 a3 d4 a3 fs4 a3 d4 a3] [e3 b3 e4 b3 e4 c4 b3 bb3]
+      [e3 b3 e4 b3 a4 c4 e4 c4] [e3 b3 e4 b3 g4 b3 fs4 b3]
+      [c3 g3 c4 g3 e4 g3 c4 g3] [b2 fs3 b3 fs3 ds4 a3 b3 c4]>`).mask("<0!2 1!6>").lpf(1800),
+    note(`<
+      [e3 b3 e4 b3 g4 b3 e4 b3] [c3 g3 c4 g3 e4 g3 c4 g3]
+      [f3 c4 f4 c4 a4 c4 f4 c4] [b2 fs3 b3 fs3 ds4 a3 b3 fs3]
+      [e3 b3 e4 b3 g4 b3 e4 b3] [bb2 f3 bb3 f3 d4 f3 bb3 f3]
+      [c3 g3 c4 g3 e4 g3 c4 g3] [b2 fs3 b3 fs3 ds4 c4 a3 fs3]>`).lpf(1900),
+    silence,
+    note("[b2 fs3 b3 fs3]*4").lpf(saw.range(700, 3500).slow(4)),
+  ], true).s("sawtooth").superimpose((x) => x.add(note(.12)))
+    .lpenv(1.5).lpdecay(.08).resonance(3).shape(.3)
+    .attack(.004).decay(.13).sustain(.15).release(.05).pan(.42).orbit(2).postgain(.55),
+  // Choir: the climax's chords; the break's b9.
+  choir(bossLayer([
+    silence,
+    note(`<[e3,b3,e4,g4] [c3,g3,e4,g4] [f3,a3,c4,a4] [b2,fs3,ds4,a4]
+      [e3,b3,e4,g4] [bb2,f3,d4,f4] [c3,g3,c4,e4] [b2,ds3,a3,c4]>`),
+    note("<[b2,fs3,c4] [b2,fs3,c4] [b2,f3,c4] [b2,fs3,c4]>").gain(.5),
+    silence,
+  ], true)).attack(.12).orbit(2).postgain(.65),
+  // Horns: the climax's line, turning on F and Bb; the call into the build.
+  bossLayer([
+    note("<~ ~ ~ [~ ~ ~ ~ e4 g4 bb4 c5] ~ ~ ~ [~ ~ ~ ~ ds4 fs4 a4 c5]>"),
+    note("<[e5@3 g5] [g5@2 e5 c5] [f5@3 a5] [b5@2 a5 fs5] [g5@2 b5 e6] [f6@2 d6 bb5] [e6@2 c6 g5] [ds6@2 c6 b5]>")
+      .superimpose((x) => x.add(note(-12))),
+    silence,
+    note("<~ ~ ~ [ds4 fs4 a4 c5 ds5 c5 a4 fs4]>"),
+  ], true).s("sawtooth").superimpose((x) => x.add(note(.1)))
+    .attack(.04).decay(.3).sustain(.75).release(.15)
+    .lpf(2600).lpenv(1.5).lpattack(.05).lpdecay(.25).shape(.35).vib(5).vibmod(.08)
+    .room(.35).roomsize(1.5).postgain(.62),
+  bossLayer([silence, silence, silence, s("pink").slow(4)], true)
+    .attack(5).sustain(1).release(.05).hpf(1200).gain(.35),
+), silence]), silence])
 
 // Between rounds (and co-op waves): an atabaque heartbeat from the bar line
 // after the KO (under the stab still ringing) until the band is back;

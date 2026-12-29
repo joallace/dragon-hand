@@ -112,6 +112,34 @@ scripted match: `tools/music/pipeline.sh <song> <take>` renders the match
 story (`tools/music/match_story.json`), and the listening page marks
 each moment.
 
+## The boss
+
+In story mode the general (at the HQ, the final boss) comes in alone once
+its wave is down, with a 3.3 s leap nobody can act in
+(`Tuning.story.general_entrance_frames`). The songs of the stages on the
+story's map have a section for it, a tenser version of the same theme: the
+`boss` cue, on from the entrance to the end of the run. All seven are built
+the same way:
+
+- **Entrance.** Everything stops on the next eighth under a sting (the
+  tonic against its b2, on the boss's own voice), a bar of roll, and the
+  fight starts on the second bar line (Eiffel Tower, whose bars are short:
+  the third), 2-4 s in, about when the boss lands.
+- **Boss fight.** A 24-bar form of its own: riff 8, climax 8, break 4,
+  build 4. The theme's riff is still in it, usually an octave down with the
+  b2 and the b5 in its chords; the bass runs in sixteenths (Eiffel: driven
+  8ths); the cheerful layers go (agogô, manjira, pompe, open hats...) and
+  one low voice comes in (karnal, trombones, chant, organ, horns, reese).
+- Ultimate, danger and the KOs work as in the plain song, with the boss's
+  climax. An ultimate or a danger from before the entrance is dropped, so
+  the boss always gets its riff first (`tests/music_boss_test`).
+- In the code: `layer()` goes silent when a boss is in, `bossLayer()` gives
+  a part of the boss form, and all of them sit in one `$:` block behind a
+  `.pick()`, so a fight without a boss doesn't pay for them.
+
+Not for the match theme (no story stage plays it). The Dragon Clan HQ plays
+Giza's song, so Giza's section is the clan leader's.
+
 ## What the match publishes
 
 `presentation/audio/match_music.gd` (its header is the reference). There is
@@ -121,7 +149,7 @@ fighters" are everyone in versus and the players' team in co-op.
 Signals: `fighting`, `health_min`, `health_local`, `ki_max`, `charging`,
 `combo`, `timer`, `time_left`, `round_number`, `match_point`,
 `final_round`, `paused`, and for co-op `wave`, `last_wave`, `breather`,
-`enemies_left`, `downed`.
+`enemies_left`, `downed`, `boss_in`.
 
 Events: `hit`, `heavy_hit`, `block`, `guard_break`, `perfect_dodge`,
 `vanish`, `super`, `ultimate`, `ko` (co-op enemies: `enemy_ko`),
@@ -150,6 +178,7 @@ threshold) and a minimum time on.
 | `hurry` | under 15 s on the round clock |
 | `finale` | the round or co-op wave that can end the match for either side |
 | `calm` | nobody is fighting: round intro / outro, a co-op breather |
+| `boss` | a story general or the final boss is in: from its entrance to the end of the run |
 
 Thresholds live here, not in songs, so every song (and a player's
 replacement song) agrees on what "danger" means; a song that wants its own

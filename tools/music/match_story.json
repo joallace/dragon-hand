@@ -12,7 +12,7 @@
     {"t": 0.0, "label": "round 1", "mark": false, "fire": ["round_start"],
      "set": {"fighting": 0, "health_min": 1, "health_local": 1, "ki_max": 0, "charging": 0, "combo": 0,
              "timer": 1, "time_left": 99, "round_number": 1, "match_point": 0, "final_round": 0, "paused": 0,
-             "wave": 0, "last_wave": 0, "breather": 0, "enemies_left": 0, "downed": 0}},
+             "wave": 0, "last_wave": 0, "breather": 0, "enemies_left": 0, "downed": 0, "boss_in": 0}},
     {"t": 1.5, "label": "FIGHT!", "fire": ["fight"], "set": {"fighting": 1}},
     {"t": 9.0, "label": "super", "fire": ["super"], "set": {"health_min": 0.8}},
     {"t": 13.0, "label": "vanish", "fire": ["vanish"]},

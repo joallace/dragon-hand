@@ -22,6 +22,17 @@
 //             the strings ring out, then a taiko heartbeat until FIGHT!
 //   final KO  the beat stops and the song resolves to A minor under the
 //             gong; silence until the results
+//   boss      (story mode) everything stops on the next eighth under the gong
+//             and the war horns on A against Bb, a woodblock speeding up as
+//             for a general walking on in the opera, and from the second bar
+//             line the boss fight plays until the end, 24 bars, looping:
+//     riff 8    Am Am Bb/A Am | F Ebdim Bb E7b9: the erhu's tune an octave
+//               down with the b2 and b5 in it, the drums doubled, horns, a
+//               galloping bass; no drone, woodblock or guzheng tune
+//     climax 8  F G Am Eb | F Dm Bb E7b9   erhu up high, the horns hammering
+//     break 4   the gong, a far drum, the erhu trembling over a pulsing A
+//     build 4   E F G G#, rolls, riser
+//             ultimate, danger and the KOs work as above, in its climax
 setcpm(148 / 4)
 
 // A layer's parts [bars 1-16, climax, break, build] as the 32-bar form.
@@ -37,21 +48,33 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // from the second bar line), or until the next FIGHT! (an ultimate that
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
-  .mul(since("fight").gt(since("ultimate")))
+  .mul(since("fight").gt(since("ultimate"))).mul(since("boss").gt(since("ultimate")))
+// A story boss: 0 = none, 2 = its entrance (from the next eighth until the
+// second bar line; everything is out but the sting), 1 = the boss fight.
+const boss = cue("boss", 1 / 8)
+  .mul(since("boss", 1 / 8).lt(1).add(since("boss", 1).lt(1)).gt(0).add(1))
+// A part through the fight: `loop`, or `climax` in danger / after an ultimate.
+const fight = (loop, climax, band, danger) => ultimate.pick([
+  danger.pick([
+    loop,
+    band ? from("danger", climax.late(4)).mask(since("danger", 1).gte(4)) : from("danger", climax),
+  ]),
+  from("ultimate", climax.late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+])
 // A layer through the fight: its form, from bar 1 at every FIGHT!; the
 // climax while danger lasts (a band layer only after 4 bars of drums);
 // after an ultimate, out until the second bar line, then the climax for 8
 // bars. `extra`: the layer's own moments.
 const layer = (p, band = false, extra = silence) => calm.pick([stack(
-  ultimate.pick([
-    cue("danger").pick([
-      from("fight", form(p)),
-      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
-    ]),
-    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
-  ]),
+  boss.pick([fight(from("fight", form(p)), p[1], band, cue("danger")), silence]),
   extra,
 ), silence])
+// A layer of the boss fight: [riff, climax, break, build] as a 24-bar form
+// from the end of the entrance. A danger older than the boss doesn't count:
+// the boss gets its riff first.
+const bossDanger = cue("danger").mul(since("danger", 1).lt(since("boss", 1)))
+const bossForm = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+const bossLayer = (p, band = false) => fight(from("boss", bossForm(p).late(1)), p[1], band, bossDanger)
 
 // Gong: a metallic FM hit with a crash on top, opening each eight bars and
 // the break; the "kuang" that stops the band for an ultimate.
@@ -169,7 +192,7 @@ $: layer([
 ], false, stack(
   on("ultimate", s("~ [ht ht mt mt lt lt lt lt]").gain(saw.range(.2, .9)), 1),
   on("danger", arrange([3, silence], [1, s("[ht ht mt mt lt lt [lt lt] [bd bd]]").gain(.8)]), 1, 4)
-    .mask(cue("danger")),
+    .mask(bossDanger),
 )).room(.3)
 const snare = s("~ sd ~ sd")
 $: layer([
@@ -190,6 +213,115 @@ $: layer([silence, silence, silence, s("pink").slow(4)], true)
 
 // FIGHT!: taiko strokes, the last one big.
 $: on("fight", s("[lt ~ lt lt bd ~ ~ ~]"), 1 / 8).room(.5).gain(.9)
+
+// The boss's own voice: long war horns, the filter swelling open.
+const longHorns = (p) => p.s("supersaw").unison(5).detune(.22).spread(.5)
+  .lpf(420).lpenv(2.6).lpattack(.2).lpdecay(.5).lpsustain(.4).resonance(2).shape(.5)
+  .attack(.04).decay(.5).sustain(.7).release(.3).room(.35).roomsize(2)
+
+// Boss entrance: gong and horns, the woodblock and drums speeding up.
+$: stack(
+  gong(on("boss", note("a1"), 1 / 8)),
+  longHorns(on("boss", note("[a1,e2,a2,bb2]"), 1 / 8)).release(1.4).postgain(.95),
+  on("boss", stack(s("sbd").note("a1").decay(1.3).pdecay(.08), s("cr").gain(.5)), 1 / 8),
+  on("boss", s("[rim rim] rim*3 rim*4 rim*8").gain(saw.range(.35, .9)), 1).room(.3),
+  on("boss", s("[lt ~] [lt lt] lt*4 [mt mt lt lt lt lt bd bd]").gain(saw.range(.3, 1)), 1).room(.3),
+).mask(cue("boss", 1 / 8)).mask(calm.lt(1))
+
+// The boss fight (one block, so it costs nothing without a boss).
+$: calm.pick([boss.pick([silence, stack(
+  // Drums: the big drum and the toms doubled, a roll closing every four bars.
+  bossLayer([
+    s("bd ~ ~ bd ~ ~ bd ~ bd ~ ~ bd ~ ~ bd bd"),
+    s("bd ~ ~ bd ~ ~ bd ~"),
+    silence,
+    s("<bd*4 bd*4 bd*8 bd*8>").velocity("<.6 .7 .8 1>"),
+  ]).gain(.85),
+  bossLayer([
+    s("sbd ~ ~ sbd ~ ~ ~ ~"),
+    s("sbd ~ ~ sbd ~ ~ sbd ~"),
+    s("<[sbd ~ ~ ~ ~ ~ ~ ~] [sbd ~ ~ ~ ~ ~ sbd sbd]>"),
+    s("sbd ~ ~ ~"),
+  ]).note("a1").pdecay(.08).decay(.45).room(.3).duck(2).duckattack(.18).duckdepth(.45).gain(.95),
+  bossLayer([
+    s("<[~ lt lt ~ mt ~ lt lt ~ lt lt ~ mt ~ lt lt]!3 [ht ht mt mt lt lt [lt lt] [bd bd]]>").gain(.75),
+    s("<[~ [~ lt] mt ~ lt [~ lt] mt [lt lt]]!3 [ht ht mt mt lt lt [lt lt] [bd bd]]>").gain(.75),
+    silence,
+    s("<lt*4 lt*8 [lt lt mt lt]*4 [ht ht mt mt lt lt lt lt]*2>").gain(saw.range(.3, .9).slow(4)),
+  ]).room(.3),
+  bossLayer([
+    stack(s("~ sd ~ sd"), s("~ ~ ~ [~ ~ sd sd]").velocity(.3)),
+    stack(s("~ sd ~ sd"), s("[~ sd]*4").velocity(.25)),
+    silence,
+    s("<~ ~ sd*8 sd*16>").velocity(saw.range(0, .9).slow(4)),
+  ]).shape(.35).lpf(6000).room(.35).gain(.75),
+  bossLayer([s("hh*16"), s("hh*16"), silence, s("hh*8")]).gain("[.3 .1 .2 .1]*4"),
+  gong(bossLayer([note("<a1 ~!3>"), note("<a1 ~!7>"), note("<a1 ~!3>"), silence], true)).postgain(.8),
+  bossLayer([s("<cr ~!3>"), s("<cr ~!3>"), silence, silence], true).room(.5).gain(.4),
+  // Bass: a gallop on A, Bb and Eb leaning in.
+  bossLayer([
+    note(`<
+      [a1 ~ a1 a1 a2 ~ a1 a1 a1 ~ a1 a1 bb1 ~ a1 a1]
+      [a1 ~ a1 a1 a2 ~ a1 a1 eb2 ~ eb2 eb2 d2 ~ c2 bb1]
+      [bb1 ~ bb1 bb1 bb2 ~ bb1 bb1 a1 ~ bb1 bb1 d2 ~ c2 bb1]
+      [a1 ~ a1 a1 a2 ~ a1 a1 g1 ~ a1 a1 bb1 ~ a1 g1]
+      [f1 ~ f1 f1 f2 ~ f1 f1 f1 ~ f1 f1 c2 ~ a1 f1]
+      [eb1 ~ eb1 eb1 eb2 ~ eb1 eb1 a1 ~ a1 a1 gb1 ~ f1 eb1]
+      [bb1 ~ bb1 bb1 bb2 ~ bb1 bb1 f1 ~ bb1 bb1 d2 ~ bb1 f1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 f1 ~ e1 e1 gs1 ~ b1 gs1]>`),
+    note("[0 ~ 0 0] [12 ~ 0 0] [0 ~ 0 0] [12 ~ 7 12]").add(note("<29 31 33 27 29 26 34 28>")),
+    note("a1*8").velocity("[.8 .5]*4"),
+    note("<e1*8 f1*8 g1*8 gs1*8>").velocity("<.7 .8 .9 1>"),
+  ], true).s("sawtooth").lpf(440).lpenv(2.8).lpdecay(.1).lpsustain(.2).resonance(7).shape(.42)
+    .decay(.16).sustain(.4).release(.04).gain(.95),
+  // Long horns: a call on each odd bar, answering the erhu.
+  longHorns(bossLayer([
+    note("<[a1,e2,a2] ~ [bb1,f2,bb2] ~ [f2,c3] [eb2,a2] [bb1,f2] [e2,d3]>").gain(.75),
+    silence,
+    note("<[a1,e2,bb2] ~ [a1,eb2,a2] ~>").gain(.7),
+    silence,
+  ], true)).postgain(.75),
+  // War horns: stabs from bar 5, the climax's chords, the build's climb.
+  bossLayer([
+    note("<[f2,c3,f3] [eb2,a2,gb3] [bb2,f3,bb3] [e2,b2,gs3,d4]>").mask("<0!4 1!4>")
+      .struct("<[~ ~ ~ x ~ ~ x ~]!3 [~ ~ ~ x ~ x x x]>"),
+    note("<[f2,c3,f3,a3] [g2,d3,g3,b3] [a2,e3,a3,c4] [eb3,g3,bb3] [f2,c3,f3,a3] [d3,f3,a3] [bb2,f3,bb3,d4] [e2,b2,gs3,d4]>")
+      .struct("<[x ~ ~ x ~ ~ x ~]!3 [x ~ x ~ x x x x]>"),
+    silence,
+    note("<[e2,b2,e3] [f2,c3,a3] [g2,d3,b3] [gs2,d3,b3,f4]>").struct("x*8").velocity(saw.range(.3, 1).slow(4)),
+  ], true).s("supersaw").unison(5).detune(.25).spread(.6).lpf(1500).lpenv(1.7).lpdecay(.12)
+    .attack(.012).decay(.18).sustain(.35).release(.07).shape(.4).room(.2).orbit(2).gain(.58),
+  // Guzheng: no tune, a ticking half step; the chords in the climax.
+  bossLayer([
+    note("<[a4 a4 bb4 a4]*4 [a4 a4 eb5 a4]*4 [bb4 bb4 d5 bb4]*4 [a4 a4 bb4 a4]*4>").lpf(1800).gain(.42),
+    note(`<
+      [f4 c5 a4 c5 f5 c5 a4 c5]*2 [g4 d5 b4 d5 g5 d5 b4 d5]*2
+      [a4 e5 c5 e5 a5 e5 c5 e5]*2 [eb4 bb4 g4 bb4 eb5 bb4 g4 bb4]*2
+      [f4 c5 a4 c5 f5 c5 a4 c5]*2 [d4 a4 f4 a4 d5 a4 f4 a4]*2
+      [bb4 f5 d5 f5 bb5 f5 d5 f5]*2 [e4 b4 gs4 d5 f5 d5 gs4 b4]*2>`).lpf(4200).gain(.55),
+    silence,
+    note("<[e4 b4 e5 b4]*4 [f4 c5 f5 c5]*4 [g4 d5 g5 d5]*4 [gs4 d5 f5 b5]*4>")
+      .lpf("<1800 2600 3400 4200>").gain("<.4 .5 .6 .7>"),
+  ], true).s("triangle").fmi(1.6).fmh(3).decay(.1).sustain(0).release(.04)
+    .pan(sine.range(.3, .7).slow(2)).delay(.15).delaytime(.203).delayfeedback(.25),
+  // Erhu: the tune an octave down and soured, rising from bar 5; the
+  // climax's long notes; trembling over the break.
+  slide(bossLayer([
+    note(`<
+      [a3 ~ c4 d4 e4 ~ d4 c4] [d4 eb4 ~ g4 eb4 ~ d4 ~]
+      [d4 ~ bb3 d4 f4 ~ d4 bb3] [a3 ~ c4 eb4 d4 ~ c4 bb3]
+      [a4 ~ c5 f5 ~ c5 a4 c5] [a4 ~ c5 eb5 ~ gb5 eb5 ~]
+      [f5 ~ d5 bb4 ~ d5 f5 bb5] [gs5 ~ f5 e5 d5 ~ b4 gs4]>`).superimpose((x) => x.add(note(12)).velocity(.5)),
+    note(`<
+      [a5@3 c6] [b5@2 d6 g5] [e6@3 c6] [eb6@2 g6 bb5]
+      [f6@2 c6 a5] [f6@2 a6 d6] [bb6@3 f6] [gs6@2 f6 b5]>`),
+    note("<bb5*16 a5*16 eb6*16 [a5*8 bb5*8]>").velocity("<.5 .6 .7 .8>"),
+    note("<~ ~ [~ ~ d5 g5] [gs5 b5 d6 f6]>"),
+  ], true)).s("sawtooth").attack(.025).decay(.2).sustain(.6).release(.1).lpf(2400).resonance(3).shape(.25)
+    .vib(5.5).vibmod(.22).room(.35).delay(.12).delaytime(.203).gain(.6),
+  bossLayer([silence, silence, silence, s("pink").slow(4)], true)
+    .attack(5).sustain(1).release(.05).hpf(1200).gain(.35),
+), silence]), silence])
 
 // Between rounds (and co-op waves): a taiko heartbeat from the bar line
 // after the KO (under the chord still ringing) until the band is back;

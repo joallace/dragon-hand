@@ -145,6 +145,9 @@ flips at once, as moments) and read in songs with `game()` / `cue()` /
 `on()` / `since()` / `from()` (`host.mjs`).
 `audio/match_music.gd` (`MatchMusic`, in the match scene) publishes the
 match's; a new hook is a signal, an event or a cue line, not engine code.
+Story stages' songs have a boss section on the `boss` cue
+(docs/music_hooks.md "The boss", `tests/music_boss_test`); a stage added to
+the story map needs one.
 The pause is the exception: `Music` itself ducks and low-passes every track
 on the `paused` signal (`Tuning.music.pause_*`; desktop: player volume + a
 low-pass it adds to the Music bus; web: `set_output_gain` +

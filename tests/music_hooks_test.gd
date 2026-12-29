@@ -17,7 +17,9 @@ const ONE_HIT_HEALTH := 1.0
 ## Every signal MatchMusic promises (its header).
 const SIGNALS: Array[StringName] = [&"fighting", &"health_min", &"health_local", &"ki_max", &"charging",
 	&"combo", &"timer", &"time_left", &"round_number", &"match_point", &"final_round", &"paused",
-	&"wave", &"last_wave", &"breather", &"enemies_left", &"downed"]
+	&"wave", &"last_wave", &"breather", &"enemies_left", &"downed", &"boss_in"]
+## Ticks allowed for the minions of a story stage's last wave to fall.
+const BOSS_TICKS := 3600
 
 var _failures := 0
 var _changes: Array = []  # [cue, on]
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_test_default_cues()
 	_test_match()
 	_test_coop()
+	_test_story_boss()
 	print("music_hooks_test: %s" % ("FAIL" if _failures > 0 else "PASS"))
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -274,6 +277,38 @@ func _test_match() -> void:
 
 	_stop(nodes)
 	_check(not Music._state.has_signal_named(&"health_min"), "leaving the match clears the signals")
+
+
+## A story stage's last wave: the boss cue is off until the general's
+## entrance, on from its first tick, and off again after a restart.
+func _test_story_boss() -> void:
+	var chars: Array[StringName] = [&"brawler"]
+	var cfg := StoryRun.create(21, chars).stage_config()
+	cfg.players[0].input_kind = PlayerSlotConfig.InputKind.CPU
+	cfg.players[0].cpu_level = Tuning.cpu.level_names.size() - 1
+	cfg.coop.waves = [cfg.coop.waves[cfg.coop.waves.size() - 1]]
+	var nodes := _start(cfg)
+	var director: MatchDirector = nodes[0]
+	var music: MatchMusic = nodes[2]
+	var state := MusicState.new(Tuning.music.cues)
+	var early := false
+	for i in BOSS_TICKS:
+		director.step()
+		music.publish()
+		if director.coop.entering_boss() != null:
+			break
+		early = early or Music.signal_value(&"boss_in") != 0.0
+		_weaken(director.fighters.filter(func(f: Fighter) -> bool: return f.team != CoopRun.HUMAN_TEAM))
+	_check(director.coop.in_entrance() and not early and Music.signal_value(&"boss_in") == 1.0,
+			"story: boss_in rises with the general's entrance, not before")
+	for name in SIGNALS:
+		state.set_signal(name, Music.signal_value(name))
+	state.update(TICK)
+	_check(state.is_cue_on(&"boss"), "story: the boss cue is on during the entrance")
+	director.restart()
+	music.publish()
+	_check(Music.signal_value(&"boss_in") == 0.0, "story: a restarted stage has no boss yet")
+	_stop(nodes)
 
 
 func _test_coop() -> void:

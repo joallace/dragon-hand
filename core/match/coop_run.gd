@@ -314,6 +314,11 @@ func front_wave() -> int:
 	return wave_total()
 
 
+## A boss has come in this run (its entrance counts; stays true once beaten).
+func boss_entered() -> bool:
+	return not _boss_slots.is_empty()
+
+
 func boss_waiting() -> bool:
 	return roster_boss() != &"" and _boss_slots.is_empty()
 

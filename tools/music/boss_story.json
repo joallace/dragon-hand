@@ -1,0 +1,21 @@
+{
+  "about": [
+    "A story stage's last wave, shortened: the plain song, then the general's entrance and its fight, with every",
+    "moment a boss section has to work with. Same format as match_story.json; in the boss fight the whole",
+    "24-bar boss form is heard before the ultimate, danger and the final KO, at every track's tempo.",
+    "tools/music/pipeline.sh renders it as boss.wav for the songs that read the boss cue."
+  ],
+  "seconds": 132.0,
+  "moments": [
+    {"t": 0.0, "label": "stage", "mark": false, "fire": ["round_start"],
+     "set": {"fighting": 0, "health_min": 1, "health_local": 1, "ki_max": 0, "charging": 0, "combo": 0,
+             "timer": 1, "time_left": 9999, "round_number": 1, "match_point": 0, "final_round": 0, "paused": 0,
+             "wave": 3, "last_wave": 1, "breather": 0, "enemies_left": 4, "downed": 0, "boss_in": 0}},
+    {"t": 1.5, "label": "FIGHT!", "fire": ["fight"], "set": {"fighting": 1}},
+    {"t": 16.0, "label": "boss enters", "set": {"boss_in": 1, "enemies_left": 1}},
+    {"t": 19.3, "label": "boss fights", "mark": true},
+    {"t": 76.0, "label": "ultimate", "fire": ["ultimate"], "set": {"health_min": 0.55}},
+    {"t": 98.0, "label": "danger (under 30%)", "set": {"health_min": 0.25}},
+    {"t": 122.0, "label": "final KO", "fire": ["enemy_ko", "run_end", "final_ko"], "set": {"fighting": 0}}
+  ]
+}

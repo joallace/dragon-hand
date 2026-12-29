@@ -77,6 +77,8 @@ extends Resource
 	MusicCue.make(&"finale", "final_round > 0.5 or last_wave > 0.5"),
 	# Nobody is fighting: round intro / outro, a co-op breather.
 	MusicCue.make(&"calm", "fighting < 0.5 or breather > 0.5"),
+	# A story general or the final boss is in: from its entrance to the end.
+	MusicCue.make(&"boss", "boss_in > 0.5"),
 ]
 
 @export_group("Pause")
@@ -131,8 +133,9 @@ extends Resource
 
 @export_group("Script limits")
 ## Wall-clock limit for evaluating a song / for one event query, so a
-## runaway script cannot hang the music thread.
-@export var load_time_limit_msec: int = 2000
+## runaway script cannot hang the music thread. The stage songs with a boss
+## section take about 1.2 s to evaluate on a desktop.
+@export var load_time_limit_msec: int = 3000
 @export var query_time_limit_msec: int = 250
 @export var memory_limit_bytes: int = 128 * 1024 * 1024
 ## Web: a song's worker must import the Strudel bundle within this time, and

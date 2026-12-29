@@ -451,7 +451,14 @@ rush keep their air tracks), set by `generate_moves.gd` (`claws`). Their
 ki is fire, the warden's ice (`CharacterDef.ki_fx`: blasts, beams and beam supers drawn as
 flames, `fx_fire` on the energy shaders); the zoner breathes its beams
 from the drawn mouth (`fire_breath`; the sim's beam starts at the hands
-as any beam's, only the drawing differs).
+as any beam's, only the drawing differs). Each taunts its own way
+(`StateTracks` `taunt_<id>`, also played after the leap of its entrance):
+the grappler cups an ear to the crowd, slaps its belt and throws its arms
+wide; the zoner breathes in, huffs and flicks ash off its shoulder; the
+clawer prowls, hones its talons and points one at you; the warden bows in
+prayer, knocks on its shield and holds out a palm; the phantom hides behind
+its arms, bows and hushes you; the bulwark stomps, thumps its breastplate
+and raps its helm.
 
 As built (step 5, before the looks above): all six on the one dragonkin
 body (`fighter_dragon.glb`, still built as the shared base), apart by colour, uniform `body_scale` (1.1-1.32,

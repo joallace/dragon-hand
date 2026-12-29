@@ -122,6 +122,67 @@ const TRACKS := {
 		[0.8, &"taunt_sprite_lounge_l", E_IN_OUT], [0.83, &"taunt_sprite_lounge_l", LIN],
 		[0.88, &"taunt_sprite_point", E_OUT], [1.0, &"taunt_sprite_point", LIN],
 	]},
+	# The story generals (also played, squeezed, on their entrance). Grappler:
+	# an ear to the crowd, two slaps on the belt, arms thrown wide.
+	&"taunt_dragon_grappler": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.12, &"taunt_grappler_ear", E_OUT], [0.32, &"taunt_grappler_ear", LIN],
+		[0.4, &"taunt_grappler_belt_open", E_IN_OUT], [0.44, &"taunt_grappler_belt_open", LIN],
+		[0.5, &"taunt_grappler_belt", E_IN], [0.55, &"taunt_grappler_belt", LIN],
+		[0.62, &"taunt_grappler_belt_open", E_OUT],
+		[0.68, &"taunt_grappler_belt", E_IN], [0.74, &"taunt_grappler_belt", LIN],
+		[0.86, &"taunt_grappler_wide", E_OUT], [1.0, &"taunt_grappler_wide", LIN],
+	]},
+	# Zoner: a long breath in, huffed out; ash flicked off the shoulder twice;
+	# hands clasped behind its back.
+	&"taunt_dragon_zoner": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.16, &"taunt_zoner_inhale", E_IN_OUT], [0.23, &"taunt_zoner_inhale", LIN],
+		[0.29, &"taunt_zoner_huff", E_IN], [0.39, &"taunt_zoner_huff", LIN],
+		[0.5, &"taunt_zoner_dust", E_IN_OUT], [0.54, &"taunt_zoner_dust", LIN],
+		[0.6, &"taunt_zoner_dust_flick", E_IN], [0.66, &"taunt_zoner_dust", E_IN_OUT],
+		[0.72, &"taunt_zoner_dust_flick", E_IN], [0.76, &"taunt_zoner_dust_flick", LIN],
+		[0.88, &"taunt_zoner_proud", E_IN_OUT], [1.0, &"taunt_zoner_proud", LIN],
+	]},
+	# Clawer: quick. Down into a prowl, talons honed on each other twice, the
+	# head cocked, a claw levelled at the prey.
+	&"taunt_dragon_clawer": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.09, &"taunt_clawer_prowl", E_OUT], [0.16, &"taunt_clawer_prowl", LIN],
+		[0.23, &"taunt_clawer_hone_in", E_IN_OUT], [0.29, &"taunt_clawer_hone_out", E_IN],
+		[0.33, &"taunt_clawer_hone_out", LIN],
+		[0.4, &"taunt_clawer_hone_in", E_IN_OUT], [0.46, &"taunt_clawer_hone_out", E_IN],
+		[0.5, &"taunt_clawer_hone_out", LIN],
+		[0.58, &"taunt_clawer_cock", E_OUT], [0.74, &"taunt_clawer_cock", LIN],
+		[0.81, &"taunt_clawer_point", E_IN], [1.0, &"taunt_clawer_point", LIN],
+	]},
+	# Warden: unhurried. A prayer bow, two knocks on the shield, a palm held
+	# out: come no further.
+	&"taunt_dragon_warden": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.16, &"taunt_warden_pray", E_IN_OUT], [0.34, &"taunt_warden_pray", LIN],
+		[0.45, &"taunt_warden_knock_load", E_IN_OUT],
+		[0.51, &"taunt_warden_knock", E_IN], [0.55, &"taunt_warden_knock", LIN],
+		[0.62, &"taunt_warden_knock_load", E_OUT],
+		[0.68, &"taunt_warden_knock", E_IN], [0.74, &"taunt_warden_knock", LIN],
+		[0.86, &"taunt_warden_halt", E_IN_OUT], [1.0, &"taunt_warden_halt", LIN],
+	]},
+	# Phantom: hidden behind its arms, thrown open, a stage bow, hush.
+	&"taunt_dragon_phantom": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.1, &"taunt_phantom_hide", E_IN_OUT], [0.2, &"taunt_phantom_hide", LIN],
+		[0.27, &"taunt_phantom_reveal", E_OUT], [0.36, &"taunt_phantom_reveal", LIN],
+		[0.48, &"taunt_phantom_bow", E_IN_OUT], [0.64, &"taunt_phantom_bow", LIN],
+		[0.8, &"taunt_phantom_hush", E_IN_OUT], [1.0, &"taunt_phantom_hush", LIN],
+	]},
+	# Bulwark: heavy. A stomp, a fist thumped twice on the breastplate, a knuckle rapped
+	# twice on the helm: hit me here.
+	&"taunt_dragon_bulwark": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.12, &"taunt_bulwark_lift", E_IN_OUT], [0.18, &"taunt_bulwark_lift", LIN],
+		[0.24, &"taunt_bulwark_stomp", E_IN], [0.32, &"taunt_bulwark_stomp", LIN],
+		[0.41, &"taunt_bulwark_thump_load", E_IN_OUT],
+		[0.47, &"taunt_bulwark_thump", E_IN], [0.51, &"taunt_bulwark_thump", LIN],
+		[0.57, &"taunt_bulwark_thump_load", E_OUT],
+		[0.63, &"taunt_bulwark_thump", E_IN], [0.68, &"taunt_bulwark_thump", LIN],
+		[0.77, &"taunt_bulwark_helm_load", E_IN_OUT], [0.83, &"taunt_bulwark_helm", E_IN],
+		[0.89, &"taunt_bulwark_helm_load", E_OUT], [0.95, &"taunt_bulwark_helm", E_IN],
+		[1.0, &"taunt_bulwark_helm", LIN],
+	]},
 	# Results screen (not fighter states: preview visuals play them once,
 	# then hold the last key, breathing). Victory, one per character like the
 	# taunts; each ends on a pose it can hold. Brawler, and any character

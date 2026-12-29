@@ -5,6 +5,8 @@ extends Node
 ##   godot res://tools/pose_sheet.tscn --resolution 320x240 -- out=<dir> [only=jab] [view=side|front34]
 ## `poses=guard,duck,...` instead draws those static poses in one strip;
 ## `char=bulk` draws that character's body (model, colour, body_scale).
+## `dist=1.4` pulls the camera back that much (the tall story generals' heads
+## are cut off at 1).
 ## `track=<StateTracks key>` (a taunt, "victory_titan", "defeat") draws that
 ## state track, STATE_CELLS samples over its length.
 ## `walk=right|left|forward|back` draws one walk cycle instead (the walk at
@@ -41,6 +43,7 @@ const CAMERA_FOV := 40.0
 var _vp: SubViewport
 var _cam: Camera3D
 var _visual: FighterVisual
+var _dist := 1.0
 
 
 func _ready() -> void:
@@ -56,6 +59,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	_build_stage(char_id)
+	_dist = float(args.get("dist", "1.0"))
 	await get_tree().process_frame
 	for view: String in VIEWS:
 		if args.has("view") and args["view"] != view:
@@ -72,8 +76,7 @@ func _ready() -> void:
 		for pose: StringName in MoveTracks.TRACKS:
 			if args.has("only") and StringName(args["only"]) != pose:
 				continue
-			_cam.position = VIEWS[view]
-			_cam.look_at(LOOK_AT)
+			_aim_camera(view)
 			var strip := Image.create(CELL.x * US.size(), CELL.y, false, Image.FORMAT_RGBA8)
 			for i in US.size():
 				_apply(MoveTracks.sample(pose, US[i], FighterVisual.POSES[&"idle"]))
@@ -86,8 +89,7 @@ func _ready() -> void:
 
 ## One strip of named static poses (FighterVisual.POSES / MoveTracks.KEY_POSES).
 func _static_strip(names: PackedStringArray, view: String, out: String) -> void:
-	_cam.position = VIEWS[view]
-	_cam.look_at(LOOK_AT)
+	_aim_camera(view)
 	var strip := Image.create(CELL.x * names.size(), CELL.y, false, Image.FORMAT_RGBA8)
 	for i in names.size():
 		_apply(MoveTracks.pose_of(StringName(names[i])))
@@ -105,8 +107,7 @@ func _state_strip(key: StringName, view: String, out: String) -> void:
 	if not StateTracks.TRACKS.has(key):
 		printerr("pose_sheet: unknown track=%s (have %s)" % [key, StateTracks.TRACKS.keys()])
 		return
-	_cam.position = VIEWS[view]
-	_cam.look_at(LOOK_AT)
+	_aim_camera(view)
 	var d := _visual.preview_def
 	var tuning := d.build_tuning(Tuning.fighter) if d != null else Tuning.fighter
 	var frames := StateTracks.frames_of(key, tuning)
@@ -132,8 +133,7 @@ func _walk_strip(dir_name: String, view: String, out: String) -> void:
 	if not WALK_DIRS.has(dir_name):
 		printerr("pose_sheet: unknown walk=%s (have %s)" % [dir_name, WALK_DIRS.keys()])
 		return
-	_cam.position = VIEWS[view]
-	_cam.look_at(LOOK_AT)
+	_aim_camera(view)
 	var d := _visual.preview_def
 	var speed := d.build_tuning(Tuning.fighter).walk_speed if d != null else Tuning.fighter.walk_speed
 	var vel: Vector2 = WALK_DIRS[dir_name] * speed
@@ -193,6 +193,14 @@ func _build_stage(char_id: StringName) -> void:
 	if char_id != &"":
 		_visual.preview_def = CharacterRegistry.load_def(char_id)
 	_vp.add_child(_visual)
+
+
+## The view's camera, `dist=` times as far (the aim rises with it, so the
+## feet stay near the bottom of the cell).
+func _aim_camera(view: String) -> void:
+	var at := Vector3(LOOK_AT.x, LOOK_AT.y * _dist, LOOK_AT.z)
+	_cam.position = at + (VIEWS[view] - LOOK_AT) * _dist
+	_cam.look_at(at)
 
 
 func _apply(pose: Dictionary) -> void:

@@ -54,7 +54,8 @@ func _ready() -> void:
 	_visual.queue_free()
 	_test_live_jab()
 	_test_live_air_blast()
-	_test_live_taunts()
+	_test_live_taunts([&"sprite", &"bulk"])
+	_test_live_taunts([&"dragon_clawer", &"dragon_bulwark"])
 	print("MOVE TRACKS TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -162,12 +163,13 @@ func _test_state_tracks() -> void:
 	_check(StateTracks.key_for(&"idle", &"idle") == &"", "idle has no state track")
 
 
-## Taunts: every roster character plays a taunt of its own (no two share a
-## track), unknown characters the plain one, and no frame of any taunt sinks
-## the body into the floor (grounded keys stay planted like idle).
+## Taunts: every character, the story's generals too, plays a taunt of its own
+## (no two share a track), unknown characters the plain one, and no frame of
+## any taunt sinks the body into the floor (grounded keys stay planted like
+## idle).
 func _test_taunts() -> void:
 	var seen := {}  # keys array -> character
-	for id in CharacterRegistry.ids():
+	for id in CharacterRegistry.all_ids():
 		var key := StateTracks.key_for(&"taunt", &"taunt", Fighter.DodgeKind.DODGE, id)
 		if not _check(key != &"" and StateTracks.TRACKS.has(key), "%s has a taunt track (%s)" % [id, key]):
 			continue
@@ -246,8 +248,7 @@ func _test_result_tracks() -> void:
 
 
 ## Real match: each fighter's visual plays its own character's taunt.
-func _test_live_taunts() -> void:
-	var chars: Array[StringName] = [&"sprite", &"bulk"]
+func _test_live_taunts(chars: Array[StringName]) -> void:
 	var cfg := MatchConfig.from_defaults()
 	cfg.round_time_seconds = 0
 	for i in 2:

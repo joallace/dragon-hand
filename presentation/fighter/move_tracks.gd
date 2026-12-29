@@ -25,17 +25,20 @@ extends RefCounted
 
 const EASE_IN := 2.6
 const EASE_OUT := 0.4
+## A strike thrown on the way in (the jab's step-in): the arm is seen going
+## out over most of the startup, still speeding up into the contact.
+const EASE_REACH := 1.6
 const EASE_IN_OUT := -2.0
 const LINEAR := 1.0
 
 ## Authored key poses; KEY_POSES adds the claw slashes' (CLAW_SWINGS).
 const BASE_KEY_POSES := {
 	# --- jab: lead (left) straight --------------------------------------------
-	&"jab_load": {&"torso": Vector3(-4, -6, 0), &"head": Vector3(-2, 10, 0),
-		&"sh_l": Vector3(40, 0, -5), &"el_l": Vector3(120, 0, 0),
-		&"sh_r": Vector3(45, 0, -10), &"el_r": Vector3(120, 0, 0),
-		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-28, 0, 0),
-		&"hip_r": Vector3(-14, 0, 5), &"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.052, 0.0)},
+	&"jab_load": {&"torso": Vector3(-10, 16, 0), &"head": Vector3(4, -10, 0),
+		&"sh_l": Vector3(18, 0, -14), &"el_l": Vector3(128, 0, 0),
+		&"sh_r": Vector3(52, 0, -6), &"el_r": Vector3(122, 0, 0),
+		&"hip_l": Vector3(28, 0, -5), &"kn_l": Vector3(-46, 0, 0),
+		&"hip_r": Vector3(-10, 0, 5), &"kn_r": Vector3(-34, 0, 0), &"root": Vector3(0, -0.092, 0.02)},
 	&"jab_hit": {&"torso": Vector3(-10, -30, 0), &"head": Vector3(6, 26, 0),
 		&"sh_l": Vector3(95, 0, -25), &"el_l": Vector3(5, 0, 0),
 		&"sh_r": Vector3(55, 0, -8), &"el_r": Vector3(125, 0, 0),
@@ -52,11 +55,11 @@ const BASE_KEY_POSES := {
 		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-24, 0, 0),
 		&"hip_r": Vector3(-16, 0, 5), &"kn_r": Vector3(-12, 0, 0), &"root": Vector3(0, -0.05, -0.04)},
 	# --- jab2: rear (right) cross, hip and back heel turn through -------------
-	&"jab2_load": {&"torso": Vector3(-4, -12, 0), &"head": Vector3(-2, 12, 0),
-		&"sh_r": Vector3(35, 0, 10), &"el_r": Vector3(125, 0, 0),
-		&"sh_l": Vector3(60, 0, -15), &"el_l": Vector3(110, 0, 0),
-		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-30, 0, 0),
-		&"hip_r": Vector3(-14, 0, 5), &"kn_r": Vector3(-22, 0, 0), &"root": Vector3(0, -0.056, 0.02)},
+	&"jab2_load": {&"torso": Vector3(-8, -30, 0), &"head": Vector3(2, 28, 0),
+		&"sh_l": Vector3(64, 0, -12), &"el_l": Vector3(100, 0, 0),
+		&"sh_r": Vector3(18, 0, 16), &"el_r": Vector3(128, 0, 0),
+		&"hip_l": Vector3(28, 0, -5), &"kn_l": Vector3(-48, 0, 0),
+		&"hip_r": Vector3(-6, 0, 5), &"kn_r": Vector3(-42, 0, 0), &"root": Vector3(0, -0.1, 0.03)},
 	&"jab2_hit": {&"torso": Vector3(-10, 32, 0), &"head": Vector3(6, -28, 0),
 		&"sh_r": Vector3(97, 0, 28), &"el_r": Vector3(5, 0, 0),
 		&"sh_l": Vector3(55, 0, 8), &"el_l": Vector3(125, 0, 0),
@@ -73,11 +76,11 @@ const BASE_KEY_POSES := {
 		&"hip_l": Vector3(22, 0, -5), &"kn_l": Vector3(-26, 0, 0),
 		&"hip_r": Vector3(-14, 10, 5), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.057, -0.03)},
 	# --- hook: right, elbow out level, whole body turns through ---------------
-	&"hook_load": {&"torso": Vector3(-6, -25, 0), &"head": Vector3(0, 20, 0),
-		&"sh_r": Vector3(0, -20, 80), &"el_r": Vector3(100, 0, 0),
-		&"sh_l": Vector3(55, 0, 0), &"el_l": Vector3(120, 0, 0),
-		&"hip_l": Vector3(22, 0, -5), &"kn_l": Vector3(-34, 0, 0),
-		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-28, 0, 0), &"root": Vector3(0, -0.062, 0.02)},
+	&"hook_load": {&"torso": Vector3(-8, -44, 0), &"head": Vector3(2, 36, 0),
+		&"sh_l": Vector3(58, 0, 0), &"el_l": Vector3(115, 0, 0),
+		&"sh_r": Vector3(-5, -30, 80), &"el_r": Vector3(92, 0, 0),
+		&"hip_l": Vector3(32, 0, -5), &"kn_l": Vector3(-54, 0, 0),
+		&"hip_r": Vector3(-2, 0, 5), &"kn_r": Vector3(-50, 0, 0), &"root": Vector3(0, -0.12, 0.04)},
 	&"hook_hit": {&"torso": Vector3(-8, 45, 0), &"head": Vector3(6, -36, 0),
 		&"sh_r": Vector3(6, 22, 85), &"el_r": Vector3(60, 0, 0),
 		&"sh_l": Vector3(55, 0, 8), &"el_l": Vector3(125, 0, 0),
@@ -115,17 +118,17 @@ const BASE_KEY_POSES := {
 		&"hip_r": Vector3(85, 0, 0), &"kn_r": Vector3(-105, 0, 0),
 		&"hip_l": Vector3(-4, 0, -4), &"kn_l": Vector3(-18, 0, 0), &"root": Vector3(0, -0.055, -0.02)},
 	# --- heavy: rear power punch to the body, lead hand measures, deep lunge ---
-	&"heavy_load": {&"torso": Vector3(-2, -40, 0), &"head": Vector3(0, 30, 0),
-		&"sh_r": Vector3(-25, 0, 25), &"el_r": Vector3(120, 0, 0),
-		&"sh_l": Vector3(70, 0, -10), &"el_l": Vector3(60, 0, 0),
-		&"hip_l": Vector3(20, 0, -5), &"kn_l": Vector3(-35, 0, 0),
-		&"hip_r": Vector3(-5, 0, 5), &"kn_r": Vector3(-40, 0, 0), &"root": Vector3(0, -0.062, 0.06)},
+	&"heavy_load": {&"torso": Vector3(-26, -58, 0), &"head": Vector3(18, 46, 0),
+		&"sh_l": Vector3(72, 0, -8), &"el_l": Vector3(70, 0, 0),
+		&"sh_r": Vector3(-40, 0, 28), &"el_r": Vector3(95, 0, 0),
+		&"hip_l": Vector3(50, 0, -6), &"kn_l": Vector3(-84, 0, 0),
+		&"hip_r": Vector3(12, 0, 6), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, -0.207, 0.08)},
 	&"heavy_hit": {&"torso": Vector3(-16, 40, 0), &"head": Vector3(10, -32, 0),
 		&"sh_r": Vector3(44, 0, 42), &"el_r": Vector3(86, 0, 0),
 		&"sh_l": Vector3(30, 0, -15), &"el_l": Vector3(115, 0, 0),
 		&"hip_l": Vector3(48, 0, -5), &"kn_l": Vector3(-55, 0, 0),
 		&"hip_r": Vector3(-35, 20, 5), &"kn_r": Vector3(-5, 0, 0), &"root": Vector3(0, -0.179, -0.08)},
-	&"heavy_over": {&"torso": Vector3(-20, 50, 0), &"head": Vector3(12, -38, 0),
+	&"heavy_over": {&"torso": Vector3(-24, 60, 0), &"head": Vector3(15, -46, 0),
 		&"sh_r": Vector3(44, 0, 40), &"el_r": Vector3(58, 0, 0),
 		&"sh_l": Vector3(25, 0, -15), &"el_l": Vector3(118, 0, 0),
 		&"hip_l": Vector3(50, 0, -5), &"kn_l": Vector3(-58, 0, 0),
@@ -136,15 +139,16 @@ const BASE_KEY_POSES := {
 		&"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-40, 0, 0),
 		&"hip_r": Vector3(-20, 8, 5), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.091, -0.03)},
 	# --- finisher: lunging overhand right (string ender, counter, rush finish) ---
-	&"finisher_load": {&"torso": Vector3(-10, -45, 0), &"head": Vector3(0, 35, 0),
-		&"sh_l": Vector3(60, 0, -15), &"el_l": Vector3(80, 0, 0), &"sh_r": Vector3(-30, 0, 20),
-		&"el_r": Vector3(115, 0, 0), &"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-50, 0, 0),
-		&"hip_r": Vector3(-5, 0, 5), &"kn_r": Vector3(-45, 0, 0), &"root": Vector3(0, -0.11, 0.06)},
+	&"finisher_load": {&"torso": Vector3(16, -52, -6), &"head": Vector3(-12, 42, 4),
+		&"sh_l": Vector3(88, 0, -12), &"el_l": Vector3(22, 0, 0),
+		&"sh_r": Vector3(150, 0, 30), &"el_r": Vector3(118, 0, 0),
+		&"hip_l": Vector3(30, 0, -5), &"kn_l": Vector3(-30, 0, 0),
+		&"hip_r": Vector3(0, 0, 6), &"kn_r": Vector3(-44, 0, 0), &"root": Vector3(0, -0.085, 0.13)},
 	&"finisher_hit": {&"torso": Vector3(-14, 38, 0), &"head": Vector3(10, -30, 0),
 		&"sh_l": Vector3(25, 0, -20), &"el_l": Vector3(115, 0, 0), &"sh_r": Vector3(103, 0, 18),
 		&"el_r": Vector3(5, 0, 0), &"hip_l": Vector3(50, 0, -5), &"kn_l": Vector3(-60, 0, 0),
 		&"hip_r": Vector3(-40, 20, 5), &"kn_r": Vector3(-5, 0, 0), &"root": Vector3(0, -0.195, -0.04)},
-	&"finisher_over": {&"torso": Vector3(-18, 48, 0), &"head": Vector3(12, -38, 0),
+	&"finisher_over": {&"torso": Vector3(-28, 56, 0), &"head": Vector3(20, -44, 0),
 		&"sh_l": Vector3(25, 0, -20), &"el_l": Vector3(115, 0, 0), &"sh_r": Vector3(92, 0, 24),
 		&"el_r": Vector3(5, 0, 0), &"hip_l": Vector3(50, 0, -5), &"kn_l": Vector3(-60, 0, 0),
 		&"hip_r": Vector3(-40, 20, 5), &"kn_r": Vector3(-5, 0, 0), &"root": Vector3(0, -0.195, -0.06)},
@@ -1019,8 +1023,8 @@ const BASE_KEY_POSES := {
 ## Authored tracks; TRACKS adds the claw slashes' (CLAW_SWINGS).
 const BASE_TRACKS := {
 	&"jab": [
-		[0.0, &"jab_load", LINEAR], [0.5, &"jab_load", LINEAR],
-		[1.0, &"jab_hit", EASE_IN], [1.4, &"jab_over", EASE_OUT], [2.0, &"jab_hit", EASE_IN_OUT],
+		[0.0, &"jab_load", LINEAR], [0.25, &"jab_load", LINEAR],
+		[1.0, &"jab_hit", EASE_REACH], [1.4, &"jab_over", EASE_OUT], [2.0, &"jab_hit", EASE_IN_OUT],
 		[2.35, &"jab_back", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
 	],
 	&"jab2": [
@@ -1749,8 +1753,12 @@ static func pose_of(id: StringName) -> Dictionary:
 
 
 ## The pose dictionary (every FighterVisual joint + root) of track `pose`
-## at timeline `u`; missing joints come from `base`.
+## at timeline `u`; missing joints come from `base` (idle). A held load
+## keeps winding up and lets go waist first (StrikeMotion).
 static func sample(pose: StringName, u: float, base: Dictionary) -> Dictionary:
+	var w := StrikeMotion.windup_of(pose)
+	if not w.is_empty() and u < float(w["contact"]):
+		return StrikeMotion.sample_windup(w, u)
 	return sample_keys(TRACKS[pose], u, base)
 
 

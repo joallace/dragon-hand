@@ -128,6 +128,22 @@ folding (`strike_swing_reach_share`, `strike_toe_off_legs`), and lands
 under the body (`strike_travel_share`, `strike_lead_legs`), not at the far
 end of a lunge the string's next hit cuts short. Now at most 1.12.
 Captures: `tools/strike_sheet.tscn`.
+The rear boot trails on its toes, heel up (`_s_drag`,
+`strike_toe_drag_deg`), instead of floating flat: both boots hung 0.1-0.2 m
+up through the jab's step-in, now one stays within 0.055.
+Strike motion (done, `presentation/fighter/StrikeMotion`, `Tuning.anim`
+"Strikes"): what the tracks don't key by hand. A track that opens by
+holding a load pose (two equal keys) keeps coiling through the hold and
+lets go waist, chest, shoulder, fist, all landing on the contact key; a
+strike that connected (`Fighter.move_connected()`) stops on its target and
+rebounds, one that missed over-rotates and stumbles (not kicks' standing
+foot; slams, launchers, sweeps and claws carry on through a hit). The
+jab, cross, hook, heavy and finisher each load their own way (small coil,
+rear shoulder back, wide and low, deep crouch with the fist at the hip,
+leaning back with the fist behind the head). Hits: `BLOWS` says which way
+each strike travels (the `&"hit"` event's `pose`) and the hitstun pose and
+kicks follow it; the white flash lasts `hit_flash_time`. Tests:
+`move_tracks_test`, `strike_gait_test`.
 Head look-at (done): in control (`FighterVisual.LOOK_STATES`: idle, walk,
 guard, charge, attack, dash) the head turns toward the aim target's drawn
 head, the chest taking a share of the turn (`Tuning.anim` "Look at"). In

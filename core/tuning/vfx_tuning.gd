@@ -229,6 +229,10 @@ extends Resource
 ## glow on the shield, empty and full.
 @export var judgement_eye_size: float = 0.3
 @export var ward_glow_size: Vector2 = Vector2(0.9, 1.9)
+## The Emperor's thrown greatsword, standing point down in the floor: its
+## grip's height (m) and how far it leans (deg).
+@export var blade_stand_height: float = 2.5
+@export var blade_stand_lean_deg: float = 14.0
 ## Thrown shield spin (turns/s) and trail flare size (m).
 @export var shield_spin_turns: float = 2.5
 @export var shield_flare_size: float = 1.1

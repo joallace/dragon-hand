@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_g21m7"]
+
+[resource]
+script = ExtResource("1_g21m7")
+id = &"dragon_emperor_triumph_3"
+pose = &"blade_cleave"
+startup = 30
+active = 4
+recovery = 44
+damage = 55.0
+hitstun = 34
+guard_stun = 16
+knockback = Vector3(0, 7, 7)
+knockdown = true
+loop_group = &"launch"
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 14
+shake = 0.8
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1, 2)
+hitbox_radius = 0.4
+hitbox_length = 2.1
+lunge_speed = 5.0
+lunge_frames = 14
+track_frames = 22
+armor_hits = 3
+exclusive = true
+crushes_guard = true
+whiff_punish = true

@@ -17,6 +17,9 @@ var single_target: bool = false
 var a: Vector3
 var b: Vector3
 var radius: float = 0.5
+## More segments of the same hit, as a, b pairs with the same radius
+## (MoveData.swing_deg: the angles a swing passed this tick).
+var fan: PackedVector3Array = []
 ## Where the attack comes from (guard angle check).
 var origin: Vector3
 ## World axes used to orient knockback (attacker space -> world).

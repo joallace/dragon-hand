@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_wof1n"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cleave_crack.tres" id="2_k105x"]
+
+[resource]
+script = ExtResource("1_wof1n")
+id = &"dragon_emperor_cleave"
+button = 2
+pose = &"blade_cleave"
+startup = 36
+active = 4
+recovery = 34
+damage = 47.5
+hitstun = 34
+guard_stun = 18
+knockback = Vector3(0, -4, 4)
+knockdown = true
+loop_group = &"bounce"
+guard_ki_cost = 40.0
+guard_results = Array[int]([1, 1, 1])
+ground_bounce = true
+is_heavy = true
+hitstop = 12
+shake = 0.7
+z_counterable = true
+hitbox_offset = Vector3(0, 1, 2)
+hitbox_radius = 0.4
+hitbox_length = 2.1
+lunge_speed = 3.0
+lunge_frames = 12
+track_frames = 26
+armor_hits = 2
+spawn_kind = &"hazard_crack"
+spawn_frame = 36
+spawn_move = ExtResource("2_k105x")
+exclusive = true
+crushes_guard = true
+whiff_punish = true
+strike_range = 4.8

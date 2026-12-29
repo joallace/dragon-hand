@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_qappx"]
+
+[resource]
+script = ExtResource("1_qappx")
+id = &"dragon_emperor_hand_rush"
+pose = &"dash_punch"
+startup = 8
+active = 6
+recovery = 29
+damage = 11.5
+hitstun = 40
+guard_stun = 12
+knockback = Vector3(0, 0, 0.5)
+guard_ki_cost = 114.99999999999999
+guard_results = Array[int]([1, 1, 1])
+hitstop = 3
+grants_hit_ki = false
+single_target = true
+hitbox_offset = Vector3(0, 1.4949999, 1.0799999)
+hitbox_radius = 0.66
+lunge_speed = 14.0
+lunge_frames = 14
+track_frames = 14
+auto_next_on_hit = &"dragon_emperor_hand_rush_2"
+exclusive = true

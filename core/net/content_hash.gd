@@ -25,7 +25,7 @@ const SKIP_PROPS: Array[String] = [
 	"gait",
 	# CharacterDef's body colours, gold material flag, ki and hit looks (the
 	# sim never reads them).
-	"palette", "ki_fx", "hit_fx", "metallic_gold",
+	"palette", "ki_fx", "hit_fx", "metallic_gold", "weapon_path", "stance",
 	# StoryMapNode's drawing (the world map screen's; the run never reads it).
 	"place_name", "lat_lon", "map_offset",
 ]

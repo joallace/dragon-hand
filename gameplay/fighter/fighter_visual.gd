@@ -124,6 +124,8 @@ const BELT_HAND_AT := Vector3(0.0, -0.08, 0.0)
 ## Eyes in head space, the shield's middle in forearm space (m).
 const EYE_AT := Vector3(0.075, 0.24, -0.2)
 const SHIELD_AT := Vector3(-0.2, -0.12, 0.0)
+## The greatsword's grip in the right hand's space (m), blade out past the thumb.
+const WEAPON_GRIP_AT := Vector3(0.0, -0.13, -0.045)
 ## Ice block: size over the body (width, height share) and how clear it is.
 const ICE_BLOCK_RADIUS := 0.62
 const ICE_BLOCK_HEIGHT := 1.12
@@ -897,6 +899,9 @@ var _eye_glows: Array[MeshInstance3D] = []
 var _ward_glow: MeshInstance3D
 ## Belt lasso (Grappler): the belt off its waist.
 var _belt_lash: BeltLash
+## CharacterDef.weapon_path (the Emperor's greatsword): in the right hand, or
+## standing in the floor once thrown (_update_weapon).
+var _weapon: Node3D
 ## Block of ice round a frozen fighter (built the first time it freezes).
 var _ice_block: MeshInstance3D
 ## Glowing material: the model's toon material or the primitives' body colour.
@@ -2384,6 +2389,7 @@ func _update_flash(delta: float) -> void:
 	_update_belt()
 	_update_ice_block()
 	_update_mask()
+	_update_weapon()
 
 
 ## Aegis (Warden): the shield and its cracks on the model, Judgement's eyes and
@@ -2974,6 +2980,7 @@ func _build() -> void:
 		for side: float in [-1.0, 1.0]:
 			_eye_glows.append(_add_glow(&"head", Vector3(EYE_AT.x * side, EYE_AT.y, EYE_AT.z), "EyeGlow"))
 		_ward_glow = _add_glow(&"el_l", SHIELD_AT, "WardGlow")
+	_build_weapon(tint, d)
 
 	_rest = rest_pose()
 	var rest := _rest
@@ -2983,6 +2990,44 @@ func _build() -> void:
 	_idle_phase = randf() / maxf(Tuning.anim.breath_hz, 0.01)
 	_breath_phase = randf()
 	_tail_phase = randf()
+
+
+## The character's weapon in its right hand (none without a weapon_path).
+func _build_weapon(tint: Color, d: CharacterDef) -> void:
+	if d == null or d.weapon_path == "" or not ResourceLoader.exists(d.weapon_path) or not _joints.has(&"wr_r"):
+		return
+	_weapon = (load(d.weapon_path) as PackedScene).instantiate() as Node3D
+	_weapon.name = "Weapon"
+	var mat := FighterModel.make_material(tint, d.palette, d.metallic_gold)
+	for mi: Node in _weapon.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
+	(_joints[&"wr_r"] as Node3D).add_child(_weapon)
+	_hold_weapon()
+
+
+func _hold_weapon() -> void:
+	_weapon.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)), WEAPON_GRIP_AT)
+
+
+## The weapon follows the form the sim is in (so a rollback or a restart in
+## place puts it back in the hand): held in the first, then standing where he
+## threw it, point down.
+func _update_weapon() -> void:
+	if _weapon == null:
+		return
+	var hand := _joints[&"wr_r"] as Node3D
+	var thrown := _fighter.boss_phase > 0
+	var home: Node = self if thrown else hand
+	if _weapon.get_parent() != home:
+		_weapon.reparent(home, false)
+		_weapon.top_level = thrown
+		if not thrown:
+			_hold_weapon()
+	if thrown:
+		var v := Tuning.vfx
+		var lean := Basis.from_euler(Vector3(PI + deg_to_rad(v.blade_stand_lean_deg), 0.0, 0.0))
+		_weapon.global_transform = Transform3D(lean.scaled(_body.scale),
+				_fighter.thrown_blade_position() + Vector3.UP * v.blade_stand_height)
 
 
 ## A hidden icy flare on `joint` (the Warden's tells).

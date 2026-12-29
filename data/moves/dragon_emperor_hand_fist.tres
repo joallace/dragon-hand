@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_x8wfl"]
+
+[resource]
+script = ExtResource("1_x8wfl")
+id = &"dragon_emperor_hand_fist"
+pose = &"heavy"
+startup = 52
+active = 10
+recovery = 60
+damage = 100.0
+hitstun = 44
+knockback = Vector3(0, 6, 18)
+knockdown = true
+loop_group = &"blow_away"
+is_unblockable = true
+is_ultimate = true
+is_heavy = true
+hitstop = 20
+shake = 1.0
+grants_hit_ki = false
+hitbox_offset = Vector3(0.1, 1.45, 1.1)
+hitbox_radius = 0.75
+lunge_speed = 22.0
+lunge_start = 46
+lunge_frames = 16
+track_frames = 40
+exclusive = true

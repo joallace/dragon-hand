@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_f3jwx"]
+
+[resource]
+script = ExtResource("1_f3jwx")
+id = &"dragon_emperor_hand_ki_blast_shot"
+active = 1
+damage = 7.187499999999999
+hitstun = 16
+guard_stun = 8
+knockback = Vector3(0, 0, 2)
+guard_ki_cost = 6.8999999999999995
+hitstop = 3
+ki_gain = -2.0
+hitbox_offset = Vector3(0.2, 1.5525, 0.96000004)
+hitbox_radius = 0.36
+travel_speed = 22.0
+lifetime_frames = 70
+ki_power = 1

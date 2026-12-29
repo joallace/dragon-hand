@@ -10,8 +10,7 @@ extends Resource
 ## data/story/items (StoryItem).
 ## Generals (build step 5): `Run` pool, `Generals` health drops.
 ##
-## Until the final boss exists (build step 7) the HQ's boss is a roster
-## character at a higher CPU level.
+## The HQ's boss is the Dragon Emperor (build step 7, `Final boss`).
 
 @export_group("Run")
 ## Generals met in one run (the stages before the HQ). The map's fights
@@ -24,7 +23,7 @@ extends Resource
 	&"dragon_grappler", &"dragon_zoner", &"dragon_clawer", &"dragon_warden", &"dragon_phantom", &"dragon_bulwark",
 ]
 ## The clan leader at the HQ (the last stage).
-@export var final_boss: StringName = &"titan"
+@export var final_boss: StringName = &"dragon_emperor"
 ## The world map a run walks (data/story/maps/<id>.tres, StoryMap): its
 ## fights give the stages and their arenas; its fork count must leave
 ## enough generals in the pool for every fight (else some repeat).
@@ -69,6 +68,11 @@ extends Resource
 ## A beaten general's powers: each player picks one of at least this many
 ## moves (StoryRun.boon_offers).
 @export_range(1, 3) var boon_min_choices: int = 2
+
+@export_group("Final boss")
+## Health (permille of max) at which he takes each later form
+## (CharacterDef.phase_defs, in order). He drops a big orb at each.
+@export var final_boss_phase_at: PackedInt32Array = PackedInt32Array([550])
 
 @export_group("Ringside")
 ## Stages whose fighters wait outside the ring and leap in with their wave

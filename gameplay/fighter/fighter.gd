@@ -539,6 +539,13 @@ var _dash_cooldown: int = 0
 ## 1 = mid-fight turn), fixed transition countdown, Furnace heat meter & cooling
 ## timers, and latched Dragon's furnace sweep height (false = HIGH, true = LOW).
 var boss_phase: int = 0
+## The def it was built with (forms: CharacterDef.phase_defs swap `def`).
+var _base_def: CharacterDef
+## Slip (Emperor, Dragon Hand): rings left, frames toward the next one; and
+## where his thrown greatsword stands (for the visual).
+var _slips: int = 0
+var _slip_refill: int = 0
+var _blade_at: Vector3 = Vector3.ZERO
 var _phase_frames: int = 0
 var _heat: int = 0
 var _heat_cool_delay: int = 0
@@ -618,6 +625,20 @@ func _init() -> void:
 func _ready() -> void:
 	if def == null:
 		def = CharacterRegistry.load_def(&"brawler")
+	_build_stats()
+	_base_def = def
+	for id in def.phase_defs:
+		CharacterRegistry.load_def(id)  # now, not mid-fight (a frame hitch)
+	_reset_plates()
+	_reset_aegis()
+	_reset_slip()
+	health = tuning.max_health
+	ki = tuning.ki_start
+
+
+## `tuning` for `def` under this match's flags (balanced, minion health, shop
+## build).
+func _build_stats() -> void:
 	tuning = def.build_tuning(Tuning.fighter)
 	if balanced_general:
 		var bt := Tuning.boss
@@ -631,10 +652,22 @@ func _ready() -> void:
 		tuning.max_health = maxf(tuning.max_health * health_scale, Tuning.coop.min_enemy_health)
 	if not story_build.is_empty():
 		_apply_story_build()
-	_reset_plates()
-	_reset_aegis()
-	health = tuning.max_health
-	ki = tuning.ki_start
+
+
+## The def `boss_phase` calls for: the one it was built with, or a later form
+## (the last one past the end). Swaps moves, skills and stats in place; health
+## and ki stay as they are. State only depends on boss_phase, so load_state
+## (rollback) lands on the right form too.
+func _apply_form() -> void:
+	if _base_def == null or _base_def.phase_defs.is_empty():
+		return
+	var forms := _base_def.phase_defs
+	var want := _base_def if boss_phase <= 0 \
+			else CharacterRegistry.load_def(forms[mini(boss_phase, forms.size()) - 1])
+	if want == def:
+		return
+	def = want
+	_build_stats()
 
 
 ## Story shop build (SPEC_story §7.4): max health x (1 + steps x step), ki
@@ -728,6 +761,7 @@ func sim_tick(_tick: int) -> void:
 	_check_boss_phase()
 	_tick_heat()
 	_tick_frenzy()
+	_tick_slip()
 	_tick_frost()
 	_tick_targeting()
 	match state:
@@ -765,6 +799,8 @@ func reset_for_round(xform: Transform3D) -> void:
 	global_position = xform.origin
 	var fwd := -xform.basis.z
 	_set_yaw(DetMath.yaw_of(fwd))
+	boss_phase = 0
+	_apply_form()
 	health = tuning.max_health
 	ki = tuning.ki_start
 	combo_hits = 0
@@ -785,7 +821,6 @@ func reset_for_round(xform: Transform3D) -> void:
 	_move_btn = 0
 	_charge_lag = 0
 	_dash_cooldown = 0
-	boss_phase = 0
 	_phase_frames = 0
 	_heat = 0
 	_heat_cool_delay = 0
@@ -798,6 +833,8 @@ func reset_for_round(xform: Transform3D) -> void:
 	_throw_chain_count = 0
 	_reset_plates()
 	_reset_aegis()
+	_reset_slip()
+	_blade_at = Vector3.ZERO
 	_frost = 0
 	_frost_wait = 0
 	_frost_tick = 0
@@ -1070,14 +1107,18 @@ func _tick_entering() -> void:
 ## skills hits phase 1 once its health drops to Tuning.story.general_health_drop_at
 ## (never on a KO, never on a timer). Enters State.PHASE_TURN: unhittable and
 ## unable to act for Tuning.boss.boss_phase_transition_frames. A broken shield
-## (Aegis) brings the turn on whatever the health.
+## (Aegis) brings the turn on whatever the health. The final boss takes his
+## next form (CharacterDef.phase_defs) at each of Tuning.story.final_boss_phase_at.
 func _check_boss_phase() -> void:
-	if boss_phase > 0 or not has_turn() or is_ko() or state == State.ENTERING:
+	var at := _next_phase_at()
+	if at < 0 or is_ko() or state == State.ENTERING:
 		return
 	var left := clampi(ceili(health_ratio() * StoryStageConfig.FULL_PERMILLE), 0, StoryStageConfig.FULL_PERMILLE)
-	if left > Tuning.story.general_health_drop_at and not _shield_broken():
+	if left > at and not _shield_broken():
 		return
-	boss_phase = 1
+	if boss_phase == 0 and _base_def != null and not _base_def.phase_defs.is_empty():
+		_throw_blade()
+	boss_phase += 1
 	_phase_frames = Tuning.boss.boss_phase_transition_frames
 	hitstop = 0
 	if has_skill(&"plates"):
@@ -1099,7 +1140,96 @@ func _check_boss_phase() -> void:
 	_clear_buffer()
 	_enter(State.PHASE_TURN)
 	_state_len = _phase_frames
+	_move = null  # (an id of the old form's)
+	_apply_form()
+	_reset_slip()
 	event.emit(&"boss_phase_changed", {"slot": slot, "phase": boss_phase, "position": global_position})
+
+
+## Health (permille of max) at which the next phase starts; -1 = none left.
+func _next_phase_at() -> int:
+	if _base_def != null and not _base_def.phase_defs.is_empty():
+		var steps := Tuning.story.final_boss_phase_at
+		return steps[boss_phase] if boss_phase < mini(steps.size(), _base_def.phase_defs.size()) else -1
+	return Tuning.story.general_health_drop_at if boss_phase == 0 and has_turn() else -1
+
+
+# --- Emperor (docs/SPEC_story.md §10.3) ---------------------------------------
+
+## The greatsword leaves his hand: latch where it will stand.
+func _throw_blade() -> void:
+	var o := Tuning.boss.blade_thrown_offset
+	var p := global_position + _right() * o.x - _fwd() * o.y
+	p.y = 0.0
+	var rim := maxf((director.arena_radius if director != null else INF) - Tuning.boss.blade_ring_margin, 0.0)
+	_blade_at = p.normalized() * rim if p.length() > rim else p
+
+
+## Where the thrown greatsword stands (phase 1 on), for the visual.
+func thrown_blade_position() -> Vector3:
+	return _blade_at
+
+
+## The def the fighter was built with, whatever form it is in now.
+func base_def() -> CharacterDef:
+	return _base_def if _base_def != null else def
+
+
+## States he can slip a hit from.
+const SLIP_FROM: Array[int] = [State.IDLE, State.WALK]
+
+
+func _reset_slip() -> void:
+	_slips = Tuning.boss.slip_rings if has_skill(&"slip") else 0
+	_slip_refill = 0
+
+
+## Slip rings left (0 without the skill).
+func slips_left() -> int:
+	return _slips
+
+
+## Slip: a light strike finds him swaying aside, for a ring. Only from his
+## feet with his hands free: never out of his own attack or a stun, never
+## against heavies, charge smashes, ki or throws.
+func _try_slip(hb: Hitbox) -> bool:
+	if not has_skill(&"slip") or _slips <= 0 or not state in SLIP_FROM or is_airborne() \
+			or not hb.is_melee or hb.is_throw or hb.move.is_heavy or hb.move.is_charge_strike():
+		return false
+	_slips -= 1
+	_slip_refill = 0
+	_clear_buffer()
+	_end_attacker_combo()
+	_dodge_chain = 0
+	_dodge_kind = DodgeKind.DODGE
+	_dodge_queued_btn = 0
+	_counter_frames = 0
+	_dodge_dir = InputFrame.Dodge.LEFT if _slips % 2 == 0 else InputFrame.Dodge.RIGHT
+	_enter(State.DODGE)
+	# (The strike that missed is still out: the sway's own frames start late.)
+	_invuln_frames = maxi(_invuln_frames, tuning.dodge_invuln_start + tuning.sway_invuln_frames)
+	event.emit(&"slip", {"slot": slot, "left": _slips, "position": global_position,
+		"dodge": DODGE_NAMES[_dodge_dir], "attacker_slot": hb.attacker.slot if hb.attacker else -1})
+	return true
+
+
+func _tick_slip() -> void:
+	if not has_skill(&"slip") or _slips <= 0 or _slips >= Tuning.boss.slip_rings:
+		return
+	_slip_refill += 1
+	if _slip_refill >= Tuning.boss.slip_refill_frames:
+		_slip_refill = 0
+		_slips += 1
+
+
+## Out of rings: winded, open to anything; the rings are back after it.
+func _get_winded() -> void:
+	_reset_slip()
+	_clear_buffer()
+	_vel.x = 0.0
+	_vel.z = 0.0
+	_stagger(Tuning.boss.slip_winded_frames)
+	event.emit(&"winded", {"slot": slot, "position": global_position})
 
 
 func _tick_phase_turn() -> void:
@@ -1760,8 +1890,30 @@ func get_active_hitboxes() -> Array[Hitbox]:
 		hb.short_charge = m.is_short_charge(r)
 		hb.knockdown_ok = not hb.short_charge
 	hb.loop_group = m.loop_group if hb.knockdown_ok or not m.knockdown else m.loop_group_weak
+	if m.swing_deg != Vector2.ZERO:
+		_swing(hb, m)
 	out.append(hb)
 	return out
+
+
+## MoveData.swing_deg: `hb` at every angle the weapon passes this frame, no
+## more than Tuning.boss.swing_step_deg apart (a fast cut leaves no gaps).
+func _swing(hb: Hitbox, m: MoveData) -> void:
+	var per_frame := (m.swing_deg.y - m.swing_deg.x) / float(maxi(m.active, 1))
+	var from := m.swing_deg.x + per_frame * float(_state_frame - m.startup)
+	var steps := maxi(ceili(absf(per_frame) / Tuning.boss.swing_step_deg), 1)
+	var hub := global_position + Vector3.UP * m.hitbox_offset.y
+	for i in steps + 1:
+		var at := DetMath.deg_to_rad(from + per_frame * float(i) / float(steps))
+		var way := hb.forward * DetMath.cos(at) + hb.right * DetMath.sin(at)
+		var a := hub + way * m.hitbox_offset.z
+		var b := a + way * m.hitbox_length
+		if i == 0:
+			hb.a = a
+			hb.b = b
+		else:
+			hb.fan.append(a)
+			hb.fan.append(b)
 
 
 func on_hitbox_contact(hb: Hitbox, _victim: Fighter, outcome: Contact) -> void:
@@ -1851,6 +2003,8 @@ func receive_hit(hb: Hitbox) -> Contact:
 			return Contact.BLOCKED
 	if could_veil and _try_veil(hb):
 		return Contact.NONE
+	if _try_slip(hb):
+		return Contact.NONE
 	var plate := _try_plate(hb)
 	if plate == PlateResult.HELD:
 		return Contact.BLOCKED
@@ -1911,6 +2065,9 @@ func _enter(s: State) -> void:
 func _tick_neutral() -> void:
 	if has_skill(&"furnace") and _heat >= heat_max():
 		_enter_vent()
+		return
+	if has_skill(&"slip") and _slips <= 0:
+		_get_winded()
 		return
 	_face_target(_turn_step())
 	if _free_roam and _quick_turn_buf > 0 and _quick_turn_left == 0:
@@ -1992,6 +2149,9 @@ func _try_actions(allow_guard: bool) -> bool:
 			return true
 		return _start_move_id(h_id)
 	if _consume(InputFrame.Btn.LIGHT):
+		var close := def.move(def.close_light)
+		if close != null and _in_strike_range(close):
+			return _start_move_id(close.id)
 		return _start_move_id(def.light_string[0] if not def.light_string.is_empty() else &"")
 	if _consume(InputFrame.Btn.JUMP):
 		_start_jump()
@@ -2101,8 +2261,13 @@ func _tick_attack() -> void:
 		return
 	if _try_charge_strike(m):
 		return
-	if f == m.startup + m.active and m.whiff_punish and is_feral() and not _move_connected:
-		_recovery_extra = roundi(m.recovery * (Tuning.boss.feral_whiff_recovery_mult - 1.0))
+	if f == m.startup + m.active and m.whiff_punish and not _move_connected:
+		if is_feral():
+			_recovery_extra = roundi(m.recovery * (Tuning.boss.feral_whiff_recovery_mult - 1.0))
+		elif has_skill(&"heavy_blade"):
+			_recovery_extra = Tuning.boss.blade_stuck_frames
+			event.emit(&"blade_stuck", {"slot": slot,
+				"position": global_position + _fwd() * (m.hitbox_offset.z + m.hitbox_length)})
 	if m.spawn_kind != &"" and not _spawned and f >= m.spawn_frame:
 		_spawned = true
 		_spawn_from(m)
@@ -5314,6 +5479,7 @@ func save_state() -> Dictionary:
 		"target_request": _target_request,
 		"charge_lag": _charge_lag, "dash_cooldown": _dash_cooldown,
 		"boss_phase": boss_phase, "phase_frames": _phase_frames,
+		"slips": _slips, "slip_refill": _slip_refill, "blade_at": _blade_at,
 		"heat": _heat, "heat_cool_delay": _heat_cool_delay,
 		"heat_cool_tick": _heat_cool_tick, "furnace_low": _furnace_low,
 		"hold_remaining": _hold_remaining, "hold_tick": _hold_tick,
@@ -5344,6 +5510,8 @@ func load_state(s: Dictionary) -> void:
 	state = s["state"]
 	_state_frame = s["state_frame"]
 	_state_len = s["state_len"]
+	boss_phase = s["boss_phase"]
+	_apply_form()  # before anything reads `def` (the move below)
 	_set_yaw(s["yaw"])
 	_vel = s["vel"]
 	_driven = s["driven"]
@@ -5436,7 +5604,9 @@ func load_state(s: Dictionary) -> void:
 	_revive_target_slot = s["revive_target"]
 	_charge_lag = s["charge_lag"]
 	_dash_cooldown = s["dash_cooldown"]
-	boss_phase = s["boss_phase"]
+	_slips = s["slips"]
+	_slip_refill = s["slip_refill"]
+	_blade_at = s["blade_at"]
 	_phase_frames = s["phase_frames"]
 	_heat = s["heat"]
 	_heat_cool_delay = s["heat_cool_delay"]

@@ -16,6 +16,10 @@ const IDS: Array[StringName] = [&"brawler", &"titan", &"bulk", &"sprite"]
 const GENERAL_IDS: Array[StringName] = [
 	&"dragon_grappler", &"dragon_zoner", &"dragon_clawer", &"dragon_warden", &"dragon_phantom", &"dragon_bulwark",
 ]
+## The final boss's forms (docs/SPEC_story.md §10.3), in the order he takes
+## them. Boss fields only: never playable, never a general.
+const EMPEROR: StringName = &"dragon_emperor"
+const BOSS_IDS: Array[StringName] = [EMPEROR, &"dragon_emperor_hand"]
 ## Lobby portraits: PORTRAIT_DIR/<id>.webp (tools/character_portraits.tscn).
 const PORTRAIT_DIR := "res://assets/ui/portraits"
 
@@ -73,9 +77,13 @@ static func is_general(id: StringName) -> bool:
 	return id in GENERAL_IDS
 
 
-## A roster character or a general.
+static func is_final_boss(id: StringName) -> bool:
+	return id in BOSS_IDS
+
+
+## A roster character, a general or a form of the final boss.
 static func is_known(id: StringName) -> bool:
-	return id in IDS or id in GENERAL_IDS
+	return id in IDS or id in GENERAL_IDS or id in BOSS_IDS
 
 
 static func load_def(id: StringName) -> CharacterDef:

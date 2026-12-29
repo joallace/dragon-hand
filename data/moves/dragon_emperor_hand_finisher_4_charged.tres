@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_qiaxu"]
+
+[resource]
+script = ExtResource("1_qiaxu")
+id = &"dragon_emperor_hand_finisher_4_charged"
+button = 2
+pose = &"hammer"
+startup = 14
+active = 4
+recovery = 41
+damage = 20.125
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, 5, 12)
+knockdown = true
+stagger_frames = 42
+loop_group = &"blow_away"
+loop_group_weak = &"crumple"
+guard_ki_cost = 51.74999999999999
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.3800001, 1.0799999)
+hitbox_radius = 0.72
+lunge_speed = 6.0
+lunge_start = 4
+lunge_frames = 8
+cancel_start = 16
+cancel_end = 34
+cancel_into = Array[StringName]([&"dragon_emperor_hand_jab1", &"dragon_emperor_hand_upper_hook", &"dragon_emperor_hand_sweep"])
+cancel_requires_hit = true
+special_cancelable = true
+charge_frame = 4
+charge_max_frames = 45
+charge_damage_mult = 1.8
+charge_guard_mult = 1.4
+charge_knockdown_ratio = 0.3
+short_knockback = Vector3(0, 0, 1)
+exclusive = true

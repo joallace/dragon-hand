@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_rtha4"]
+
+[resource]
+script = ExtResource("1_rtha4")
+id = &"dragon_emperor_fall_ring"
+height = 2
+active = 1
+damage = 22.5
+hitstun = 22
+knockback = Vector3(0, 4.5, 5)
+knockdown = true
+loop_group = &"trip"
+is_unblockable = true
+is_heavy = true
+hitstop = 6
+shake = 0.4
+grants_hit_ki = false
+exclusive = true

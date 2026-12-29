@@ -68,6 +68,8 @@ func resolve(_tick: int) -> void:
 					overlaps = flat <= hb.flat_radius + vr and (hb.ring_inner_radius <= 0.0 or flat >= hb.ring_inner_radius - vr)
 				else:
 					overlaps = capsules_overlap(hb.a, hb.b, hb.radius, hurt[0], hurt[1], hurt[2])
+					for i in range(0, hb.fan.size(), 2):
+						overlaps = overlaps or capsules_overlap(hb.fan[i], hb.fan[i + 1], hb.radius, hurt[0], hurt[1], hurt[2])
 				if overlaps:
 					contacts.append([hb, victim])
 

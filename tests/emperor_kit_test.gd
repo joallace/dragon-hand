@@ -1,0 +1,365 @@
+extends Node
+## The final boss, the Dragon Emperor (docs/SPEC_story.md §10.3): one fighter
+## whose def changes with its phase (CharacterDef.phase_defs). Proves the
+## swap (moves, skills, stats, health kept), the orb per change in the HQ
+## stage, the greatsword (reach, blind spot, pommel, swings, a missed heavy
+## sticking), Slip and its winded opening, the CPU following the form, and
+## save/load across the change, both ways.
+##   godot --headless res://tests/emperor_kit_test.tscn
+
+const Util := preload("res://tests/story_stage_util.gd")
+const B := InputFrame.Btn
+const SWORD := &"dragon_emperor"
+const HAND := &"dragon_emperor_hand"
+
+var _failures := 0
+var _events: Array[Array] = []
+
+
+func _ready() -> void:
+	var tests: Array[Callable] = [
+		_test_defs, _test_form_change, _test_round_reset, _test_reach_and_blind_spot, _test_pommel,
+		_test_level_cut_all_round, _test_blade_stuck, _test_slip, _test_slip_limits, _test_winded,
+		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
+	]
+	for t in tests:
+		t.call()
+	print("EMPEROR KIT TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
+	get_tree().quit(0 if _failures == 0 else 1)
+
+
+func _check(cond: bool, label: String) -> bool:
+	print("%s %s" % ["PASS" if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+	return cond
+
+
+## Slot 0 = the Emperor (a CPU at `cpu0` >= 0), slot 1 = a Brawler, `dist` apart.
+func _match(dist: float = 3.0, c0: StringName = SWORD, cpu0: int = -1) -> MatchDirector:
+	for c in get_children():
+		remove_child(c)
+		c.free()
+	_events.clear()
+	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.LOCAL_VERSUS)
+	cfg.round_time_seconds = 0
+	cfg.rng_seed = 42
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.character_id = c0 if i == 0 else &"brawler"
+		if i == 0 and cpu0 >= 0:
+			p.input_kind = PlayerSlotConfig.InputKind.CPU
+			p.cpu_level = cpu0
+		cfg.players.append(p)
+	var d := MatchDirector.new()
+	d.auto_step = false
+	d.source_factory = func(p: PlayerSlotConfig) -> InputSource:
+		if p.input_kind == PlayerSlotConfig.InputKind.CPU:
+			return CpuInput.new(p.cpu_level)
+		return ScriptedInput.new()
+	add_child(d)
+	d.setup(cfg)
+	while d.phase != MatchDirector.Phase.FIGHT:
+		d.step()
+	for i in 2:
+		var f := d.fighter_for_slot(i)
+		f.global_position = Vector3(0.0, 0.0, dist * (0.5 if i == 0 else -0.5))
+		f.event.connect(func(kind: StringName, data: Dictionary) -> void: _events.append([kind, i, data]))
+	for i in 12:
+		d.step()
+	return d
+
+
+func _count(kind: StringName, who: int = 0) -> int:
+	return _events.filter(func(e: Array) -> bool: return e[0] == kind and e[1] == who).size()
+
+
+func _press(d: MatchDirector, who: int, btn: int, stick := Vector2.ZERO, held := 2) -> void:
+	var s := d.sources[who] as ScriptedInput
+	s.stick_at_tick(d.tick + 1, d.tick + 1 + held, stick)
+	s.press_at_tick(d.tick + 1, btn, held)
+
+
+func _run(d: MatchDirector, frames: int) -> void:
+	for i in frames:
+		d.step()
+
+
+## The Emperor (slot 0) at the health where he changes, the change played out.
+func _to_second_form(d: MatchDirector) -> Fighter:
+	var f := d.fighter_for_slot(0)
+	f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+	_run(d, Tuning.boss.boss_phase_transition_frames + 5)
+	return f
+
+
+func _test_defs() -> void:
+	var sword := CharacterRegistry.load_def(SWORD)
+	var hand := CharacterRegistry.load_def(HAND)
+	_check(sword.id == SWORD and hand.id == HAND and sword.phase_defs == ([HAND] as Array[StringName]),
+			"both forms exist, the first leads to the second")
+	_check(sword.display_name == "Dragon Emperor" and hand.display_name == "Dragon Emperor", "both are named Dragon Emperor")
+	_check(sword.stat_overrides["max_health"] == hand.stat_overrides["max_health"], "both forms share one health")
+	_check(Tuning.story.final_boss == SWORD, "he is the HQ's boss")
+	for id: StringName in [SWORD, HAND]:
+		_check(not id in CharacterRegistry.ids() and not CharacterRegistry.is_general(id)
+				and not id in CharacterRegistry.playable_ids(), "%s: not playable, not a general" % id)
+		var d := CharacterRegistry.load_def(id)
+		var missing := []
+		for role: StringName in [d.heavy, d.heavy_high, d.heavy_low, d.dash_attack, d.ki_blast, d.throw, d.super1,
+				d.super2, d.ultimate, d.getup_attack, d.jump_attack, d.jump_heavy, d.duck_heavy] + d.light_string:
+			if d.move(role) == null:
+				missing.append(role)
+		for m in d.moves:
+			for next: StringName in [m.chain_next, m.auto_next_on_hit, m.charge_move] + m.cancel_into:
+				if next != &"" and d.move(next) == null:
+					missing.append("%s -> %s" % [m.id, next])
+		_check(missing.is_empty(), "%s: every role and follow-up exists %s" % [id, missing])
+		_check(d.moves.all(func(m: MoveData) -> bool: return m.exclusive), "%s: nothing for the shop" % id)
+	_check(hand.moves.all(func(m: MoveData) -> bool: return m.armor_hits == 0), "the Dragon Hand has no armour")
+	_check(MatchConfig.dict_character({"b": "dragon_emperor"}, "b", true) == SWORD
+			and MatchConfig.dict_character({"b": "dragon_emperor"}, "b") == null, "accepted as a boss only")
+
+
+func _test_form_change() -> void:
+	var d := _match()
+	var f := d.fighter_for_slot(0)
+	f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0 + 2.0
+	_run(d, 3)
+	_check(f.boss_phase == 0 and f.def.id == SWORD, "above the mark: still the sword")
+	var id := f.sim_id
+	f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+	var health := f.health
+	d.step()
+	_check(f.boss_phase == 1 and f.def.id == HAND and f.current_state_name() == &"phase_turn", "at the mark he takes the Dragon Hand")
+	_check(f.sim_id == id and is_equal_approx(f.health, health), "same fighter, same health")
+	_check(f.has_skill(&"slip") and not f.has_skill(&"heavy_blade")
+			and is_equal_approx(f.tuning.walk_speed, CharacterRegistry.load_def(HAND).stat_overrides["walk_speed"]),
+			"the form's skills and stats")
+	_check(f.get_hurtbox().is_empty() and _count(&"boss_phase_changed") == 1, "untouchable while he changes, announced once")
+	_check(Vector2(f.thrown_blade_position().x, f.thrown_blade_position().z).length() <= d.arena_radius, "the sword stands in the ring")
+	_run(d, Tuning.boss.boss_phase_transition_frames + 5)
+	_check(f.current_state_name() == &"idle", "then he fights on")
+	f.health = 1.0
+	_run(d, 3)
+	_check(f.boss_phase == 1 and _count(&"boss_phase_changed") == 1, "no third form yet")
+
+
+func _test_round_reset() -> void:
+	var d := _match()
+	var f := _to_second_form(d)
+	f.reset_for_round(f.global_transform)
+	_check(f.def.id == SWORD and f.boss_phase == 0 and is_equal_approx(f.health, f.tuning.max_health), "a new round starts with the sword")
+
+
+## Damage slot 1 takes from one move of slot 0 started `dist` away.
+func _damage_from(move: StringName, dist: float, frames := 90, where := Vector3.ZERO) -> float:
+	var d := _match(dist)
+	var foe := d.fighter_for_slot(1)
+	if where != Vector3.ZERO:
+		foe.global_position = d.fighter_for_slot(0).global_position + where
+	var before := foe.health
+	d.fighter_for_slot(0)._start_move_id(move)
+	_run(d, frames)
+	return before - foe.health
+
+
+func _test_reach_and_blind_spot() -> void:
+	var reap := &"dragon_emperor_reap"
+	_check(_damage_from(reap, 4.0) > 0.0, "the reap reaches 4 m")
+	_check(_damage_from(reap, 6.5) == 0.0, "and not 6.5 m")
+	_check(_damage_from(reap, 1.25) == 0.0, "hugging him, it passes behind")
+
+
+func _test_pommel() -> void:
+	var d := _match(1.6)
+	_press(d, 0, B.LIGHT)
+	_run(d, 4)
+	var f := d.fighter_for_slot(0)
+	_check(f.current_move() != null and f.current_move().id == &"dragon_emperor_pommel", "light up close: the pommel")
+	_run(d, 50)
+	_check(f.global_position.distance_to(d.fighter_for_slot(1).global_position) > 2.6, "it shoves you out to where the blade cuts")
+	d = _match(3.5)
+	_press(d, 0, B.LIGHT)
+	_run(d, 4)
+	_check(d.fighter_for_slot(0).current_move().id == &"dragon_emperor_cut1", "light at sword range: the cut")
+
+
+func _test_level_cut_all_round() -> void:
+	var level := &"dragon_emperor_level"
+	var tracking := CharacterRegistry.load_def(SWORD).move(level).track_frames
+	for deg: float in [0.0, 90.0, 180.0, 270.0]:
+		var d := _match(3.2)
+		var f := d.fighter_for_slot(0)
+		var foe := d.fighter_for_slot(1)
+		f._start_move_id(level)
+		_run(d, tracking + 2)
+		foe.global_position = f.global_position + f._fwd().rotated(Vector3.UP, deg_to_rad(deg)) * 3.2
+		var before := foe.health
+		_run(d, 30)
+		_check(foe.health < before and before - foe.health <= CharacterRegistry.load_def(SWORD).move(level).damage + 0.01,
+				"the level cut hits once at %d deg" % int(deg))
+	# Under it.
+	var d2 := _match(3.2)
+	var foe2 := d2.fighter_for_slot(1)
+	d2.fighter_for_slot(0)._start_move_id(level)
+	var before2 := foe2.health
+	for i in 60:
+		if foe2.current_state_name() == &"idle":
+			foe2._dodge_dir = InputFrame.Dodge.FORWARD
+			foe2._dodge_kind = Fighter.DodgeKind.DODGE
+			foe2._enter(Fighter.State.DODGE)
+		d2.step()
+	_check(foe2.health == before2, "ducking goes under it")
+
+
+func _test_blade_stuck() -> void:
+	var m := CharacterRegistry.load_def(SWORD).move(&"dragon_emperor_reap")
+	var d := _match(9.0)
+	var f := d.fighter_for_slot(0)
+	f._start_move_id(m.id)
+	_run(d, m.total() + Tuning.boss.blade_stuck_frames - 4)
+	_check(f.current_state_name() == &"attack" and _count(&"blade_stuck") == 1, "a missed heavy sticks in the floor")
+	_run(d, 8)
+	_check(f.current_state_name() != &"attack", "then comes free")
+	d = _match(3.5)
+	f = d.fighter_for_slot(0)
+	f._start_move_id(m.id)
+	_run(d, m.total() + 14)  # hitstop aside
+	_check(f.current_state_name() != &"attack" and _count(&"blade_stuck") == 0, "a landed one doesn't")
+
+
+## The Brawler jabs him from close up, over and over.
+func _jab(d: MatchDirector) -> void:
+	var foe := d.fighter_for_slot(1)
+	var f := d.fighter_for_slot(0)
+	foe._enter(Fighter.State.IDLE)
+	foe.global_position = f.global_position + f._fwd() * 1.4
+	foe._face_target(TAU)
+	foe._start_move_id(&"brawler_jab1")
+	_run(d, 14)
+
+
+func _test_slip() -> void:
+	var d := _match(1.4, HAND)
+	var f := d.fighter_for_slot(0)
+	var before := f.health
+	_check(f.slips_left() == Tuning.boss.slip_rings, "three rings to start")
+	_jab(d)
+	_check(f.health == before and f.slips_left() == Tuning.boss.slip_rings - 1 and _count(&"slip") == 1,
+			"a jab finds him swaying, for a ring")
+	_run(d, Tuning.boss.slip_refill_frames + 5)
+	_check(f.slips_left() == Tuning.boss.slip_rings, "left alone, the ring comes back")
+
+
+func _test_slip_limits() -> void:
+	var d := _match(1.4, HAND)
+	var f := d.fighter_for_slot(0)
+	var before := f.health
+	f._start_move_id(&"dragon_emperor_hand_talon")
+	_jab(d)
+	_check(f.health < before and _count(&"slip") == 0, "caught during his own attack, he can't slip")
+	d = _match(1.4, HAND)
+	f = d.fighter_for_slot(0)
+	before = f.health
+	d.fighter_for_slot(1)._start_move_id(&"brawler_kick_mid")
+	_run(d, 24)
+	_check(f.health < before and _count(&"slip") == 0, "heavies aren't slipped")
+
+
+func _test_winded() -> void:
+	var d := _match(1.4, HAND)
+	var f := d.fighter_for_slot(0)
+	for i in Tuning.boss.slip_rings:
+		for wait in 90:
+			if f.current_state_name() == &"idle" and f._invuln_frames <= 0:
+				break
+			d.step()
+		_jab(d)
+	_run(d, 60)
+	_check(_count(&"winded") == 1 and f.current_state_name() == &"guard_break", "out of rings: winded")
+	var before := f.health
+	_jab(d)
+	_check(f.health < before, "and open")
+	_run(d, Tuning.boss.slip_winded_frames + 40)
+	_check(f.slips_left() == Tuning.boss.slip_rings, "the rings are back after it")
+
+
+func _test_specials_start() -> void:
+	for c: StringName in [SWORD, HAND]:
+		var def := CharacterRegistry.load_def(c)
+		for pair: Array in [[def.super1, 1.0], [def.super2, 0.0], [def.ultimate, -1.0]]:
+			var d := _match(3.5, c)
+			var f := d.fighter_for_slot(0)
+			var foe := d.fighter_for_slot(1)
+			f.ki = f.ki_max()
+			var before := foe.health
+			_press(d, 0, B.SPECIAL, Vector2(0.0, pair[1]))
+			var started := false
+			for i in 240:
+				d.step()
+				started = started or (f.current_move() != null and f.current_move().id == pair[0])
+			_check(started and foe.health < before, "%s comes out and hits (%.0f)" % [pair[0], before - foe.health])
+
+
+func _test_cpu_follows_form() -> void:
+	var d := _match(4.0, SWORD, 7)
+	var brain := (d.sources[0] as CpuInput).brain
+	_run(d, 5)
+	var sword_cfg := brain.cfg
+	_check(sword_cfg == Tuning.cpu.for_character(SWORD) and sword_cfg != Tuning.cpu, "the CPU plays the sword's profile")
+	_to_second_form(d)
+	_check(brain.cfg == Tuning.cpu.for_character(HAND) and brain.cfg != sword_cfg, "then the Dragon Hand's")
+
+
+func _test_save_load() -> void:
+	var d := _match(1.8, SWORD, 7)
+	var before := d.save_state()
+	var f := _to_second_form(d)
+	_run(d, 120)
+	var after := d.save_state()
+	d.load_state(before)
+	_check(d.fighter_for_slot(0) == f and f.def.id == SWORD, "loading a tick before the change puts the sword back")
+	d.load_state(after)
+	_check(f.def.id == HAND and f.boss_phase == 1, "and one after it, the Dragon Hand")
+	_check(var_to_bytes(d.save_state()) == var_to_bytes(after), "same state bit for bit")
+	_run(d, 200)
+	var a := var_to_bytes(d.save_state())
+	d.load_state(after)
+	_run(d, 200)
+	_check(var_to_bytes(d.save_state()) == a, "and it plays on the same")
+
+
+func _test_stage_orbs() -> void:
+	for c in get_children():
+		c.free()
+	var chars: Array[StringName] = [&"brawler"]
+	var d: MatchDirector = Util.director(self, 21, chars, Tuning.story.stage_count() - 1)
+	var boss: Fighter = null
+	for i in 30000:
+		Util.shield_team(d)
+		for f in Util.enemies(d):
+			if d.coop.is_boss_slot(f.slot) and not f.is_entering():
+				boss = f
+			elif not d.coop.is_boss_slot(f.slot) and not f.is_ko() and not f.is_entering():
+				f.health = 0.0
+		if boss != null:
+			break
+		d.step()
+	if not _check(boss != null and boss.def.id == SWORD, "the Dragon Emperor comes out at the HQ"):
+		return
+	var seen := {}
+	boss.health = boss.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+	_run(d, 3)
+	var orbs := func() -> int:
+		for p in Util.pickups(d, Pickup.Kind.HEALTH):
+			if p.value == Tuning.story.boss_health_drop_permille:
+				seen[p.sim_id] = true
+		return seen.size()
+	_check(orbs.call() == 1 and boss.def.id == HAND, "his change drops one big orb")
+	_run(d, 30)
+	_check(orbs.call() == 1, "only one")
+	boss.health = 0.0
+	_run(d, 5)
+	_check(orbs.call() == 1, "none when beaten")

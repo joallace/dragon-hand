@@ -1248,8 +1248,8 @@ def _dragon_leg(parts, side, sfx, style):
             sh.loft([(y - 0.011, w, d, z), (y + 0.011, w, d, z)], CLOTH, sides=10, square=0.8, caps=False)  # enamel
         sh.cone((0.0, -0.330, -0.150), (0.0, -0.085, -0.186), 0.030, GOLD, sides=4)  # ridge
         sh.blob((0.0, 0.0, -0.092), (0.108, 0.090, 0.066), GOLD)                 # knee cop
-        for x in (-1.0, 1.0):  # its wings
-            sh.cone((0.085 * x, 0.0, -0.090), (0.165 * x, 0.075, -0.070), 0.040, GOLD, sides=4)
+        # Its wing, outside only: an inner one stabs the tabard and the other leg.
+        sh.cone((0.085 * side, 0.0, -0.090), (0.165 * side, 0.075, -0.070), 0.040, GOLD, sides=4)
         _gem(sh, (0.0, 0.004, -0.156), (0.034, 0.042, 0.022), CLOTH)
     ft = parts["an" + sfx]
     ft.loft([(-0.045, 0.100, 0.130, -0.042), (0.0, 0.097, 0.120, -0.040), (0.035, 0.088, 0.100, -0.020),
@@ -1634,19 +1634,29 @@ def _emperor_extras(parts):
         p.prism(on_body(DRAGON_BELT, 0.062, a, -0.01), on_body(DRAGON_BELT, 0.062, a, 0.016), 0.040, 0.034, GOLD, sides=8,
                 smooth=False)
         _gem(p, on_body(DRAGON_BELT, 0.062, a, 0.018), (0.019, 0.019, 0.019), CLOTH)
-    for bottom, top, out, o in ((-0.330, -0.140, 0.0, 0.205), (-0.190, 0.010, 0.014, 0.195)):
-        rings = [(y, 0.262 - 0.17 * y + out, 0.200 - 0.10 * y + out, 0.0, o) for y in (bottom, top)]
-        p.shell(rings, GOLD, segments=4, thick=0.016, span=0.30)
-        p.shell([(y, w + 0.004, d + 0.004, z, o_) for y, w, d, z, o_ in
-                 ((bottom + 0.022,) + rings[0][1:], (bottom + 0.046,) + rings[0][1:])], CLOTH, segments=4, thick=0.022,
-                span=0.30)
-    p.frustum(-0.520, 0.02, (0.215, 0.010), (0.150, 0.014), GOLD, (0.0, 0.0, -0.212))   # tabard's gold border
-    p.frustum(-0.490, 0.02, (0.178, 0.018), (0.118, 0.020), CLOTH, (0.0, 0.0, -0.214))
-    p.prism((0.0, -0.400, -0.216), (0.0, -0.400, -0.230), 0.058, 0.050, GOLD, sides=4, smooth=False)
-    _gem(p, (0.0, -0.400, -0.230), (0.024, 0.024, 0.014), CLOTH)
+    # Tassets ride the thighs, not the belt: a leg stepping forward would
+    # swallow plates hung from the pelvis.
+    guard = ((-0.360, 0.182, 0.188, 0.0), (0.020, 0.164, 0.170, 0.0))
+    for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
+        th = parts["hip" + sfx]
+        for y, tall, lift in ((-0.255, 0.150, 0.012), (-0.110, 0.190, 0.024)):
+            def band(at, high, off):
+                th.strap(guard, [(deg * side, at, high, off) for deg in range(32, 149, 13)], CLOTH if high < 0.03 else GOLD)
+            band(y, tall, lift)
+            band(y - tall / 2 + 0.034, 0.024, lift + 0.006)  # enamel
+        _gem(th, on_body(guard, -0.095, math.radians(90 * side), 0.026), (0.016, 0.028, 0.028), SOLE)
+    # Tabard, leaning out to its hem, which ends above the knees.
+    for hem, w0, w1, z, thick, slot in ((-0.375, 0.200, 0.150, 0.0, 0.010, GOLD), (-0.350, 0.164, 0.118, -0.004, 0.018, CLOTH)):
+        verts = []
+        for y, w, at in ((hem, w0, -0.212 + 0.18 * hem), (0.02, w1, -0.212)):
+            for x, d in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                verts.append((x * w / 2, y, at + z + d * thick / 2))
+        p._finish(verts, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], slot, False)
+    p.prism((0.0, -0.270, -0.266), (0.0, -0.270, -0.284), 0.054, 0.046, GOLD, sides=4, smooth=False)
+    _gem(p, (0.0, -0.270, -0.284), (0.022, 0.022, 0.014), CLOTH)
     for side in (-1.0, 1.0):
         for i in range(9):
-            a = math.radians(20 + 9.5 * i)
+            a = math.radians(20 + 4.5 * i)
             sag = 0.095 * math.sin(math.pi * i / 8.0)
             at = (0.262 * math.sin(a) * side, 0.005 - sag, -0.232 * math.cos(a))
             p.blob(at, (0.014, 0.014, 0.014), GOLD)

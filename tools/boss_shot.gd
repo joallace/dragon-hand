@@ -18,6 +18,8 @@ const SWORD_POSE := {
 	&"sh_r": Vector3(14, 0, 30), &"el_r": Vector3(84, 0, 0), &"wr_r": Vector3(0, -34, 0), &"sh_l": Vector3(-8, 0, -22), &"el_l": Vector3(38, 0, 0),
 	&"hip_l": Vector3(8, 0, -8), &"hip_r": Vector3(-6, 0, 8), &"kn_l": Vector3(-10, 0, 0),
 }
+## A leg raised high, to see what the hip and knee armour does.
+const KICK_POSE := {&"hip_l": Vector3(75, 0, -8), &"kn_l": Vector3(-60, 0, 0), &"hip_r": Vector3(-8, 0, 6)}
 ## The grip in the right hand's space, blade out past the thumb.
 const GRIP_AT := Vector3(0, -0.13, -0.045)
 ## name: [size (px), view height (m), look-at height (m), yaw (deg, 0 = from
@@ -30,6 +32,10 @@ const SHOTS := {
 	"back_three_quarter": [Vector2i(1200, 1200), 4.0, 1.75, 145.0, 10.0, "idle"],
 	"face": [Vector2i(1200, 1200), 1.75, 2.75, 28.0, 2.0, "idle"],
 	"chest": [Vector2i(1200, 1200), 1.7, 1.95, -18.0, 4.0, "idle"],
+	"legs": [Vector2i(1000, 1000), 1.7, 0.75, 0.0, 4.0, "idle"],
+	"legs_left": [Vector2i(1000, 1000), 1.7, 0.75, -50.0, 4.0, "idle"],
+	"legs_right": [Vector2i(1000, 1000), 1.7, 0.75, 50.0, 4.0, "idle"],
+	"legs_kick": [Vector2i(1000, 1000), 2.4, 1.0, -35.0, 4.0, "kick"],
 	"sword": [Vector2i(1200, 1200), 5.4, 2.35, 12.0, 4.0, "sword"],
 }
 const LINEUP_SIZE := Vector2i(2200, 900)
@@ -108,6 +114,8 @@ func _add(def: CharacterDef, x: float, yaw: float, pose: String) -> FighterVisua
 	v.preview_def = def
 	v.preview_live = pose == "idle"
 	anchor.add_child(v)
+	if pose == "kick":
+		v.snap_to_pose(KICK_POSE)
 	if pose == "sword":
 		v.snap_to_pose(SWORD_POSE)
 		var sword := (load(SWORD) as PackedScene).instantiate() as Node3D

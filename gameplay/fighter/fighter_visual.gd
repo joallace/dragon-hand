@@ -102,7 +102,6 @@ const LOOK_STATES: Array[StringName] = [&"idle", &"walk", &"guard", &"charge", &
 ## it stops at.
 const GROUND_PASSES := 3
 const GROUND_EPSILON := 0.0005
-const FLASH_TIME := 0.12
 ## The half of the Phantom's mask that breaks off (build_fighter.py tags it
 ## as the first armour piece), as a hidden-pieces mask.
 const MASK_HALF := 1
@@ -883,6 +882,9 @@ var _move_track := &""
 var _rest: Dictionary = {}
 ## Where the last hit taken landed (HitZone): picks the hitstun pose.
 var _hit_zone := HitZone.HEAD
+## The way the last hit taken travelled (fighter space, unit, +x right, -z
+## ahead; zero = unknown), for the hitstun pose.
+var _blow := Vector3.ZERO
 ## Desyncs idle breathing between fighters (seconds).
 var _idle_phase := 0.0
 ## Breath cycle (cycles, wraps at 1) and its current rate (Hz): idle
@@ -1185,12 +1187,26 @@ func _target_pose() -> Dictionary:
 	var pose_id := pose_id_for(id, f.current_state_name(), f.state_frame(), f.tuning, f.duck_variant(),
 			f.hold_kind(), f.is_holding(), f.hold_stage())
 	if pose_id == &"hitstun":
-		pose_id = HITSTUN_POSES[_hit_zone]
+		return _reel_pose(POSES[HITSTUN_POSES[_hit_zone]])
 	elif pose_id == &"idle" and _hurt and f.current_state_name() in HURT_STATES:
 		pose_id = &"idle_hurt"
 	elif pose_id in Fighter.GUARD_POSE_NAMES and f.shield_up():
 		pose_id = &"guard_shield"
 	return POSES.get(pose_id, POSES[&"idle"])
+
+
+## Hitstun pose `pose`, thrown the way the blow travelled.
+func _reel_pose(pose: Dictionary) -> Dictionary:
+	if _blow == Vector3.ZERO:
+		return pose
+	var a := Tuning.anim
+	var out := pose.duplicate()
+	# Knocked to its right (+x): turned (-Y) and tipped over (-Z) that way.
+	out[&"torso"] = (pose[&"torso"] as Vector3) + Vector3(_blow.y * a.blow_torso_pitch_deg,
+			-_blow.x * a.blow_torso_yaw_deg, -_blow.x * a.blow_roll_deg)
+	out[&"head"] = (pose[&"head"] as Vector3) + Vector3(_blow.y * a.blow_head_pitch_deg,
+			-_blow.x * a.blow_head_yaw_deg, -_blow.x * a.blow_roll_deg)
+	return out
 
 
 ## Whether the visual is drawing the hurt idle stance (last health bar,
@@ -1243,7 +1259,12 @@ func _track_pose(m: MoveData, pose_key: StringName = &"") -> Dictionary:
 	if extra > 0 and m.recovery > 0 and frame > hit_end:
 		# Feral whiff: the recovery is drawn stretched over its extra frames.
 		frame = hit_end + (frame - hit_end) * float(m.recovery) / float(m.recovery + extra)
-	return MoveTracks.sample(_move_track, MoveTracks.timeline_u(m, frame), POSES[&"idle"])
+	var u := MoveTracks.timeline_u(m, frame)
+	if m.is_charge_strike():
+		u = StrikeMotion.charge_u(_move_track, u, MoveTracks.timeline_u(m, m.charge_frame))
+	var pose := MoveTracks.sample(_move_track, u, POSES[&"idle"])
+	StrikeMotion.follow_through(_move_track, u, pose, _fighter.move_connected(), m.is_heavy)
+	return pose
 
 
 ## Idle life added to the target: breathing (chest, shoulders, a small bob)
@@ -2317,8 +2338,11 @@ func _add_rot(j: StringName, deg_x: float) -> void:
 
 func _update_flash(delta: float) -> void:
 	if _flash_left > 0.0:
+		# The glow of this frame first: a slow frame still shows it, and it
+		# never goes under zero (that drew the body black).
+		var a := Tuning.anim
+		_set_glow(Color.WHITE, a.hit_flash_glow * clampf(_flash_left / a.hit_flash_time, 0.0, 1.0))
 		_flash_left -= delta
-		_set_glow(Color.WHITE, 2.0 * (_flash_left / FLASH_TIME))
 	elif _fighter.is_charging_strike():
 		var r := _fighter.charge_ratio()
 		_set_glow(CHARGE_GLOW_COLOR.lerp(CHARGE_GLOW_FULL_COLOR, r), CHARGE_GLOW_ENERGY * r)
@@ -2558,9 +2582,10 @@ func _on_event(kind: StringName, data: Dictionary) -> void:
 				return
 			var blocked: bool = data.get("blocked", false)
 			if not blocked:
-				_flash_left = FLASH_TIME
+				_flash_left = Tuning.anim.hit_flash_time
 			_arm_shake(_blow_from(data), blocked)
-			_hit_reaction(data.get("position", _fighter.global_position), data.get("heavy", false), blocked)
+			_hit_reaction(data.get("position", _fighter.global_position), data.get("heavy", false), blocked,
+					_blow_way(data))
 		&"ground_bounce":
 			if data.get("slot", -1) == _fighter.slot:
 				_bounce_reaction()
@@ -2636,6 +2661,22 @@ func _blow_from(data: Dictionary) -> Vector3:
 	return data.get("position", _fighter.global_position)
 
 
+## The way a hit travelled in this fighter's space (StrikeMotion.blow_of the
+## attacker's strike); zero if it isn't known (no attacker, a projectile).
+func _blow_way(data: Dictionary) -> Vector3:
+	var pose: StringName = data.get("pose", &"")
+	var slot: int = data.get("attacker_slot", -1)
+	if pose == &"" or slot < 0 or _fighter.director == null:
+		return Vector3.ZERO
+	for f: Fighter in _fighter.director.fighters:
+		if f.slot == slot and f != _fighter:
+			var way := StrikeMotion.blow_of(pose)
+			var b := f.global_transform.basis.orthonormalized()
+			return _fighter.global_transform.basis.orthonormalized().inverse() \
+					* (b * Vector3(way.x, way.y, -way.z))
+	return Vector3.ZERO
+
+
 ## Hit taken: shake along the line away from the blow (`at`; straight back
 ## for a blow from the front) while the hitstop it brings lasts. A rollback
 ## resim re-emits the hit: a shake already running keeps its swing count (no
@@ -2654,13 +2695,14 @@ func _arm_shake(at: Vector3, blocked: bool) -> void:
 
 ## Hit taken: kick the springs so the body snaps away from the blow and
 ## settles into the hitstun pose (a blocked hit just rocks the guard).
-func _hit_reaction(at: Vector3, heavy: bool, blocked: bool) -> void:
+func _hit_reaction(at: Vector3, heavy: bool, blocked: bool, blow := Vector3.ZERO) -> void:
 	var a := Tuning.anim
 	var local := _fighter.global_transform.affine_inverse() * at
 	var height := local.y / maxf(_body.scale.y, 0.01)
 	# The zone is set even in a rollback resim: a hit first found there (a
 	# mispredicted remote attack) must still pick its hitstun pose.
 	if not blocked:
+		_blow = blow
 		_hit_zone = HitZone.HEAD
 		if height < a.hit_low_height:
 			_hit_zone = HitZone.LOW
@@ -2675,10 +2717,11 @@ func _hit_reaction(at: Vector3, heavy: bool, blocked: bool) -> void:
 		torso_scale = a.hit_low_torso_scale
 	elif not blocked and _hit_zone == HitZone.BODY:
 		torso_scale = a.hit_body_torso_scale
-	# A blow on the right (+x) drives that shoulder back: chest turns right (-Y).
-	var side := signf(local.x)
+	# The chest turns the way the blow travels (to the right, +x: -Y); not
+	# known, away from the side it landed on.
+	var side := blow.x if blow != Vector3.ZERO else signf(local.x)
 	_springs.kick(&"torso", Vector3(a.hit_torso_impulse * torso_scale, -side * a.hit_twist_impulse, 0) * k)
-	_springs.kick(&"head", Vector3(a.hit_head_impulse, 0, 0) * k)
+	_springs.kick(&"head", Vector3(a.hit_head_impulse, -side * a.hit_twist_impulse, 0) * k)
 	_springs.kick(&"sh_l", Vector3(-a.hit_arm_impulse, 0, -a.hit_arm_impulse) * k)
 	_springs.kick(&"sh_r", Vector3(-a.hit_arm_impulse, 0, a.hit_arm_impulse) * k)
 	_kick_tail(Vector3(-a.tail_hit_impulse * 0.5, -side * a.tail_hit_impulse, 0) * k)

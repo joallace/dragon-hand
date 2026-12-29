@@ -312,6 +312,9 @@ extends Resource
 ## lengths past its reach: the straight leg draws it up off the floor (the
 ## toe-off) instead of dragging it flat.
 @export_range(0.0, 0.5) var strike_toe_off_legs: float = 0.2
+## In a lunge the rear boot pushes off and trails on its toes, the heel up
+## at most this far (deg), instead of floating flat over the floor.
+@export_range(0.0, 80.0) var strike_toe_drag_deg: float = 50.0
 ## How fast a step under way re-aims when the lunge ends elsewhere than it
 ## promised (1/s).
 @export var strike_aim_rate: float = 25.0
@@ -340,6 +343,42 @@ extends Resource
 @export_range(0.0, 2.0) var strike_sweep_rest_share: float = 0.6
 @export var strike_sweep_still_legs_per_s: float = 0.5
 @export var strike_sweep_hold_time: float = 0.1
+
+@export_group("Strikes")
+## Wind-ups (StrikeMotion): a held load pose starts this share short of it
+## (toward idle), winds on this share past it (at most windup_coil_max_deg a
+## joint), the fists starting windup_stagger of the hold after the waist;
+## windup_ease the curve (under 1 = quick at first, never still).
+@export_range(0.0, 1.0) var windup_unwound: float = 0.45
+@export_range(0.0, 1.0) var windup_coil: float = 0.2
+@export var windup_coil_max_deg: float = 14.0
+@export_range(0.0, 0.9) var windup_stagger: float = 0.35
+@export_range(0.1, 2.0) var windup_ease: float = 0.8
+## A load pose with its hips lower than this (m) keeps its kicking leg folded.
+@export var windup_crouch_depth: float = 0.4
+## Let go, the waist's curve is the track's times strike_lead_ease, the
+## fist's times strike_last_ease (all arrive on the contact frame).
+@export_range(0.2, 1.0) var strike_lead_ease: float = 0.6
+@export_range(1.0, 3.0) var strike_last_ease: float = 1.3
+## A strike that connected: held this much on its contact pose instead of
+## following through, and springing back this share of the way to its load
+## (at most hit_rebound_max_deg a joint).
+@export_range(0.0, 1.0) var hit_stop_share: float = 0.85
+@export_range(0.0, 0.5) var hit_rebound: float = 0.12
+@export var hit_rebound_max_deg: float = 7.0
+## One that hit nothing: the limb lingers out (whiff_linger), the body turns
+## on by whiff_over_turn of the swing's own turn (at most
+## whiff_over_max_deg), leans in and stumbles forward (m), the other arm
+## thrown out for balance; light strikes by whiff_light_scale of it.
+@export_range(0.0, 1.0) var whiff_linger: float = 0.6
+@export_range(0.0, 1.0) var whiff_over_turn: float = 0.35
+@export var whiff_over_max_deg: float = 24.0
+@export var whiff_lean_deg: float = 16.0
+@export_range(0.0, 1.0) var whiff_head_level: float = 0.6
+@export var whiff_stumble: float = 0.12
+@export var whiff_dip: float = 0.05
+@export var whiff_arm_deg: float = 40.0
+@export_range(0.0, 1.0) var whiff_light_scale: float = 0.5
 
 @export_group("Feet")
 ## After every overlay, each leg's boot is held out of the floor by bending
@@ -408,6 +447,18 @@ extends Resource
 ## Torso kick per zone, times hit_torso_impulse (negative = folds forward).
 @export var hit_body_torso_scale: float = -0.8
 @export var hit_low_torso_scale: float = 0.3
+## Which way the blow travelled (StrikeMotion.BLOWS) turns, rolls and tips
+## the hitstun pose, so a jab, a cross, a hook and an uppercut each leave
+## their own reel (deg, for a blow straight across / straight up).
+@export var blow_torso_yaw_deg: float = 30.0
+@export var blow_head_yaw_deg: float = 42.0
+@export var blow_roll_deg: float = 14.0
+@export var blow_torso_pitch_deg: float = 14.0
+@export var blow_head_pitch_deg: float = 26.0
+## White flash of a body taking a clean hit: how long (s) and its glow at
+## first. Short: it covers the recoil while it lasts.
+@export var hit_flash_time: float = 0.05
+@export var hit_flash_glow: float = 1.2
 ## A knocked-down fighter bouncing off the floor: the body and limbs flop.
 @export var bounce_torso_impulse: float = 600.0
 @export var bounce_limb_impulse: float = 700.0

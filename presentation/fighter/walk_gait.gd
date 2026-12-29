@@ -197,6 +197,9 @@ var _s_still := PackedFloat32Array([0.0, 0.0])
 ## only sets the foot down where it is (a step cut short), no arc.
 var _s_down := PackedFloat32Array([0.0, 0.0])
 var _s_drop: Array[bool] = [false, false]
+## STRIKE, per foot: a swing that trails the lunge on its toes (the rear
+## boot pushing off), not up in the air.
+var _s_drag: Array[bool] = [false, false]
 ## Per foot: seconds down since it last landed from any swing (or since
 ## the gait started: standing feet count as long down).
 var _since_land := PackedFloat32Array([INF, INF])
@@ -354,6 +357,7 @@ func reset() -> void:
 		_swinging[i] = false
 		_settled[i] = false
 		_s_drop[i] = false
+		_s_drag[i] = false
 		_since_land[i] = INF
 
 
@@ -795,6 +799,7 @@ func _begin_strike(moved: Vector2, turned: float, was_rest: Array[Vector3]) -> v
 		# moment, a foot from standing may step at once).
 		_s_down[i] = _since_land[i]
 		_s_drop[i] = false
+		_s_drag[i] = false
 		_settled[i] = false
 		_progress[i] = 0.0
 		if _swinging[i]:
@@ -836,12 +841,15 @@ func _end_strike() -> void:
 		_aim[i] = at
 		_spot_yaw[i] = yaw
 		_aim_yaw[i] = yaw
-		_spot_pitch[i] = land_pitch if _swinging[i] else 0.0
+		_spot_pitch[i] = 0.0
+		if _swinging[i]:
+			_spot_pitch[i] = _drag_pitch(i) if _s_drag[i] else land_pitch
 		# Free only for crouched hips (strike_crouched), it is on the floor:
 		# set down where it is, not lifted (both at once was a hop).
 		var lifted := _rest[i].y - sole * body_scale.y > Tuning.anim.strike_free_height
 		var up := _swinging[i] or (_s_free[i] and (lifted or _s_sweep[i]))
-		_spot_h[i] = maxf(strike_height(i), 0.0) if _swinging[i] else 0.0
+		# (Dragged on its toes, the pitch about them already lifts the ankle.)
+		_spot_h[i] = maxf(strike_height(i), 0.0) if _swinging[i] and not _s_drag[i] else 0.0
 		_swinging[i] = up
 		_progress[i] = 0.0
 		_swing_rate[i] = 1.0 / maxf(_swing_time, 1e-3)
@@ -1060,6 +1068,7 @@ func _strike_lift_off(delta: float, step: bool) -> void:
 		return
 	_swinging[pick] = true
 	_s_drop[pick] = false
+	_s_drag[pick] = _s_lunge > 0.0 and _rest[pick].z > hip_at[pick].z
 	_progress[pick] = 0.0
 	_s_h[pick] = 0.0
 	_strike_aim(pick)
@@ -1179,7 +1188,15 @@ func strike_height(i: int) -> float:
 	if _s_drop[i]:
 		return lerpf(_s_h[i], 0.0, _ease(s))
 	var lift := style.lift * Tuning.anim.strike_lift
+	if _s_drag[i]:
+		lift = minf(lift, -toe_z * sin(deg_to_rad(Tuning.anim.strike_toe_drag_deg)))
 	return lerpf(_s_h[i], 0.0, _ease(s)) + maxf(lift - _s_h[i], 0.0) * sin(PI * s)
+
+
+## Pitch (rad, heel up) that keeps the toes of dragging strike foot `i` on
+## the floor at its ankle's height now.
+func _drag_pitch(i: int) -> float:
+	return -asin(clampf(strike_height(i) / maxf(-toe_z, 1e-3), 0.0, 1.0))
 
 
 ## STRIKE: foot `i`'s ankle target and boot basis in body space, from the
@@ -1196,7 +1213,14 @@ func strike_foot(i: int, pose: Transform3D, body_from_ground: Transform3D) -> Tr
 	var h := strike_height(i)
 	if h > 0.0:
 		g.y = maxf(g.y, sole * body_scale.y) + h * body_scale.y
-	return Transform3D(turn * pose.basis, body_from_ground * g)
+	var boot := turn * pose.basis
+	# (Unless the track has raised the foot meanwhile: a kick, a knee.)
+	if h > 0.0 and _s_drag[i] and not _s_free[i]:
+		# Heel up about the toes, which stay on the floor.
+		var pitch := _drag_pitch(i)
+		boot = boot * Basis(Vector3.RIGHT, pitch)
+		g.y = (sole * cos(pitch) + toe_z * sin(pitch)) * body_scale.y
+	return Transform3D(boot, body_from_ground * g)
 
 
 ## Settling done: both feet down in the stance.

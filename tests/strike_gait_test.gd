@@ -58,6 +58,11 @@ const STILL_FRAMES := 4
 ## (leg lengths) ahead of its hip: steps aimed at a lunge the string's next
 ## hit cut short left the body sitting back behind both feet.
 const MAX_BOTH_AHEAD := 0.1
+## Stepping into a light string, the lower boot's sole is
+## at most this far (m) over where it stands: the rear one pushes off on
+## its toes (both floated ~0.1 m up for some 8 frames of the jab's step-in, up to 0.23 on the Titan). What is left is the
+## straight leg drawing the toes up at full speed (the Sprite, one frame).
+const MAX_FLOAT := 0.055
 ## An attack from standing draws at most this share of the walk's body
 ## overlay (it was eased in from nothing: up to ~0.85 on the first frames).
 const MAX_STANDING_OVERLAY := 0.01
@@ -175,6 +180,15 @@ func _stretch(v: FighterVisual, i: int) -> float:
 	return ((at - hip) / g.body_scale).length() / full
 
 
+## Height (m, world) of the lower boot's sole as drawn.
+func _lower_sole(v: FighterVisual) -> float:
+	v._ensure_soles()
+	var low := INF
+	for i in v._sole_points.size():
+		low = minf(low, v._sole_low(i, (v._joints[FighterVisual.LEG_JOINTS[i][2]] as Node3D).global_transform))
+	return low
+
+
 ## `id` starts its heavy (a kick: one leg up through its startup) at close
 ## range and the Brawler's jabs cut it short. The hitstun reaction itself
 ## swings the legs fast (its springs), so the check is against the same
@@ -246,6 +260,8 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 	for i in 20:  # stand a moment: the pose's springs at rest
 		_tick(d)
 	var stand := _ankles(v)
+	var stand_sole := _lower_sole(v)
+	var floated := 0.0
 	var stand_local: Array[Vector3] = []
 	for p in stand:
 		stand_local.append(v.global_transform.affine_inverse() * p)
@@ -311,6 +327,7 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 		var gait := v.gait()
 		var striking := st == &"attack" and gait.mode() == WalkGait.Mode.STRIKE
 		if striking:
+			floated = maxf(floated, _lower_sole(v) - stand_sole)
 			overlay = maxf(overlay, gait.weight * (1.0 - gait.strike_share))
 			still = still + 1 if gait._s_lunge <= 0.0 and gait._s_vel.length() < STANDING_SPEED else 0
 			for i in 2:
@@ -447,6 +464,9 @@ func _test_attack(id: StringName, what: String, presses: Array, walk_frames := 0
 		% [tag, shortest_swing, MIN_SWING_FRAMES])
 	_check(shortest_plant >= MIN_PLANT_FRAMES, "%s: a foot stays down %d frames at least between steps (>= %d)"
 		% [tag, shortest_plant, MIN_PLANT_FRAMES])
+	if what == "light string":
+		_check(floated <= MAX_FLOAT, "%s: a boot stays on the floor through the step-in (%.3f m up <= %.3f)"
+			% [tag, floated, MAX_FLOAT])
 	if from_standing:
 		_check(overlay <= MAX_STANDING_OVERLAY, "%s: no walk overlay on the attack (%.2f drawn)" % [tag, overlay])
 	_check(pop <= MAX_FLOOR_FRAME, "%s: no boot jumps on the floor (largest frame %.3f m)" % [tag, pop])

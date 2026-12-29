@@ -33,6 +33,20 @@ const MOVES_DIR := "res://data/moves/"
 ## Claw slashes: the least the hand travels into the contact and on past it
 ## (m, as played between u 0.6, 1.0 and 1.6).
 const CLAW_ARC_MIN := 0.3
+## Wind-ups: the most-moving joint turns at least this (deg) in every tenth
+## of the hold (a held load was one frozen pose).
+const WINDUP_MIN_DEG := 0.4
+## The least two strikes' loads differ by, summed over the torso, shoulders
+## and elbows (deg): each reads as its own.
+const LOAD_APART_DEG := 90.0
+## Follow-through: a strike that hit stays this close (m) to its contact; one
+## that missed turns its body at least this much further (deg).
+const HIT_STOP_REACH := LIVE_TOLERANCE
+const WHIFF_TURN_DEG := 8.0
+## The least a jab's and a cross' reel differ in head yaw (deg).
+const REEL_APART_DEG := 20.0
+## The hit flash lasts at most this many frames.
+const FLASH_FRAMES := 4
 
 var _failures := 0
 var _visual: FighterVisual
@@ -46,6 +60,9 @@ func _ready() -> void:
 	_test_track_shape()
 	_test_all_moves_tracked()
 	_test_claw_arcs()
+	_test_windups()
+	_test_follow_through()
+	_test_blows()
 	_test_state_tracks()
 	_test_taunts()
 	_test_result_tracks()
@@ -330,6 +347,118 @@ func _test_claw_arcs() -> void:
 			_check(same, "%s keeps its punch pose's body and legs" % id)
 
 
+## Wind-ups never freeze, let go waist first, and the punches' differ.
+func _test_windups() -> void:
+	var idle: Dictionary = FighterVisual.POSES[&"idle"]
+	var wound := 0
+	for track: StringName in MoveTracks.TRACKS:
+		var w := StrikeMotion.windup_of(track)
+		if w.is_empty():
+			continue
+		wound += 1
+		var stillest := INF
+		var was := MoveTracks.sample(track, 0.0, idle)
+		for i in range(1, 11):
+			var now := MoveTracks.sample(track, float(w["hold"]) * i / 10.0, idle)
+			var most := 0.0
+			for j: StringName in now:
+				most = maxf(most, (now[j] as Vector3).distance_to(was[j]))
+			stillest = minf(stillest, most)
+			was = now
+		_check(stillest >= WINDUP_MIN_DEG, "track %s keeps winding up (%.2f deg in its stillest tenth)" % [track, stillest])
+		# No jump from the wind-up into the strike, nor into the contact key.
+		var at: float = w["contact"]
+		var before := MoveTracks.sample(track, at - 1e-5, idle)
+		var on := MoveTracks.sample(track, at, idle)
+		var jump := 0.0
+		for j: StringName in on:
+			jump = maxf(jump, (on[j] as Vector3).distance_to(before[j]))
+		_check(jump < 0.1, "track %s arrives on its contact key (%.3f deg off)" % [track, jump])
+	_check(wound >= 40, "held loads wind up (%d tracks)" % wound)
+	for track: StringName in [&"jab", &"jab2", &"hook", &"heavy", &"finisher"]:
+		var w := StrikeMotion.windup_of(track)
+		var mid := MoveTracks.sample(track, (float(w["hold"]) + 1.0) * 0.5, idle)
+		var limb: StringName = MoveTracks.CONTACTS[StringName(track + "_hit")][0]
+		var done := {}
+		for j: StringName in [&"torso", limb]:
+			var from: Vector3 = w["deep"][j]
+			var to: Vector3 = w["hit"][j]
+			done[j] = (mid[j] as Vector3).distance_to(from) / maxf(from.distance_to(to), 0.001)
+		_check(done[&"torso"] > done[limb] + 0.05, "%s: the waist leads the fist (%.2f vs %.2f of the way)"
+			% [track, done[&"torso"], done[limb]])
+	# A charge strike waits at its charge frame wound all the way up.
+	var charged := 0
+	for file in DirAccess.get_files_at(MOVES_DIR):
+		var m := load(MOVES_DIR + file) as MoveData if file.get_extension() == "tres" else null
+		if m == null or not m.is_charge_strike() or StrikeMotion.windup_of(m.pose).is_empty():
+			continue
+		charged += 1
+		var at := MoveTracks.timeline_u(m, m.charge_frame)
+		var held := StrikeMotion.charge_u(m.pose, at, at)
+		var hold: float = StrikeMotion.windup_of(m.pose)["hold"]
+		if held < hold - 1e-4:
+			_check(false, "%s charges wound up (u %.2f of %.2f)" % [m.id, held, hold])
+	_check(charged > 0, "%d charge strikes wait wound up" % charged)
+	for ki: StringName in [&"fault_line", &"judgement"]:
+		var p := MoveTracks.sample(ki, 2.1, idle)
+		var q := p.duplicate()
+		StrikeMotion.follow_through(ki, 2.1, q, false, true)
+		_check(p == q, "%s, whose ring does the hitting, never stumbles" % ki)
+	var loads: Array[StringName] = [&"idle", &"jab_load", &"jab2_load", &"hook_load", &"heavy_load", &"finisher_load"]
+	for i in loads.size():
+		for k in range(i + 1, loads.size()):
+			var a := MoveTracks.pose_of(loads[i])
+			var b := MoveTracks.pose_of(loads[k])
+			var apart := 0.0
+			for j: StringName in [&"torso", &"sh_l", &"sh_r", &"el_l", &"el_r"]:
+				apart += (a[j] as Vector3).distance_to(b[j])
+			# (The jab stays the quick, small one.)
+			var least := LOAD_APART_DEG if i > 0 else LOAD_APART_DEG * 0.5
+			_check(apart >= least, "%s and %s read apart (%.0f deg >= %.0f)" % [loads[i], loads[k], apart, least])
+
+
+## A strike that connected stops on its contact, one that missed turns on
+## past it; before the contact neither changes a thing.
+func _test_follow_through() -> void:
+	var idle: Dictionary = FighterVisual.POSES[&"idle"]
+	for track: StringName in [&"jab", &"jab2", &"hook", &"heavy", &"finisher", &"kick_mid"]:
+		var limb: StringName = MoveTracks.CONTACTS[StringName(track + "_hit")][0]
+		_apply(MoveTracks.sample(track, 1.0, idle))
+		var contact := _effector(_visual._joints, limb)
+		var early := MoveTracks.sample(track, 0.9, idle)
+		var kept := early.duplicate()
+		StrikeMotion.follow_through(track, 0.9, kept, false, true)
+		_check(kept == early, "%s: the way in is the same, hit or miss" % track)
+		var hit := MoveTracks.sample(track, 1.7, idle)
+		StrikeMotion.follow_through(track, 1.7, hit, true, true)
+		_apply(hit)
+		var off := _effector(_visual._joints, limb).distance_to(contact)
+		_check(off <= HIT_STOP_REACH, "%s that hit stops on its target (%.2f m off)" % [track, off])
+		var stood := MoveTracks.sample(track, 2.2, idle)
+		StrikeMotion.follow_through(track, 2.2, stood, true, true)
+		var missed := MoveTracks.sample(track, 2.2, idle)
+		StrikeMotion.follow_through(track, 2.2, missed, false, true)
+		var turn := absf(_twist(missed)) - absf(_twist(stood))
+		_check(turn >= WHIFF_TURN_DEG, "%s that missed turns on (%.0f deg further)" % [track, turn])
+		var end := MoveTracks.sample(track, 3.0, idle)
+		var end_missed := end.duplicate()
+		StrikeMotion.follow_through(track, 3.0, end_missed, false, true)
+		_check(end_missed == end, "%s: back in stance by the end either way" % track)
+
+
+static func _twist(pose: Dictionary) -> float:
+	return (pose[&"torso"] as Vector3).y + (pose[&"chest"] as Vector3).y
+
+
+## Each blow has a way to travel, on poses that exist.
+func _test_blows() -> void:
+	for pose: StringName in StrikeMotion.BLOWS:
+		_check(MoveTracks.has_track(pose), "blow %s is a track" % pose)
+		_check(is_equal_approx(StrikeMotion.blow_of(pose).length(), 1.0), "blow %s has a direction" % pose)
+	_check(StrikeMotion.blow_of(&"claw_hook") == StrikeMotion.blow_of(&"hook"), "a claw hits like its punch")
+	_check(StrikeMotion.blow_of(&"belly_bump") == Vector3.BACK, "an unlisted strike goes straight ahead")
+
+
 func _test_all_moves_tracked() -> void:
 	for file in DirAccess.get_files_at(MOVES_DIR):
 		if file.get_extension() != "tres":
@@ -456,6 +585,7 @@ func _test_live_jab() -> void:
 	var move: MoveData = null
 	var kicked := false
 	var finite := true
+	var connected := false
 	for t in 40:
 		d.step()
 		for v in [v1, v2]:
@@ -469,6 +599,8 @@ func _test_live_jab() -> void:
 		if m == null:
 			continue
 		move = m
+		_check(not p1.move_connected() or hit[0], "frame %d: connected only once it hit" % t)
+		connected = connected or p1.move_connected()
 		if p1.attack_phase() != 1:
 			continue
 		var fist := _effector(v1._joints, &"el_l")
@@ -477,6 +609,24 @@ func _test_live_jab() -> void:
 	_check(move != null and move.pose == &"jab", "P1 threw the jab (%s)" % (move.id if move else "none"))
 	_check(best <= LIVE_TOLERANCE, "rendered jab fist reaches the live hitbox (%.3f m)" % best)
 	_check(hit[0] and kicked, "the hit kicks the victim's torso back")
+	_check(connected, "the jab knows it connected")
+	# Facing each other: a jab (left hand) sends the head one way, a cross the other.
+	var jabbed := v2._reel_pose(FighterVisual.POSES[&"hitstun"])
+	_check(v2._blow != Vector3.ZERO, "the victim knows which way the jab went (%s)" % v2._blow)
+	v2._blow = v2._blow_way({"attacker_slot": p1.slot, "pose": &"jab2"})
+	var crossed := v2._reel_pose(FighterVisual.POSES[&"hitstun"])
+	var apart := (jabbed[&"head"] as Vector3).y - (crossed[&"head"] as Vector3).y
+	_check(apart >= REEL_APART_DEG, "a jab and a cross leave different reels (head %.0f deg apart)" % apart)
+	_check(v2._blow_way({"attacker_slot": p1.slot, "pose": &""}) == Vector3.ZERO, "a projectile's way is not known")
+	# The flash: short, and never a negative glow (it drew the body black).
+	v2._flash_left = Tuning.anim.hit_flash_time
+	var lit := 0
+	while v2._flash_left > 0.0 and lit < 60:
+		v2._update_flash(1.0 / 60.0)
+		_check(v2._mat.get_shader_parameter(&"glow_energy") == null
+			or float(v2._mat.get_shader_parameter(&"glow_energy")) >= 0.0, "flash frame %d never glows below zero" % lit)
+		lit += 1
+	_check(lit <= FLASH_FRAMES, "the hit flash is over in %d frames (<= %d)" % [lit, FLASH_FRAMES])
 	_check(v2._hit_zone == FighterVisual.HitZone.HEAD, "a jab lands in the head zone (%d)" % v2._hit_zone)
 	# A kick's hit point (hitbox at 1.0 m) is a body blow, a sweep's a low hit.
 	var kick := load(MOVES_DIR + "brawler_kick.tres") as MoveData

@@ -1369,6 +1369,11 @@ func is_feral() -> bool:
 	return has_skill(&"rend") and boss_phase >= 1
 
 
+## The current move has touched someone (hit or blocked), for the visual.
+func move_connected() -> bool:
+	return _move_connected and state == State.ATTACK
+
+
 ## Extra recovery frames of the current move (a Feral whiff), for the visual.
 func recovery_extra() -> int:
 	return _recovery_extra if state == State.ATTACK else 0
@@ -4852,6 +4857,7 @@ func _emit_hit(hb: Hitbox, dmg: float, blocked: bool, guard_result: int = -1) ->
 		"blocked": blocked,
 		"combo": hb.attacker.combo_hits if hb.attacker else 0,
 		"guard_result": guard_result,
+		"pose": hb.move.pose,
 	})
 
 

@@ -90,6 +90,7 @@ extends Resource
 	&"cristo_redentor": &"stone",
 	&"taj_mahal": &"stone",
 	&"giza": &"sand",
+	&"dragon_hq": &"stone",
 }
 @export var default_surface: StringName = &"stone"
 ## How heavy each character (CharacterDef.id) sounds on its feet: footsteps,

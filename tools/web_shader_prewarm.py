@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "builds" / "web-probe"
 LIST = ROOT / "addons" / "web_shader_prewarm" / "shader_prewarm.json"
 STAGES = ["cristo_redentor", "default", "beach_bar", "times_square", "great_wall", "eiffel_tower",
-          "taj_mahal", "giza"]
+          "taj_mahal", "giza", "dragon_hq"]
 RECORD_QUERY = {"mode": "load", "story": "1", "frames": "30", "arena": STAGES[0], "next": ",".join(STAGES[1:])}
 RUN_LIMIT = 240  # seconds before giving up on a page
 BREAK = "\n\n"  # between a source's blocks; shader_prewarm.js joins with the same

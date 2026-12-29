@@ -5,7 +5,9 @@ extends Node3D
 ## the later ones seated at the stage's tables behind it
 ## (Arena.ringside_chairs), the general in the middle, arms crossed. Once a
 ## wave is in, the next gets up and walks to the rope
-## (Arena.ringside_path). Presentation only: these are preview
+## (Arena.ringside_path). On a stage with a throne (Arena.throne_chair) the
+## general sits there instead, and stands up in front of it for the last
+## minion. Presentation only: these are preview
 ## FighterVisuals, never sim entities. Who comes in which wave and who is
 ## still waiting is CoopRun's roster, read every frame, so a rollback or a
 ## restart in place needs nothing here (whoever should sit again just does).
@@ -44,6 +46,8 @@ const LOOKS_AWAY: Array[StringName] = [&"crowd_sit_groan", &"crowd_stand_groan",
 ## Not posed for this long (s; out of every view): what it was doing is over.
 const AWAY_LIMIT := 0.3
 const NOTHING := -1
+## Enemies left (the general one of them) when it gets up from its throne.
+const THRONE_RISE_LEFT := 2
 ## What a fighter's event is to the crowd: [when it is a player's, when it is
 ## one of theirs].
 const REACTIONS := {
@@ -73,6 +77,8 @@ class Body:
 	var meshes: Array[GeometryInstance3D] = []
 	var stand: Transform3D  ## Its place at the rope, facing the ring.
 	var chair: Transform3D  ## Where it sits, facing off the chair.
+	## How far (m) it steps forward off its chair as it gets up.
+	var rise_step := Tuning.anim.spectator_rise_step
 	var has_chair := false
 	var phase := Phase.STANDING
 	var path := PackedVector3Array()  ## Points still to walk to.
@@ -123,6 +129,7 @@ func build() -> void:
 	if coop.roster_boss() != &"":
 		_add_body(CoopRun.BOSS_SEAT, coop.roster_boss())
 	_give_chairs()
+	_give_throne()
 	for slot: int in views.cameras:
 		_cameras.append(views.cameras[slot])
 	for i in _cameras.size():
@@ -203,6 +210,20 @@ func _give_chairs() -> void:
 			var chair: Transform3D = chairs[i]
 			b.chair = Transform3D(chair.basis.rotated(Vector3.UP, PI), Vector3(chair.origin.x, 0.0, chair.origin.z))
 			b.has_chair = true
+
+
+## The general's throne, on a stage with one; up, it stands right before it.
+func _give_throne() -> void:
+	var b := _body(CoopRun.BOSS_SEAT)
+	var throne: Variant = arena.throne_chair()
+	if b == null or throne == null:
+		return
+	var at: Transform3D = throne
+	b.chair = Transform3D(at.basis.rotated(Vector3.UP, PI), at.origin)
+	b.rise_step = arena.throne_rise_step()
+	b.stand = b.chair.translated_local(Vector3.FORWARD * b.rise_step)
+	b.has_chair = true
+	_place(b, b.stand)
 
 
 ## Where body `index` waits for its turn to enter (the feet), outside the
@@ -361,6 +382,8 @@ func react(r: React) -> void:
 			if not what[2] and _rng.randf() > a.spectator_react_share:
 				continue
 			track = StringName(("crowd_stand_%s" if b.phase == Phase.STANDING else "crowd_sit_%s") % what[0])
+		elif b.phase != Phase.STANDING:
+			continue  # its own tracks are on its feet
 		if track == &"":
 			continue
 		b.due = track
@@ -375,11 +398,19 @@ func is_waiting(index: int) -> bool:
 
 # --- seats ---------------------------------------------------------------------
 
-## Seated until its wave is next (`front`), then up and to the rope.
+## Whether `b` is to be on its feet: its wave is next (`front`), or for the
+## general on a throne, only one minion is left besides it.
+func _is_turn(b: Body, front: int) -> bool:
+	if b.index == CoopRun.BOSS_SEAT:
+		return director.coop.is_last_wave() and director.coop.enemies_left() <= THRONE_RISE_LEFT
+	return b.wave <= front
+
+
+## Seated until its turn, then up and to the rope.
 func _take_turn(b: Body, front: int) -> void:
 	if not b.has_chair:
 		return
-	if b.wave > front:
+	if not _is_turn(b, front):
 		if b.phase != Phase.SEATED:
 			_sit(b)  # the start, a restart, a rollback past its turn
 	elif b.phase == Phase.SEATED:
@@ -390,7 +421,8 @@ func _take_turn(b: Body, front: int) -> void:
 func _sit(b: Body) -> void:
 	b.phase = Phase.SEATED
 	_place(b, b.chair)
-	b.visual.preview_seat_height = arena.ringside_seat_height()
+	b.visual.preview_seat_height = arena.throne_seat_height() if b.index == CoopRun.BOSS_SEAT \
+			else arena.ringside_seat_height()
 	_settle(b)
 	b.visual.preview_look = _look_yaw(b)
 	b.visual.preview_hold(SIT_STANCE, true)
@@ -414,12 +446,14 @@ func _get_up(b: Body, delta: float) -> void:
 		_settle(b)
 		b.visual.preview_hold(&"sit_rise")
 	var u := clampf(b.rise / a.spectator_rise_time, 0.0, 1.0)
-	_place(b, b.chair.translated_local(Vector3.FORWARD * a.spectator_rise_step * u))
+	_place(b, b.chair.translated_local(Vector3.FORWARD * b.rise_step * u))
 	if u >= 1.0:
 		b.visual.preview_look = 0.0  # it looks where it goes
 		b.visual.preview_hold(&"")
 		b.phase = Phase.WALKING
-		b.path = arena.ringside_path(b.anchor.global_transform, b.stand.origin)
+		# The general is there already, in front of its throne.
+		b.path = PackedVector3Array() if b.index == CoopRun.BOSS_SEAT \
+				else arena.ringside_path(b.anchor.global_transform, b.stand.origin)
 
 
 ## Along the path, turning toward where it goes; at its place, toward the
@@ -448,7 +482,7 @@ func _walk(b: Body, delta: float, seen: bool) -> void:
 		b.visual.drive_walk(Vector2(local.x, -local.z), delta, turn / delta)
 	if b.path.is_empty() and absf(off - turn) < 0.01 and (not seen or b.visual.gait().weight <= 0.0):
 		_place(b, b.stand)
-		b.visual.preview_hold(STAND_STANCE, not seen)
+		b.visual.preview_hold(GENERAL_STANCE if b.index == CoopRun.BOSS_SEAT else STAND_STANCE, not seen)
 		b.phase = Phase.STANDING
 		b.act = _next_fidget()
 
@@ -533,7 +567,12 @@ func _on_entity_spawned(e: SimEntity) -> void:
 	if index == CoopRun.NO_SEAT or v == null:
 		return
 	var b := _body(index)
-	v.begin_entry_leap(b.anchor.global_position if b != null else spot(index),
+	var from := spot(index)
+	if b != null:
+		# The general leaps off its feet, even if the last minions fell too fast
+		# for it to get up from its throne.
+		from = b.stand.origin if index == CoopRun.BOSS_SEAT else b.anchor.global_position
+	v.begin_entry_leap(from,
 			GENERAL_STANCE if index == CoopRun.BOSS_SEAT else STAND_STANCE,
 			b.visual.preview_look if b != null else 0.0)
 	v.entry_landed.connect(_on_landed.bind(f))

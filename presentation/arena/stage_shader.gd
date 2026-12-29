@@ -32,6 +32,9 @@ enum Kind {
 	TAJ_GARDEN,
 	TIMES_STREET,
 	TIMES_BUILDING,
+	HQ_FLOOR,
+	HQ_LUXE,
+	HQ_SEA,
 }
 
 ## The prop material's roughness: glossier paint blows out on the web

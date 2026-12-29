@@ -491,6 +491,7 @@ func _test_screen() -> void:
 	if view == null:
 		return
 	r.apply_result({"stage": 0, "cleared": true, "slots": {}})
+	r.take_boon(0, r.boon_offers(0)[0])  # the general's power comes before the map
 	s._build()
 	await get_tree().process_frame
 	view = s.find_child("Map", true, false) as StoryMapView

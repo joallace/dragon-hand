@@ -3,8 +3,8 @@ extends RefCounted
 ## What story runs unlock for good on this machine (docs/SPEC_story.md §11),
 ## user://story/unlocks.cfg: moves bought once stay in every later shop
 ## (§7.1). Never sim state, never run state: the shop screen reads it and
-## hands the list to StoryRun.shop_moves(), with the dragon generals beaten
-## (their role moves join the candidates). Story pieces and endings join it
+## hands the list to StoryRun.shop_moves(). Also the dragon generals beaten
+## (CharacterRegistry.playable_ids). Story pieces and endings join it
 ## with their build steps.
 
 const DEFAULT_PATH := "user://story/unlocks.cfg"
@@ -63,8 +63,7 @@ static func unlock_move(ref: String) -> bool:
 	return true
 
 
-## Dragon generals beaten in some run (§10.2: their role moves then join
-## the shop's candidates), sorted; ids that are no general are left out.
+## Dragon generals beaten in some run (§10.2), sorted; ids that are no general are left out.
 static func generals() -> Array[StringName]:
 	var cfg := ConfigFile.new()
 	var out: Array[StringName] = []

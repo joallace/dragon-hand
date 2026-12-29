@@ -57,7 +57,8 @@ So each general gets, on top of its body:
   rule (one attack at a time), and each has a team answer.
 - **Shop.** Signature moves that need a general's body or skill (the
   shield throw, the holds) stay exclusive. Each general teaches two lesser
-  moves that the shop sells once it is beaten (SPEC_story §7.1). A
+  moves: beating it gives a pick of them (SPEC_story §7.5; "Shop teaches"
+  below, from when the shop sold them). A
   borrowed move keeps its animation on the player's body, so the taught
   moves are ones that read without horns, shield or tail.
 - **Sim rules as always:** state in `save_state`, numbers in tuning or

@@ -125,7 +125,9 @@
   (mode flag: own colour, unscaled health, `EncounterDirector._grant_boss`
   token rule), `Tuning.cpu.boss_profiles` per general, two big orbs each
   in `StoryStage` (carrier slot 4 = the mid-fight orb), beaten ones in
-  `StoryUnlocks.generals()` feeding `shop_moves(.., generals)`. World map
+  `StoryUnlocks.generals()`. Beating one owes each player a pick of its
+  powers (§7.5: `boon` in the player dict, `boon_offers` / `take_boon`,
+  `StoryBuild.taught_moves`); the shop never sells them. World map
   (§8): `StoryMap` / `StoryMapNode` (`data/story/maps`, in `ContentHash`
   less `place_name` / `lat_lon`; `validate()` shape rules, `stage_index`
   of a fight), the run's `node` + walked `path` (`move_to` / `can_move`,

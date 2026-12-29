@@ -10,7 +10,8 @@ extends Control
 ## Game.start_story_stage), Shop (shop nodes: a StoryShopPanel until Done),
 ## Give (give nodes), a Go button per exit (two at a fork, each naming its
 ## general; focusing one rings its node), Abandon Run (confirmed), Main
-## Menu (the run stays saved). Going is a run operation (StoryRun.move_to,
+## Menu (the run stays saved). A general just beaten: first the choice of one
+## of its powers (StoryBoonPanel), then the map. Going is a run operation (StoryRun.move_to,
 ## saved: every node is a suspend point), then the miniature walks there
 ## while the panel waits. The globe spins by drag or right stick. A new run
 ## opens with the camera swinging in on the globe (any press skips it), the
@@ -51,6 +52,8 @@ var _prompt: ConfirmPrompt
 ## The shop panel is open (in place of the ladder).
 var _shopping := false
 var _shop: StoryShopPanel
+## The choice of a beaten general's power, before anything else of the run.
+var _boon: StoryBoonPanel
 ## Upright screen (648 wide): the map panel goes under the globe.
 var _portrait := false
 ## The world map behind the panel (a run), the run and orientation it was
@@ -140,6 +143,7 @@ func _build() -> void:
 		_notice_label = n
 		_col.add_child(n)
 	_shop = null
+	_boon = null
 	_panel = null
 	_card = null
 	_cursor_exit = -1
@@ -147,6 +151,11 @@ func _build() -> void:
 		_shopping = false
 		_drop_map_view()
 		_build_setup()
+		return
+	if Game.story_run.boon_slot() >= 0:
+		_col.queue_free()
+		_col = null
+		_build_boon(Game.story_run)
 		return
 	_ensure_map_view(Game.story_run)
 	_map_view.spin_enabled = not (_shopping and Game.story_run.shop_open())
@@ -238,6 +247,17 @@ func _build_shop(run: StoryRun) -> void:
 	_shop.closed.connect(_on_shop_closed)
 	_list = null
 	_col.add_child(_shop)
+
+
+## A general just fell: pick one of its powers. Closing it goes on to the
+## next player's pick, or the map.
+func _build_boon(run: StoryRun) -> void:
+	_drop_map_view()
+	_boon = StoryBoonPanel.create(run, run.boon_slot(), _portrait)
+	_boon.closed.connect(_build)
+	_boon.left.connect(_on_main_menu)
+	_root = _boon
+	add_child(_root)
 
 
 ## Open the shop (the ladder's Shop button).
@@ -587,8 +607,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _prompt != null or _shop != null:
-		return  # the shop panel handles its own back
+	if _prompt != null or _shop != null or _boon != null:
+		return  # those panels handle their own back
 	if event.is_action_pressed("ui_cancel"):
 		_on_main_menu()
 		get_viewport().set_input_as_handled()

@@ -175,9 +175,8 @@ static func role_move_id(def: CharacterDef, loadout: Dictionary, role: StringNam
 	return def.get(role) as StringName
 
 
-## Every role move of every roster character, then of each general in
-## `generals` (the ones beaten in some run, §10.2), as refs: the shop's move
-## candidates (§7.1). Characters in registry order (generals in
+## Every role move of every roster character (the shop's move candidates,
+## §7.1), then of each general in `generals`, as refs. Characters in registry order (generals in
 ## GENERAL_IDS order), then roles in ROLES order.
 static func all_role_moves(generals: Array[StringName] = []) -> Array[String]:
 	var out: Array[String] = []
@@ -194,6 +193,18 @@ static func all_role_moves(generals: Array[StringName] = []) -> Array[String]:
 			var m := def.move(id) if id != &"" else null
 			if m != null and not m.exclusive:
 				out.append(move_ref(c, id))
+	return out
+
+
+## The moves `general` teaches whoever beats it (docs/story_generals_kits.md
+## "Shop teaches"): its role moves that work on any body, as refs in ROLES
+## order. Empty when it is no general.
+static func taught_moves(general: StringName) -> Array[String]:
+	var out: Array[String] = []
+	if CharacterRegistry.is_general(general):
+		for ref in all_role_moves([general]):
+			if ref.get_slice("/", 0) == String(general):
+				out.append(ref)
 	return out
 
 

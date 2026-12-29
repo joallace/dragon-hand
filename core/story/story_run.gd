@@ -22,6 +22,10 @@ extends RefCounted
 ## health drinks, a hired CPU ally and the run's one continue. Every purchase
 ## is a run operation checked by can_buy() (online: the host validates
 ## guests' requests with it, §12).
+##
+## Beating a dragon general owes every player a pick of its powers (§7.5):
+## `boon` in the player dict until take_boon(). Those moves come from nowhere
+## else: the shop never sells a general's.
 
 const FORMAT_VERSION := 3
 const RUNNING := &""
@@ -40,7 +44,8 @@ var stage: int = 0
 ## Tuning.story.final_boss).
 var generals: Array[StringName] = []
 ## One per human: {"slot", "character", "health_permille", "gold",
-## "revived", "build" (StoryBuild dict), "bought" ({item id: count})}.
+## "revived", "build" (StoryBuild dict), "bought" ({item id: count}), "boon"
+## (the beaten general whose power they still have to pick, &"" = none)}.
 ## health_permille is the health carried out of the last stage;
 ## stage_config adds the stage start top-up, except for a player who ended
 ## the stage down ("revived": they start at their revive health alone,
@@ -100,7 +105,7 @@ static func create(run_seed: int, characters: Array[StringName], p_boss_stats :=
 	for i in mini(characters.size(), MAX_PLAYERS):
 		r.players.append({
 			"slot": i, "character": characters[i], "health_permille": FULL_PERMILLE, "gold": 0, "revived": false,
-			"build": StoryBuild.empty(), "bought": {},
+			"build": StoryBuild.empty(), "bought": {}, "boon": &"",
 		})
 	return r
 
@@ -464,6 +469,9 @@ func apply_result(res: Dictionary) -> void:
 		result = LOST
 		return
 	retrying = false
+	if CharacterRegistry.is_general(boss_for(stage)):
+		for p in players:
+			p["boon"] = boss_for(stage)
 	var slots: Dictionary = res.get("slots", {})
 	var revived := roundi(Tuning.coop.revive_health_for(1) * FULL_PERMILLE)
 	for p in players:
@@ -496,6 +504,66 @@ func abandon() -> void:
 		result = LOST
 
 
+# --- a beaten general's powers (§7.5) -----------------------------------------
+
+## The slot of the first player with a power still to pick, or -1.
+func boon_slot() -> int:
+	for p in players:
+		if not is_over() and not in_stage and not boon_offers(int(p["slot"])).is_empty():
+			return int(p["slot"])
+	return -1
+
+
+## The moves player `slot` picks one of: what the general they just beat
+## teaches (StoryBuild.taught_moves) and they don't already use. Fewer than
+## Tuning.story.boon_min_choices left (they play that very general): the
+## other generals' fill up the rest, drawn from the seed.
+func boon_offers(slot: int) -> Array[String]:
+	var out: Array[String] = []
+	var p := player(slot)
+	var general := StringName(p.get("boon", &""))
+	if general == &"":
+		return out
+	for ref in StoryBuild.taught_moves(general):
+		if _fits(p, ref):
+			out.append(ref)
+	var bag: Array[String] = []
+	for g in Tuning.story.general_pool:
+		if g != general:
+			bag.append_array(StoryBuild.taught_moves(g).filter(func(r: String) -> bool: return _fits(p, r)))
+	var rng := _shop_rng(0xB0057)
+	while out.size() < Tuning.story.boon_min_choices and not bag.is_empty():
+		var j := rng.randi_range(0, bag.size() - 1)
+		out.append(bag[j])
+		bag.remove_at(j)
+	return out
+
+
+## Player `slot` takes the power `ref` (one of boon_offers) into its role,
+## for the rest of the run. True when taken.
+func take_boon(slot: int, ref: String) -> bool:
+	if is_over() or in_stage or not boon_offers(slot).has(ref):
+		return false
+	var p := player(slot)
+	var b: Dictionary = p["build"]
+	(b["loadout"] as Dictionary)[String(StoryBuild.role_of(ref))] = ref
+	p["build"] = StoryBuild.normalized(b)
+	p["boon"] = &""
+	return true
+
+
+## Player dict `p` can use move `ref`, and it isn't already their move in its
+## role.
+func _fits(p: Dictionary, ref: String) -> bool:
+	var def := CharacterRegistry.load_def(StringName(p["character"]))
+	var role := StoryBuild.role_of(ref)
+	if role == &"" or def == null:
+		return false
+	var m := StoryBuild.resolve_move(ref)
+	return m != null and not m.exclusive \
+			and m.id != StoryBuild.role_move_id(def, (p["build"] as Dictionary)["loadout"], role)
+
+
 # --- shop (§7) ---------------------------------------------------------------
 
 ## The shop is open on the map's shop nodes only (§6.3), between stages.
@@ -521,8 +589,7 @@ func price(slot: int, item: StoryItem) -> int:
 ## Why player `slot` can't buy item `id` (with `arg`: the move ref for MOVE,
 ## the character for ALLY) right now, or "" if they can. `unlocked`: the
 ## player's unlocked move refs (StoryUnlocks), which the shop also offers.
-func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = [],
-		generals: Array[StringName] = []) -> String:
+func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = []) -> String:
 	var item := StoryItems.get_item(id)
 	var p := player(slot)
 	if item == null or p.is_empty():
@@ -550,7 +617,7 @@ func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String
 			if StoryBuild.has_passive(b, id):
 				return "owned"
 		StoryItem.Kind.MOVE:
-			if not shop_moves(slot, unlocked, generals).has(arg):
+			if not shop_moves(slot, unlocked).has(arg):
 				return "not offered"
 		StoryItem.Kind.ALLY:
 			if not ally.is_empty():
@@ -572,9 +639,8 @@ func can_buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String
 ## Buy item `id` for player `slot` (see can_buy). True when bought: the
 ## gold is paid and the effect applied (a MOVE also needs unlocking on this
 ## machine: the caller writes StoryUnlocks).
-func buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = [],
-		generals: Array[StringName] = []) -> bool:
-	if can_buy(slot, id, arg, unlocked, generals) != "":
+func buy(slot: int, id: StringName, arg: String = "", unlocked: Array[String] = []) -> bool:
+	if can_buy(slot, id, arg, unlocked) != "":
 		return false
 	var item := StoryItems.get_item(id)
 	var p := player(slot)
@@ -621,27 +687,18 @@ func _shop_rng(salt: int) -> RandomNumberGenerator:
 
 
 ## Moves player `slot` can buy at this stop (§7.1): Tuning.story.
-## shop_move_offers drawn from every role move of every character, plus
+## shop_move_offers drawn from every role move of every roster character, plus
 ## every move in `unlocked`; leaving out the ones that are already that
-## player's move in their role. `generals`: the dragon generals that player
-## has beaten in some run (StoryUnlocks.generals): their role moves join
-## the draw (§10.2).
-func shop_moves(slot: int, unlocked: Array[String] = [], generals: Array[StringName] = []) -> Array[String]:
+## player's move in their role. Never a general's (unlocked before they
+## became the reward for beating it, boon_offers).
+func shop_moves(slot: int, unlocked: Array[String] = []) -> Array[String]:
 	var p := player(slot)
 	var out: Array[String] = []
 	if p.is_empty():
 		return out
-	var def := CharacterRegistry.load_def(StringName(p["character"]))
-	var lo: Dictionary = (p["build"] as Dictionary)["loadout"]
-	var fits := func(ref: String) -> bool:
-		var role := StoryBuild.role_of(ref)
-		if role == &"" or def == null:
-			return false
-		var m := StoryBuild.resolve_move(ref)
-		return m != null and not m.exclusive and m.id != StoryBuild.role_move_id(def, lo, role)
 	var bag: Array[String] = []
-	for ref in StoryBuild.all_role_moves(generals):
-		if fits.call(ref):
+	for ref in StoryBuild.all_role_moves():
+		if _fits(p, ref):
 			bag.append(ref)
 	var rng := _shop_rng(0x0FFE45)
 	for k in mini(Tuning.story.shop_move_offers, bag.size()):
@@ -649,7 +706,7 @@ func shop_moves(slot: int, unlocked: Array[String] = [], generals: Array[StringN
 		out.append(bag[j])
 		bag.remove_at(j)
 	for ref in unlocked:
-		if not out.has(ref) and fits.call(ref):
+		if not out.has(ref) and not CharacterRegistry.is_general(StringName(ref.get_slice("/", 0))) and _fits(p, ref):
 			out.append(ref)
 	return out
 
@@ -673,7 +730,7 @@ func to_dict() -> Dictionary:
 			"health_permille": int(p["health_permille"]), "gold": int(p["gold"]),
 			"revived": bool(p.get("revived", false)),
 			"build": StoryBuild.normalized(p.get("build", StoryBuild.empty())),
-			"bought": _sorted_counts(p.get("bought", {})),
+			"bought": _sorted_counts(p.get("bought", {})), "boon": String(p.get("boon", "")),
 		})
 	var al := {}
 	if not ally.is_empty():
@@ -742,15 +799,18 @@ static func from_dict(d: Variant) -> StoryRun:
 		var revived_v: Variant = (pd as Dictionary).get("revived", false)
 		var build_v: Variant = StoryBuild.from_dict((pd as Dictionary).get("build", {}))
 		var bought_v: Variant = _counts_from((pd as Dictionary).get("bought", {}))
+		var boon_v: Variant = (pd as Dictionary).get("boon", "")
 		# dict_int returns the default unchecked when the key is missing.
 		if not (pd as Dictionary).has("slot") or slot_v == null or ch == null or ch == &"" or hp_v == null \
 				or gold_v == null or not revived_v is bool or build_v == null or bought_v == null \
+				or not (boon_v is String or boon_v is StringName) \
+				or not (StringName(boon_v) == &"" or CharacterRegistry.is_general(StringName(boon_v))) \
 				or seen.has(slot_v):
 			return null
 		seen[slot_v] = true
 		r.players.append({
 			"slot": slot_v, "character": ch, "health_permille": hp_v, "gold": gold_v, "revived": revived_v,
-			"build": build_v, "bought": bought_v,
+			"build": build_v, "bought": bought_v, "boon": StringName(boon_v),
 		})
 	if not (al as Dictionary).is_empty():
 		var ch: Variant = MatchConfig.dict_character(al, "character", true)

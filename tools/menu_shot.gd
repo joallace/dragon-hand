@@ -1,10 +1,12 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_intro,story_walk,story_fork,story_start,story_fight,story_hq,story_spin,story_shop,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_intro,story_walk,story_fork,story_start,story_fight,story_hq,story_spin,story_shop,story_boon,story_boon_taken,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id> settle=<n>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1); `pick=<id>` picks that fighter on
-## story_select (e.g. titan, dragon_bulwark: the tall ones). The pad_setup_* shots are the web
+## story_select (e.g. titan, dragon_bulwark: the tall ones) and the beaten
+## general of story_boon / story_boon_taken; `settle=<n>` frames before each
+## shot (a later moment of the power demos). The pad_setup_* shots are the web
 ## controller setup (PadSetupScreen) over the main menu, fed a made-up pad:
 ## picking one of two, a step mid-capture, the test view with a button, a
 ## stick and a Start hold read. For eyeballing the skin.
@@ -31,6 +33,9 @@ const SCREENS := {
 	"story_hq": Game.SCENE_STORY,
 	# The same run with the shop open (StoryShopPanel), some gold to spend.
 	"story_shop": Game.SCENE_STORY,
+	# A general just beaten: the choice of its powers, then one taken.
+	"story_boon": Game.SCENE_STORY,
+	"story_boon_taken": Game.SCENE_STORY,
 	# Built in code (the lobby shows it once everyone is ready).
 	"stage_picker": "",
 	# Overlays opened over the main menu (see _open_pad_setup).
@@ -75,6 +80,7 @@ func _ready() -> void:
 	var only: PackedStringArray = []
 	var stage := 1
 	var pick := &""
+	var settle := SETTLE_FRAMES
 	for pair in ToolArgs.pairs():
 		var kv := pair.split("=", true, 1)
 		if kv.size() != 2:
@@ -85,6 +91,7 @@ func _ready() -> void:
 			"pixel": ToolArgs.set_pixel_look(int(kv[1]))
 			"stage": stage = int(kv[1])
 			"pick": pick = StringName(kv[1])
+			"settle": settle = int(kv[1])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	for key: String in SCREENS:
 		if not only.is_empty() and not key in only:
@@ -118,6 +125,8 @@ func _ready() -> void:
 						Game.story_run.move_to(Game.story_run.exits()[0])
 				Game.story_run.players[0]["health_permille"] = 640
 				Game.story_run.players[0]["gold"] = 260
+				if key.begins_with("story_boon"):
+					Game.story_run.players[0]["boon"] = pick if pick != &"" else &"dragon_zoner"
 			screen = (load(SCREENS[key]) as PackedScene).instantiate()
 		add_child(screen)
 		if key == "story_shop":
@@ -131,11 +140,17 @@ func _ready() -> void:
 			var sel := screen.find_child("FighterSelect", true, false) as StoryFighterSelect
 			if sel != null and sel.ids.has(pick):
 				sel.set_pick(sel.ids.find(pick))
+		if key == "story_boon_taken":
+			await get_tree().process_frame
+			var boon := screen.find_child("Boon", true, false) as StoryBoonPanel
+			boon.persist = false  # never the shared suspend file
+			boon._clock = boon.in_seconds()
+			boon.pick(0)
 		var setup: PadSetupScreen = null
 		if key.begins_with("pad_setup"):
 			await get_tree().process_frame
 			setup = _open_pad_setup(key)
-		for i in SETTLE_FRAMES:
+		for i in settle:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var path := "%s/menu_%s.png" % [out, key]

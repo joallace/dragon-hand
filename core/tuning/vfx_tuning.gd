@@ -46,11 +46,13 @@ extends Resource
 @export var hit_repeat_scale: float = 0.6
 ## Used when a hit event has no position: fighter origin + this height.
 @export var fallback_hit_height: float = 1.2
-## Clean hits of a CharacterDef.hit_fx &"shock" fighter (Bulk): colours,
+## Clean hits of a fighter with its own look (CharacterDef.hit_fx) wear its
+## body colour (a versus pick, the enemy colour...), this far toward white.
+@export_range(0.0, 1.0) var own_hit_lighten: float = 0.5
+@export_range(0.0, 1.0) var own_heavy_lighten: float = 0.15
+## Clean hits of a CharacterDef.hit_fx &"shock" fighter (Bulk):
 ## flash size against the shared one, the heavies' flat ring (in flash sizes)
 ## and how much longer than the flash it lasts, share of the usual debris.
-@export var shock_hit_color: Color = Color(0.75, 0.95, 0.45)
-@export var shock_heavy_color: Color = Color(0.35, 0.9, 0.35)
 @export var shock_flash_scale: float = 0.85
 @export var shock_ring_scale: float = 3.2
 @export var shock_ring_life: float = 1.5
@@ -58,8 +60,6 @@ extends Resource
 ## Clean hits of a &"star" fighter (Sprite): a small flash and a few glints
 ## popping out of it (count light / heavy, size m, how far they fly m, and
 ## how much longer than the flash they last).
-@export var star_hit_color: Color = Color(1.0, 0.95, 0.45)
-@export var star_heavy_color: Color = Color(1.0, 0.8, 0.15)
 @export var star_flash_scale: float = 0.6
 @export var star_count_light: int = 3
 @export var star_count_heavy: int = 6
@@ -70,8 +70,6 @@ extends Resource
 ## across the target (length m light / heavy, width m, its slant from level in
 ## degrees at most, and how much longer than the flash it lasts); heavies
 ## cross it with a second, shorter one.
-@export var slash_hit_color: Color = Color(0.82, 0.68, 1.0)
-@export var slash_heavy_color: Color = Color(0.62, 0.35, 1.0)
 @export var slash_flash_scale: float = 0.6
 @export var slash_length_light: float = 1.5
 @export var slash_length_heavy: float = 3.0

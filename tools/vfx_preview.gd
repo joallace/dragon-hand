@@ -106,6 +106,7 @@ func _run() -> void:
 			var data: Dictionary = cases[name].duplicate()
 			data["position"] = chest
 			data["slot"] = victim.slot
+			data["attacker_slot"] = 0  # P1's own hit look (p1=bulk, sprite, titan)
 			vfx._on_fighter_event(victim, &"hit", data)
 			await _shots(name, [1, 3, 6, 10], false)
 			await _frames(30)

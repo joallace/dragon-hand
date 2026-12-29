@@ -32,8 +32,10 @@ Numbers in `tools/generate_moves.gd` (`_apply_bulk_kit`, and his profile's
 - **Thunderclap.** Eight sumo slaps on the march, then both palms together:
   a burst all round (2.1 m) that crushes any guard. The gap before the clap
   outlasts the slaps' guard stun. Answer: guard the slaps, backflip the clap.
-- **Hits** (`CharacterDef.hit_fx = &"shock"`): a blunt green flash with
+- **Hits** (`CharacterDef.hit_fx = &"shock"`): a blunt flash with
   little debris; heavies add a wide flat ring and a deep thud (`hit_shock`).
+  Every kit's own hits wear the fighter's colour in the match (lobby pick,
+  enemy colour), not a fixed one (`VfxManager.own_hit_color`).
 
 ## Sprite: everywhere at once
 
@@ -55,7 +57,7 @@ blinks are the generals', and every follow-up is an `auto_next_on_hit`.
 - **Blink barrage.** Gone, back behind the target with a strike, four times
   over, then a drop kick that bounces them off the floor. Answer: dodge the
   first strike and nothing follows.
-- **Hits** (`&"star"`): a small flash with yellow glints popping out of it, a
+- **Hits** (`&"star"`): a small flash with glints popping out of it, a
   bright snap on heavies (`hit_star`).
 
 ## Titan: owns the distance
@@ -80,7 +82,7 @@ Numbers in `tools/generate_moves.gd` (`_apply_titan_kit`, and his profile's
   leave the spot, then jump the ring; a guard holds both for over a bar.
   Swallowed in a ki clash it leaves no ring. Known gap: the CPU doesn't jump
   floor rings, this one or the Bulwark's.
-- **Hits** (`&"slash"`): a small flash and a long violet cut, crossed by a
+- **Hits** (`&"slash"`): a small flash and a long cut, crossed by a
   shorter one on heavies, with a tearing sound (`hit_slash`).
 
 ## Adding the next kit

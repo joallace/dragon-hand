@@ -16,6 +16,10 @@ If KWin aborts (no image, "X connection broken"), run it with
 `KWIN_COMPOSE=Q` (software compositing; the game still draws on the GPU).
 Not for timing (`frame_probe`): the virtual screen isn't real pacing.
 
+`tools/boss_fight.tscn`: play straight against the final boss (or
+`boss=<general>`) in a window, no minions, no story run: `godot
+res://tools/boss_fight.tscn -- [form=1|2|3 char=brawler level=7 pad=0|1]`.
+
 `tools/matchup_sim.tscn`: headless roster balance: CPU vs CPU rounds for every
 character pairing, sides swapped. `godot --headless res://tools/matchup_sim.tscn
 -- runs=24 levels=2,4,6,7 [seed=1 only=titan]`; a pairing needs ~50 rounds to

@@ -23,6 +23,9 @@ const PALETTE_SIZE := 8
 ## Model parts that don't follow a bone of their own name.
 const PART_BONES := {&"belly": &"torso"}
 
+## File name ending of a body's CPU variant (fighter_bulk_cpu.glb).
+const CPU_SUFFIX := "_cpu"
+
 const TOON_SHADER := preload("res://presentation/fighter/toon.gdshader")
 const OUTLINE_SHADER := preload("res://presentation/fighter/toon_outline.gdshader")
 
@@ -43,6 +46,13 @@ const SUPPORT_DIRS: Array[Vector3] = [
 	Vector3(1, -0.18, 0), Vector3(-1, -0.18, 0), Vector3(0, -0.18, 1), Vector3(0, -0.18, -1),
 	Vector3(1, -0.18, 1), Vector3(-1, -0.18, 1), Vector3(1, -0.18, -1), Vector3(-1, -0.18, -1),
 ]
+
+
+## Where the CPU variant (the clan's henchman: collar, leash, emblem, no
+## accessories; build_fighter.py char=<fighter>_cpu) of the body at `path`
+## would be; the story's generals have none. Nothing is loaded.
+static func cpu_variant_path(path: String) -> String:
+	return path.get_basename() + CPU_SUFFIX + "." + path.get_extension()
 
 
 ## True when the model at `path` exists and has parts.

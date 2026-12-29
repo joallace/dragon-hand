@@ -223,7 +223,7 @@ func _work(r: Row) -> void:
 		Step.HORDE:
 			var ids := horde_ids(config)
 			for i in ids.size():
-				await _load_character(ids[i], r, i / float(ids.size()), 1.0 / ids.size())
+				await _load_character(ids[i], r, i / float(ids.size()), 1.0 / ids.size(), true)
 				if cancelled:
 					return
 			_light(&"")
@@ -253,16 +253,22 @@ func _work(r: Row) -> void:
 			await _warm_up(r)
 
 
-func _load_character(id: StringName, r: Row, from: float, span: float) -> void:
+## `horde`: an enemy, in its body's CPU variant (a general has none).
+func _load_character(id: StringName, r: Row, from: float, span: float, horde: bool = false) -> void:
 	var def := await _load(CharacterRegistry.DIR + String(id) + ".tres", r, from, span * 0.5) as CharacterDef
 	if def == null or cancelled:
 		return
+	var fm := load(FIGHTER_MODEL_PATH) as Script
 	# The body FighterVisual.model_path_for picks: the def's, else the shared one.
-	for model: String in [def.model_path, Tuning.vfx.fighter_model_path]:
-		if model.is_empty() or not ResourceLoader.exists(model):
+	for own: String in [def.model_path, Tuning.vfx.fighter_model_path]:
+		if own.is_empty() or not ResourceLoader.exists(own):
 			continue
+		var model := own
+		if horde and fm != null:
+			var variant: String = fm.call("cpu_variant_path", own)
+			if ResourceLoader.exists(variant):
+				model = variant
 		await _load(model, r, from + span * 0.5, span * 0.5)
-		var fm := load(FIGHTER_MODEL_PATH) as Script
 		if fm != null and fm.call("available", model):  # parts cached for every fighter built later
 			break
 	r.sub = from + span

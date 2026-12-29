@@ -2,9 +2,10 @@
 
 Run headless (Blender 4.2+ / 5.x):
     blender --background --factory-startup --python tools/blender/build_fighter.py -- \
-        [char=brawler|bulk|titan|sprite|dragon|dragon_<style>] [out=assets/models/fighter_<char>.glb]
+        [char=brawler|bulk|titan|sprite|<those>_cpu|dragon|dragon_<style>] [out=assets/models/fighter_<char>.glb]
         [preview=<dir>]
-    (dragon_<style>: one story general's body, DRAGON_STYLES; dragon_emperor:
+    (<fighter>_cpu: the clan's henchman with that body, see "the CPU variants".
+    dragon_<style>: one story general's body, DRAGON_STYLES; dragon_emperor:
     the final boss. char=greatsword: his sword, a prop, not a body.)
 
 One body per `char` (BUILDERS), all on the same rig and palette slots; a
@@ -418,6 +419,73 @@ def _boot(ft, upper, toe):
     ft.loft([(-0.0725, 0.104, 0.154, -0.055), (-0.038, 0.106, 0.156, -0.055)], SOLE, sides=8, square=0.18)
 
 
+# --- the CPU variants ---------------------------------------------------------------
+# The clan's henchmen: each roster body built with `cpu=True` (char=<fighter>_cpu,
+# fighter_<fighter>_cpu.glb, worn by co-op and story enemies). Same body, hair
+# and clothes without the accessories that make the fighter (headband, gauntlet,
+# beads, goggles, scarf, pauldron...), a gold collar with its leash hanging down
+# the front, and the Dragon Hand on the back. GOLD is used for the clan's things
+# only, so the game can draw the slot in metallic gold.
+
+def _dragon_hand(part, at, size, slot=GOLD, lift=0.045):
+    """The clan's emblem: palm and five talons, about `at` (the palm's back
+    face), standing `lift` out of it toward +z."""
+    x, y, z = at
+    part.prism((x, y, z), (x, y, z + lift), 0.098 * size, 0.084 * size, slot, sides=8, smooth=False)
+    for bx, by, tx, ty in ((-0.080, 0.065, -0.150, 0.205), (-0.028, 0.085, -0.052, 0.260), (0.028, 0.085, 0.052, 0.260),
+                           (0.080, 0.065, 0.150, 0.205), (0.080, -0.030, 0.200, 0.025)):
+        part.cone((x + bx * size, y + by * size, z + lift * 0.578), (x + tx * size, y + ty * size, z + lift * 0.756),
+                  0.034 * size, slot, sides=4)
+
+
+def _clan_mark(c, y, z0, z1, r):
+    """The Dragon Hand in gold on a black disc, on the back (chest pivot):
+    disc centre height, its depth from z0 (inside the body) to z1, radius."""
+    c.prism((0.0, y, z0), (0.0, y, z1), r * 1.05, r, HAIR, sides=14, smooth=False)
+    size = r / 0.215
+    _dragon_hand(c, (-0.020 * size, y - 0.085 * size, z1 - 0.006), size, lift=0.016)
+
+
+def _link(part, a, b, half, r, side_on):
+    """One chain link from a to b: a closed ring `half` wide each way, lying
+    flat on the body or, `side_on`, turned edge out."""
+    a, b = Vector(a), Vector(b)
+    along = b - a
+    out = Vector((0.0, 0.0, -1.0))
+    out = (out - along * (out.dot(along) / along.length_squared)).normalized()
+    wide = out if side_on else along.cross(out).normalized()
+    pts = [a + along * k + wide * half * w for k, w in
+           ((0.0, 0.0), (0.18, 1.0), (0.82, 1.0), (1.0, 0.0), (0.82, -1.0), (0.18, -1.0), (0.0, 0.0))]
+    _chain(part, [tuple(p) for p in pts], [r] * len(pts), GOLD, sides=4)
+
+
+def _collar_and_leash(c, rings, path, links=7):
+    """Gold collar (`rings` as in `loft`, chest pivot) with a ring at the
+    throat, its leash along `path` (points down the front) ending in a hand
+    loop. All on the chest bone: it hangs close, so no pose swings it away."""
+    c.loft(rings, GOLD, sides=14, smooth=False)
+    for y, w, d, z in (rings[1], rings[-2]):  # rims
+        c.loft([(y - 0.007, w + 0.007, d + 0.007, z), (y + 0.007, w + 0.007, d + 0.007, z)], GOLD, sides=14)
+    pts = [Vector(p) for p in path]
+    lengths = [(q - p).length for p, q in zip(pts, pts[1:])]
+
+    def along(s):
+        for p, q, n in zip(pts, pts[1:], lengths):
+            if s <= n:
+                return p + (q - p) * (s / n)
+            s -= n
+        return pts[-1]
+
+    step = sum(lengths) / links
+    for i in range(links):
+        a, b = along(step * i), along(step * (i + 1))
+        lap = (b - a) * 0.14  # links run through each other
+        # Chunky, or the outline shader's black swallows it at fight distance.
+        _link(c, a - lap, b + lap, 0.027, 0.0155, i % 2 == 1)
+    end = pts[-1]
+    _link(c, end + Vector((0.0, 0.012, 0.0)), end + Vector((0.0, -0.105, 0.0)), 0.046, 0.017, False)  # hand loop
+
+
 # --- the Brawler -------------------------------------------------------------------
 # Street martial artist and the game's face: tall spiky hair over a knotted
 # headband, a torn sleeveless jacket hanging open on a bare chest and abs, a
@@ -443,6 +511,9 @@ BRAWLER_JACKET = ((-0.075, 0.232, 0.190, 0.004, 0.125), (0.00, 0.224, 0.184, 0.0
                   (0.09, 0.252, 0.192, 0.004, 0.108), (0.20, 0.302, 0.204, 0.004, 0.098),
                   (0.29, 0.300, 0.194, 0.006, 0.088), (0.355, 0.215, 0.150, 0.010, 0.080),
                   (0.395, 0.125, 0.112, 0.016, 0.076))
+# The CPU variant's collar (as BRAWLER_CHEST), round the jacket's neckline.
+BRAWLER_COLLAR = ((0.350, 0.142, 0.136, 0.006), (0.363, 0.162, 0.154, 0.006), (0.402, 0.158, 0.148, 0.004),
+                  (0.414, 0.142, 0.132, 0.004))
 
 
 def _spike(part, base, tip, r, slot, bend=(0.0, 0.0, 0.0), sides=5):
@@ -452,13 +523,14 @@ def _spike(part, base, tip, r, slot, bend=(0.0, 0.0, 0.0), sides=5):
     part.cone(mid, tip, r * 0.68, slot, sides=sides)
 
 
-def _brawler_head(h):
+def _brawler_head(h, cpu=False):
     _face(h)
-    h.loft([(0.150, 0.121, 0.131, 0.002), (0.190, 0.121, 0.131, 0.004)], TRIM, sides=12)  # headband
-    h.blob((0.0, 0.165, 0.135), (0.030, 0.024, 0.020), TRIM)                    # its knot
-    for side, low in ((-1.0, -0.13), (1.0, -0.06)):  # tails down the nape
-        h.prism((0.012 * side, 0.16, 0.140), (0.050 * side, 0.05, 0.165), 0.026, 0.028, TRIM, sides=4, squash=0.3)
-        h.prism((0.050 * side, 0.05, 0.165), (0.070 * side, low, 0.175), 0.028, 0.018, TRIM, sides=4, squash=0.3)
+    if not cpu:
+        h.loft([(0.150, 0.121, 0.131, 0.002), (0.190, 0.121, 0.131, 0.004)], TRIM, sides=12)  # headband
+        h.blob((0.0, 0.165, 0.135), (0.030, 0.024, 0.020), TRIM)                # its knot
+        for side, low in ((-1.0, -0.13), (1.0, -0.06)):  # tails down the nape
+            h.prism((0.012 * side, 0.16, 0.140), (0.050 * side, 0.05, 0.165), 0.026, 0.028, TRIM, sides=4, squash=0.3)
+            h.prism((0.050 * side, 0.05, 0.165), (0.070 * side, low, 0.175), 0.028, 0.018, TRIM, sides=4, squash=0.3)
     h.blob((0.0, 0.205, 0.012), (0.124, 0.080, 0.130), HAIR)                    # hair under the spikes
     for base, tip, r, bend in (
             ((0.0, 0.225, -0.060), (0.030, 0.335, -0.155), 0.058, (0.0, 0.030, 0.0)),   # quiff over the brow
@@ -475,7 +547,7 @@ def _brawler_head(h):
         h.cone((0.108 * side, 0.155, -0.040), (0.104 * side, 0.060, -0.052), 0.022, HAIR)
 
 
-def _brawler_arm(parts, side, sfx):
+def _brawler_arm(parts, side, sfx, cpu=False):
     a = parts["sh" + sfx]
     a.loft([(-0.33, 0.066, 0.066, 0.0), (-0.25, 0.082, 0.082, -0.004), (-0.17, 0.092, 0.094, -0.006),
             (-0.08, 0.104, 0.104, 0.0), (0.0, 0.100, 0.100, 0.0)], SKIN,
@@ -486,6 +558,8 @@ def _brawler_arm(parts, side, sfx):
             (0.01, 0.070, 0.070, 0.0)], SKIN, sides=8, caps=False)                          # forearm
     w = parts["wr" + sfx]  # from the wrist pivot (WRIST below the elbow)
     _hand(w, side, PRIMARY_DARK)
+    if cpu:
+        return
     if side < 0:  # wrapped arm
         f.loft([(-0.225, 0.086, 0.086, 0.0), (-0.11, 0.103, 0.103, 0.0)], TRIM, sides=8)
         for y in (-0.145, -0.190):
@@ -519,13 +593,13 @@ def _brawler_leg(parts, side, sfx):
     _boot(parts["an" + sfx], PRIMARY, PRIMARY_DARK)
 
 
-def build_brawler():
+def build_brawler(cpu=False):
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
     p.loft([(-0.150, 0.130, 0.095, 0.0), (-0.090, 0.186, 0.134, 0.0), (0.0, 0.190, 0.142, 0.0),
             (0.050, 0.172, 0.126, 0.0)], CLOTH, sides=12)                        # seat
-    for x, low, w in ((-0.085, -0.27, 0.060), (-0.135, -0.20, 0.052)):  # sash tails off the left hip
+    for x, low, w in () if cpu else ((-0.085, -0.27, 0.060), (-0.135, -0.20, 0.052)):  # sash tails off the left hip
         p.frustum(low, 0.02, (w * 1.2, 0.016), (w, 0.020), PRIMARY_DARK, (x, 0.0, -0.158 + 0.25 * (abs(x) - 0.085)))
         p.frustum(low - 0.004, low + 0.022, (w * 1.25, 0.022), (w * 1.25, 0.022), GOLD,
                   (x, 0.0, -0.158 + 0.25 * (abs(x) - 0.085)))                   # their gold hems
@@ -537,8 +611,9 @@ def build_brawler():
             t.frustum(-0.024, 0.024, (0.066, 0.024), (0.066, 0.024), SKIN, (0.037 * side, y, -0.119), smooth=True)
     t.loft([(0.0, 0.202, 0.154, 0.0), (0.022, 0.208, 0.160, 0.0), (0.068, 0.200, 0.153, 0.0),
             (0.085, 0.186, 0.142, 0.0)], PRIMARY_DARK, sides=12)                 # sash
-    t.loft([(0.036, 0.210, 0.162, 0.0), (0.050, 0.209, 0.161, 0.0)], GOLD, sides=12)  # its cord
-    t.blob((-0.100, 0.042, -0.150), (0.046, 0.040, 0.030), PRIMARY_DARK)          # knot over the tails
+    if not cpu:
+        t.loft([(0.036, 0.210, 0.162, 0.0), (0.050, 0.209, 0.161, 0.0)], GOLD, sides=12)  # its cord
+        t.blob((-0.100, 0.042, -0.150), (0.046, 0.040, 0.030), PRIMARY_DARK)      # knot over the tails
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
     c.loft(BRAWLER_CHEST, SKIN, sides=12, caps=False)
@@ -551,15 +626,19 @@ def build_brawler():
     hem = BRAWLER_JACKET[0]
     c.shell([(-0.082, 0.240, 0.198, hem[3], hem[4]), (-0.045, 0.238, 0.196, hem[3], hem[4] - 0.003)],
             PRIMARY_DARK, segments=10, thick=0.018)                             # hem band
-    # Three claw marks across the back.
-    c.prism((0.0, 0.185, 0.185), (0.0, 0.185, 0.2115), 0.105, 0.100, TRIM, sides=12, smooth=False)
-    for i in range(3):
-        x = -0.045 + 0.045 * i
-        c.prism((x + 0.028, 0.250 - 0.012 * abs(i - 1), 0.2105), (x - 0.028, 0.120 + 0.012 * abs(i - 1), 0.2105),
-                0.017, 0.006, PRIMARY_DARK, sides=4, smooth=False, squash=0.5)
-    _brawler_head(parts["head"])
+    if cpu:
+        _clan_mark(c, 0.165, 0.165, 0.212, 0.140)
+        _collar_and_leash(c, BRAWLER_COLLAR, ((0.0, 0.352, -0.158), (0.004, 0.270, -0.182), (0.010, 0.190, -0.188),
+                                              (0.018, 0.090, -0.176), (0.024, -0.060, -0.168)))
+    else:  # three claw marks across the back
+        c.prism((0.0, 0.185, 0.185), (0.0, 0.185, 0.2115), 0.105, 0.100, TRIM, sides=12, smooth=False)
+        for i in range(3):
+            x = -0.045 + 0.045 * i
+            c.prism((x + 0.028, 0.250 - 0.012 * abs(i - 1), 0.2105), (x - 0.028, 0.120 + 0.012 * abs(i - 1), 0.2105),
+                    0.017, 0.006, PRIMARY_DARK, sides=4, smooth=False, squash=0.5)
+    _brawler_head(parts["head"], cpu)
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
-        _brawler_arm(parts, side, sfx)
+        _brawler_arm(parts, side, sfx, cpu)
         # Torn sleeve: a cap over the shoulder, its edge in rags.
         parts["sh" + sfx].rag_cap((0.014 * side, -0.030, 0.0), (0.126, 0.128, 0.126), PRIMARY, side)
         _brawler_leg(parts, side, sfx)
@@ -613,7 +692,12 @@ BULK_VEST = ((-0.056, 0.264, 0.254, 0.0, 0.165), (0.00, 0.258, 0.236, 0.0, 0.160
              (0.395, 0.145, 0.124, 0.016, 0.090))
 
 
-def _bulk_head(h):
+# The CPU variant's collar.
+BULK_COLLAR = ((0.366, 0.160, 0.148, 0.008), (0.379, 0.184, 0.170, 0.008), (0.420, 0.180, 0.164, 0.006),
+               (0.432, 0.160, 0.146, 0.006))
+
+
+def _bulk_head(h, cpu=False):
     _face(h, 1.25)
     h.loft([(0.225, 0.090, 0.100, 0.006), (0.258, 0.066, 0.076, 0.008), (0.278, 0.030, 0.036, 0.010)], SKIN,
            sides=10)                                                           # shaved crown
@@ -624,11 +708,13 @@ def _bulk_head(h):
         h.cone((0.040 * side, 0.078, -0.126), (0.092 * side, 0.030, -0.138), 0.017, HAIR)  # its ends
         h.cone((0.050 * side, -0.020, -0.090), (0.066 * side, -0.090, -0.104), 0.034, HAIR, sides=5)
         h.prism((0.108 * side, 0.060, -0.020), (0.110 * side, 0.140, -0.012), 0.024, 0.012, HAIR, sides=5)  # sideburns
-        h.blob((0.126 * side, 0.066, 0.008), (0.013, 0.019, 0.015), GOLD)       # earrings
-    h.prism((0.0, -0.030, -0.106), (0.0, -0.105, -0.122), 0.040, 0.026, HAIR, sides=6)  # beard's braid
-    h.prism((0.0, -0.098, -0.120), (0.0, -0.122, -0.124), 0.031, 0.031, GOLD, sides=6)
-    h.cone((0.0, -0.120, -0.124), (0.0, -0.165, -0.126), 0.028, HAIR, sides=5)
-    h.prism((0.0, 0.265, 0.030), (0.0, 0.290, 0.034), 0.034, 0.030, TRIM, sides=6)  # topknot's tie
+        if not cpu:
+            h.blob((0.126 * side, 0.066, 0.008), (0.013, 0.019, 0.015), GOLD)   # earrings
+    if not cpu:
+        h.prism((0.0, -0.030, -0.106), (0.0, -0.105, -0.122), 0.040, 0.026, HAIR, sides=6)  # beard's braid
+        h.prism((0.0, -0.098, -0.120), (0.0, -0.122, -0.124), 0.031, 0.031, GOLD, sides=6)
+        h.cone((0.0, -0.120, -0.124), (0.0, -0.165, -0.126), 0.028, HAIR, sides=5)
+    h.prism((0.0, 0.265, 0.030), (0.0, 0.290, 0.034), 0.034, 0.030, HAIR if cpu else TRIM, sides=6)  # topknot's tie
     h.blob((0.0, 0.325, 0.040), (0.046, 0.044, 0.046), HAIR)                    # topknot
 
 
@@ -651,13 +737,13 @@ def _bulk_leg(parts, side, sfx):
         ft.loft([(0.040, 0.092, 0.110, -0.022), (0.072, 0.092, 0.100, -0.006)], PRIMARY_DARK, sides=10)  # cuff
 
 
-def build_bulk():
+def build_bulk(cpu=False):
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
     p.loft([(-0.155, 0.140, 0.108, 0.0), (-0.095, 0.196, 0.158, 0.0), (-0.02, 0.202, 0.172, -0.004),
             (0.020, 0.186, 0.160, -0.004)], CLOTH, sides=12)                     # seat
-    for x, low, w in ((0.080, -0.300, 0.062), (0.130, -0.235, 0.054)):  # sash tails off the right hip
+    for x, low, w in () if cpu else ((0.080, -0.300, 0.062), (0.130, -0.235, 0.054)):  # sash tails off the right hip
         z = -0.212 + 0.45 * (x - 0.080)
         p.frustum(low, 0.0, (w * 1.2, 0.016), (w, 0.020), PRIMARY_DARK, (x, 0.0, z))
         p.frustum(low - 0.004, low + 0.024, (w * 1.25, 0.022), (w * 1.25, 0.022), GOLD, (x, 0.0, z))
@@ -669,8 +755,9 @@ def build_bulk():
     # Wide sash, low: the gut hangs over its top edge.
     t.loft([(-0.058, 0.206, 0.186, -0.008), (-0.040, 0.216, 0.200, -0.012), (0.018, 0.218, 0.208, -0.018),
             (0.036, 0.206, 0.196, -0.016)], PRIMARY_DARK, sides=14)
-    t.loft([(-0.022, 0.221, 0.206, -0.013), (-0.004, 0.222, 0.209, -0.015)], GOLD, sides=14)  # its cord
-    t.blob((0.100, -0.014, -0.200), (0.048, 0.044, 0.034), PRIMARY_DARK)          # knot over the tails
+    if not cpu:
+        t.loft([(-0.022, 0.221, 0.206, -0.013), (-0.004, 0.222, 0.209, -0.015)], GOLD, sides=14)  # its cord
+        t.blob((0.100, -0.014, -0.200), (0.048, 0.044, 0.034), PRIMARY_DARK)      # knot over the tails
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
     c.loft(BULK_CHEST, SKIN, sides=12, caps=False)
@@ -683,20 +770,26 @@ def build_bulk():
     hem = BULK_VEST[0]
     c.shell([(-0.064, 0.272, 0.262, 0.0, hem[4]), (-0.028, 0.269, 0.252, 0.0, hem[4] - 0.003)],
             PRIMARY_DARK, segments=12, thick=0.018)                             # hem band
-    for i in range(14):  # prayer beads, low on the chest and high on the nape
-        a = math.tau * (i + 0.5) / 14
-        front, back = max(math.cos(a), 0.0), max(-math.cos(a), 0.0)
-        y = 0.388 - 0.150 * front ** 1.5 - 0.050 * back
-        c.blob(on_body(BULK_VEST, y, a, 0.018 + 0.006 * front), (0.033, 0.033, 0.033), TRIM)
-    x, y, z = on_body(BULK_VEST, 0.200, 0.0, 0.024)
-    c.blob((x, y, z), (0.042, 0.048, 0.024), GOLD)                              # their medallion
-    # A mountain on the back.
-    c.prism((0.0, 0.150, 0.185), (0.0, 0.150, 0.2235), 0.105, 0.100, TRIM, sides=12, smooth=False)
-    for x, top, w in ((0.026, 0.205, 0.105), (-0.036, 0.170, 0.085)):
-        c.frustum(0.095, top, (w, 0.010), (0.006, 0.010), PRIMARY_DARK, (x, 0.0, 0.2225))
+    if cpu:
+        with scaled(c, (KX, 1.0, 1.0)):  # round on the wide body
+            _clan_mark(c, 0.150, 0.160, 0.2235, 0.145)
+        _collar_and_leash(c, BULK_COLLAR, ((0.0, 0.385, -0.176), (0.004, 0.270, -0.204), (0.010, 0.160, -0.216),
+                                           (0.018, 0.060, -0.236), (0.026, -0.040, -0.300)))
+    else:
+        for i in range(14):  # prayer beads, low on the chest and high on the nape
+            a = math.tau * (i + 0.5) / 14
+            front, back = max(math.cos(a), 0.0), max(-math.cos(a), 0.0)
+            y = 0.388 - 0.150 * front ** 1.5 - 0.050 * back
+            c.blob(on_body(BULK_VEST, y, a, 0.018 + 0.006 * front), (0.033, 0.033, 0.033), TRIM)
+        x, y, z = on_body(BULK_VEST, 0.200, 0.0, 0.024)
+        c.blob((x, y, z), (0.042, 0.048, 0.024), GOLD)                          # their medallion
+        # A mountain on the back.
+        c.prism((0.0, 0.150, 0.185), (0.0, 0.150, 0.2235), 0.105, 0.100, TRIM, sides=12, smooth=False)
+        for x, top, w in ((0.026, 0.205, 0.105), (-0.036, 0.170, 0.085)):
+            c.frustum(0.095, top, (w, 0.010), (0.006, 0.010), PRIMARY_DARK, (x, 0.0, 0.2225))
 
     with scaled(parts["head"], (KX * BULK_BIG, BULK_BIG * 0.95, KZ * BULK_BIG)):
-        _bulk_head(parts["head"])
+        _bulk_head(parts["head"], cpu)
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
@@ -709,13 +802,15 @@ def build_bulk():
         f.blob((0.0, 0.0, 0.0), (0.070, 0.068, 0.072), SKIN)                      # elbow: no gap when bent
         f.loft([(-0.23, 0.066, 0.068, 0.0), (-0.12, 0.092, 0.096, 0.0), (-0.05, 0.086, 0.090, 0.0),
                 (0.01, 0.070, 0.072, 0.0)], SKIN, sides=8, caps=False)            # forearm
-        f.loft([(-0.228, 0.082, 0.085, 0.0), (-0.125, 0.099, 0.103, 0.0)], TRIM, sides=8)  # wrist wrap
-        for y, r in ((-0.150, 0.099), (-0.190, 0.093)):
-            f.loft([(y - 0.008, r, r + 0.004, 0.0), (y + 0.008, r + 0.002, r + 0.006, 0.0)], PRIMARY_DARK, sides=8)
+        if not cpu:
+            f.loft([(-0.228, 0.082, 0.085, 0.0), (-0.125, 0.099, 0.103, 0.0)], TRIM, sides=8)  # wrist wrap
+            for y, r in ((-0.150, 0.099), (-0.190, 0.093)):
+                f.loft([(y - 0.008, r, r + 0.004, 0.0), (y + 0.008, r + 0.002, r + 0.006, 0.0)], PRIMARY_DARK, sides=8)
         w = parts["wr" + sfx]
         with scaled(w, (KX * BULK_BIG, 1.0, KZ * BULK_BIG)):
             _hand(w, side, PRIMARY_DARK)
-            _hand_band(w, TRIM)
+            if not cpu:
+                _hand_band(w, TRIM)
         _bulk_leg(parts, side, sfx)
     return parts
 
@@ -748,14 +843,21 @@ SPRITE_TOP = ((-0.060, 0.188, 0.166, 0.002), (0.00, 0.184, 0.158, 0.003), (0.09,
               (0.375, 0.105, 0.096, 0.012))
 
 
-def _sprite_head(h):
+SPRITE_COLLAR = ((0.348, 0.128, 0.120, 0.004), (0.358, 0.144, 0.134, 0.003), (0.396, 0.140, 0.130, 0.0),
+                 (0.408, 0.124, 0.116, 0.0))
+
+
+def _sprite_head(h, cpu=False):
     _face(h, 0.92)
-    h.blob((0.0, 0.198, 0.018), (0.122, 0.082, 0.128), HAIR)                    # hair under the locks
-    h.loft([(0.158, 0.120, 0.130, 0.002), (0.186, 0.120, 0.130, 0.004)], CLOTH, sides=12)  # goggle strap
+    # Hair under the locks (a full hairline where the goggles were).
+    h.blob((0.0, 0.198, 0.004 if cpu else 0.018), (0.128 if cpu else 0.122, 0.082, 0.138 if cpu else 0.128), HAIR)
+    if not cpu:
+        h.loft([(0.158, 0.120, 0.130, 0.002), (0.186, 0.120, 0.130, 0.004)], CLOTH, sides=12)  # goggle strap
     for side in (-1.0, 1.0):
         x = 0.046 * side
-        h.prism((x, 0.200, -0.095), (x * 1.05, 0.208, -0.136), 0.040, 0.038, CLOTH, sides=8, smooth=False)  # rims
-        h.prism((x * 1.05, 0.207, -0.130), (x * 1.05, 0.209, -0.143), 0.030, 0.027, GOLD, sides=8, smooth=False)
+        if not cpu:
+            h.prism((x, 0.200, -0.095), (x * 1.05, 0.208, -0.136), 0.040, 0.038, CLOTH, sides=8, smooth=False)  # rims
+            h.prism((x * 1.05, 0.207, -0.130), (x * 1.05, 0.209, -0.143), 0.030, 0.027, GOLD, sides=8, smooth=False)
         h.cone((0.104 * side, 0.165, -0.050), (0.106 * side, 0.050, -0.062), 0.024, HAIR)  # side locks
     # Hair swept back by the wind of its own speed.
     for base, tip, r, bend in (
@@ -769,13 +871,13 @@ def _sprite_head(h):
         _spike(h, base, tip, r, HAIR, bend)
     # Ponytail: tied high at the back, falls close to the neck (it may not
     # stick out past the hair, or the head sinks into the floor lying down).
-    h.prism((0.0, 0.215, 0.100), (0.0, 0.196, 0.136), 0.034, 0.036, TRIM, sides=6)  # tie
+    h.prism((0.0, 0.215, 0.100), (0.0, 0.196, 0.136), 0.034, 0.036, HAIR if cpu else TRIM, sides=6)  # tie
     h.prism((0.0, 0.200, 0.128), (0.006, 0.110, 0.150), 0.034, 0.046, HAIR, sides=6)
     h.prism((0.006, 0.110, 0.150), (-0.006, 0.000, 0.148), 0.046, 0.034, HAIR, sides=6)
     h.cone((-0.006, 0.002, 0.148), (0.014, -0.125, 0.150), 0.034, HAIR, sides=6)
 
 
-def _sprite_leg(parts, side, sfx):
+def _sprite_leg(parts, side, sfx, cpu=False):
     th = parts["hip" + sfx]
     th.blob((0.0, -0.02, 0.0), (0.100, 0.084, 0.104), CLOTH)                      # hip: no gap in a kick
     th.loft([(-0.215, 0.130, 0.134, 0.0), (-0.10, 0.120, 0.124, 0.0), (-0.01, 0.094, 0.104, 0.0)], CLOTH,
@@ -796,12 +898,13 @@ def _sprite_leg(parts, side, sfx):
     ft = parts["an" + sfx]
     with scaled(ft, (SG * 0.80, 1.0, SG * 0.94)):
         _boot(ft, PRIMARY, TRIM)
-        ft.loft([(-0.047, 0.108, 0.157, -0.055), (-0.030, 0.107, 0.155, -0.055)], GOLD, sides=10, square=0.6)  # stripe
-    for up, out, r in ((0.026, 0.0, 0.034), (-0.004, 0.012, 0.028)):  # wing at the heel, outside
+        ft.loft([(-0.047, 0.108, 0.157, -0.055), (-0.030, 0.107, 0.155, -0.055)], PRIMARY_DARK if cpu else GOLD, sides=10,
+                square=0.6)                                                    # stripe
+    for up, out, r in () if cpu else ((0.026, 0.0, 0.034), (-0.004, 0.012, 0.028)):  # wing at the heel, outside
         ft.cone((0.070 * side, up - 0.005, 0.020), ((0.098 + out) * side, up + 0.070, 0.130), r, GOLD)
 
 
-def build_sprite():
+def build_sprite(cpu=False):
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
@@ -816,8 +919,9 @@ def build_sprite():
                       (0.029 * side, y, 0.006 - on_body(SPRITE_WAIST, y, math.pi)[2]), smooth=True)
     t.loft([(0.010, 0.170, 0.128, 0.0), (0.026, 0.174, 0.132, 0.0), (0.066, 0.168, 0.127, 0.0),
             (0.078, 0.152, 0.114, 0.0)], PRIMARY_DARK, sides=12)                 # waistband
-    t.blob((0.0, 0.046, -0.134), (0.026, 0.020, 0.016), GOLD)                    # cord knot
-    for side in (-1.0, 1.0):
+    if not cpu:
+        t.blob((0.0, 0.046, -0.134), (0.026, 0.020, 0.016), GOLD)                # cord knot
+    for side in () if cpu else (-1.0, 1.0):
         t.prism((0.010 * side, 0.040, -0.140), (0.030 * side, -0.052, -0.146), 0.009, 0.009, TRIM, sides=4)  # cord ends
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
@@ -830,49 +934,60 @@ def build_sprite():
         c.strap(SPRITE_TOP, [(62 * side, 0.215, 0.018), (50 * side, 0.120, 0.022), (56 * side, 0.020, 0.018)],
                 PRIMARY_DARK, lift=0.005)
     # A bolt on the back, on the side the scarf's tails leave free.
-    for x0, y0, x1, y1, r in ((0.098, 0.245, 0.062, 0.165, 0.018), (0.052, 0.172, 0.106, 0.152, 0.013),
+    for x0, y0, x1, y1, r in () if cpu else ((0.098, 0.245, 0.062, 0.165, 0.018), (0.052, 0.172, 0.106, 0.152, 0.013),
                               (0.098, 0.160, 0.058, 0.060, 0.016)):
         c.prism((x0, y0, 0.166), (x1, y1, 0.162), r, r * 0.7, TRIM, sides=4, smooth=False, squash=0.5)
-    c.loft([(0.420, 0.068, 0.070, 0.0), (0.450, 0.062, 0.064, 0.0)], SKIN, sides=8, caps=False)  # neck, out of the scarf
-    # Scarf: a thick collar ON the top's neckline; the knot and its short front
-    # tail lie on the chest, the long tails down the back just off it (close
-    # enough that the body still lies flat, character_model_test).
-    c.loft([(0.318, 0.152, 0.140, 0.006), (0.345, 0.172, 0.158, 0.004), (0.378, 0.160, 0.148, 0.0),
-            (0.408, 0.128, 0.120, 0.0)], PRIMARY_DARK, sides=10)
-    c.loft([(0.396, 0.138, 0.130, 0.0), (0.418, 0.128, 0.122, 0.0)], PRIMARY_DARK, sides=10)  # its fold
-    c.blob((0.066, 0.330, -0.160), (0.052, 0.044, 0.034), PRIMARY_DARK)          # knot
-    c.prism((0.072, 0.315, -0.170), (0.090, 0.165, -0.176), 0.034, 0.040, PRIMARY_DARK, sides=4, squash=0.3)
-    c.prism((0.090, 0.180, -0.176), (0.094, 0.155, -0.177), 0.043, 0.043, GOLD, sides=4, squash=0.36)
-    for pts in (((-0.010, 0.345, 0.150), (-0.052, 0.190, 0.184), (-0.104, 0.000, 0.186)),
-                ((-0.045, 0.340, 0.146), (-0.110, 0.220, 0.168), (-0.158, 0.090, 0.160))):
-        c.prism(pts[0], pts[1], 0.036, 0.042, PRIMARY_DARK, sides=4, squash=0.3)
-        c.prism(pts[1], pts[2], 0.042, 0.034, PRIMARY_DARK, sides=4, squash=0.3)
-        tip = tuple(pts[2][k] + (pts[2][k] - pts[1][k]) * 0.13 for k in range(3))
-        c.prism(pts[2], tip, 0.037, 0.035, GOLD, sides=4, squash=0.36)           # gold ends
+    c.loft([(0.350 if cpu else 0.420, 0.068, 0.070, 0.0), (0.450, 0.062, 0.064, 0.0)], SKIN, sides=8,
+           caps=False)                                                         # neck, out of the scarf
+    if cpu:
+        _clan_mark(c, 0.150, 0.135, 0.176, 0.120)
+        _collar_and_leash(c, SPRITE_COLLAR, ((0.0, 0.362, -0.146), (0.004, 0.280, -0.176), (0.010, 0.180, -0.188),
+                                             (0.016, 0.060, -0.184), (0.020, -0.050, -0.188)))
+    else:
+        # Scarf: a thick collar ON the top's neckline; the knot and its short front
+        # tail lie on the chest, the long tails down the back just off it (close
+        # enough that the body still lies flat, character_model_test).
+        c.loft([(0.318, 0.152, 0.140, 0.006), (0.345, 0.172, 0.158, 0.004), (0.378, 0.160, 0.148, 0.0),
+                (0.408, 0.128, 0.120, 0.0)], PRIMARY_DARK, sides=10)
+        c.loft([(0.396, 0.138, 0.130, 0.0), (0.418, 0.128, 0.122, 0.0)], PRIMARY_DARK, sides=10)  # its fold
+        c.blob((0.066, 0.330, -0.160), (0.052, 0.044, 0.034), PRIMARY_DARK)      # knot
+        c.prism((0.072, 0.315, -0.170), (0.090, 0.165, -0.176), 0.034, 0.040, PRIMARY_DARK, sides=4, squash=0.3)
+        c.prism((0.090, 0.180, -0.176), (0.094, 0.155, -0.177), 0.043, 0.043, GOLD, sides=4, squash=0.36)
+        for pts in (((-0.010, 0.345, 0.150), (-0.052, 0.190, 0.184), (-0.104, 0.000, 0.186)),
+                    ((-0.045, 0.340, 0.146), (-0.110, 0.220, 0.168), (-0.158, 0.090, 0.160))):
+            c.prism(pts[0], pts[1], 0.036, 0.042, PRIMARY_DARK, sides=4, squash=0.3)
+            c.prism(pts[1], pts[2], 0.042, 0.034, PRIMARY_DARK, sides=4, squash=0.3)
+            tip = tuple(pts[2][k] + (pts[2][k] - pts[1][k]) * 0.13 for k in range(3))
+            c.prism(pts[2], tip, 0.037, 0.035, GOLD, sides=4, squash=0.36)       # gold ends
 
     with scaled(parts["head"], (SG, SG, SG)):  # the body_scale shrink brings it back down
-        _sprite_head(parts["head"])
+        _sprite_head(parts["head"], cpu)
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
         a.loft([(-0.33, 0.056, 0.056, 0.0), (-0.25, 0.068, 0.070, -0.003), (-0.17, 0.076, 0.080, -0.005),
                 (-0.08, 0.086, 0.088, 0.0), (0.0, 0.080, 0.082, 0.0)], SKIN, sides=8, caps=False)  # lean upper arm
         a.blob((0.008 * side, -0.012, 0.0), (0.090, 0.090, 0.090), SKIN)          # deltoid
-        if side < 0:  # one shoulder guard
+        if side < 0 and not cpu:  # one shoulder guard
             a.rag_cap((-0.012, -0.022, 0.0), (0.106, 0.100, 0.108), PRIMARY_DARK, side, rag=False, sides=10)
             a.loft([(-0.038, 0.104, 0.106, 0.0), (-0.020, 0.108, 0.110, 0.0)], GOLD, sides=10, at_x=-0.012)
         f = parts["el" + sfx]
         f.blob((0.0, 0.0, 0.0), (0.060, 0.058, 0.060), SKIN)                      # elbow: no gap when bent
-        f.loft([(-0.08, 0.070, 0.070, 0.0), (0.01, 0.060, 0.060, 0.0)], SKIN, sides=8, caps=False)
-        f.loft([(-0.226, 0.072, 0.072, 0.0), (-0.13, 0.090, 0.090, 0.0), (-0.055, 0.082, 0.082, 0.0)],
-               PRIMARY_DARK, sides=8)                                          # arm guard
-        f.loft([(-0.070, 0.087, 0.087, 0.0), (-0.050, 0.086, 0.086, 0.0)], TRIM, sides=8)
-        f.prism((0.082 * side, -0.205, 0.0), (0.094 * side, -0.085, 0.0), 0.014, 0.020, GOLD, sides=4, smooth=False)
+        if cpu:  # bare forearm
+            f.loft([(-0.23, 0.056, 0.056, 0.0), (-0.12, 0.076, 0.076, 0.0), (-0.05, 0.072, 0.072, 0.0),
+                    (0.01, 0.060, 0.060, 0.0)], SKIN, sides=8, caps=False)
+        else:
+            f.loft([(-0.08, 0.070, 0.070, 0.0), (0.01, 0.060, 0.060, 0.0)], SKIN, sides=8, caps=False)
+            f.loft([(-0.226, 0.072, 0.072, 0.0), (-0.13, 0.090, 0.090, 0.0), (-0.055, 0.082, 0.082, 0.0)],
+                   PRIMARY_DARK, sides=8)                                      # arm guard
+            f.loft([(-0.070, 0.087, 0.087, 0.0), (-0.050, 0.086, 0.086, 0.0)], TRIM, sides=8)
+            f.prism((0.082 * side, -0.205, 0.0), (0.094 * side, -0.085, 0.0), 0.014, 0.020, GOLD, sides=4, smooth=False)
         w = parts["wr" + sfx]
         with scaled(w, (SG * 0.80, SG * 0.90, SG * 0.86)):
-            _hand(w, side, TRIM)
-            _hand_band(w, PRIMARY_DARK)
-        _sprite_leg(parts, side, sfx)
+            _hand(w, side, PRIMARY_DARK if cpu else TRIM)
+            if not cpu:
+                _hand_band(w, PRIMARY_DARK)
+        _sprite_leg(parts, side, sfx, cpu)
     return parts
 
 
@@ -902,7 +1017,11 @@ TITAN_CHEST = ((-0.03, 0.155, 0.118, 0.0), (0.02, 0.182, 0.140, 0.004), (0.10, 0
                (0.385, 0.09, 0.085, 0.010))
 
 
-def _titan_head(h):
+TITAN_COLLAR = ((0.350, 0.128, 0.118, 0.004), (0.362, 0.146, 0.134, 0.004), (0.404, 0.140, 0.128, 0.0),
+                (0.416, 0.122, 0.112, 0.0))
+
+
+def _titan_head(h, cpu=False):
     _face(h, 1.12)
     h.loft([(0.225, 0.088, 0.098, 0.006), (0.262, 0.050, 0.060, 0.008)], SKIN, sides=10)  # shaved crown
     h.cone((0.0, 0.020, -0.100), (0.0, -0.060, -0.118), 0.034, HAIR, sides=5)     # goatee
@@ -913,15 +1032,17 @@ def _titan_head(h):
             ((0.0, 0.250, 0.040), (0.0, 0.325, 0.140), 0.044, (0.0, 0.020, 0.0)),
             ((0.0, 0.215, 0.085), (0.0, 0.250, 0.190), 0.040, (0.0, 0.015, 0.0))):
         _spike(h, base, tip, r, HAIR, bend)                                    # swept back
-    h.prism((0, 0.19, 0.115), (0, 0.15, 0.155), 0.036, 0.036, TRIM, sides=6)      # braid tie
+    h.prism((0, 0.19, 0.115), (0, 0.15, 0.155), 0.036, 0.036, HAIR if cpu else TRIM, sides=6)  # braid tie
     for i, (y, z) in enumerate(((0.12, 0.165), (0.065, 0.180), (0.010, 0.190), (-0.040, 0.194))):
         h.blob((0.0, y, z), (0.036 - 0.003 * i, 0.038, 0.034 - 0.003 * i), HAIR)  # braid
+    if cpu:
+        return
     h.blob((0.0, -0.085, 0.196), (0.022, 0.024, 0.022), GOLD)                    # braid bead
     for side in (-1.0, 1.0):
         h.blob((0.124 * side, 0.062, 0.006), (0.012, 0.018, 0.014), GOLD)       # earrings
 
 
-def _titan_leg(parts, side, sfx):
+def _titan_leg(parts, side, sfx, cpu=False):
     th = parts["hip" + sfx]
     th.blob((0.0, -0.015, 0.0), (0.112, 0.092, 0.112), PRIMARY)                   # hip: no gap in a kick
     th.loft([(-0.225, 0.142, 0.144, 0.0), (-0.10, 0.132, 0.136, 0.0), (-0.01, 0.108, 0.116, 0.0)],
@@ -933,12 +1054,13 @@ def _titan_leg(parts, side, sfx):
     sh.blob((0.0, 0.0, 0.0), (0.078, 0.078, 0.082), SKIN)                         # knee
     sh.loft([(-0.42, 0.056, 0.058, 0.0), (-0.30, 0.064, 0.068, 0.004), (-0.17, 0.080, 0.090, 0.014),
              (-0.07, 0.076, 0.082, 0.006), (0.0, 0.074, 0.078, 0.0)], SKIN, sides=8, caps=False)  # calf
-    sh.loft([(-0.370, 0.056, 0.030, -0.050), (-0.22, 0.076, 0.040, -0.058), (-0.075, 0.074, 0.038, -0.060),
-             (-0.045, 0.050, 0.026, -0.060)], PRIMARY_DARK, sides=8, square=0.75)  # shin guard
-    sh.prism((0.0, -0.355, -0.080), (0.0, -0.085, -0.099), 0.012, 0.018, GOLD, sides=4, smooth=False)  # its ridge
-    sh.blob((0.0, 0.004, -0.050), (0.070, 0.062, 0.048), PRIMARY_DARK)            # knee pad
-    for y, r in ((-0.130, 0.090), (-0.300, 0.075)):                              # guard straps
-        sh.loft([(y - 0.013, r, r + 0.007, 0.008), (y + 0.013, r, r + 0.007, 0.008)], TRIM, sides=8)
+    if not cpu:
+        sh.loft([(-0.370, 0.056, 0.030, -0.050), (-0.22, 0.076, 0.040, -0.058), (-0.075, 0.074, 0.038, -0.060),
+                 (-0.045, 0.050, 0.026, -0.060)], PRIMARY_DARK, sides=8, square=0.75)  # shin guard
+        sh.prism((0.0, -0.355, -0.080), (0.0, -0.085, -0.099), 0.012, 0.018, GOLD, sides=4, smooth=False)  # its ridge
+        sh.blob((0.0, 0.004, -0.050), (0.070, 0.062, 0.048), PRIMARY_DARK)        # knee pad
+        for y, r in ((-0.130, 0.090), (-0.300, 0.075)):                          # guard straps
+            sh.loft([(y - 0.013, r, r + 0.007, 0.008), (y + 0.013, r, r + 0.007, 0.008)], TRIM, sides=8)
     ft = parts["an" + sfx]  # from the ankle pivot
     with scaled(ft, (TX, 1.0, TZ)):
         ft.loft([(0.0, 0.080, 0.086, -0.004), (0.075, 0.072, 0.074, 0.0)], TRIM, sides=8)  # ankle wrap
@@ -951,14 +1073,15 @@ def _titan_leg(parts, side, sfx):
         ft.loft([(-0.0725, 0.092, 0.150, -0.055), (-0.038, 0.092, 0.150, -0.055)], SOLE, sides=8, square=0.18)
 
 
-def build_titan():
+def build_titan(cpu=False):
     parts = {name: Part(name) for name in JOINTS if name != "belly"}
 
     p = parts["pelvis"]
     p.loft([(-0.150, 0.128, 0.094, 0.0), (-0.090, 0.182, 0.132, 0.0), (0.0, 0.186, 0.140, 0.0),
             (0.050, 0.170, 0.128, 0.0)], PRIMARY, sides=12)                      # trunks
-    p.frustum(-0.215, 0.05, (0.150, 0.016), (0.130, 0.018), PRIMARY_DARK, (0.0, 0.0, -0.152))  # front flap
-    p.frustum(-0.222, -0.190, (0.158, 0.022), (0.156, 0.022), GOLD, (0.0, 0.0, -0.152))  # its hem
+    if not cpu:
+        p.frustum(-0.215, 0.05, (0.150, 0.016), (0.130, 0.018), PRIMARY_DARK, (0.0, 0.0, -0.152))  # front flap
+        p.frustum(-0.222, -0.190, (0.158, 0.022), (0.156, 0.022), GOLD, (0.0, 0.0, -0.152))  # its hem
 
     t = parts["torso"]
     t.loft(TITAN_WAIST, SKIN, sides=12, caps=False)
@@ -969,7 +1092,8 @@ def build_titan():
     t.loft([(0.020, 0.190, 0.146, 0.0), (0.040, 0.194, 0.150, 0.0), (0.088, 0.188, 0.145, 0.0),
             (0.100, 0.172, 0.132, 0.0)], TRIM, sides=12)                         # waistband
     t.loft([(0.055, 0.198, 0.154, 0.0), (0.072, 0.197, 0.153, 0.0)], PRIMARY_DARK, sides=12)  # its cord
-    t.blob((0.0, 0.062, -0.158), (0.040, 0.034, 0.022), GOLD)                    # clasp
+    if not cpu:
+        t.blob((0.0, 0.062, -0.158), (0.040, 0.034, 0.022), GOLD)                # clasp
 
     c = parts["chest"]  # from the chest pivot (CHEST above the waist)
     c.loft(TITAN_CHEST, SKIN, sides=12, caps=False)
@@ -977,46 +1101,57 @@ def build_titan():
     for side in (-1.0, 1.0):
         c.blob((0.082 * side, 0.215, -0.112), (0.092, 0.072, 0.060), SKIN, subdiv=2)  # pecs
         c.blob((0.105 * side, 0.350, 0.020), (0.100, 0.050, 0.080), SKIN)        # traps
-        for low, reach in ((0.245, 62), (0.170, 56), (0.095, 48)):  # tiger stripes, from the spine out
+        for low, reach in () if cpu else ((0.245, 62), (0.170, 56), (0.095, 48)):  # tiger stripes, from the spine out
             c.strap(TITAN_CHEST, [(180 - 14 * side, low, 0.006), (180 - (14 + reach) * 0.5 * side, low + 0.012, 0.034),
                                   (180 - reach * side, low + 0.045, 0.006)], PRIMARY_DARK, lift=0.005)
-    # Strap: from under the pauldron across the chest to the right flank, and
-    # round the back; proud of the pecs.
-    loop = [(a, 0.175 - 0.095 * math.sin(math.radians(a)), 0.052, 0.027 if abs(a) < 60 else 0.008)
-            for a in range(-90, 271, 20)]
-    c.strap(TITAN_CHEST, loop, PRIMARY)
-    x, y, z = on_body(TITAN_CHEST, 0.105, math.radians(32), 0.018)
-    c.blob((x, y, z), (0.036, 0.040, 0.018), GOLD)                              # buckle
-    # Pauldron: a dome over two smaller plates, the dome and the last gold-edged.
-    for x, y, r, tall, slot in ((-0.338, 0.190, 0.122, 0.090, PRIMARY_DARK), (-0.330, 0.232, 0.138, 0.100, PRIMARY),
-                                (-0.318, 0.282, 0.158, 0.122, PRIMARY_DARK)):
-        c.rag_cap((x, y, 0.0), (r, tall, r), slot, -1.0, rag=False, sides=10)
-        if slot == PRIMARY_DARK:
-            c.loft([(y - 0.012, r, r + 0.002, 0.0), (y + 0.006, r + 0.003, r + 0.005, 0.0)], GOLD, sides=10, at_x=x)
-    for z in (-0.075, 0.0, 0.075):  # studs along the top
-        c.cone((-0.355, 0.385 - 0.3 * abs(z), z), (-0.400, 0.450 - 0.3 * abs(z), z * 1.2), 0.026, GOLD)
+    if cpu:
+        _clan_mark(c, 0.170, 0.130, 0.180, 0.130)
+        _collar_and_leash(c, TITAN_COLLAR, ((0.0, 0.366, -0.146), (0.004, 0.290, -0.176), (0.008, 0.200, -0.190),
+                                            (0.014, 0.080, -0.176), (0.020, -0.060, -0.160)))
+    else:
+        # Strap: from under the pauldron across the chest to the right flank, and
+        # round the back; proud of the pecs.
+        loop = [(a, 0.175 - 0.095 * math.sin(math.radians(a)), 0.052, 0.027 if abs(a) < 60 else 0.008)
+                for a in range(-90, 271, 20)]
+        c.strap(TITAN_CHEST, loop, PRIMARY)
+        x, y, z = on_body(TITAN_CHEST, 0.105, math.radians(32), 0.018)
+        c.blob((x, y, z), (0.036, 0.040, 0.018), GOLD)                          # buckle
+        # Pauldron: a dome over two smaller plates, the dome and the last gold-edged.
+        for x, y, r, tall, slot in ((-0.338, 0.190, 0.122, 0.090, PRIMARY_DARK), (-0.330, 0.232, 0.138, 0.100, PRIMARY),
+                                    (-0.318, 0.282, 0.158, 0.122, PRIMARY_DARK)):
+            c.rag_cap((x, y, 0.0), (r, tall, r), slot, -1.0, rag=False, sides=10)
+            if slot == PRIMARY_DARK:
+                c.loft([(y - 0.012, r, r + 0.002, 0.0), (y + 0.006, r + 0.003, r + 0.005, 0.0)], GOLD, sides=10, at_x=x)
+        for z in (-0.075, 0.0, 0.075):  # studs along the top
+            c.cone((-0.355, 0.385 - 0.3 * abs(z), z), (-0.400, 0.450 - 0.3 * abs(z), z * 1.2), 0.026, GOLD)
 
     with scaled(parts["head"], (TX, TY, TZ)):
-        _titan_head(parts["head"])
+        _titan_head(parts["head"], cpu)
 
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]
         a.loft([(-0.33, 0.060, 0.060, 0.0), (-0.25, 0.074, 0.076, -0.004), (-0.17, 0.084, 0.088, -0.006),
                 (-0.08, 0.098, 0.098, 0.0), (0.0, 0.094, 0.094, 0.0)], SKIN, sides=8, caps=False)  # upper arm
         a.blob((0.012 * side, -0.010, 0.0), (0.104, 0.104, 0.104), SKIN)          # deltoid
-        a.loft([(-0.160, 0.093, 0.098, -0.005), (-0.124, 0.098, 0.102, -0.004)], GOLD, sides=8)  # armband
+        if not cpu:
+            a.loft([(-0.160, 0.093, 0.098, -0.005), (-0.124, 0.098, 0.102, -0.004)], GOLD, sides=8)  # armband
         f = parts["el" + sfx]
         f.blob((0.0, 0.0, 0.0), (0.064, 0.062, 0.064), SKIN)                      # elbow: no gap when bent
-        f.loft([(-0.05, 0.080, 0.080, 0.0), (0.01, 0.064, 0.064, 0.0)], SKIN, sides=8, caps=False)
-        f.loft([(-0.230, 0.070, 0.070, 0.0), (-0.12, 0.092, 0.092, 0.0), (-0.045, 0.088, 0.088, 0.0)],
-               TRIM, sides=8)                                                  # wrapped forearm
-        for y, r in ((-0.075, 0.095), (-0.130, 0.095), (-0.185, 0.085)):
-            f.loft([(y - 0.009, r, r, 0.0), (y + 0.009, r + 0.001, r + 0.001, 0.0)], PRIMARY_DARK, sides=8)
+        if cpu:  # bare forearm
+            f.loft([(-0.23, 0.060, 0.060, 0.0), (-0.12, 0.084, 0.084, 0.0), (-0.05, 0.080, 0.080, 0.0),
+                    (0.01, 0.064, 0.064, 0.0)], SKIN, sides=8, caps=False)
+        else:
+            f.loft([(-0.05, 0.080, 0.080, 0.0), (0.01, 0.064, 0.064, 0.0)], SKIN, sides=8, caps=False)
+            f.loft([(-0.230, 0.070, 0.070, 0.0), (-0.12, 0.092, 0.092, 0.0), (-0.045, 0.088, 0.088, 0.0)],
+                   TRIM, sides=8)                                              # wrapped forearm
+            for y, r in ((-0.075, 0.095), (-0.130, 0.095), (-0.185, 0.085)):
+                f.loft([(y - 0.009, r, r, 0.0), (y + 0.009, r + 0.001, r + 0.001, 0.0)], PRIMARY_DARK, sides=8)
         w = parts["wr" + sfx]
         with scaled(w, (TX, TY, TZ)):
-            _hand(w, side, TRIM)
-            _hand_band(w, PRIMARY_DARK)
-        _titan_leg(parts, side, sfx)
+            _hand(w, side, PRIMARY_DARK if cpu else TRIM)
+            if not cpu:
+                _hand_band(w, PRIMARY_DARK)
+        _titan_leg(parts, side, sfx, cpu)
     return parts
 
 
@@ -1602,11 +1737,8 @@ def _emperor_extras(parts):
             c.cone((x + n[0] * out, y + up, z + n[1] * out), (x + n[0] * (out + 0.026), y + up - 0.034, z + n[1] * (out + 0.026)),
                    0.015, HAIR, sides=4)
     # The clan's emblem on the back, the Dragon Hand: palm and talons in gold.
-    c.prism((0.0, 0.010, 0.300), (0.0, 0.010, 0.345), 0.098, 0.084, GOLD, sides=8, smooth=False)
+    _dragon_hand(c, (0.0, 0.010, 0.300), 1.0)
     _gem(c, (0.0, 0.010, 0.347), (0.046, 0.046, 0.024), CLOTH)
-    for x, y, tx, ty in ((-0.080, 0.075, -0.150, 0.215), (-0.028, 0.095, -0.052, 0.270), (0.028, 0.095, 0.052, 0.270),
-                         (0.080, 0.075, 0.150, 0.215), (0.080, -0.020, 0.200, 0.035)):
-        c.cone((x, y, 0.326), (tx, ty, 0.334), 0.034, GOLD, sides=4)
     for side in (-1.0, 1.0):  # brooches at the cape's corners
         c.prism((0.205 * side, 0.350, -0.115), (0.225 * side, 0.350, -0.160), 0.048, 0.040, GOLD, sides=8, smooth=False)
         _gem(c, (0.226 * side, 0.350, -0.164), (0.027, 0.027, 0.020), SOLE)
@@ -1855,6 +1987,10 @@ for _style in DRAGON_STYLES:
     PREVIEW_ZOOM_OUT["dragon_" + _style] = 1.25
     PREVIEW_SCALE["dragon_" + _style] = DRAGON_SCALE
 PREVIEW_SCALE["dragon_emperor"] = EMPEROR_SCALE
+for _name in ("brawler", "bulk", "sprite", "titan"):  # the CPU variants
+    BUILDERS[_name + "_cpu"] = (lambda build: (lambda: build(cpu=True)))(BUILDERS[_name])
+    if _name in PREVIEW_SCALE:
+        PREVIEW_SCALE[_name + "_cpu"] = PREVIEW_SCALE[_name]
 # Preview colours of the final boss (and his sword): white scales, silver mane,
 # ivory plates and horns, crimson and rubies, sapphires.
 EMPEROR_PREVIEW = {

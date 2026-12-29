@@ -409,6 +409,9 @@ func _test_full_field() -> void:
 		if b.wave > 0:
 			ok = ok and b.phase == StorySpectators.Phase.SEATED
 	_check(ok, "with part of the first wave still waiting, the second sits")
+	_check(sp._bodies.all(func(b: StorySpectators.Body) -> bool:
+		return b.visual.preview_henchman == (b.index != CoopRun.BOSS_SEAT)),
+		"the waiting minions are drawn as henchmen, the general isn't")
 	Game.current_config = null
 	scene.queue_free()
 	await get_tree().process_frame

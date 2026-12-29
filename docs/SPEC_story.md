@@ -217,8 +217,10 @@ tuned, not luck:
   all jump up at a player downed or beaten (or the run lost), applaud a new
   wave, and groan at a lost one, at which the general scoffs (its only
   reaction). A wave called to the rope finishes what it is doing first.
-- **Crowd sounds** (`CrowdSfx`): a murmur while minions wait, and a cheer, roar
-  or groan with each of those reactions; silence once only the general is left.
+- **Crowd sounds** (`CrowdSfx`): a cheer, roar, groan or applause with each of
+  those reactions, and while minions wait a mumble, a cough or a lone clap now
+  and then; silence once only the general is left. Made of separate voices
+  and clappers, a few takes each (`tools/generate_crowd_sfx.gd`).
 - Per-stage tables in `StoryTuning` (§14): wave counts, enemies per wave,
   CPU level, enemy health percent, enemies on field. Stage length is
   measured with `coop_sim` (new `story=` preset, §15) and tuned there.

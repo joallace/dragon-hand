@@ -49,6 +49,7 @@ var music: MatchMusic
 var coop_huds: Dictionary = {}  # view slot -> CoopViewHud (co-op only)
 var mode_badges: Dictionary = {}  # view slot -> CameraModeBadge (every mode)
 var spectators: StorySpectators  # story only: fighters waiting ringside
+var crowd: CrowdSfx  # story only: their sounds
 var run_stats: RunStats  # co-op only
 var driver: RollbackDriver  # online only
 var net_overlay: NetOverlay  # online only
@@ -108,7 +109,7 @@ func _ready() -> void:
 		spectators = StorySpectators.new()
 		world.add_child(spectators)
 		spectators.setup(director, arena, views, vfx, hub)
-		var crowd := CrowdSfx.new()
+		crowd = CrowdSfx.new()
 		add_child(crowd)
 		crowd.setup(director, spectators)
 
@@ -342,6 +343,7 @@ func restart() -> void:
 	vfx.clear()
 	if spectators != null:
 		spectators.reset()
+		crowd.reset()
 	views.reset_effects()
 	views.snap_cameras()
 	recorder = ReplayRecorder.new()

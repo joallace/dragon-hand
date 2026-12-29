@@ -522,7 +522,11 @@ func _test_scene() -> void:
 	boss.health = boss.tuning.max_health * 0.5
 	scene.hud._sync_boss()
 	_check(is_equal_approx(scene.hud.boss_bar.health.ratio, 0.5), "the bar follows its health")
+	scene.crowd._idle_in = 0.0
+	scene.crowd._cooldown[CrowdSfx.CHEER] = 1.0
 	scene.restart()
+	_check(scene.crowd._idle_in >= Tuning.sfx.crowd_idle_gap.x and scene.crowd._cooldown.is_empty(),
+			"a restart starts the crowd's sounds over")
 	scene.hud._sync_boss()
 	sp._update(0.0)
 	_check(waiting.call() == d.coop.planned_minions() + 1 - wave and not scene.hud.boss_bar.visible,
@@ -662,8 +666,8 @@ func _test_crowd() -> void:
 	await get_tree().process_frame
 
 
-## A stage with rows of seats: the same crowd on them, and its sounds: a
-## murmur while minions wait, a cheer against a player, a groan for one of
+## A stage with rows of seats: the same crowd on them, and its sounds:
+## somebody now and then while minions wait, a cheer against a player, a groan for one of
 ## theirs, not twice in a row, silence once the last wave is in.
 func _test_scene_elsewhere() -> void:
 	var scene := _scene(21, ArenaCatalog.GIZA)
@@ -673,8 +677,14 @@ func _test_scene_elsewhere() -> void:
 	var heard: Array[StringName] = []
 	crowd.played.connect(func(id: StringName) -> void: heard.append(id))
 	crowd._cooldown.clear()
+	crowd._idle_in = Tuning.sfx.crowd_idle_gap.x
 	crowd._process(0.0)
-	_check(crowd.is_murmuring() and Sfx.is_looping(crowd), "the crowd murmurs while minions wait")
+	_check(crowd.is_idling() and heard.is_empty(), "quiet at first")
+	crowd._process(Tuning.sfx.crowd_idle_gap.x)
+	crowd._process(0.0)
+	_check(heard.size() == 1 and heard[0] in CrowdSfx.IDLE, "somebody waiting makes one sound (%s)" % [heard])
+	heard.clear()
+	crowd._idle_in = 0.0
 	var player := d.fighter_for_slot(0)
 	var enemy := Util.enemies(d)[0]
 	for i in 2:
@@ -684,19 +694,24 @@ func _test_scene_elsewhere() -> void:
 	scene.hub.fighter_event.emit(player, &"downed", {})
 	_check(heard == ([CrowdSfx.CHEER, CrowdSfx.GROAN, CrowdSfx.ROAR] as Array[StringName]),
 			"it cheers a player's fall once, groans at its own, roars at a player down (%s)" % [heard])
+	_check(crowd._idle_in >= Tuning.sfx.crowd_idle_gap.x, "nobody mumbles over a reaction")
 	crowd._process(Tuning.sfx.crowd_react_gap)
 	scene.hub.fighter_event.emit(player, &"knockdown", {})
 	_check(heard.size() == 3, "a crowd that just cheered doesn't again")
 	scene.spectators._update(Tuning.anim.spectator_react_gap)
 	scene.hub.fighter_event.emit(player, &"knockdown", {})
 	_check(heard.size() == 4, "and cheers again after the gap")
+	scene.spectators.react(StorySpectators.React.WELCOME)
+	_check(heard.back() == CrowdSfx.APPLAUSE, "it applauds a new wave")
 	scene.spectators._update(Tuning.anim.spectator_react_gap)
 	_play(d, func() -> bool: return not crowd.has_crowd())
 	crowd._process(Tuning.sfx.crowd_react_gap)
 	scene.spectators._update(Tuning.anim.spectator_react_gap)
 	heard.clear()
+	crowd._idle_in = 0.0
+	crowd._process(0.0)
 	scene.hub.fighter_event.emit(player, &"knockdown", {})
-	_check(d.coop.boss_waiting() and not Sfx.is_looping(crowd) and heard.is_empty(),
+	_check(d.coop.boss_waiting() and not crowd.is_idling() and heard.is_empty(),
 			"silence once only the general waits")
 	Game.current_config = null
 	scene.queue_free()

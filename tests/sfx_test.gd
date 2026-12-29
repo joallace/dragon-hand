@@ -8,6 +8,9 @@ const SfxrParams := preload("res://tools/sfxr/sfxr_params.gd")
 const SfxrSynth := preload("res://tools/sfxr/sfxr_synth.gd")
 const Generator := preload("res://tools/generate_sfx.gd")
 
+const CrowdGenerator := preload("res://tools/generate_crowd_sfx.gd")
+const CrowdSynth := preload("res://tools/crowd/crowd_synth.gd")
+
 const TMP_SFS := "user://sfx_test_roundtrip.sfs"
 ## Sounds MatchSfx plays for the guard / throw / taunt and co-op events.
 const EVENT_SOUNDS: Array[StringName] = [
@@ -15,7 +18,6 @@ const EVENT_SOUNDS: Array[StringName] = [
 	&"taunt", &"taunt_done", &"ground_bounce",
 	&"downed", &"revive_start", &"revived", &"out", &"enemy_entry", &"lock_broken",
 	&"wave_start", &"wave_clear", &"hit_shock", &"hit_star", &"hit_slash",
-	&"crowd_loop", &"crowd_cheer", &"crowd_roar", &"crowd_groan",
 ]
 
 var _ok := true
@@ -31,6 +33,7 @@ func _ready() -> void:
 	_test_sfs_roundtrip()
 	_test_render()
 	_test_assets()
+	_test_crowd()
 	_test_playback()
 	# Let the loop fade out and the audio server release finished playbacks
 	# (it does so asynchronously), else quitting reports leaked streams.
@@ -82,6 +85,31 @@ func _test_assets() -> void:
 	for file in DirAccess.get_files_at(Generator.SFS_DIR):
 		if file.get_extension() == "sfs":
 			_check(Sfx.has(StringName(file.get_basename())), "%s rendered" % file)
+
+
+## The ringside crowd: every take rendered and mixed, renders reproducible,
+## no take twice running.
+func _test_crowd() -> void:
+	for id: String in CrowdGenerator.RECIPES:
+		var n: int = CrowdGenerator.RECIPES[id].takes
+		_check(Sfx.takes(StringName(id)) == n, "%s has its %d takes (run tools/generate_crowd_sfx.gd)" % [id, n])
+		_check(Tuning.sfx.volume_db.has(StringName(id)), "%s has a mix volume" % id)
+	for id: StringName in CrowdSfx.SOUNDS.values() + CrowdSfx.IDLE:
+		_check(CrowdGenerator.RECIPES.has(String(id)), "the crowd's %s has a recipe" % id)
+	var recipe: Dictionary = CrowdGenerator.RECIPES["crowd_cough"]
+	var s1 := CrowdSynth.new(1).render(recipe)
+	_check(s1 == CrowdSynth.new(1).render(recipe) and s1 != CrowdSynth.new(2).render(recipe),
+			"a crowd render follows its seed")
+	var bad := false
+	for v in s1:
+		bad = bad or not is_finite(v)
+	_check(not bad and SfxrSynth.peak(s1) > 0.0, "a crowd render is finite and not silent")
+	var last: AudioStream = null
+	for i in 12:
+		var v := Sfx.play_take(&"crowd_cheer")
+		_check(v != null and v.stream != last, "a take isn't repeated at once")
+		last = v.stream
+	_check(Sfx.play_take(&"no_such_sound") == null, "a sound without takes is skipped")
 
 
 func _test_playback() -> void:

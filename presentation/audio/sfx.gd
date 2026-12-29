@@ -11,12 +11,13 @@ extends Node
 
 const DIR := "res://assets/sfx/"
 ## Sounds whose stream is set to loop on load.
-const LOOPED: Array[StringName] = [&"ki_charge_loop", &"crowd_loop"]
+const LOOPED: Array[StringName] = [&"ki_charge_loop"]
 const SILENT_DB := -80.0
 
 var _streams: Dictionary = {}  # StringName -> AudioStream
 var _pool: Array[AudioStreamPlayer] = []
 var _next_voice := 0
+var _last_take: Dictionary[StringName, int] = {}
 var _loops: Dictionary = {}  # Variant key -> AudioStreamPlayer
 var _last_focus: Control
 
@@ -93,6 +94,28 @@ func play(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> AudioSt
 func play_varied(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> AudioStreamPlayer:
 	var j := Tuning.sfx.pitch_jitter
 	return play(id, pitch * randf_range(1.0 - j, 1.0 + j), volume_db)
+
+
+## play_varied() one of the takes of `id` (files <id>_1, <id>_2...; mixed as
+## `id`), never the same one twice running.
+func play_take(id: StringName) -> AudioStreamPlayer:
+	var n := takes(id)
+	if n == 0:
+		return null
+	var last: int = _last_take.get(id, 0)
+	var take := randi_range(1, n if last == 0 or n == 1 else n - 1)
+	if n > 1 and last > 0 and take >= last:
+		take += 1
+	_last_take[id] = take
+	return play_varied(StringName("%s_%d" % [id, take]), 1.0, Tuning.sfx.volume_db.get(id, 0.0))
+
+
+## How many takes `id` has.
+func takes(id: StringName) -> int:
+	var n := 0
+	while has(StringName("%s_%d" % [id, n + 1])):
+		n += 1
+	return n
 
 
 ## Start a looping sound under `key` (no-op if that key is already playing).

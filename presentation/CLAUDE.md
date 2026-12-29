@@ -98,7 +98,9 @@ rest on SFX. Footsteps come from the drawn walk (`WalkGait.foot_down` ->
 `step_`/`land_` sounds, `tests/footstep_sfx_test` checks), shifted by
 `footstep_weight` per character and capped by a token bucket
 (`footstep_max_per_second` / `footstep_burst`; web cost). `CrowdSfx` (story):
-the ringside crowd's murmur loop and a sound per reaction of its bodies
+the ringside crowd's sounds (`Sfx.play_take`: takes `<id>_1`..., from
+`tools/generate_crowd_sfx.gd`), one now and then while it waits
+(`Tuning.sfx.crowd_idle_gap`) and one per reaction of its bodies
 (`StorySpectators.reacted`, whose `REACTIONS` / `REACT_TRACKS` say what the
 crowd does at which event; poses in `fighter/crowd_poses.gd`, tracks
 `crowd_*` in `StateTracks`; `Tuning.sfx.crowd_react_gap`).

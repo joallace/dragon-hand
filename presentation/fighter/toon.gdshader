@@ -11,6 +11,8 @@ render_mode ambient_light_disabled;
 
 const int PALETTE_SIZE = 8;
 const int SLOT_GOLD = 6;
+// UV.y tag of cut jewels (build_fighter.py GEM): a material, not a piece.
+const int PIECE_GEM = 4;
 
 uniform vec4 palette[PALETTE_SIZE] : source_color;
 uniform float threshold = 0.15;
@@ -34,6 +36,10 @@ uniform float gold_sheen_power = 16.0;
 uniform float gold_spec_strength = 1.15;
 uniform float gold_spec_power = 64.0;
 uniform float gold_sheen_band_strength = 0.34;
+// Jewels: body brightness, clear facets lit from inside, white glints.
+uniform float gem_depth = 0.25;
+uniform float gem_fire = 1.1;
+uniform float gem_glint = 0.9;
 // Armour pieces not drawn (bit p-1 = piece p, tagged in |UV.y - 0.5| / 0.1 by
 // build_fighter.py: the Bulwark's broken plates; FighterModel.set_hidden_pieces).
 uniform int hidden_pieces = 0;
@@ -64,6 +70,18 @@ void fragment() {
 				normalize(NORMAL), normalize(VIEW), INV_VIEW_MATRIX, v_gold_pos,
 				gold_fresnel_strength, gold_fresnel_power, gold_sheen_band_strength);
 		EMISSION = env * gold_env_strength + glow_color * glow_energy;
+	} else if (piece == PIECE_GEM) {
+		// Fixed studio lights (view space), like the gold's: sparkles turn with
+		// the body and the camera on every stage and renderer.
+		METALLIC = 0.0;
+		ROUGHNESS = 1.0;
+		vec3 n = normalize(NORMAL);
+		vec3 r = reflect(-normalize(VIEW), n);
+		float key = max(dot(r, normalize(vec3(0.42, 0.72, 0.55))), 0.0);
+		float fill = max(dot(r, normalize(vec3(-0.62, 0.22, 0.75))), 0.0);
+		float inner = pow(max(dot(n, normalize(vec3(-0.35, -0.55, 0.75))), 0.0), 3.0);
+		EMISSION = col * (gem_depth + inner * gem_fire)
+				+ vec3(smoothstep(0.80, 0.97, key) + 0.35 * pow(fill, 10.0)) * gem_glint + glow_color * glow_energy;
 	} else {
 		METALLIC = 0.0;
 		ROUGHNESS = 1.0;

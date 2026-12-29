@@ -6,9 +6,13 @@ render_mode unshaded, cull_front, shadows_disabled;
 uniform vec3 outline_color : source_color = vec3(0.05, 0.04, 0.08);
 uniform float width = 0.014;
 uniform int hidden_pieces = 0;
+// Jewels (toon.gdshader PIECE_GEM) are as small as the line is wide: a thinner one.
+const int PIECE_GEM = 4;
+const float GEM_WIDTH = 0.35;
 
 void vertex() {
-	VERTEX += NORMAL * width;
+	bool gem = int(round(abs(UV.y - 0.5) * 10.0)) == PIECE_GEM;
+	VERTEX += NORMAL * width * (gem ? GEM_WIDTH : 1.0);
 }
 
 void fragment() {

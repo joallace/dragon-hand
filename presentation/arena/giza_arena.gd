@@ -538,11 +538,11 @@ func _build_low_props() -> void:
 			for n in _rng.randi_range(1, 2):
 				var off := Vector3(_rng.randf_range(-0.4, 0.4), 0.0, _rng.randf_range(-0.4, 0.4))
 				baskets.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), pos + off), Color.WHITE])
-	var stone := _batch("FallenBlocks", _block_mesh(), blocks, false)
+	var stone := _batch("FallenBlocks", _block_mesh(), _off_ringside(blocks), false)
 	if stone != null:
 		stone.material_override = _stone_mat
-	_batch("Amphorae", _amphora_mesh(), jars)
-	_batch("Baskets", _basket_mesh(), baskets)
+	_batch("Amphorae", _amphora_mesh(), _off_ringside(jars))
+	_batch("Baskets", _basket_mesh(), _off_ringside(baskets))
 
 
 func _build_braziers() -> void:
@@ -634,6 +634,22 @@ static func _block_mesh() -> ArrayMesh:
 	m.block(Vector3(0.0, 0.3, 0.0), Vector3(1.1, 0.6, 0.75), g.limestone)
 	m.block(Vector3(0.48, 0.62, 0.3), Vector3(0.3, 0.06, 0.3), g.limestone.darkened(0.1))
 	return m.commit()
+
+
+## Ringside: limestone blocks with a camel's saddle rug thrown over each.
+func _ringside_seat_mesh() -> ArrayMesh:
+	var m := PropMesh.new()
+	var y := SEAT_HEIGHT
+	m.block(Vector3(0.0, (y - 0.03) * 0.5, 0.0), Vector3(0.56, y - 0.03, 0.46), Tuning.arena_giza.limestone)
+	m.block(Vector3(0.0, y - 0.015, 0.0), Vector3(0.42, 0.03, 0.5), Tuning.arena_giza.saddle_colors[0])
+	for sz: float in [-1.0, 1.0]:
+		m.block(Vector3(0.0, y - 0.13, sz * 0.24), Vector3(0.42, 0.24, 0.02), Tuning.arena_giza.saddle_colors[0])
+		m.block(Vector3(0.0, y - 0.19, sz * 0.253), Vector3(0.42, 0.04, 0.01), Tuning.arena_giza.inlay_gold)
+	return m.commit()
+
+
+func _ringside_seat_color(index: int) -> Color:
+	return Color.WHITE.darkened(0.06 * (index % 3))
 
 
 ## A two-handled clay amphora.

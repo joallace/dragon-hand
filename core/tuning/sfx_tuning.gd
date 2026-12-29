@@ -53,6 +53,11 @@ extends Resource
 	&"land_wood": -6.0,
 	&"body_fall": -2.0,
 	&"wakeup": -8.0,
+	# The ringside crowd stays behind the fight.
+	&"crowd_loop": -20.0,
+	&"crowd_cheer": -9.0,
+	&"crowd_groan": -10.0,
+	&"crowd_roar": -5.0,
 }
 ## Simultaneous one-shot voices; the oldest is cut when all are busy.
 @export var voices: int = 16
@@ -102,6 +107,10 @@ extends Resource
 
 @export_group("Loops")
 @export var loop_fade_out: float = 0.12
+
+@export_group("Crowd")
+## Seconds before the ringside crowd (CrowdSfx) does the same thing again.
+@export var crowd_react_gap: float = 3.0
 
 @export_group("Timer")
 ## Tick each second while the round timer is at or below this (0 = never).

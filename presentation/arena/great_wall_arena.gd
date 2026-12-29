@@ -98,6 +98,9 @@ var _brick_mat: ShaderMaterial
 var _rng := RandomNumberGenerator.new()
 ## Terrain heights at the grid's vertices, (terrain_cells + 1)^2, row by row.
 var _heights := PackedFloat32Array()
+## Batch name -> Array of the Transform3Ds put in it, for tests (as
+## PropArena.placements).
+var placements: Dictionary = {}
 
 static var _noise: FastNoiseLite
 static var _noise_key := Vector2(-1.0, -1.0)
@@ -741,8 +744,8 @@ func _build_low_props() -> void:
 				jars.append([xf, Color.WHITE])
 		else:
 			bricks.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), pos), Color.WHITE.darkened(_rng.randf_range(0.0, 0.15))])
-	_batch("Jars", _jar_mesh(), jars)
-	_batch("BrickStacks", _brick_stack_mesh(), bricks)
+	_batch("Jars", _jar_mesh(), _off_ringside(jars))
+	_batch("BrickStacks", _brick_stack_mesh(), _off_ringside(bricks))
 
 	var lanterns: Array = []
 	for spot in lantern_spots(radius):
@@ -850,6 +853,10 @@ func _add_brick(node_name: String, mesh: ArrayMesh) -> void:
 func _batch(node_name: String, mesh: Mesh, items: Array, mat: Material = null) -> void:
 	if items.is_empty():
 		return
+	var placed: Array = placements.get(node_name, [])
+	for item: Array in items:
+		placed.append(item[0])
+	placements[node_name] = placed
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -877,6 +884,22 @@ static func _jar_mesh() -> ArrayMesh:
 			PackedFloat32Array([0.0, 0.15, 0.24, 0.27, 0.2, 0.12, 0.12]), 9, g.jar_color)
 	m.rod(Vector3.UP * (h - 0.04), Vector3.UP * (h + 0.06), 0.16, 0.08, 9, g.lacquer_red)
 	return m.commit()
+
+
+## Ringside: lacquered drum stools, gold bands at the rims.
+func _ringside_seat_mesh() -> ArrayMesh:
+	var g := Tuning.arena_great_wall
+	var m := PropMesh.new()
+	var y := SEAT_HEIGHT
+	m.tube(PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.UP * y * 0.5, Vector3.UP * y, Vector3.UP * y]),
+			PackedFloat32Array([0.0, 0.2, 0.27, 0.21, 0.0]), 10, g.lacquer_red)
+	for h: float in [0.03, y - 0.05]:
+		m.rod(Vector3.UP * h, Vector3.UP * (h + 0.04), 0.23, 0.23, 10, g.gold_color)
+	return m.commit()
+
+
+func _ringside_seat_color(_index: int) -> Color:
+	return Color.WHITE
 
 
 ## Spare wall bricks, three courses.

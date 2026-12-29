@@ -22,7 +22,11 @@ tests, the headless renderer drops them; `RoadTraffic`: car/bus meshes
 and moving traffic driven in its vertex shader by `drive_time` from a
 pausable `RoadTraffic.Clock` node (not TIME, which runs through the pause
 menu; other stage shaders' TIME effects still do), INSTANCE_CUSTOM =
-start x, lane z, speed, `position_at` mirrors it for tests), split-screen `ViewLayout` (2 side
+start x, lane z, speed, `position_at` mirrors it for tests), ringside seats for
+story's waiting fighters: two arcs at the general's bearing, `ArenaTuning`
+"Ringside"; a stage overrides `_ringside_seat_mesh` / `_ringside_seat_color`
+and passes its low props' batches through `_off_ringside`), split-screen
+`ViewLayout` (2 side
 by side, 3-4 in a 2x2 grid), `FighterCamera`, HUD, VFX, pause menu.
 Touch: `hud/TouchControls` (CanvasLayer over the HUD, built for the first
 local touch player) draws and lays out the "Arc" controls from
@@ -93,7 +97,9 @@ rest on SFX. Footsteps come from the drawn walk (`WalkGait.foot_down` ->
 (`Tuning.sfx.arena_surfaces`; a new stage or surface needs its
 `step_`/`land_` sounds, `tests/footstep_sfx_test` checks), shifted by
 `footstep_weight` per character and capped by a token bucket
-(`footstep_max_per_second` / `footstep_burst`; web cost).
+(`footstep_max_per_second` / `footstep_burst`; web cost). `CrowdSfx` (story):
+the ringside crowd's murmur loop and its reactions to fighter events
+(`REACTIONS`; `crowd_*` sounds, `Tuning.sfx.crowd_react_gap`).
 
 `audio/music.gd`: `Music` autoload, songs written in Strudel code as on
 strudel.cc (`data/music/*.strudel`; `play(code)` / `play_file` / `stop`,

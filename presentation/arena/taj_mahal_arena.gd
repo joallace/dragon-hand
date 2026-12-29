@@ -402,8 +402,8 @@ func _build_low_props() -> void:
 			urns.append([xf, Color.WHITE])
 		else:
 			diyas.append([xf, Color.WHITE])
-	_batch("Urns", _urn_mesh(), urns)
-	_batch("Diyas", _diya_mesh(), diyas)
+	_batch("Urns", _urn_mesh(), _off_ringside(urns))
+	_batch("Diyas", _diya_mesh(), _off_ringside(diyas))
 
 
 func _build_lamps() -> void:
@@ -852,6 +852,23 @@ static func _diya_mesh() -> ArrayMesh:
 	m.rod(Vector3.UP * (h - 0.03), Vector3.UP * h, 0.18, 0.16, 8, t.gold_color.darkened(0.1))
 	m.rod(Vector3.UP * h, Vector3.UP * (h + 0.12), 0.04, 0.0, 5, t.flame_color)
 	return m.commit()
+
+
+## Ringside: marble stools with a red cushion, gold at its seam.
+func _ringside_seat_mesh() -> ArrayMesh:
+	var t := Tuning.arena_taj_mahal
+	var m := PropMesh.new()
+	var y := SEAT_HEIGHT
+	m.block(Vector3(0.0, 0.04, 0.0), Vector3(0.46, 0.08, 0.46), t.marble)
+	m.rod(Vector3.UP * 0.08, Vector3.UP * (y - 0.14), 0.17, 0.13, 8, t.marble)
+	m.block(Vector3(0.0, y - 0.12, 0.0), Vector3(0.5, 0.05, 0.5), t.marble)
+	m.block(Vector3(0.0, y - 0.05, 0.0), Vector3(0.44, 0.1, 0.44), t.inlay_red)
+	m.block(Vector3(0.0, y - 0.05, 0.0), Vector3(0.46, 0.02, 0.46), t.gold_color)
+	return m.commit()
+
+
+func _ringside_seat_color(_index: int) -> Color:
+	return Color.WHITE
 
 
 ## A lamp post: marble plinth and shaft, a brass lantern under a little dome.

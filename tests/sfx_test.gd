@@ -15,6 +15,7 @@ const EVENT_SOUNDS: Array[StringName] = [
 	&"taunt", &"taunt_done", &"ground_bounce",
 	&"downed", &"revive_start", &"revived", &"out", &"enemy_entry", &"lock_broken",
 	&"wave_start", &"wave_clear", &"hit_shock", &"hit_star", &"hit_slash",
+	&"crowd_loop", &"crowd_cheer", &"crowd_roar", &"crowd_groan",
 ]
 
 var _ok := true

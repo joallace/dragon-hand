@@ -37,6 +37,11 @@ void fragment() {
 }
 """
 
+## Height (m) of the ringside seats (ringside_chairs).
+const SEAT_HEIGHT := 0.45
+## Steps (radians) of the way along the ringside lane.
+const RINGSIDE_LANE_STEP := 0.05
+
 var radius: float = 0.0
 var _sun: DirectionalLight3D
 var _env: Environment
@@ -112,10 +117,10 @@ func build_progress() -> float:
 
 
 ## The build parts in order, each run in one go (seeded layouts depend on
-## the order): light, ground, ring, scenery. A stage overrides the builders,
+## the order): light, ground, ring, scenery, ringside seats. A stage overrides the builders,
 ## adds its own setup in front, or splits a heavy part with _then().
 func build_parts() -> Array[Callable]:
-	return [_build_light, _build_ground, _build_ring, _build_scenery]
+	return [_build_light, _build_ground, _build_ring, _build_scenery, _build_ringside]
 
 
 ## Run `parts` (Callables) right after the part now building, in this
@@ -342,24 +347,106 @@ func _build_ring() -> void:
 ## feet, just outside the rope (story mode's waiting fighters). A stage with
 ## places of its own overrides it.
 func ringside_spot(dir: Vector3) -> Vector3:
-	return dir * (radius + Tuning.arena.ringside_gap)
+	return dir * (radius + look().ringside_gap)
 
 
 ## Free chairs of the stage (on the ground, facing +z), for fighters who
 ## wait their turn seated. A wave there are none for shows up when it is next.
+## Here: arcs of the stage's own seat (_ringside_seat_mesh) behind the general.
 func ringside_chairs() -> Array[Transform3D]:
-	return []
+	return ringside_seats(look(), radius)
 
 
 ## Height (m) of those chairs' seats.
 func ringside_seat_height() -> float:
-	return 0.0
+	return SEAT_HEIGHT
 
 
 ## The way on foot to a ringside_spot, around the props, `from` in front of a
-## chair, just up from it (-z = off the chair).
+## chair, just up from it (-z = off the chair). Here: straight to the lane
+## behind the rope, between the seats in front, and along it.
 func ringside_path(from: Transform3D, to: Vector3) -> PackedVector3Array:
-	return PackedVector3Array([from.origin, to])
+	var lane := Vector2(to.x, to.z).length() + look().ringside_lane
+	var start := atan2(from.origin.x, from.origin.z)
+	var turn := angle_difference(start, atan2(to.x, to.z))
+	var out := PackedVector3Array([from.origin])
+	var steps := maxi(ceili(absf(turn) / RINGSIDE_LANE_STEP), 1)
+	for i in steps + 1:
+		var a := start + turn * i / steps
+		out.append(Vector3(sin(a), 0.0, cos(a)) * lane)
+	out.append(to)
+	return out
+
+
+## The arcs of seats around the general's bearing, facing the ring (+z).
+static func ringside_seats(a: ArenaTuning, play_radius: float) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	if a.ringside_row_gaps.is_empty():
+		return out
+	var middle := deg_to_rad(Tuning.story.general_seat_degrees)
+	# One angular step for every arc: the seats line up toward the ring.
+	var step := a.ringside_seat_spacing / (play_radius + a.ringside_row_gaps[0])
+	for row in a.ringside_row_gaps.size():
+		var count := a.ringside_seats - row % 2
+		for i in count:
+			var bearing := middle + step * (i - (count - 1) * 0.5)
+			out.append(Transform3D(Basis(Vector3.UP, bearing + PI),
+					Vector3(sin(bearing), 0.0, cos(bearing)) * (play_radius + a.ringside_row_gaps[row])))
+	return out
+
+
+## How far (m) from the centre the ringside's clear sector reaches at `at`
+## (0 = `at` is off to the side of it), for a prop `reach` m around.
+static func ringside_depth(a: ArenaTuning, play_radius: float, at: Vector3, reach: float) -> float:
+	if a.ringside_row_gaps.is_empty():
+		return 0.0
+	var off := absf(angle_difference(deg_to_rad(Tuning.story.general_seat_degrees), atan2(at.x, at.z)))
+	var side := (off - deg_to_rad(a.ringside_clear_degrees)) * Vector2(at.x, at.z).length()
+	if side > reach:
+		return 0.0
+	return play_radius + a.ringside_row_gaps[-1] + a.ringside_clear_gap + reach
+
+
+## `items` ([Transform3D, ...] each) without the ones standing where the
+## ringside crowd sits, stands and walks. Filtered after the layout's random
+## draws, so the rest of the stage stays as it was.
+func _off_ringside(items: Array) -> Array:
+	return items.filter(func(item: Array) -> bool:
+		var at: Vector3 = (item[0] as Transform3D).origin
+		return Vector2(at.x, at.z).length() > ringside_depth(look(), radius, at, 0.0))
+
+
+## What the ringside crowd sits on, SEAT_HEIGHT up and low enough for the
+## camera to pass over, tinted by _ringside_seat_color; null = the stage has
+## chairs of its own (BeachArena). Default: a drum of rock.
+func _ringside_seat_mesh() -> ArrayMesh:
+	var m := PropMesh.new()
+	m.rod(Vector3.ZERO, Vector3.UP * SEAT_HEIGHT, 0.3, 0.26, 9, Color.WHITE)
+	return m.commit()
+
+
+func _ringside_seat_color(index: int) -> Color:
+	return look().rock_color.lightened(0.12 * (index % 3))
+
+
+func _build_ringside() -> void:
+	var mesh := _ringside_seat_mesh()
+	if mesh == null:
+		return
+	var seats := ringside_chairs()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = seats.size()
+	for i in seats.size():
+		mm.set_instance_transform(i, seats[i])
+		mm.set_instance_color(i, _ringside_seat_color(i))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "RingsideSeats"
+	mi.multimesh = mm
+	mi.material_override = PropMesh.material()
+	add_child(mi)
 
 
 func _build_scenery() -> void:
@@ -383,7 +470,7 @@ func _build_scenery() -> void:
 		m.material = rock_mat
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
-		mi.position = Vector3(cos(ang) * dist, s * 0.25, sin(ang) * dist)
+		mi.position = _behind_ringside(Vector3(cos(ang) * dist, s * 0.25, sin(ang) * dist), s * 1.5)
 		mi.scale = Vector3(s * rng.randf_range(0.9, 1.5), s * rng.randf_range(0.5, 0.8), s)
 		mi.rotation.y = rng.randf() * TAU
 		scenery.add_child(mi)
@@ -400,7 +487,7 @@ func _build_scenery() -> void:
 		m.material = rock_mat
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
-		mi.position = Vector3(cos(ang) * dist, h * 0.5 - 0.5, sin(ang) * dist)
+		mi.position = _behind_ringside(Vector3(cos(ang) * dist, h * 0.5 - 0.5, sin(ang) * dist), m.bottom_radius)
 		mi.rotation = Vector3(rng.randf_range(-0.12, 0.12), rng.randf() * TAU, rng.randf_range(-0.12, 0.12))
 		scenery.add_child(mi)
 
@@ -422,6 +509,14 @@ func _build_scenery() -> void:
 		mi.rotation.y = rng.randf() * TAU
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		scenery.add_child(mi)
+
+
+## `at` moved straight out behind the ringside seats if a rock `reach` m
+## around would stand in them.
+func _behind_ringside(at: Vector3, reach: float) -> Vector3:
+	var flat := Vector3(at.x, 0.0, at.z)
+	var out := maxf(flat.length(), ringside_depth(look(), radius, at, reach))
+	return flat.normalized() * out + Vector3.UP * at.y
 
 
 ## A plain coloured material: the prop look (StageShader.Kind.PROP) with

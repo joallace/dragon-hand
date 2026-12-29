@@ -108,6 +108,9 @@ func _ready() -> void:
 		spectators = StorySpectators.new()
 		world.add_child(spectators)
 		spectators.setup(director, arena, views, vfx)
+		var crowd := CrowdSfx.new()
+		add_child(crowd)
+		crowd.setup(director, hub)
 
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)

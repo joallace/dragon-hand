@@ -130,7 +130,7 @@ void fragment() {
 }
 """
 
-const CHAIR_SEAT_HEIGHT := 0.45
+const CHAIR_SEAT_HEIGHT := SEAT_HEIGHT
 const TABLE_HEIGHT := 0.74
 const TABLE_TOP_RADIUS := 0.36
 ## Distance from a table's centre to its chairs' seats.
@@ -370,8 +370,8 @@ func _build_plaza() -> void:
 				basis = basis * Basis(Vector3.RIGHT, -PI * 0.5)
 				seat_pos += Vector3(sin(a), 0.0, cos(a)) * 0.5 + Vector3.UP * 0.2
 			chairs.append([Transform3D(basis, seat_pos), t.table_color])
-	_batch("Tables", _table_mesh(), tables)
-	_batch("Chairs", _chair_mesh(), chairs)
+	_batch("Tables", _table_mesh(), _off_ringside(tables))
+	_batch("Chairs", _chair_mesh(), _off_ringside(chairs))
 
 	# Planters along both curbs, the length of the plaza.
 	var planters: Array = []
@@ -778,6 +778,15 @@ static func _chair_mesh() -> ArrayMesh:
 	for i in 3:
 		m.box(Transform3D(back, pivot + back * Vector3(0.0, 0.16 + 0.13 * i, 0.0)), Vector3(0.4, 0.05, 0.015), c)
 	return m.commit()
+
+
+## Ringside: the cafés' chairs, set out in rows.
+func _ringside_seat_mesh() -> ArrayMesh:
+	return _chair_mesh()
+
+
+func _ringside_seat_color(_index: int) -> Color:
+	return Tuning.arena_times_square.table_color
 
 
 ## A concrete planter of clipped shrubs, long along Z.

@@ -214,6 +214,29 @@ const PRESETS := {
 	"wave_clear": {"wave_type": SINE, "base_freq": 0.42, "env_sustain": 0.2,
 			"env_decay": 0.4, "env_punch": 0.35, "arp_speed": 0.5, "arp_mod": 0.45,
 			"hpf_freq": 0.05},
+	# --- ringside crowd (CrowdSfx) --------------------------------------------
+	# Many voices at once are noise shaped like a mouth: a low-pass with some
+	# resonance in the voice's range (0.3-2 kHz), slow in and out; quiet in
+	# the synth (sound_vol) so the resonance doesn't clip. Murmur: dull and
+	# flat, looped (no envelope, like ki_charge_loop).
+	"crowd_loop": {"wave_type": NOISE, "base_freq": 0.2, "sound_vol": 0.15, "env_sustain": 1.0,
+			"env_decay": 0.0, "lpf_freq": 0.14, "lpf_resonance": 0.3, "hpf_freq": 0.06,
+			"vib_strength": 0.2, "vib_speed": 0.12},
+	# Cheer: brighter "yeah!", up quickly and trailing off.
+	"crowd_cheer": {"wave_type": NOISE, "base_freq": 0.26, "freq_ramp": 0.08, "sound_vol": 0.15,
+			"env_attack": 0.3, "env_sustain": 0.42, "env_decay": 0.75, "env_punch": 0.2,
+			"lpf_freq": 0.19, "lpf_resonance": 0.45, "hpf_freq": 0.12,
+			"vib_strength": 0.25, "vib_speed": 0.22},
+	# Roar: the same, everybody at once: longer, opening up.
+	"crowd_roar": {"wave_type": NOISE, "base_freq": 0.28, "freq_ramp": 0.06, "sound_vol": 0.15,
+			"env_attack": 0.35, "env_sustain": 0.65, "env_decay": 0.95, "env_punch": 0.3,
+			"lpf_freq": 0.18, "lpf_ramp": 0.02, "lpf_resonance": 0.4, "hpf_freq": 0.1,
+			"vib_strength": 0.3, "vib_speed": 0.2},
+	# Groan: a dull "ohhh" sinking.
+	"crowd_groan": {"wave_type": NOISE, "base_freq": 0.2, "freq_ramp": -0.1, "sound_vol": 0.15,
+			"env_attack": 0.25, "env_sustain": 0.4, "env_decay": 0.7,
+			"lpf_freq": 0.15, "lpf_ramp": -0.05, "lpf_resonance": 0.55, "hpf_freq": 0.05,
+			"vib_strength": 0.15, "vib_speed": 0.15},
 	# --- results screen -------------------------------------------------------
 	# Someone won: a brassy "ta-DAAA", the first note then up a fifth
 	# (arp_mod 0.6 = period x0.68), held with a late vibrato; fuller and

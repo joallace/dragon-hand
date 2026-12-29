@@ -35,6 +35,19 @@ extends Resource
 @export_group("Ringside")
 ## Distance (m) from the ring's edge to the story fighters waiting outside.
 @export var ringside_gap: float = 0.9
+## Their seats, on the general's side: one arc of ringside_seats per entry,
+## at this distance from the ring's edge, every other arc one seat shorter so
+## each seat looks (and walks) between two of the arc in front.
+@export var ringside_row_gaps: PackedFloat32Array = PackedFloat32Array([3.4, 5.4])
+@export_range(1, 30) var ringside_seats: int = 8
+## Distance (m) between two seats of the first arc.
+@export var ringside_seat_spacing: float = 1.5
+## Their way to the rope passes this far (m) behind who already stands there.
+@export var ringside_lane: float = 0.8
+## Low props are kept off this angle on each side of the general (seats and
+## the places at the rope), up to ringside_clear_gap from the last arc.
+@export_range(0.0, 90.0) var ringside_clear_degrees: float = 22.0
+@export var ringside_clear_gap: float = 1.2
 
 @export_group("Sky & light")
 @export var sky_top_color: Color = Color(0.15, 0.45, 0.95)

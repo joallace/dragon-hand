@@ -11,7 +11,7 @@ extends Node
 
 const DIR := "res://assets/sfx/"
 ## Sounds whose stream is set to loop on load.
-const LOOPED: Array[StringName] = [&"ki_charge_loop"]
+const LOOPED: Array[StringName] = [&"ki_charge_loop", &"crowd_loop"]
 const SILENT_DB := -80.0
 
 var _streams: Dictionary = {}  # StringName -> AudioStream

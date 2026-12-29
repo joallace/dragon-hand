@@ -702,10 +702,10 @@ func _build_low_props() -> void:
 			flowers.append([xf, c.flower_colors[_rng.randi() % c.flower_colors.size()]])
 		else:
 			coconuts.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), pos), Color.WHITE.darkened(_rng.randf_range(0.0, 0.15))])
-	_batch("Benches", _bench_mesh(), benches)
-	_batch("Planters", _bromeliad_planter_mesh(), planters)
-	_batch("Bromeliads", _bract_mesh(), flowers)
-	_batch("Coconuts", _coconut_mesh(), coconuts)
+	_batch("Benches", _bench_mesh(), _off_ringside(benches))
+	_batch("Planters", _bromeliad_planter_mesh(), _off_ringside(planters))
+	_batch("Bromeliads", _bract_mesh(), _off_ringside(flowers))
+	_batch("Coconuts", _coconut_mesh(), _off_ringside(coconuts))
 
 
 ## Coin binoculars, corner lamps, the palms at the stairs' foot: all beyond
@@ -1035,6 +1035,23 @@ static func _bench_mesh() -> ArrayMesh:
 	for s: float in [-1.0, 1.0]:
 		m.block(Vector3(0.0, 0.18, s * 0.72), Vector3(0.4, 0.36, 0.18), c.granite_color.darkened(0.1))
 	return m.commit()
+
+
+## Ringside: the square plastic stools of a Rio street bar.
+func _ringside_seat_mesh() -> ArrayMesh:
+	var m := PropMesh.new()
+	var y := SEAT_HEIGHT
+	m.block(Vector3(0.0, y - 0.02, 0.0), Vector3(0.36, 0.04, 0.36), Color.WHITE)
+	m.block(Vector3(0.0, y - 0.07, 0.0), Vector3(0.33, 0.06, 0.33), Color.WHITE.darkened(0.12))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			m.rod(Vector3(sx * 0.14, y - 0.04, sz * 0.14), Vector3(sx * 0.19, 0.0, sz * 0.19), 0.035, 0.025, 5, Color.WHITE)
+	return m.commit()
+
+
+func _ringside_seat_color(index: int) -> Color:
+	var colors := Tuning.arena_cristo_redentor.stool_colors
+	return colors[index % colors.size()]
 
 
 ## A round concrete planter, 0.36 m tall.

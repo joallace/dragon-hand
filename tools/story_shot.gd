@@ -3,12 +3,12 @@ extends Node
 ## real match scene (needs a window: tools/offscreen.sh story_shot):
 ##   -- out=<dir> [arena=beach_bar players=1 general=<id> seed=21 only=crowd,wave,entrance,fight stage=0]
 ## only=bench (alone): the waiting crowd from its own camera, before and
-## while the seated wave gets up.
+## while the seated wave gets up (steps=9 shots of that, half a second apart).
 ## Minions are downed as they come in; the players stand idle.
 
 const Util := preload("res://tests/story_stage_util.gd")
 
-var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0",
+var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0", "steps": "9",
 		"only": "crowd,wave,entrance,fight"}
 var _scene: MatchScene
 var _down := false
@@ -79,7 +79,7 @@ func _bench() -> void:
 	_down = true
 	_skip(func() -> bool: return d.coop.wave >= 1)
 	_down = false
-	for i in 9:
+	for i in int(_args["steps"]):
 		await _ticks(30)
 		await shoot.call(str(i + 1))
 	get_tree().quit()

@@ -195,6 +195,11 @@ func ringside_chairs() -> Array[Transform3D]:
 	return _table_chairs
 
 
+## Its tables' chairs are the seats.
+func _ringside_seat_mesh() -> ArrayMesh:
+	return null
+
+
 func ringside_seat_height() -> float:
 	return CHAIR_SEAT_HEIGHT
 

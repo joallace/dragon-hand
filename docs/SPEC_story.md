@@ -196,20 +196,24 @@ tuned, not luck:
   control (nothing in flight, coins and bleed-outs on hold, clock stopped);
   every camera goes to it, black bands and a name card, then its fixed
   health bar (§13) fills. All read from `CoopRun.in_entrance()`.
-- **Ringside** (`Tuning.story.ringside_arenas`, so far the Beach Bar): who
-  hasn't entered yet waits outside the rope, all together on the bar's
-  side: the general in the middle, arms crossed; the next wave on its feet
+- **Ringside** (`Tuning.story.ringside_arenas`, every stage): who
+  hasn't entered yet waits outside the rope, all together on one
+  side (-Z): the general in the middle, arms crossed; the next wave on its feet
   at the rope on both sides of it, cheering; the later ones seated at the
-  tables behind (the stage's own chairs). Each wave leaps in from where it
+  tables behind (the Beach Bar's own chairs; elsewhere two rows of the
+  stage's own kind of seat, low props kept clear of them:
+  `Arena.ringside_seats`, `ArenaTuning` "Ringside"). Each wave leaps in from where it
   stands, so enemies come from that side; once all of it is in, the next
   one gets up and walks around the tables to its place. The sim only knows
   a roster and a bearing per fighter (`CoopRun`, derived from the seed and
   config; `front_wave()` = who is next) and has them on their landing spot
   at once; the waiting bodies (`StorySpectators`) and the leap
-  (`EntryLeap`) are drawn. Elsewhere they appear at the ring's edge. Next:
-  reactions to the fight, then the other stages' places
-  (`Arena.ringside_spot` / `ringside_chairs` / `ringside_path`; a wave
-  without chairs isn't drawn until it is next).
+  (`EntryLeap`) are drawn. A stage not in the list has them appear at the
+  ring's edge. Next: reactions to the fight in the bodies (a wave without
+  chairs isn't drawn until it is next).
+- **Crowd sounds** (`CrowdSfx`): a murmur while minions wait; they cheer a
+  player knocked down or guard broken and a new wave, roar at one downed or
+  a lost run, groan for their own; silence once only the general is left.
 - Per-stage tables in `StoryTuning` (§14): wave counts, enemies per wave,
   CPU level, enemy health percent, enemies on field. Stage length is
   measured with `coop_sim` (new `story=` preset, §15) and tuned there.

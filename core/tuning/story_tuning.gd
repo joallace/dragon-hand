@@ -69,7 +69,8 @@ extends Resource
 @export_group("Ringside")
 ## Stages whose fighters wait outside the ring and leap in with their wave
 ## (ArenaCatalog ids; elsewhere they appear at the ring's edge).
-@export var ringside_arenas: Array[StringName] = [&"beach_bar"]
+@export var ringside_arenas: Array[StringName] = [&"default", &"beach_bar", &"times_square", &"great_wall",
+		&"eiffel_tower", &"cristo_redentor", &"taj_mahal", &"giza"]
 ## Frames a minion's leap into the ring takes (intangible, can't act).
 @export_range(1, 300) var ringside_entry_frames: int = 48
 ## The general waits at this bearing (degrees: 0 = +Z, 90 = +X, 180 = -Z),

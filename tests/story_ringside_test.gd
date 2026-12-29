@@ -18,10 +18,12 @@ var _failures := 0
 func _ready() -> void:
 	var tests: Array[Callable] = [
 		_test_config, _test_roster, _test_seats, _test_general_last, _test_entrance_rules, _test_entrance_shield, _test_short_entry,
-		_test_rollback, _test_leap_path, _test_view_blocking, _test_paths, _test_full_field, _test_scene,
+		_test_rollback, _test_leap_path, _test_view_blocking, _test_paths, _test_stage_seats, _test_full_field, _test_scene, _test_scene_elsewhere,
 	]
 	for t in tests:
 		await t.call()
+	# The crowd's loop fades out and the audio server lets go of it (sfx_test).
+	await get_tree().create_timer(Tuning.sfx.loop_fade_out + 0.5).timeout
 	print("STORY RINGSIDE TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -323,6 +325,69 @@ func _test_paths() -> void:
 		arena.queue_free()
 
 
+## Every other stage has rows of its own seats: enough for the waves that
+## sit, clear of its props, the way to the rope clear of the other seats and
+## of whoever stands there.
+func _test_stage_seats() -> void:
+	var most := 0
+	for i in Tuning.story.stage_waves.size():
+		most = maxi(most, (Tuning.story.stage_waves[i] - 1) * Tuning.story.stage_enemies_per_wave[i])
+	var stands: Array[Vector3] = [Vector3(0, 0, -1)]
+	var coop := _director(true, 3).coop
+	for i in coop.planned_minions():
+		if coop.minion_wave(i) == 2:
+			stands.append(coop.seat_direction(i))
+	for id in ArenaCatalog.IDS:
+		_check(id in Tuning.story.ringside_arenas, "%s is a ringside stage" % id)
+		if id == ArenaCatalog.BEACH_BAR:
+			continue  # its tables: _test_paths
+		for radius: float in [18.0, 27.0]:
+			var arena := Arena.create(id)
+			arena.radius = radius
+			add_child(arena)
+			var seats := arena.ringside_chairs()
+			var by_seat := INF
+			var by_body := INF
+			var outside := true
+			for k in seats.size():
+				var from := Transform3D(seats[k].basis.rotated(Vector3.UP, PI), seats[k].origin) \
+						.translated_local(Vector3.FORWARD * Tuning.anim.spectator_rise_step)
+				for s in range(1, stands.size()):
+					var path := arena.ringside_path(from, arena.ringside_spot(stands[s]))
+					for i in path.size() - 1:
+						for u in 11:
+							var p := path[i].lerp(path[i + 1], u / 10.0)
+							outside = outside and p.length() > radius + 0.5
+							for c in seats.size():
+								if c != k:
+									by_seat = minf(by_seat, seats[c].origin.distance_to(p))
+							for o in stands.size():
+								if o != s:
+									by_body = minf(by_body, arena.ringside_spot(stands[o]).distance_to(p))
+			_check(seats.size() >= most and arena.has_node("RingsideSeats") and by_seat > 0.6 and by_body > 0.7 and outside,
+					"%s r=%.0f: %d seats (%d needed), the way clear of the others (%.2f m) and of who stands (%.2f)" % [
+					id, radius, seats.size(), most, by_seat, by_body])
+			var by_prop := _nearest_prop(arena, seats)
+			_check(by_prop > 0.9 and by_prop < INF, "%s r=%.0f: no prop among the seats (%.2f m)" % [id, radius, by_prop])
+			arena.queue_free()
+
+
+## Gap (m) between the seats and the closest prop or rock (its edge).
+func _nearest_prop(arena: Arena, seats: Array[Transform3D]) -> float:
+	var out := INF
+	for seat in seats:
+		if "placements" in arena:
+			for placed: Array in (arena.get("placements") as Dictionary).values():
+				for xf: Transform3D in placed:
+					out = minf(out, Vector2(xf.origin.x - seat.origin.x, xf.origin.z - seat.origin.z).length())
+		elif arena.has_node("Scenery"):
+			for rock: MeshInstance3D in arena.get_node("Scenery").get_children():
+				var box := rock.mesh.get_aabb().size * rock.scale
+				out = minf(out, Vector2(rock.position.x - seat.origin.x, rock.position.z - seat.origin.z).length()
+						- maxf(box.x, box.z) * 0.5)
+	return out
+
+
 ## No room for all of the first wave: the rest of it is next in line, and the
 ## second sits meanwhile.
 func _test_full_field() -> void:
@@ -344,10 +409,10 @@ func _test_full_field() -> void:
 	await get_tree().process_frame
 
 
-func _scene(run_seed: int) -> MatchScene:
+func _scene(run_seed: int, arena_id := ArenaCatalog.BEACH_BAR) -> MatchScene:
 	var chars: Array[StringName] = [&"brawler"]
 	var cfg := StoryRun.create(run_seed, chars).stage_config()
-	cfg.arena_id = ArenaCatalog.BEACH_BAR
+	cfg.arena_id = arena_id
 	cfg.story.ringside = true
 	Game.current_config = cfg
 	var scene: MatchScene = load("res://scenes/match/match.tscn").instantiate()
@@ -376,7 +441,7 @@ func _test_scene_seats(scene: MatchScene) -> void:
 		ok = ok and at >= 0
 		if at >= 0:
 			free.remove_at(at)
-		var hip := (b.visual._joints[&"hip_l"] as Node3D).global_position.y - BeachArena.CHAIR_SEAT_HEIGHT
+		var hip := (b.visual._joints[&"hip_l"] as Node3D).global_position.y - scene.arena.ringside_seat_height()
 		hips = hips and hip > 0.05 and hip < 0.25
 	_check(ok and seated > 0, "the next wave stands, the later ones each have a chair (%d)" % seated)
 	_check(hips, "with the hips on it")
@@ -457,6 +522,42 @@ func _test_scene() -> void:
 	sp._update(0.0)
 	_check(waiting.call() == d.coop.planned_minions() + 1 - wave and not scene.hud.boss_bar.visible,
 			"a restart in place seats everyone again")
+	Game.current_config = null
+	scene.queue_free()
+	await get_tree().process_frame
+
+
+## A stage with rows of seats: the same crowd on them, and its sounds: a
+## murmur while minions wait, a cheer against a player, a groan for one of
+## theirs, not twice in a row, silence once the last wave is in.
+func _test_scene_elsewhere() -> void:
+	var scene := _scene(21, ArenaCatalog.GIZA)
+	var d := scene.director
+	_test_scene_seats(scene)
+	var crowd := scene.get_node("CrowdSfx") as CrowdSfx
+	var heard: Array[StringName] = []
+	crowd.played.connect(func(id: StringName) -> void: heard.append(id))
+	crowd._cooldown.clear()
+	crowd._process(0.0)
+	_check(crowd.is_murmuring() and Sfx.is_looping(crowd), "the crowd murmurs while minions wait")
+	var player := d.fighter_for_slot(0)
+	var enemy := Util.enemies(d)[0]
+	for i in 2:
+		scene.hub.fighter_event.emit(player, &"knockdown", {})
+	scene.hub.fighter_event.emit(enemy, &"knockdown", {})
+	scene.hub.fighter_event.emit(enemy, &"guard_break", {})
+	scene.hub.fighter_event.emit(player, &"downed", {})
+	_check(heard == ([CrowdSfx.CHEER, CrowdSfx.GROAN, CrowdSfx.ROAR] as Array[StringName]),
+			"it cheers a player's fall once, groans at its own, roars at a player down (%s)" % [heard])
+	crowd._process(Tuning.sfx.crowd_react_gap)
+	scene.hub.fighter_event.emit(player, &"knockdown", {})
+	_check(heard.size() == 4, "and cheers again after the gap")
+	_play(d, func() -> bool: return not crowd.has_crowd())
+	crowd._process(Tuning.sfx.crowd_react_gap)
+	heard.clear()
+	scene.hub.fighter_event.emit(player, &"knockdown", {})
+	_check(d.coop.boss_waiting() and not Sfx.is_looping(crowd) and heard.is_empty(),
+			"silence once only the general waits")
 	Game.current_config = null
 	scene.queue_free()
 	await get_tree().process_frame

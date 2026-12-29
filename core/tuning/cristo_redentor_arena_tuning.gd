@@ -161,6 +161,10 @@ extends ArenaTuning
 @export var flower_colors: PackedColorArray = PackedColorArray([
 	Color(0.85, 0.15, 0.2), Color(0.95, 0.45, 0.15), Color(0.85, 0.25, 0.5), Color(0.95, 0.75, 0.2),
 ])
+## The ringside's plastic stools, in turn.
+@export var stool_colors: PackedColorArray = PackedColorArray([
+	Color(0.95, 0.76, 0.12), Color(0.1, 0.5, 0.25), Color(0.93, 0.93, 0.9),
+])
 @export var coconut_color: Color = Color(0.42, 0.6, 0.2)
 
 @export_group("Clouds")

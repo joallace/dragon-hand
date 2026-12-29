@@ -876,9 +876,9 @@ func _build_deck_props() -> void:
 			var xf := Transform3D(Basis(Vector3.UP, _rng.randi_range(0, 3) * PI * 0.5), pos)
 			planters.append([xf, Color.WHITE])
 			flowers.append([xf, e.flower_colors[_rng.randi() % e.flower_colors.size()]])
-	_batch("Benches", _bench_mesh(), benches)
-	_batch("Planters", _planter_mesh(), planters)
-	_batch("Flowers", _flower_mesh(), flowers)
+	_batch("Benches", _bench_mesh(), _off_ringside(benches))
+	_batch("Planters", _planter_mesh(), _off_ringside(planters))
+	_batch("Flowers", _flower_mesh(), _off_ringside(flowers))
 
 	var scopes: Array = []
 	for spot in telescope_spots(radius):
@@ -1342,6 +1342,24 @@ static func _bench_mesh() -> ArrayMesh:
 	for k in 3:
 		m.block(Vector3(0.0, s.y - 0.02, (k - 1) * s.z * 0.32), Vector3(s.x, 0.04, s.z * 0.28), e.bench_wood)
 	return m.commit()
+
+
+## Ringside: folding café stools, cream slats (they show on the dark planks)
+## on crossed iron legs.
+func _ringside_seat_mesh() -> ArrayMesh:
+	var e := Tuning.arena_eiffel_tower
+	var m := PropMesh.new()
+	var y := SEAT_HEIGHT
+	for k in 4:
+		m.block(Vector3(0.0, y - 0.015, (k - 1.5) * 0.1), Vector3(0.44, 0.04, 0.085), e.facade_color)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			m.rod(Vector3(sx * 0.18, y - 0.03, sz * 0.17), Vector3(sx * 0.18, 0.0, -sz * 0.2), 0.024, 0.024, 5, e.brass_color)
+	return m.commit()
+
+
+func _ringside_seat_color(_index: int) -> Color:
+	return Color.WHITE
 
 
 static func _planter_mesh() -> ArrayMesh:

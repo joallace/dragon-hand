@@ -752,13 +752,15 @@ func _defend_blast(m: MoveData, a: Fighter) -> void:
 	if hit_in > cfg.blast_look_ahead_frames + m.spawn_frame:
 		return  # too far to bother; it may not even reach
 	_clear_plan()
-	if _ward_shot(hit_in):
+	var must_dodge := m.spawn_move.is_unblockable
+	if not must_dodge and _ward_shot(hit_in):
 		return
-	if me.state in CAN_DODGE and not me.shield_up() and _roll(cfg.dodge_preference):
+	if (must_dodge and (me.state in CAN_DODGE or me.state == S.CHARGE)) \
+			or (not must_dodge and me.state in CAN_DODGE and not me.shield_up() and _roll(cfg.dodge_preference)):
 		_dodge(D.LEFT if rng.randf() < 0.5 else D.RIGHT, _clock + hit_in)
 		if m.spawn_move.burst_ring_scale > 0.0 and a == opp:
 			_dodge_due = _clock + hit_in
-	else:
+	elif not must_dodge:
 		_hold(B.GUARD, _clock, maxi(hit_in, 0) + m.spawn_move.guard_stun + cfg.guard_tail_frames,
 				_pose_stick(_guard_pose_for(m.spawn_move)))
 
@@ -777,7 +779,7 @@ func _defend_beam(m: MoveData, a: Fighter) -> void:
 		var gap := minf(maxf(_dist_to(a) - shot.hitbox_offset.z - shot.hitbox_radius, 0.0), shot.hitbox_length)
 		hit_in += ceili(gap / speed)
 	_clear_plan()
-	if _ward_shot(hit_in):
+	if not shot.is_unblockable and _ward_shot(hit_in):
 		return
 	if shot.sweep_high_only and (me.state in CAN_DODGE or me.state == S.CHARGE) and _roll(cfg.smart_dodge_chance):
 		var due := _clock + fire_in + _shot_frames_to(shot, a)
@@ -786,6 +788,8 @@ func _defend_beam(m: MoveData, a: Fighter) -> void:
 			_dodge_due = due
 		return
 	if not (me.state in CAN_DODGE or me.state == S.CHARGE) or not _roll(cfg.smart_dodge_chance):
+		if shot.is_unblockable:
+			return  # caught out: a guard wouldn't help
 		_hold(B.GUARD, _clock, maxi(fire_in, 0) + shot.active, _pose_stick(_guard_pose_for(shot)))
 		return
 	var dir := D.LEFT if rng.randf() < 0.5 else D.RIGHT

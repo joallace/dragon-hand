@@ -1,6 +1,6 @@
 # Frame data (generated)
 
-Written by `tools/frame_data_sheet.tscn` on 2026-12-28 from `data/moves`
+Written by `tools/frame_data_sheet.tscn` on 2026-12-29 from `data/moves`
 and each character's tuning. Rerun it after changing moves or tuning, then
 put this header back:
 
@@ -78,7 +78,7 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | brawler_beam | super2 | mid | shot 19 | 0 | 80 | 98 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
 | brawler_beam_shot | shot of brawler_beam | mid | - | - | - | - | 4.5 | 0.45 | stun 18 | - | 12 | - | - | KKK | 12.0 | 1.0 | 0.0 | 1/0 | - |
 | brawler_ultimate | ultimate | mid | shot 31 | 0 | 120 | 150 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| brawler_ultimate_shot | shot of brawler_ultimate | mid | - | - | - | - | 5.5 | 0.55 | stun 18 | - | 14 | - | - | KKK | 25.0 | 1.0 | 0.0 | 1/0 | - |
+| brawler_ultimate_shot | shot of brawler_ultimate | mid | - | - | - | - | 5.5 | 0.55 | stun 18 | - | - | - | - | UUU | - | 1.0 | 0.0 | 1/0 | - |
 
 ### Titan
 
@@ -141,7 +141,7 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | titan_skyline | super2 | mid | shot 25 | 0 | 62 | 86 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
 | titan_skyline_shot | shot of titan_skyline | mid | - | - | - | - | 52.5 | 5.25 | KD | - | 18 | - | - | KKK | 60.0 | 9.0 | 5.0 | 10/0 | - |
 | titan_eclipse | ultimate | mid | shot 37 | 0 | 50 | 86 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
-| titan_eclipse_ball | shot of titan_eclipse | mid | - | - | - | - | 110.0 | 11.0 | KD | - | 24 | - | - | KKK | 120.0 | 9.0 | 9.0 | 14/0 | - |
+| titan_eclipse_ball | shot of titan_eclipse | mid | - | - | - | - | 110.0 | 11.0 | KD | - | - | - | - | UUU | - | 9.0 | 9.0 | 14/0 | - |
 
 ### Bulk
 
@@ -202,8 +202,8 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | bulk_steamroller | super1 | mid | 19 | 34 | 38 | 90 | 55.0 | 5.5 | KD | - | 18 | -54 | - | KKK | 100.0 | 13.0 | 6.0 | 12/0 |  |
 | bulk_quake_drop | super2 | mid | shot 41 | 4 | 46 | 90 | 42.5 | 4.25 | - | - | - | - | - | - | - | 6.0 | 5.0 | 10/0 |  |
 | bulk_quake_ring | shot of bulk_quake_drop | low | - | - | - | - | 15.0 | 1.5 | KD | - | 12 | - | - | UUK | 20.0 | 4.0 | 3.5 | 4/0 | - |
-| bulk_thunderclap | ultimate | mid | 17 | 48 | 1 | 65 | 6.5 | 0.65 | stun 28 | -21 | 12 | -37 | - | KKK | 12.0 | 0.5 | 0.0 | 2/0 |  |
-| bulk_thunderclap_clap |  | mid | 17 | 4 | 50 | 70 | 57.5 | 5.75 | KD | - | 20 | -34 | - | KKK | 60.0 | 11.0 | 8.0 | 14/0 |  |
+| bulk_thunderclap | ultimate | mid | 17 | 48 | 1 | 65 | 6.5 | 0.65 | stun 28 | -21 | - | - | - | UUU | - | 0.5 | 0.0 | 2/0 |  |
+| bulk_thunderclap_clap |  | mid | 17 | 4 | 50 | 70 | 57.5 | 5.75 | KD | - | - | - | - | UUU | - | 11.0 | 8.0 | 14/0 |  |
 
 ### Sprite
 
@@ -266,9 +266,9 @@ Guard m/h/l: P plain, K ki guard, O push-off, S push-stop, U unblockable.
 | sprite_pinball_3 |  | mid | 9 | 10 | 28 | 46 | 25.0 | 2.5 | KD | - | 14 | -24 | - | KKK | 60.0 | 7.0 | 7.0 | 10/0 |  |
 | sprite_fireflies | super2 | mid | shot 15 | 0 | 16 | 30 | 0.0 | 0.0 | - | - | - | - | - | - | - | 1.5 | 0.0 | 0/0 |  |
 | sprite_firefly | shot of sprite_fireflies | mid | - | - | - | - | 9.5 | 0.95 | stun 22 | - | 10 | - | - | KKK | 12.0 | 1.5 | 0.0 | 0/0 | - |
-| sprite_blink_barrage | ultimate | mid | 25 | 3 | 34 | 61 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_2 on hit |
-| sprite_blink_barrage_2 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_3 on hit |
-| sprite_blink_barrage_3 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_4 on hit |
-| sprite_blink_barrage_4 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | 16 | -21 | - | KKK | 60.0 | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_drop on hit |
-| sprite_blink_barrage_drop |  | mid | 25 | 4 | 34 | 62 | 40.0 | 4.0 | KD | - | 18 | -20 | - | KKK | 60.0 | 3.0 | -10.0 | 14/0 |  |
+| sprite_blink_barrage | ultimate | mid | 25 | 3 | 34 | 61 | 10.5 | 1.05 | stun 36 | chain | - | - | - | UUU | - | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_2 on hit |
+| sprite_blink_barrage_2 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | - | - | - | UUU | - | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_3 on hit |
+| sprite_blink_barrage_3 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | - | - | - | UUU | - | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_4 on hit |
+| sprite_blink_barrage_4 |  | mid | 14 | 3 | 34 | 50 | 10.5 | 1.05 | stun 36 | chain | - | - | - | UUU | - | 0.5 | 0.0 | 4/0 | auto sprite_blink_barrage_drop on hit |
+| sprite_blink_barrage_drop |  | mid | 25 | 4 | 34 | 62 | 40.0 | 4.0 | KD | - | - | - | - | UUU | - | 3.0 | -10.0 | 14/0 |  |
 

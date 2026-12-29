@@ -170,6 +170,8 @@ extends CombatEntity
 ## crashes the guard (FighterTuning.charge_breaks_guard); the matching pose
 ## guards it as usual. Chip can't KO; guard fails from behind. Stick forward +
 ## LIGHT while guarding = counter stance (catches a string's first hit).
+## Ultimates (MoveData.is_unblockable) go through all of it: dodge them. Their
+## user tanks weak ki blasts meanwhile (_try_ultimate_armor).
 ## THROW grabs through any guard; the victim breaks it with a clean GUARD
 ## press within throw_break_frames while facing the thrower. TAUNT gives ki
 ## when finished; hits taken while taunting deal more damage.
@@ -1823,6 +1825,10 @@ func receive_hit(hb: Hitbox) -> Contact:
 		if hb.z_counterable and _guard_result_for(hb) >= 0 and _try_guard_vanish(hb):
 			return Contact.NONE
 		return Contact.THROW if _try_grabbed(hb) else Contact.NONE
+	# Before the lock breaks: tanked, it doesn't free a grabbed victim either.
+	# (Judgement's stance answers it instead.)
+	if not _in_judgement() and _try_ultimate_armor(hb):
+		return Contact.BLOCKED
 	# Asked before the lock breaks: a third fighter's hit frees it to IDLE first.
 	var could_veil := _can_veil()
 	_break_lock_by(hb.attacker)
@@ -3568,6 +3574,8 @@ func _cracks_shield(hb: Hitbox) -> bool:
 func _try_shield_ki(hb: Hitbox) -> bool:
 	if not (hb.source is KiBlast or hb.source is Beam) or hb.source.sim_dead or not _shield_covers(hb):
 		return false
+	if hb.move.is_unblockable:
+		return false  # an ultimate goes through shield and ward
 	var bt := Tuning.boss
 	var where := global_position + _fwd() * tuning.body_radius + Vector3.UP * tuning.body_height * 0.6
 	var from := hb.attacker.slot if hb.attacker != null else -1
@@ -4448,7 +4456,7 @@ func counter_window() -> int:
 ## If def.counter is a throw/hold (Grappler's Reversal), grabs the attacker
 ## directly into the arm-lock hold instead of swinging.
 func _try_counter_guard(hb: Hitbox) -> bool:
-	if state != State.COUNTER or _state_frame >= counter_window():
+	if state != State.COUNTER or _state_frame >= counter_window() or hb.move.is_unblockable:
 		return false
 	# (Aegis catches any hit of a string, not only the first.)
 	if not hb.is_melee or not (hb.opens_string or has_skill(&"aegis")) \
@@ -4485,6 +4493,23 @@ func _try_armor(hb: Hitbox) -> bool:
 	if hb.move.is_heavy or not hb.move.grants_hit_ki or hb.stun_frames > 0:
 		return false
 	_armor_left -= 1
+	var dmg := hb.move.damage * hb.damage_mult * tuning.armor_damage_ratio * damage_taken_mult
+	_set_health(maxf(health - dmg, minf(health, tuning.chip_min_health)))  # armor can't KO
+	_emit_hit(hb, dmg, true, MoveData.GuardResult.PLAIN)
+	return true
+
+
+## Throwing an ultimate (its whole length, a grab's hold included): a weak ki
+## blast (up to FighterTuning.ultimate_armor_ki_power) takes reduced damage and
+## doesn't interrupt it, however many land. Stronger ki, beams and strikes do.
+## Plates still take it first.
+func _try_ultimate_armor(hb: Hitbox) -> bool:
+	if not (state == State.ATTACK or state == State.THROW) or _move == null or not _move.is_ultimate:
+		return false
+	if not hb.source is KiBlast or hb.move.ki_power > tuning.ultimate_armor_ki_power:
+		return false
+	if _try_plate(hb) == PlateResult.HELD:
+		return true
 	var dmg := hb.move.damage * hb.damage_mult * tuning.armor_damage_ratio * damage_taken_mult
 	_set_health(maxf(health - dmg, minf(health, tuning.chip_min_health)))  # armor can't KO
 	_emit_hit(hb, dmg, true, MoveData.GuardResult.PLAIN)

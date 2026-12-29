@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="MoveData" format=3]
 
 [ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_a66ip"]
-[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_shockwave.tres" id="2_4j6qo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_bulwark_fortress_ring.tres" id="2_4j6qo"]
 
 [resource]
 script = ExtResource("1_a66ip")
@@ -12,12 +12,11 @@ active = 6
 recovery = 72
 damage = 80.0
 hitstun = 40
-guard_stun = 20
 knockback = Vector3(0, 4.5, 7)
 knockdown = true
 loop_group = &"blow_away"
-guard_ki_cost = 100.0
-guard_results = Array[int]([1, 1, 1])
+is_unblockable = true
+is_ultimate = true
 is_heavy = true
 hitstop = 14
 shake = 0.9

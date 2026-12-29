@@ -479,6 +479,25 @@ extends Resource
 @export_range(1.0, 60.0) var spectator_hz: float = 12.0
 ## Seconds between one's cheers, at random (shortest, longest).
 @export var spectator_cheer_gap: Vector2 = Vector2(1.5, 6.0)
+## The same for the next wave, on its feet at the rope.
+@export var spectator_front_cheer_gap: Vector2 = Vector2(0.4, 2.0)
+## A seated wave's turn to stand: up to this many seconds until each gets
+## up, how long getting up takes, how far (m) it slides off the chair.
+@export_range(0.0, 10.0) var spectator_rise_stagger: float = 1.2
+@export_range(0.05, 3.0) var spectator_rise_time: float = 0.45
+@export_range(0.0, 1.0) var spectator_rise_step: float = 0.25
+## Their walk to the rope (m/s) and how fast they turn (degrees/s).
+@export_range(0.1, 10.0) var spectator_walk_speed: float = 2.4
+@export_range(1.0, 1440.0) var spectator_turn_speed: float = 300.0
+## Height (m, before body_scale) of the hip joints over what is sat on.
+@export_range(0.0, 0.5) var sit_hip_height: float = 0.12
+## Furthest a seated one turns to watch the ring (degrees) and the torso's
+## share of it.
+@export_range(0.0, 120.0) var sit_look_max_deg: float = 80.0
+@export_range(0.0, 1.0) var sit_look_torso_share: float = 0.35
+## Picking chairs: metres of distance a chair turned right away from the
+## ring counts for.
+@export_range(0.0, 50.0) var spectator_chair_facing_cost: float = 9.0
 ## One this close (m) to the line from a camera to what it frames isn't
 ## drawn in that view.
 @export_range(0.0, 5.0) var spectator_clear_view: float = 1.1

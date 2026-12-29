@@ -601,7 +601,34 @@ const POSES := {
 		&"root": Vector3(0, -0.378, 0),
 		&"tail_1": Vector3(-34, 18, 0), &"tail_2": Vector3(-16, 16, 0), &"tail_3": Vector3(-12, 14, 0),
 		&"tail_4": Vector3(10, 12, 0), &"tail_5": Vector3(32, 10, 0)},
+	# Seated (story fighters waiting at the tables; preview_seat_height puts
+	# the hips on the chair): leaning back with the hands on the thighs...
+	&"sit_rest": {&"torso": Vector3(8, 0, 0), &"head": Vector3(-6, 0, 0),
+		&"sh_l": Vector3(22, 0, -12), &"el_l": Vector3(42, 0, 0),
+		&"sh_r": Vector3(22, 0, 12), &"el_r": Vector3(42, 0, 0),
+		&"hip_l": Vector3(84, 0, -12), &"kn_l": Vector3(-84, 0, 0),
+		&"hip_r": Vector3(84, 0, 12), &"kn_r": Vector3(-84, 0, 0), &"root": Vector3(0, -0.38, 0)},
+	# ...leaning in over the table on the forearms...
+	&"sit_lean": {&"torso": Vector3(-20, 0, 0), &"head": Vector3(16, 0, 0),
+		&"sh_l": Vector3(52, 0, -14), &"el_l": Vector3(62, 0, 0),
+		&"sh_r": Vector3(52, 0, 14), &"el_r": Vector3(62, 0, 0),
+		&"hip_l": Vector3(86, 0, -14), &"kn_l": Vector3(-96, 0, 0),
+		&"hip_r": Vector3(86, 0, 14), &"kn_r": Vector3(-80, 0, 0), &"root": Vector3(0, -0.38, 0)},
+	# ...and a fist up, shouting.
+	&"sit_cheer": {&"torso": Vector3(4, -10, -4), &"head": Vector3(10, 8, 0),
+		&"sh_l": Vector3(24, 0, -14), &"el_l": Vector3(45, 0, 0),
+		&"sh_r": Vector3(158, 0, 14), &"el_r": Vector3(38, 0, 0),
+		&"hip_l": Vector3(84, 0, -14), &"kn_l": Vector3(-84, 0, 0),
+		&"hip_r": Vector3(84, 0, 14), &"kn_r": Vector3(-88, 0, 0), &"root": Vector3(0, -0.38, 0)},
+	# Getting up: bent forward over the feet, pushing off the armrests.
+	&"sit_rise": {&"torso": Vector3(-38, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(-18, 0, -14), &"el_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(-18, 0, 14), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(76, 0, -8), &"kn_l": Vector3(-88, 0, 0),
+		&"hip_r": Vector3(76, 0, 8), &"kn_r": Vector3(-88, 0, 0), &"root": Vector3(0, -0.24, 0)},
 }
+## Poses held on a chair (preview_seat_height).
+const SIT_POSES: Array[StringName] = [&"sit_rest", &"sit_lean", &"sit_cheer"]
 ## Taunt key poses off the floor (floor tests skip them).
 const TAUNT_AIRBORNE: Array[StringName] = [&"taunt_sprite_hop"]
 ## Results-screen key poses (StateTracks victory / defeat) off the floor, and
@@ -647,6 +674,10 @@ var preview_tint := Color(0, 0, 0, 0)
 ## Pose a preview stands in when it plays nothing (&"" = idle; the general
 ## waiting outside the ring).
 var preview_stance := &""
+## Height (m, world) of the chair under a preview in one of SIT_POSES, and
+## how far (degrees, + = left) it turns to watch something from there.
+var preview_seat_height := 0.0
+var preview_seat_look := 0.0
 ## Where the entry leap starts (world; INF = none: it just appears), the
 ## pose held before it and whether the body has been in the air
 ## (begin_entry_leap).
@@ -878,10 +909,14 @@ func begin_entry_leap(from: Vector3, stance: StringName) -> void:
 	_entry_aloft = false
 	if stance != &"":
 		# It stood like that until now: no easing in from the idle stance.
-		var pose := complete_pose(POSES[stance])
-		for j in JOINTS:
-			_springs.reset(j, pose.get(j, _rest[j]))
-		_springs.reset(ROOT, pose.get(ROOT, _rest[ROOT]))
+		_reset_springs(complete_pose(POSES[stance]))
+
+
+## At rest in `pose` (completed) at once.
+func _reset_springs(pose: Dictionary) -> void:
+	for j in JOINTS:
+		_springs.reset(j, pose.get(j, _rest[j]))
+	_springs.reset(ROOT, pose.get(ROOT, _rest[ROOT]))
 
 
 ## Drawn on the entry leap's path (not where the sim is) right now.
@@ -2485,6 +2520,30 @@ func preview_play_track(key: StringName) -> void:
 	_preview_tuning = preview_def.build_tuning(Tuning.fighter) if preview_def != null else Tuning.fighter
 
 
+## Hold `stance` (&"" = idle) from now on, in place of any move or track;
+## `at_once` without easing into it.
+func preview_hold(stance: StringName, at_once := false) -> void:
+	preview_play(null)
+	preview_stance = stance
+	if at_once:
+		_gait.reset()
+		_reset_springs(_stance_pose())
+
+
+## The pose a preview stands (or sits) in.
+func _stance_pose() -> Dictionary:
+	var pose: Dictionary = POSES[preview_stance if preview_stance != &"" else &"idle"]
+	if preview_stance not in SIT_POSES:
+		return complete_pose(pose)
+	var a := Tuning.anim
+	pose = pose.duplicate()
+	pose[&"torso"] += Vector3(0, preview_seat_look * a.sit_look_torso_share, 0)
+	pose[&"head"] += Vector3(0, preview_seat_look * (1.0 - a.sit_look_torso_share), 0)
+	# The chair doesn't grow with the body.
+	pose[ROOT] = Vector3(0, preview_seat_height / _body.scale.y + a.sit_hip_height - HIP_HEIGHT, 0)
+	return complete_pose(pose)
+
+
 ## The track preview_play_track started (&"" = none), playing or held.
 func preview_track() -> StringName:
 	return _preview_track
@@ -2553,7 +2612,7 @@ func _preview_process(delta: float) -> void:
 	elif _preview_charging:
 		pose = _add_idle_motion(complete_pose(POSES[&"charge"]), true, _charge_depth(), 1.0 - _charge_mix)
 	else:
-		pose = _add_idle_motion(complete_pose(POSES[preview_stance] if preview_stance != &"" else idle))
+		pose = _add_idle_motion(_stance_pose())
 	var hz := a.track_spring_hz if _tracked else a.spring_hz
 	var zeta := a.track_spring_damping if _tracked else a.spring_damping
 	_springs.step(pose, _rest, delta, hz, zeta, a.max_substep, a.max_substeps)
@@ -2567,6 +2626,8 @@ func _preview_process(delta: float) -> void:
 		# A track sinks to its knees (the defeat): boots stay out of the floor
 		# on the way down, as in a match (only lifted: a hop leaves them).
 		ground_feet(false)
+	elif m == null and preview_stance in SIT_POSES:
+		ground_feet(true)
 	var preview_tail_authored := (m != null and _tracked and MoveTracks.uses_tail(m.pose)) or pose_uses_tail(pose)
 	var preview_charging := _preview_charging and m == null and _preview_track == &""
 	_update_tail(delta, preview_tail_authored, m != null, preview_charging, false, 0.0, 0.0, false)

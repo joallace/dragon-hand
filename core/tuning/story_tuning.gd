@@ -75,7 +75,10 @@ extends Resource
 ## The general waits at this bearing (degrees: 0 = +Z, 90 = +X, 180 = -Z),
 ## and nobody else within the clear angle on each side of it.
 @export_range(0.0, 360.0) var general_seat_degrees: float = 180.0
-@export_range(0.0, 90.0) var general_seat_clear_degrees: float = 16.0
+@export_range(0.0, 90.0) var general_seat_clear_degrees: float = 5.0
+## Angle between two neighbours of a wave, waiting on both sides of the
+## general and landing in front of there.
+@export_range(1.0, 60.0) var ringside_spacing_degrees: float = 5.0
 
 @export_group("Health")
 ## Health ratio (of max) added when a stage starts, on top of the health

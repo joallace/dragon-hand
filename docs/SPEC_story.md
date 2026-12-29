@@ -197,13 +197,19 @@ tuned, not luck:
   every camera goes to it, black bands and a name card, then its fixed
   health bar (§13) fills. All read from `CoopRun.in_entrance()`.
 - **Ringside** (`Tuning.story.ringside_arenas`, so far the Beach Bar): who
-  hasn't entered yet waits outside the rope, the general on its own spot
-  from the start, and leaps in with its wave. The sim only knows a roster
-  and a bearing per fighter (`CoopRun`, derived from the seed and config)
-  and has them on their landing spot at once; the waiting bodies
-  (`StorySpectators`) and the leap (`EntryLeap`) are drawn. Elsewhere they
-  appear at the ring's edge. Next: sitting poses and reactions, then the
-  other stages' spots (`Arena.ringside_spot`).
+  hasn't entered yet waits outside the rope, all together on the bar's
+  side: the general in the middle, arms crossed; the next wave on its feet
+  at the rope on both sides of it, cheering; the later ones seated at the
+  tables behind (the stage's own chairs). Each wave leaps in from where it
+  stands, so enemies come from that side; once all of it is in, the next
+  one gets up and walks around the tables to its place. The sim only knows
+  a roster and a bearing per fighter (`CoopRun`, derived from the seed and
+  config; `front_wave()` = who is next) and has them on their landing spot
+  at once; the waiting bodies (`StorySpectators`) and the leap
+  (`EntryLeap`) are drawn. Elsewhere they appear at the ring's edge. Next:
+  reactions to the fight, then the other stages' places
+  (`Arena.ringside_spot` / `ringside_chairs` / `ringside_path`; a wave
+  without chairs isn't drawn until it is next).
 - Per-stage tables in `StoryTuning` (§14): wave counts, enemies per wave,
   CPU level, enemy health percent, enemies on field. Stage length is
   measured with `coop_sim` (new `story=` preset, §15) and tuned there.
@@ -550,7 +556,7 @@ Starting values are placeholders for `coop_sim` to tune.
 | Health | `stage_health_drops` (one per stage index), `health_drop_permille`, `boss_health_drop_permille`, `general_health_drop_at`, `stage_start_heal_ratio`, `drink_heal_ratio` |
 | Shop | `price_growth`, `max_health_step`, `armor_step`, `max_ki_bars`, `ally_price`, `continue_price`, `shop_move_offers` |
 | Bosses | `boss_phase_transition_frames`, `phase2_health_ratio`, `general_entry_ratio`, `general_entry_delay_frames`, `general_entrance_frames` |
-| Ringside | `ringside_arenas`, `ringside_entry_frames`, `general_seat_degrees`, `general_seat_clear_degrees` |
+| Ringside | `ringside_arenas`, `ringside_entry_frames`, `general_seat_degrees`, `general_seat_clear_degrees`, `ringside_spacing_degrees` |
 | Endings | `hoard_ratio` |
 | Generals | `general_pool` (ids), `generals_per_run` (4) |
 

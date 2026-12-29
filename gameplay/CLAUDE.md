@@ -64,7 +64,9 @@ stopped at the target), never further from the hip than the leg reaches
 (a track's first two keys equal) keeps coiling and uncoils waist to fist,
 a hit stops on its target, a whiff stumbles, and `BLOWS` gives the way
 each strike sends its victim (a new strike that isn't straight ahead
-needs a line there). Claw slashes (the story generals'
+needs a line there). A held smash is drawn in the load of the
+`smash_variants` move the stick points at (`current_pose`, by the rule the
+release uses). Claw slashes (the story generals'
 hand strikes): `MoveTracks.CLAW_SWINGS` derives `claw_<punch>` key poses,
 tracks and contacts from the punch's (same body, arm swung through an arc;
 `KEY_POSES` / `TRACKS` / `CONTACTS` are the authored `BASE_*` plus these),

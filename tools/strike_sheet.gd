@@ -5,6 +5,8 @@ extends "res://tools/dodge_sheet.gd"
 ## grid of cells to see the legs through the lunge (WalkGait STRIKE).
 ##   godot res://tools/strike_sheet.tscn -- case=jabs|heavy|walk|dash
 ##       [char=titan gap=3 out=<dir> every=2 frames=40 distance=4]
+## case=smash [aim=neutral|forward|back|left|right view=side|front]: a held
+## smash, aimed once it is charging (frames=76 every=4).
 ## case=lasso: the Grappler's Belt lasso in its Heel turn, both fighters in a
 ## fixed view (gap=4.5 distance=7 frames=66 every=4; miss=1: off its line).
 
@@ -16,6 +18,15 @@ const CASES := {
 	"walk": [[[16, InputFrame.Btn.LIGHT]], 16],
 	"dash": [[[1, InputFrame.Btn.DASH, 6], [10, InputFrame.Btn.LIGHT]], 0],
 	"lasso": [[[1, InputFrame.Btn.BLAST]], 0],
+	"smash": [[[1, InputFrame.Btn.LIGHT, SMASH_HOLD]], 0],
+}
+## case=smash: LIGHT held this long, the stick pointed `aim` from SMASH_AIM_AT.
+const SMASH_HOLD := 50
+const SMASH_AIM_AT := 26
+const SMASH_AIM_PAST := 6  # held on past the release, which reads it
+const AIMS := {
+	"neutral": Vector2.ZERO, "forward": Vector2(0, 1), "back": Vector2(0, -1),
+	"left": Vector2(-1, 0), "right": Vector2(1, 0),
 }
 
 
@@ -30,6 +41,13 @@ func _ready() -> void:
 	if lasso:
 		char_id = &"dragon_grappler"
 		args.merge({"gap": "4.5", "distance": "7", "frames": "66", "every": "4"})
+	var aim: String = args.get("aim", "neutral")
+	if which == "smash":
+		args.merge({"frames": "76", "every": "4"})
+	if not AIMS.has(aim):
+		printerr("strike_sheet: unknown aim=%s (have %s)" % [aim, AIMS.keys()])
+		get_tree().quit(1)
+		return
 	if not CASES.has(which) or (char_id not in CharacterRegistry.ids() and not lasso):
 		printerr("strike_sheet: unknown case=%s (have %s) or char=%s (have %s)"
 			% [which, CASES.keys(), char_id, CharacterRegistry.ids()])
@@ -55,6 +73,11 @@ func _ready() -> void:
 	var walk: int = CASES[which][1]
 	if walk > 0:
 		src.stick(now + 1, now + 1 + walk, Vector2(0, 1))
+	if which == "smash" and AIMS[aim] != Vector2.ZERO:
+		src.stick(now + SMASH_AIM_AT, now + SMASH_HOLD + SMASH_AIM_PAST, AIMS[aim])
+	var from := Vector3.FORWARD if args.get("view", "side") == "front" else Vector3.RIGHT
+	if from == Vector3.FORWARD:
+		_visual(foe).visible = false  # it stands between the camera and the strike
 	var every := maxi(int(args.get("every", "2")), 1)
 	var distance := float(args.get("distance", "4"))
 	var v := _visual(_director.fighters[0])
@@ -68,11 +91,12 @@ func _ready() -> void:
 		if i % every != 0:
 			continue
 		var centre := at * 0.5 if lasso else Vector3(0, 0, v.global_position.z)
-		_cam.position = centre + Vector3(distance, CAMERA_HEIGHT, 0)
+		_cam.position = centre + from * distance + Vector3.UP * CAMERA_HEIGHT
 		_cam.look_at(centre + Vector3.UP * LOOK_HEIGHT)
 		floor_y = int(_cam.unproject_position(centre).y)
 		shots.append(await _shot())
-	var path := "%s/%s_%s_strike.png" % [out, char_id, which]
+	var stem := "smash_%s_%s" % [aim, args.get("view", "side")] if which == "smash" else which
+	var path := "%s/%s_%s_strike.png" % [out, char_id, stem]
 	_grid(shots, floor_y).save_png(path)
 	print("STRIKE_SHEET_OUT ", ProjectSettings.globalize_path(path))
 	get_tree().quit()

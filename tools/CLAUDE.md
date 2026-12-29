@@ -143,6 +143,7 @@ every=2 frames= smoothing=0|1 from=lying` (window size from `user://video.cfg`: 
 it with an `XDG_DATA_HOME` of your own). `tools/strike_sheet.tscn` (needs a
 window): the same grid for an attack with its lunge, camera alongside, to
 see the legs step (`-- case=jabs|heavy|walk|dash char= gap= out=<dir>`;
+`case=smash aim=neutral|forward|back|left|right view=side|front`: a held smash;
 `case=lasso [miss=1]`: the Grappler's Belt lasso).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>

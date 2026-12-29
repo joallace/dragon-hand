@@ -45,6 +45,7 @@ extends Resource
 	&"cristo_redentor": &"cristo_redentor",
 	&"taj_mahal": &"taj_mahal",
 	&"giza": &"giza",
+	&"dragon_hq": &"giza",  # no song of its own yet
 }
 ## Track for a match on a stage with no entry in arena_tracks.
 @export var match_track: StringName = &"match"

@@ -227,8 +227,21 @@ tuned, not luck:
 
 ### 6.2 Stage order and arenas
 
-Map nodes name their arena (`arena_id`); the HQ is a new arena (the gold
-mountain), built in the final-boss steps.
+Map nodes name their arena (`arena_id`); the HQ is an arena of its own
+(`dragon_hq`, `DragonHqArena` + `Tuning.arena_dragon_hq`, done 2026-12-29;
+also in the lobby's stage list): a rocky island at sunset with a round court
+of marble and gold, Roman (colonnade, arch, temples) and Egyptian (obelisks,
+winged sun). On the general's side (-Z), stairs between two gold dragons go
+up to the dais and the leader's golden throne, and right behind it stands
+the mountain of gold he merges with in phase 3 (§10.3).
+
+- **The throne is sat on:** a stage may offer `Arena.throne_chair()`; the
+  boss then waits seated there (`StorySpectators`) instead of at the rope,
+  gets up for the last minion and leaps into the ring from in front of it.
+- **For phase 3:** `DragonHqArena.hoard_centre` / `hoard_surface` /
+  `hoard_peak` (static, by play radius) say where the gold is, so the dive
+  and the dragon's rise can be placed on it. Presentation only: anything the
+  sim needs there must come from its own tuning, not from the arena.
 
 ### 6.3 Breathers
 
@@ -380,8 +393,8 @@ platform.
   New York (Times Square) or Rio (Cristo Redentor), Cape Verde village
   (give), Marrakesh bazaar, Paris (Eiffel Tower), Istanbul night market,
   Agra (Taj Mahal) or Mutianyu (Great Wall), Kathmandu shrine (give), Siwa
-  oasis camp, the Dragon Clan HQ at Giza (its own arena with the final
-  boss steps).
+  oasis camp, the Dragon Clan HQ on its island where Crete is (between
+  Rome and Egypt; drawn on the globe by `StoryGlobeLand`).
 - Every node is a suspend-save point (§11).
 
 ## 9. Endings
@@ -656,7 +669,7 @@ step 8), the generals' names and looks, stills for story text.
 | 4 Shop (done 2026-12-18: `StoryItem` / `StoryItems` (`data/story/items`, in `ContentHash`), `StoryBuild`, `StoryUnlocks`, `StoryRun.buy` / `can_buy` / `shop_moves`, `CharacterDef.with_loadout` (moved to `StoryBuild.loadout_def` in step 5: `CharacterDef` stays plain data the move generator loads without autoloads), `Fighter.story_build`, the five passives, hired ally, continue, `StoryShopPanel` from the ladder; tests `story_shop_test`, `story_build_test`, `story_loadout_test`; the shop's move preview and the `coop_sim` balance pass come later) | `StoryItem`s, shop screen, builds and loadouts in the sim | §7 |
 | 5 Generals (done 2026-12-18: the dragonkin body (`build_fighter.py char=dragon`, from the unmerged `worktree-dragon-boss` commit) under all six generals at once, `generate_moves.gd` `_generals()` (ids by style `dragon_grappler` / `_zoner` / `_clawer` / `_warden` / `_phantom` / `_bulwark`, placeholder display names), `CharacterRegistry.GENERAL_IDS` (out of the lobby; `MatchConfig.dict_character(.., generals = true)` for boss fields), `Fighter.boss` + its own colour, the boss token rule (`EncounterDirector._grant_boss`), `CpuTuning.boss_profiles` (`for_character`), general orbs in `StoryStage`, beaten generals in `StoryUnlocks` feeding the shop; test `story_general_test`. Not yet: a model pass on the dragon body (its tail rides the pelvis rigidly and goes through the floor lying down and dips into it walking; its antlers top a crouch past the bound; so `character_model_test` floor checks, `fighter_feet_test` and `strike_gait_test` skip the generals, `walk_gait_test` covers them with a shorter-stepping shared gait), the `coop_sim` tuning pass, story pieces. Since done: per-general bodies and palettes, claw-slash strike tracks, fire ki and the zoner's breath from the mouth (§10.2 "Looks"; `tests/general_looks_test`); still open: a claw trail and fire sounds) | dragon-folk variant, 4 generals then the pool, boss rules, boss health drops | §10.1-§10.2 |
 | 6 World map (done 2026-12-21: `StoryMap` / `StoryMapNode` + `data/story/maps/world.tres` (in `ContentHash`, less the drawing fields), `StoryRun` map layer (`node`, `path`, `node_general`, `move_to` / `can_move`, `give` / `can_give`, `goto_stage` for tools and tests, shop on shop nodes only, arenas from the map; format 3), `StoryMapView` (the globe) + `StoryGlobeLand` in the story screen's map panel; `StoryTuning.map_id` / `give_step` (replacing `stage_arenas`), `UiTuning` `story_map_*`; test `story_map_test`. Not yet: online MAP phase (§12), story text cards on the map (step 9), a look pass by eye on the globe) | `StoryMap`, map screen, forks, give nodes | §8 |
-| 7 Final boss 1-2 | phase state, def swap, HQ arena | §10.3 |
+| 7 Final boss 1-2 (HQ arena done 2026-12-29, §6.2) | phase state, def swap | §10.3 |
 | 8 Final boss 3 | gold dragon (its own spec section) | — |
 | 9 Story framing | pieces, endings, text cards | §4, §9, §13 |
 | Online | MAP/SHOP phases, run requests, result check | §12 |

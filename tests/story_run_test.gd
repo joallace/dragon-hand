@@ -132,7 +132,7 @@ func _test_stage_config() -> void:
 	_check(back != null and back.to_dict() == c.to_dict(), "the stage config survives the wire / replay form")
 	r.goto_stage(r.stage_count() - 1)
 	var hq := r.stage_config()
-	_check(hq.story.general == t.final_boss and hq.arena_id == r.map().node(r.stage_node(r.stage)).arena_id and hq.arena_id == ArenaCatalog.GIZA, "the HQ stage")
+	_check(hq.story.general == t.final_boss and hq.arena_id == r.map().node(r.stage_node(r.stage)).arena_id and hq.arena_id == ArenaCatalog.DRAGON_HQ, "the HQ stage")
 	_check(r.stage_seed(0) != r.stage_seed(1), "each stage has its own seed")
 	var bad := c.to_dict()
 	bad["mode"] = MatchConfig.Mode.LOCAL_VERSUS

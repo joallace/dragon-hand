@@ -32,6 +32,9 @@ const int KIND_TAJ_DAIS = 9;
 const int KIND_TAJ_GARDEN = 10;
 const int KIND_TIMES_STREET = 11;
 const int KIND_TIMES_BUILDING = 12;
+const int KIND_HQ_FLOOR = 13;
+const int KIND_HQ_LUXE = 14;
+const int KIND_HQ_SEA = 15;
 
 uniform int stage_kind = 0;
 
@@ -106,7 +109,8 @@ uniform float court_half = 28.0;
 uniform vec4 moss : source_color;
 uniform vec4 inlay : source_color;
 
-// TAJ_DAIS.
+// TAJ_DAIS (vein, inlay_dark: the HQ looks too; HQ_LUXE's stone_dark = the
+// shadow between coins, HQ_SEA's outer = the horizon).
 uniform vec4 vein : source_color;
 uniform vec4 inlay_dark : source_color;
 uniform vec4 inlay_green : source_color;
@@ -611,5 +615,134 @@ void fragment() {
 		vec3 glow = window_lit.rgb * lit_pane * (0.35 + 0.65 * hash(cell + 3.1));
 		glow = world_pos.y < storefront_height ? storefront.rgb * shop : glow;
 		EMISSION = glow * side * energy * 0.2;
+	} else if (stage_kind == KIND_HQ_FLOOR) {
+		vec2 p = world_pos.xz;
+		float r = length(p);
+		float aa = max(fwidth(r), 0.001);
+		float near = 1.0 - smoothstep(20.0, 60.0, length(world_pos - CAMERA_POSITION_WORLD));
+		// Big polished slabs, veined.
+		vec2 q = p / 2.4;
+		vec2 cell = floor(q);
+		vec2 f = fract(q);
+		vec3 c = marble.rgb * (0.88 + 0.1 * hash(cell));
+		float v = abs(sin(p.x * 0.5 - p.y * 0.35 + fbm(p * 0.3 + hash(cell) * 9.0) * 8.0));
+		c = mix(c, vein.rgb, (1.0 - smoothstep(0.0, 0.09, v)) * 0.55 * near);
+		float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 2.4;
+		c = mix(c, vein.rgb, (1.0 - smoothstep(0.01, 0.035, e)) * near * 0.6);
+		float gilt = 0.0;
+		// Outside the ring: porphyry lozenges in gold frames on the slabs' corners.
+		vec2 k = abs(fract(q + 0.5) - 0.5) * 2.4;
+		float loz = k.x + k.y;
+		float outside = smoothstep(radius + 0.7, radius + 0.8, r);
+		c = mix(c, inlay_red.rgb, (1.0 - smoothstep(0.42, 0.42 + aa, loz)) * outside);
+		gilt = max(gilt, floor_line(loz - 0.46, 0.04, aa) * outside);
+		// The boundary: a dark band with a gold meander between two gold lines.
+		float into = radius - 0.25 - r;  // metres into the ring
+		float in_key = smoothstep(-aa, aa, into) * (1.0 - smoothstep(1.4 - aa, 1.4 + aa, into));
+		c = mix(c, inlay_dark.rgb, in_key);
+		float a = atan(p.y, p.x + 1e-5);  // atan(0, 0) is undefined
+		float turns = floor(6.2831853 * radius / 1.28);
+		vec2 g = vec2(fract((a / 6.2831853 + 0.5) * turns) * 8.0, (into - 0.21) / 0.98 * 7.0);
+		int gx = int(clamp(floor(g.x), 0.0, 7.0));
+		int gy = int(clamp(floor(g.y), 0.0, 6.0));
+		// One bit per cell of the key's 8 x 7 tile, a row at a time.
+		int row = gy == 0 ? 255 : gy == 1 ? 1 : gy == 2 ? 125 : gy == 3 ? 69 : gy == 4 ? 93 : gy == 5 ? 65 : 127;
+		float key = float((row >> gx) & 1) * step(0.0, g.y) * step(g.y, 7.0);
+		float blur = clamp(aa * 6.0, 0.0, 1.0);  // far off it is an even tone, not a shimmer
+		gilt = max(gilt, mix(key, 0.5, blur) * in_key);
+		gilt = max(gilt, max(floor_line(into, 0.06, aa), floor_line(into - 1.4, 0.06, aa)));
+		// Halfway: a porphyry ring edged in gold.
+		float mid_r = r - radius * 0.6;
+		c = mix(c, inlay_red.rgb, floor_line(mid_r, 0.2, aa));
+		gilt = max(gilt, floor_line(abs(mid_r) - 0.26, 0.04, aa));
+		// The middle: a sun, sixteen rays round a gold disc.
+		float ray = abs(fract(a * 16.0 / 6.2831853) - 0.5) * 2.0;
+		float tip = mix(4.6, 1.7, ray);
+		float in_sun = 1.0 - smoothstep(4.9 - aa, 4.9 + aa, r);
+		c = mix(c, inlay_dark.rgb, in_sun);
+		gilt = max(gilt, 1.0 - smoothstep(tip - aa * 2.0, tip + aa * 2.0, r));
+		float pupil = 1.0 - smoothstep(1.2 - aa, 1.2 + aa, r);
+		c = mix(c, inlay_red.rgb, pupil);
+		gilt *= 1.0 - pupil;
+		// The dragon's eye in it: a gold slit.
+		float slit = abs(p.x) + 0.16 * p.y * p.y;
+		gilt = max(gilt, (1.0 - smoothstep(0.18 - aa, 0.18 + aa, slit)) * pupil);
+		gilt = max(gilt, max(floor_line(r - 4.9, 0.08, aa), floor_line(r - 1.2, 0.06, aa)));
+		ALBEDO = mix(c, gold.rgb * (0.85 + 0.15 * noise(p * 3.0)), gilt);
+		METALLIC = gilt * 0.35;
+		// Honed, not mirror polished: a low sun would blow the floor out.
+		ROUGHNESS = mix(0.72, 0.62, gilt);
+		SPECULAR = 0.2;
+
+	} else if (stage_kind == KIND_HQ_LUXE) {
+		// Vertex alpha picks the stuff: 1 marble, 0.7 plain paint (cloth,
+		// gems), 0.4 gold, 0.1 heaped coins.
+		vec3 paint = OUTPUT_IS_SRGB ? COLOR.rgb : pow(COLOR.rgb, vec3(2.2));  // vertex colours are sRGB
+		float view_dist = length(world_pos - CAMERA_POSITION_WORLD);
+		if (COLOR.a > 0.85) {
+			float v = abs(sin(dot(world_pos, vec3(0.7, 0.45, 0.6)) + fbm(world_pos.xz * 0.35 + world_pos.y * 0.3) * 7.0));
+			float near = 1.0 - smoothstep(25.0, 80.0, view_dist);
+			ALBEDO = mix(paint, vein.rgb, (1.0 - smoothstep(0.0, 0.1, v)) * 0.45 * near);
+			ROUGHNESS = 0.65;
+			SPECULAR = 0.25;
+		} else if (COLOR.a > 0.55) {
+			ALBEDO = paint;
+			ROUGHNESS = 0.85;
+		} else if (COLOR.a > 0.25) {
+			ALBEDO = paint * (0.86 + 0.14 * noise(world_pos.xz * 2.0 + world_pos.y * 2.7));
+			METALLIC = 0.45;
+			ROUGHNESS = 0.38;
+		} else {
+			// Coins: discs in a jittered grid over the slope, two layers, each
+			// catching the light its own way; far off, a grainy sheen.
+			vec2 s = world_pos.xz + vec2(world_pos.y * 0.7, -world_pos.y * 0.6);
+			float near = 1.0 - smoothstep(18.0, 75.0, view_dist);
+			vec3 c = stone_dark.rgb;
+			float lit_coin = 0.0;
+			for (int i = 0; i < 2; i++) {
+				vec2 u = s * (i == 0 ? 2.1 : 2.7) + float(i) * 5.3;
+				vec2 id = floor(u);
+				vec2 o = fract(u) - 0.5 - (vec2(hash(id + 2.7), hash(id + 8.1)) - 0.5) * 0.25;
+				float d = length(o * vec2(1.0, 1.0 + 0.6 * hash(id + 4.4)));
+				float disc = 1.0 - smoothstep(0.38, 0.42, d);
+				float rim = smoothstep(0.27, 0.3, d);
+				float tone = 0.55 + 0.6 * hash(id + 1.3);
+				c = mix(c, paint * tone * (0.8 + 0.3 * rim), disc);
+				lit_coin = mix(lit_coin, hash(id + 6.6), disc);
+			}
+			float sheen = 0.62 + 0.4 * fbm(s * 0.9);
+			c = mix(paint * sheen, c, near);
+			// A few coins glint, others as the camera moves.
+			vec3 look = normalize(world_pos - CAMERA_POSITION_WORLD);
+			float turn = fract(lit_coin * 7.0 + dot(look, vec3(9.0, 13.0, 11.0)));
+			float glint = smoothstep(0.96, 1.0, turn) * step(0.5, lit_coin);
+			ALBEDO = c;
+			EMISSION = paint * glint * 1.4 * near;
+			METALLIC = 0.35;
+			ROUGHNESS = 0.45;
+		}
+
+	} else if (stage_kind == KIND_HQ_SEA) {
+		// Vertex red: 1 at the waterline of the rocks, 0 in deep water.
+		vec2 p = world_pos.xz;
+		float view_dist = length(world_pos - CAMERA_POSITION_WORLD);
+		float shoal = COLOR.r;
+		float chop = noise(vec2(p.x * 0.16 + TIME * 0.25, p.y * 0.3 - TIME * 0.3));
+		vec3 sea = mix(water_deep.rgb, water_shallow.rgb, smoothstep(0.15, 0.9, shoal)) * (0.8 + 0.4 * chop);
+		float surge = 0.5 + 0.5 * sin(TIME * 0.7 + shoal * 16.0 + noise(p * 0.08) * 6.0);
+		float lace = smoothstep(0.38, 0.66, fbm(p * 0.45 + vec2(TIME * 0.12, -TIME * 0.08)));
+		float foamy = smoothstep(0.5, 0.95, shoal) * mix(0.35, 1.0, surge) * lace;
+		float caps = smoothstep(0.7, 0.8, fbm(p * vec2(0.09, 0.2) + TIME * 0.06)) * (1.0 - smoothstep(60.0, 220.0, view_dist));
+		sea = mix(sea, foam.rgb, clamp(max(foamy, caps * 0.35), 0.0, 1.0));
+		float haze = smoothstep(260.0, 470.0, view_dist);
+		ALBEDO = mix(sea, outer.rgb, haze * 0.6);
+		float e = 0.4;
+		vec2 s = p * 0.5 + TIME * 0.3;
+		float h0 = noise(s);
+		vec2 slope = vec2(noise(s + vec2(e, 0.0)) - h0, noise(s + vec2(0.0, e)) - h0);
+		float bump = 0.55 * (1.0 - smoothstep(30.0, 200.0, view_dist)) + 0.05;
+		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(-slope.x * bump, 1.0, -slope.y * bump)), 0.0)).xyz);
+		ROUGHNESS = mix(0.45, 0.85, max(foamy, haze));
+		SPECULAR = 0.2;
 	}
 }

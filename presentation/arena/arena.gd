@@ -78,6 +78,8 @@ static func create(id: StringName) -> Arena:
 			return TajMahalArena.new()
 		ArenaCatalog.GIZA:
 			return GizaArena.new()
+		ArenaCatalog.DRAGON_HQ:
+			return DragonHqArena.new()
 	return Arena.new()
 
 
@@ -427,6 +429,23 @@ func _ringside_seat_mesh() -> ArrayMesh:
 
 func _ringside_seat_color(index: int) -> Color:
 	return look().rock_color.lightened(0.12 * (index % 3))
+
+
+## The seat of honour the story's boss waits on (its feet's floor, facing +z
+## off the seat, as ringside_chairs), or null: it stands at the rope.
+## A stage with one also gives its height (throne_seat_height).
+func throne_chair() -> Variant:
+	return null
+
+
+## Height (m) of that seat above throne_chair()'s floor.
+func throne_seat_height() -> float:
+	return SEAT_HEIGHT
+
+
+## How far (m) in front of that seat the boss stands up.
+func throne_rise_step() -> float:
+	return Tuning.anim.spectator_rise_step
 
 
 func _build_ringside() -> void:

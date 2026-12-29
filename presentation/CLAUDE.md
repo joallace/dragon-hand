@@ -25,7 +25,8 @@ menu; other stage shaders' TIME effects still do), INSTANCE_CUSTOM =
 start x, lane z, speed, `position_at` mirrors it for tests), ringside seats for
 story's waiting fighters: two arcs at the general's bearing, `ArenaTuning`
 "Ringside"; a stage overrides `_ringside_seat_mesh` / `_ringside_seat_color`
-and passes its low props' batches through `_off_ringside`), split-screen
+and passes its low props' batches through `_off_ringside`; a stage with a
+`throne_chair()` (`DragonHqArena`, the story's HQ) seats the boss there), split-screen
 `ViewLayout` (2 side
 by side, 3-4 in a 2x2 grid), `FighterCamera`, HUD, VFX, pause menu.
 Touch: `hud/TouchControls` (CanvasLayer over the HUD, built for the first

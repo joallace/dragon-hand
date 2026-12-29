@@ -41,6 +41,9 @@ const OUTLINES := [
 		Vector2(40, -3), Vector2(40, -15), Vector2(35, -24), Vector2(32, -29), Vector2(27, -34),
 		Vector2(20, -35), Vector2(18, -32), Vector2(12, -17), Vector2(13, -6), Vector2(9, 1),
 		Vector2(9, 4), Vector2(4, 6), Vector2(-4, 5), Vector2(-8, 4.5), Vector2(-13, 8), Vector2(-17, 14)],
+	# The Dragon Clan's island, where Crete is (drawn a little bigger).
+	[Vector2(23.4, 35.6), Vector2(24.9, 36.1), Vector2(26.4, 35.6), Vector2(26.2, 34.6), Vector2(24.8, 34.3),
+		Vector2(23.5, 34.7)],
 	# Madagascar.
 	[Vector2(44, -25), Vector2(47, -16), Vector2(50, -12), Vector2(50, -16), Vector2(47, -25.5)],
 	# Eurasia (Iberia round to Siberia, India and South-East Asia).

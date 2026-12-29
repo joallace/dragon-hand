@@ -97,9 +97,9 @@ lat_lon = Vector2(29.2, 25.52)
 [sub_resource type="Resource" id="n12"]
 script = ExtResource("2_node")
 kind = 4
-arena_id = &"giza"
+arena_id = &"dragon_hq"
 place_name = "Dragon Clan HQ"
-lat_lon = Vector2(29.98, 31.13)
+lat_lon = Vector2(35.2, 24.9)
 
 [resource]
 script = ExtResource("1_map")

@@ -24,9 +24,12 @@ const EIFFEL_TOWER: StringName = &"eiffel_tower"
 const CRISTO_REDENTOR: StringName = &"cristo_redentor"
 const TAJ_MAHAL: StringName = &"taj_mahal"
 const GIZA: StringName = &"giza"
+## Story mode's last stage (docs/SPEC_story.md §6.2).
+const DRAGON_HQ: StringName = &"dragon_hq"
 
 ## Lobby order.
-const IDS: Array[StringName] = [DEFAULT, BEACH_BAR, TIMES_SQUARE, GREAT_WALL, EIFFEL_TOWER, CRISTO_REDENTOR, TAJ_MAHAL, GIZA]
+const IDS: Array[StringName] = [DEFAULT, BEACH_BAR, TIMES_SQUARE, GREAT_WALL, EIFFEL_TOWER, CRISTO_REDENTOR, TAJ_MAHAL, GIZA,
+		DRAGON_HQ]
 const NAMES: Dictionary = {
 	DEFAULT: "Stone Ring",
 	BEACH_BAR: "Beach Bar",
@@ -36,6 +39,7 @@ const NAMES: Dictionary = {
 	CRISTO_REDENTOR: "Cristo Redentor",
 	TAJ_MAHAL: "Taj Mahal",
 	GIZA: "Pyramids of Giza",
+	DRAGON_HQ: "Dragon Clan HQ",
 }
 ## One line under the name on the stage picker.
 const BLURBS: Dictionary = {
@@ -47,6 +51,7 @@ const BLURBS: Dictionary = {
 	CRISTO_REDENTOR: "The summit of Corcovado, open arms over the bay of Rio.",
 	TAJ_MAHAL: "Golden hour on a marble dais where the garden's canals cross.",
 	GIZA: "A roped-off dig in the desert, the Sphinx and pyramids looking on.",
+	DRAGON_HQ: "Marble and gold on a rocky isle, a throne before a mountain of treasure.",
 }
 const RANDOM_NAME := "Random"
 const RANDOM_BLURB := "Let fate pick the battlefield."

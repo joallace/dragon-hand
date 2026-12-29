@@ -1,7 +1,7 @@
 extends Node
 ## Bulk's own specials (docs/roster_kits.md): Belly burst (a fat, short-lived
 ## ki blast that swallows ordinary ones), Steamroller (armoured charge),
-## Quake drop (leap + ring), Thunderclap (slaps, then a guard-crushing clap);
+## Quake drop (leap + ring), Thunderclap (slaps, then a clap; no guard holds it);
 ## their counters, the shop's side, the belly flop's floor contact and the
 ## save/load round trip.
 ##   godot --headless res://tests/bulk_kit_test.tscn
@@ -22,7 +22,7 @@ func _ready() -> void:
 		_test_steamroller_crosses_and_hits, _test_steamroller_armor, _test_armor_counts, _test_steamroller_swayed,
 		_test_cpu_links,
 		_test_quake_drop_lands, _test_quake_ring, _test_quake_drop_from_the_air,
-		_test_thunderclap_combo, _test_thunderclap_crushes_guard, _test_thunderclap_backflip,
+		_test_thunderclap_combo, _test_thunderclap_through_guard, _test_thunderclap_dodged,
 		_test_flop_on_the_floor, _test_round_trips,
 	]
 	for t in tests:
@@ -293,39 +293,26 @@ func _test_thunderclap_combo() -> void:
 	_check(d.fighter_for_slot(1).health > 0.0, "and it doesn't kill from full health")
 
 
-func _test_thunderclap_crushes_guard() -> void:
+func _test_thunderclap_through_guard() -> void:
 	var d := _match(2.2)
 	(d.sources[1] as ScriptedInput).press_at_tick(d.tick + 1, B.GUARD, 300)
 	_run(d, 4)
 	_special(d, -1.0)
-	_run(d, Tuning.fighter.ultimate_freeze_frames + 90)
-	_check(_hits(true) >= 8 and _hits(false) == 0, "a held guard takes the slaps (%d)" % _hits(true))
-	_check(_count(&"guard_break") == 1, "and the clap crushes it")
+	_run(d, Tuning.fighter.ultimate_freeze_frames + 150)
+	_check(_hits(true) == 0 and _hits(false) == 9, "a held guard stops none of it (%d blocked, %d clean)"
+		% [_hits(true), _hits(false)])
 
 
-func _test_thunderclap_backflip() -> void:
-	var d := _match(2.2)
-	var foe := d.fighter_for_slot(1)
-	var s := d.sources[1] as ScriptedInput
-	s.press_at_tick(d.tick + 1, B.GUARD, Tuning.fighter.ultimate_freeze_frames + 90)
-	_run(d, 4)
-	_special(d, -1.0)
-	var clap := &"bulk_thunderclap_clap"
-	var bulk := d.fighter_for_slot(0)
-	for i in 300:
-		d.step()
-		if bulk.current_move() != null and bulk.current_move().id == clap:
-			break
-	s.flick(d.tick + 6 - s.start_tick, InputFrame.Dodge.BACK)
-	var before := _hits(true) + _hits(false)
-	while _count(&"clap") == 0 and bulk.current_move() != null:
-		d.step()
-	var gap := Vector2(bulk.global_position.x - foe.global_position.x, bulk.global_position.z - foe.global_position.z).length()
-	var reach := bulk.def.move(clap).hitbox_radius + foe.tuning.body_radius
-	_check(gap > reach, "a backflip ends out of the clap's reach (%.2f m, it reaches %.2f)" % [gap, reach])
-	_run(d, 25)
-	_check(_count(&"clap") == 1 and _hits(true) + _hits(false) == before and _count(&"guard_break") == 0,
-		"after the last slap there is time to backflip out of the clap (%s)" % foe.current_state_name())
+func _test_thunderclap_dodged() -> void:
+	for foe: StringName in [&"brawler", &"titan"]:
+		var d := _match(1.6, foe)
+		d.fighter_for_slot(0)._start_move_id(&"bulk_thunderclap")
+		var s := d.sources[1] as ScriptedInput
+		s.flick(d.tick + 10 - s.start_tick, InputFrame.Dodge.BACK)
+		s.flick(d.tick + 40 - s.start_tick, InputFrame.Dodge.BACK)
+		_run(d, 95)
+		_check(_count(&"clap") == 1 and _hits(true) + _hits(false) == 0,
+			"%s: two backflips from point blank clear the slaps and the clap (%d hits)" % [foe, _hits(false)])
 
 
 # --- drawing and rollback -----------------------------------------------------------

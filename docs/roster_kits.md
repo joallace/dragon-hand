@@ -16,6 +16,14 @@ and a hit effect of its own. The story generals have theirs already
 Shop: both supers of a fighter are sold, its ultimate never is
 (`MoveData.exclusive`).
 
+Every ultimate, the generals' too: no guard, counter stance or Warden shield
+stops it (`MoveData.is_unblockable`), only a dodge. Throwing it
+(`MoveData.is_ultimate` on each move of the chain), its user tanks weak ki
+blasts for reduced damage: `ki_power` up to
+`FighterTuning.ultimate_armor_ki_power`, so not charged ones, Bulk's belly
+burst or the Zoner's embers. Strikes, grabs and beams stop it as usual. The rules:
+`tests/ultimate_rules_test`.
+
 ## Bulk: can't be stopped
 
 Numbers in `tools/generate_moves.gd` (`_apply_bulk_kit`, and his profile's
@@ -30,9 +38,9 @@ Numbers in `tools/generate_moves.gd` (`_apply_bulk_kit`, and his profile's
   a short ring runs out of the landing. Answer: leave the spot, jump the
   ring (or hold it with a low guard). A long recovery on his belly.
 - **Thunderclap.** Eight sumo slaps on the march, then both palms together:
-  a burst all round (2.1 m) that crushes any guard. The gap before the clap
-  outlasts the slaps' guard stun. Answer: guard the slaps, backflip the clap.
-- **Hits** (`CharacterDef.hit_fx = &"shock"`): a blunt flash with
+  a burst all round (2.1 m). One slap that lands leads into the rest. Answer:
+  backflip as he starts, and again before the clap.
+- **Hits** (`CharacterDef.hit_fx = &"shock"`): a blunt green flash with
   little debris; heavies add a wide flat ring and a deep thud (`hit_shock`).
   Every kit's own hits wear the fighter's colour in the match (lobby pick,
   enemy colour), not a fixed one (`VfxManager.own_hit_color`).
@@ -79,7 +87,7 @@ Numbers in `tools/generate_moves.gd` (`_apply_titan_kit`, and his profile's
   Fired from a jump it goes over standing heads.
 - **Eclipse.** A giant ball lobbed onto the target's spot, that bursts in a
   ring where it lands. Whoever the ball hits is spared the ring. Answer:
-  leave the spot, then jump the ring; a guard holds both for over a bar.
+  leave the spot, then jump the ring.
   Swallowed in a ki clash it leaves no ring. Known gap: the CPU doesn't jump
   floor rings, this one or the Bulwark's.
 - **Hits** (`&"slash"`): a small flash and a long cut, crossed by a

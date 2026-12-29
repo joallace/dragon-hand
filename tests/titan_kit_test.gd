@@ -20,7 +20,7 @@ func _ready() -> void:
 		_test_roles_and_shop, _test_lance, _test_lance_is_long, _test_lances_land, _test_lance_guarded,
 		_test_colossus_hits, _test_colossus_guarded, _test_colossus_swayed,
 		_test_skyline_hits, _test_skyline_ducked, _test_skyline_never_low, _test_skyline_not_swayed,
-		_test_eclipse_hits, _test_eclipse_left_and_jumped, _test_eclipse_ring_trips, _test_eclipse_guarded,
+		_test_eclipse_hits, _test_eclipse_left_and_jumped, _test_eclipse_ring_trips, _test_eclipse_through_guard,
 		_test_cpu_timing, _test_cpu_links, _test_cpu_answers, _test_poses_on_the_floor, _test_round_trips,
 	]
 	for t in tests:
@@ -355,14 +355,14 @@ func _test_eclipse_ring_trips() -> void:
 	_check(_hits(false) == 1 and _count(&"knockdown") == 1, "standing there, the ring trips them (%d hits)" % _hits(false))
 
 
-## Held, neither the ball nor the ring out of it gets through.
-func _test_eclipse_guarded() -> void:
+## No guard holds an ultimate, however much ki is behind it.
+func _test_eclipse_through_guard() -> void:
 	var d := _match(7.0)
 	_special(d, -1.0)
 	_run(d, 20)
 	_press(d, 1, B.GUARD, 300)
 	_run(d, Tuning.fighter.ultimate_freeze_frames + 120)
-	_check(_hits(true) >= 1 and _hits(false) == 0, "a guard with ki holds it (%d blocked, %d clean)" % [_hits(true), _hits(false)])
+	_check(_hits(true) == 0 and _hits(false) == 1, "a guard doesn't hold it (%d blocked, %d clean)" % [_hits(true), _hits(false)])
 
 
 ## An Eclipse on its way to a foe who has since moved 4 m off the spot.

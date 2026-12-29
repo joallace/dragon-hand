@@ -207,8 +207,11 @@ extends Resource
 @export_group("Hit reactions")
 ## Scales the knockback (launches, pushback) this fighter takes: its weight.
 @export var knockback_taken_mult: float = 1.0
-## Damage kept when MoveData.armor_hits absorbs a hit.
+## Damage kept when MoveData.armor_hits or an ultimate absorbs a hit.
 @export_range(0.0, 1.0) var armor_damage_ratio: float = 0.5
+## Throwing an ultimate (MoveData.is_ultimate), ki blasts up to this
+## MoveData.ki_power don't interrupt: 1 = plain ones, 2 = charged ones too.
+@export_range(0, 4) var ultimate_armor_ki_power: int = 1
 ## BT3 and God Hand freeze nothing on ordinary hits (both measured): weight
 ## comes from shake, push and travel instead. Heavies keep a short beat.
 @export var hitstop_light: int = 0

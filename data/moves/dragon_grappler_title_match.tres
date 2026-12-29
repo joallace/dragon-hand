@@ -14,6 +14,7 @@ hitstun = 32
 knockback = Vector3(0, 3, 6)
 knockdown = true
 is_unblockable = true
+is_ultimate = true
 is_throw = true
 ground_bounce = true
 is_heavy = true

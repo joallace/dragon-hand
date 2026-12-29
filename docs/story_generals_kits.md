@@ -367,7 +367,8 @@ at it back on you: counters for strikes, the shield for ki.
   strings off (push-off). Front only (about 120°): the sides and back are
   open, and any guard already fails from behind.
 - **Reflect** [rule]: a ki blast that meets the guarding shield flies back
-  at its caster (new owner and team, back along its path).
+  at its caster (new owner and team, back along its path). An ultimate goes
+  through the shield and the ward.
 - **Cracks** [rule + model]: a full-charge smash or a super on the shield
   cracks it (drawn on the model); the third crack breaks it. A
   wrong-height charge strike (from 30% charge) cracks the shield instead of
@@ -659,7 +660,8 @@ moves in `generate_moves.gd` `_apply_bulwark_kit`, test
   plates.
 - Helm butt crushes a guard through a new `MoveData.crushes_guard`.
 - Rings and the Fault line crack are `Hazard` shapes (RING, a moving
-  CRACK); only the low guard holds them, at a ki price.
+  CRACK); only the low guard holds them, at a ki price (Fortress fall's ring:
+  nothing does, like every ultimate, `roster_kits.md`).
 - Not built: the plate wear shown on the boss bar, crack decals, falling
   plate props (the broken piece just disappears with a burst of debris).
 

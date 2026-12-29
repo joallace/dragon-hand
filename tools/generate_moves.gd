@@ -443,20 +443,22 @@ func _brawler() -> Resource:
 		"air_hang_frames": -1,  # fired while jumping: hangs until the beam ends
 	}))
 	# --- Ultimate: bigger beam (back + SPECIAL, full gauge) -----------------
+	# (Every character's: is_unblockable on whatever hits, only a dodge beats
+	# it; is_ultimate on each move its user goes through, tanking weak ki.)
 	var ult_hit := _mk({}, {
 		# Slower, fatter, homes less: 20 m/s (full 22 m in ~66 f), 1 deg/f
 		# until 5 m out; 110 f active (caster recovery is 120).
 		"id": &"brawler_ultimate_shot", "active": 110, "damage": 22.0, "hitstun": 18, "ki_power": KI_POWER_ULTIMATE,
 		"travel_speed": 20.0, "beam_homing_deg": 1.0, "beam_homing_stop_distance": 5.0,
-		"knockback": Vector3(0, 0, 1.0), "guard_stun": 14, "guard_ki_cost": 25.0, "hitstop": 1,
-		"multi_hit_interval": 5, "grants_hit_ki": false, "is_heavy": true, "guard_results": G_KI,
+		"knockback": Vector3(0, 0, 1.0), "hitstop": 1,
+		"multi_hit_interval": 5, "grants_hit_ki": false, "is_heavy": true, "is_unblockable": true,
 		"hitbox_offset": Vector3(0, 1.3, 0.6), "hitbox_radius": 1.4, "hitbox_length": 22.0,
 	})
 	_save_move(ult_hit)
 	moves.append(_mk({}, {
 		"id": &"brawler_ultimate", "pose": &"beam", "startup": 30, "active": 0, "recovery": 120,
 		"damage": 0.0, "spawn_kind": &"beam", "spawn_frame": 30, "spawn_move": ult_hit,
-		"air_hang_frames": -1,
+		"air_hang_frames": -1, "is_ultimate": true,
 	}))
 
 	for m: Resource in moves:
@@ -892,14 +894,13 @@ func _apply_titan_kit(d: Resource) -> void:
 	var eclipse_ring := _mk({}, {
 		"id": &"titan_eclipse_ring", "pose": &"", "height": LOW, "active": 1, "damage": 150.0, "hitstun": 24,
 		"knockback": Vector3(0, 5.0, 5.0), "knockdown": true, "loop_group": &"trip", "is_heavy": true,
-		"guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 40.0,
-		"hitstop": 6, "shake": 0.4, "grants_hit_ki": false, "exclusive": true,
+		"is_unblockable": true, "hitstop": 6, "shake": 0.4, "grants_hit_ki": false, "exclusive": true,
 	})
 	_save_move(eclipse_ring)
 	var eclipse_ball := _mk({}, {
 		"id": &"titan_eclipse_ball", "pose": &"", "active": 1, "damage": 440.0, "hitstun": 40,
 		"knockback": Vector3(0, 9.0, 9.0), "knockdown": true, "is_heavy": true, "loop_group": &"blow_away",
-		"guard_results": G_KI, "guard_stun": 24, "guard_ki_cost": 120.0,
+		"is_unblockable": true,
 		"hitbox_offset": Vector3(0, 3.6, 0.4), "hitbox_radius": 1.1, "travel_speed": 9.0, "projectile_gravity": 26.0,
 		"lifetime_frames": 90, "hitstop": 14, "shake": 0.9, "grants_hit_ki": false, "ki_power": KI_POWER_ULTIMATE,
 		"burst_ring_scale": 1.0, "spawn_move": load(eclipse_ring.resource_path), "exclusive": true,
@@ -908,7 +909,7 @@ func _apply_titan_kit(d: Resource) -> void:
 	var eclipse := _mk({}, {
 		"id": &"titan_eclipse", "pose": &"eclipse", "startup": 36, "active": 0, "recovery": 50,
 		"damage": 0.0, "spawn_kind": &"ki_blast", "spawn_frame": 36, "spawn_move": load(eclipse_ball.resource_path),
-		"grants_hit_ki": false, "air_hang_frames": -1, "exclusive": true,
+		"is_ultimate": true, "grants_hit_ki": false, "air_hang_frames": -1, "exclusive": true,
 	})
 	for m: Resource in [knee, hammer, skyline, eclipse]:
 		_save_move(m)
@@ -955,12 +956,12 @@ func _apply_bulk_kit(d: Resource) -> void:
 		"ring_scale": 0.6, "hitstop": 10, "shake": 0.7, "grants_hit_ki": false,
 	})
 	# Ultimate: Thunderclap - eight sumo slaps on the march, then both palms
-	# together: a burst all round that crushes any guard. The gap before the
-	# clap outlasts the slaps' guard stun: backflip out of its short reach.
+	# together: a burst all round. No guard holds any of it: sway or backflip
+	# the slaps, then stay out of the clap's short reach.
 	var slaps := _mk({}, {
 		"id": &"bulk_thunderclap", "pose": &"sumo_slaps", "is_heavy": true, "armor_hits": 2,
 		"startup": 16, "active": 48, "recovery": 1, "multi_hit_interval": 6, "damage": 26.0, "hitstun": 28,
-		"knockback": Vector3(0, 0, 0.5), "guard_results": G_KI, "guard_stun": 12, "guard_ki_cost": 12.0,
+		"knockback": Vector3(0, 0, 0.5), "is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.3, 0.95), "hitbox_radius": 0.7,
 		"lunge_speed": 3.4, "lunge_start": 8, "lunge_frames": 56,
 		"hitstop": 2, "shake": 0.2, "grants_hit_ki": false, "chain_next": &"bulk_thunderclap_clap",
@@ -968,10 +969,10 @@ func _apply_bulk_kit(d: Resource) -> void:
 	})
 	var clap := _mk({}, {
 		"id": &"bulk_thunderclap_clap", "pose": &"thunderclap", "is_heavy": true, "radial": true,
-		"armor_hits": 1, "crushes_guard": true,
+		"armor_hits": 1, "crushes_guard": true,  # (for its &"clap" event)
 		"startup": 16, "active": 4, "recovery": 50, "damage": 230.0, "hitstun": 40,
 		"knockback": Vector3(0, 8.0, 11.0), "knockdown": true, "loop_group": &"blow_away",
-		"guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 60.0,
+		"is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.1, 0), "hitbox_radius": 2.1,
 		"hitstop": 14, "shake": 0.9, "grants_hit_ki": false, "exclusive": true,
 	})
@@ -1021,9 +1022,9 @@ func _apply_sprite_kit(d: Resource) -> void:
 	})
 	# Ultimate: Blink barrage - gone, back behind the target with a strike,
 	# four times over, then a drop kick from above. Stopped at the first strike
-	# (dodge it, or turn and guard) nothing follows.
+	# (dodge it: no guard holds it) nothing follows.
 	var strike := {"is_heavy": true, "active": 3, "recovery": 34, "damage": 42.0, "hitstun": 36,
-		"knockback": Vector3(0, 0, 0.5), "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 60.0,
+		"knockback": Vector3(0, 0, 0.5), "is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.1, 0.8), "hitbox_radius": 0.6, "blink": true, "blink_through": 1.1,
 		"leap_range": 8.0, "hitstop": 4, "shake": 0.35, "grants_hit_ki": false, "exclusive": true}
 	var barrage: Array[Resource] = []
@@ -1041,7 +1042,7 @@ func _apply_sprite_kit(d: Resource) -> void:
 		"id": &"sprite_blink_barrage_drop", "pose": &"drop_kick", "is_heavy": true, "radial": true,
 		"startup": 24, "active": 4, "recovery": 34, "damage": 160.0, "hitstun": 40,
 		"knockback": Vector3(0, -10.0, 3.0), "knockdown": true, "ground_bounce": true, "loop_group": &"slam",
-		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 60.0,
+		"is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 0.7, 0), "hitbox_radius": 1.1,
 		"lunge_start": 4, "lunge_frames": 20, "leap_height": 2.4, "leap_range": 6.0, "track_frames": 3,
 		"hitstop": 14, "shake": 0.7, "grants_hit_ki": false, "exclusive": true,
@@ -1146,7 +1147,7 @@ func _apply_zoner_kit(d: Resource) -> void:
 	var furnace_shot := _mk({}, {
 		"id": &"dragon_zoner_furnace_shot", "pose": &"", "active": 66,
 		"damage": 380.0, "hitstun": 40, "knockback": Vector3(0, 7.0, 9.0), "knockdown": true, "loop_group": &"blow_away",
-		"is_heavy": true, "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
+		"is_heavy": true, "is_unblockable": true,
 		"hitbox_offset": Vector3(0, 1.72, 0.8), "hitbox_radius": 0.45, "hitbox_length": 9.0,
 		"travel_speed": 50.0, "hitstop": 14, "shake": 0.8,
 		"grants_hit_ki": false, "ki_power": KI_POWER_ULTIMATE,
@@ -1158,7 +1159,7 @@ func _apply_zoner_kit(d: Resource) -> void:
 		"id": &"dragon_zoner_furnace", "pose": &"furnace",
 		"startup": 32, "active": 0, "recovery": 74, "damage": 0.0,
 		"spawn_kind": &"beam", "spawn_frame": 32, "spawn_move": load(furnace_shot.resource_path),
-		"grants_hit_ki": false, "air_hang_frames": -1, "heat_gain": 35, "exclusive": true,
+		"is_ultimate": true, "grants_hit_ki": false, "air_hang_frames": -1, "heat_gain": 35, "exclusive": true,
 	})
 	_save_move(furnace)
 	for extra: Resource in [lob, flame_burst, ground_breath, firestorm, furnace]:
@@ -1293,7 +1294,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 	# command grab into 3-stage Suplex -> Slam -> Piledriver (mash window per stage to escape).
 	var title_match := _mk({}, {
 		"id": &"dragon_grappler_title_match", "pose": &"title_match",
-		"is_throw": true, "is_unblockable": true, "z_counterable": true,
+		"is_throw": true, "is_unblockable": true, "is_ultimate": true, "z_counterable": true,
 		"is_heavy": true, "armor_hits": 2, "hold_unbreakable": true,
 		"hold_kind": &"title_match", "taunt_after_throw": true,
 		"startup": 58, "active": 8, "recovery": 38, "damage": 180.0,
@@ -1327,8 +1328,8 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	for m: Resource in d.moves:
 		m.exclusive = true
 		_save_move(m)
-	# Shockwave ring payload (Quake rise, Fortress fall): only the
-	# low guard holds it (at a ki price); jump it.
+	# Shockwave ring payload (Quake rise; Fortress fall's is an unblockable
+	# copy): only the low guard holds it (at a ki price); jump it.
 	var shockwave := _mk({}, {
 		"id": &"dragon_bulwark_shockwave", "pose": &"", "height": LOW,
 		"active": 1, "damage": 55.0, "hitstun": 20, "hitstop": 4,
@@ -1430,14 +1431,18 @@ func _apply_bulwark_kit(d: Resource) -> void:
 	_save_move(fault_line)
 	# Ultimate: Fortress fall — leaps onto where you stood at take-off, lands with a
 	# radial slam and a big ring, stuck in the floor after (the punish).
+	var fortress_ring: Resource = shockwave.duplicate()
+	fortress_ring.id = &"dragon_bulwark_fortress_ring"
+	fortress_ring.is_unblockable = true
+	_save_move(fortress_ring)
 	var fortress_fall := _mk({}, {
 		"id": &"dragon_bulwark_fortress_fall", "pose": &"fortress_fall", "armor_hits": 3,
 		"is_heavy": true, "radial": true, "startup": 60, "active": 6, "recovery": 72,
 		"damage": 320.0, "hitstun": 40, "knockback": Vector3(0, 4.5, 7.0), "knockdown": true,
-		"loop_group": &"blow_away", "guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
+		"loop_group": &"blow_away", "is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 0.6, 0), "hitbox_radius": 2.2,
 		"lunge_start": 14, "lunge_frames": 46, "leap_height": 5.5, "track_frames": 13,
-		"spawn_kind": &"hazard_ring", "spawn_frame": 60, "spawn_move": shockwave_res,
+		"spawn_kind": &"hazard_ring", "spawn_frame": 60, "spawn_move": load(fortress_ring.resource_path),
 		"grants_hit_ki": false, "hitstop": 14, "shake": 0.9, "exclusive": true,
 	})
 	_save_move(fortress_fall)
@@ -1607,8 +1612,8 @@ func _apply_clawer_kit(d: Resource) -> void:
 	var flay := _mk({}, {
 		"id": &"dragon_clawer_flay", "pose": &"claw_hook", "is_heavy": true,
 		"startup": 16, "active": 15, "recovery": 40, "damage": 100.0, "hitstun": 30,
-		"knockback": Vector3(0, 0, 1.5), "multi_hit_interval": 5, "guard_results": G_KI,
-		"guard_stun": 14, "guard_ki_cost": 30.0, "hitbox_offset": Vector3(0, 1.2, 0.95), "hitbox_radius": 0.75,
+		"knockback": Vector3(0, 0, 1.5), "multi_hit_interval": 5, "is_unblockable": true,
+		"is_ultimate": true, "hitbox_offset": Vector3(0, 1.2, 0.95), "hitbox_radius": 0.75,
 		"lunge_speed": 12.0, "lunge_start": 12, "lunge_frames": 12, "track_frames": 14,
 		"ki_drain_bars_on_hit": 0.7, "frenzy_on_hit": 2, "min_frenzy": CLAWER_FLAY_FRENZY,
 		"grants_hit_ki": false, "shake": 0.5, "exclusive": true,
@@ -1747,7 +1752,7 @@ func _apply_warden_kit(d: Resource) -> void:
 		"id": &"dragon_warden_judgement_drop", "pose": &"hammer", "is_heavy": true, "startup": 16, "active": 5,
 		"recovery": 34, "damage": 220.0, "hitstun": 40, "knockback": Vector3(0, -9.0, 2.0), "knockdown": true,
 		"ground_bounce": true, "loop_group": &"slam", "hitstop": 14, "shake": 0.8,
-		"guard_results": G_KI, "guard_stun": 18, "guard_ki_cost": 40.0,
+		"is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.4, 0.9), "hitbox_radius": 1.0, "lunge_speed": 7.0, "lunge_frames": 16,
 		"grants_hit_ki": false, "frost_on_hit": 30, "exclusive": true,
 	})
@@ -1755,27 +1760,27 @@ func _apply_warden_kit(d: Resource) -> void:
 		"id": &"dragon_warden_judgement_toss", "pose": &"antler_toss", "is_heavy": true, "startup": 8,
 		"active": 4, "recovery": 26, "damage": 85.0, "hitstun": 40, "knockback": Vector3(0, 9.0, 1.0),
 		"knockdown": true, "loop_group": &"launch", "hitstop": 8, "shake": 0.5,
-		"guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
+		"is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.75, "lunge_speed": 6.0, "lunge_frames": 8,
 		"auto_next_on_hit": drop.id, "grants_hit_ki": false, "frost_on_hit": 15, "exclusive": true,
 	})
 	var answer := _mk({}, {
 		"id": &"dragon_warden_judgement_bash", "pose": &"shield_bash", "is_heavy": true, "startup": 5,
 		"active": 14, "recovery": 26, "damage": 75.0, "hitstun": 40, "knockback": Vector3(0, 0, 1.0),
-		"hitstop": 10, "shake": 0.5, "guard_results": G_KI, "guard_stun": 16, "guard_ki_cost": 30.0,
+		"hitstop": 10, "shake": 0.5, "is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.3, 0.9), "hitbox_radius": 0.7, "lunge_speed": 20.0, "lunge_frames": 18,
 		"auto_next_on_hit": toss.id, "grants_hit_ki": false, "frost_on_hit": 15, "exclusive": true,
 	})
 	var ring := _mk({}, {
 		"id": &"dragon_warden_frost_ring", "height": LOW, "active": 1, "damage": 45.0, "hitstun": 20,
-		"hitstop": 4, "knockback": Vector3(0, 0, 3.0), "guard_results": [UNBL, UNBL, KI], "guard_stun": 12,
-		"guard_ki_cost": 18.0, "grants_hit_ki": false, "frost_on_hit": 35, "shake": 0.3, "exclusive": true,
+		"hitstop": 4, "knockback": Vector3(0, 0, 3.0), "is_unblockable": true,
+		"grants_hit_ki": false, "frost_on_hit": 35, "shake": 0.3, "exclusive": true,
 	})
 	_save_move(ring)
 	var judgement := _mk({}, {
 		"id": &"dragon_warden_judgement", "pose": &"judgement", "startup": 98, "active": 0, "recovery": 50,
 		"damage": 0.0, "stance_from": 8, "stance_move": answer.id, "spawn_kind": &"frost_ring",
-		"spawn_frame": 98, "spawn_move": load(ring.resource_path), "grants_hit_ki": false, "exclusive": true,
+		"spawn_frame": 98, "spawn_move": load(ring.resource_path), "is_ultimate": true, "grants_hit_ki": false, "exclusive": true,
 	})
 	for m: Resource in [bash, rim, skid, charge, tide, palm, shield_throw, ward, judgement, answer, toss, drop]:
 		_save_move(m)
@@ -1874,13 +1879,14 @@ func _apply_phantom_kit(d: Resource) -> void:
 		"id": &"dragon_phantom_vanishing_act", "pose": &"cloak_rise", "startup": 136, "active": 0, "recovery": 1,
 		"damage": 0.0, "lunge_start": 14, "lunge_frames": 120, "blink": true, "blink_ring": 2.6, "blink_latch": 34,
 		"leap_range": 14.0, "grants_hit_ki": false, "chain_next": &"dragon_phantom_vanishing_slash",
+		"is_ultimate": true,
 		"exclusive": true,
 	})
 	var vanishing_slash := _mk({}, {
 		"id": &"dragon_phantom_vanishing_slash", "pose": &"claw_hammer", "is_heavy": true,
 		"startup": 14, "active": 5, "recovery": 62, "damage": 370.0, "hitstun": 44,
 		"knockback": Vector3(0, 8.0, 9.0), "knockdown": true, "loop_group": &"blow_away",
-		"guard_results": G_KI, "guard_stun": 20, "guard_ki_cost": 100.0,
+		"is_unblockable": true, "is_ultimate": true,
 		"hitbox_offset": Vector3(0, 1.2, 1.4), "hitbox_radius": 1.7, "hitstop": 14, "shake": 0.8,
 		"grants_hit_ki": false, "exclusive": true,
 	})

@@ -10,6 +10,7 @@ startup = 136
 active = 0
 recovery = 1
 damage = 0.0
+is_ultimate = true
 grants_hit_ki = false
 lunge_start = 14
 lunge_frames = 120

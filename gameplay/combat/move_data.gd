@@ -68,8 +68,12 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 @export var guard_ki_cost: float = 5.0
 ## GuardResult per guard pose, indexed by Height (MID, HIGH, LOW).
 @export var guard_results: Array[int] = [GuardResult.PLAIN, GuardResult.PLAIN, GuardResult.PLAIN]
-## Unblockable in every pose (overrides guard_results).
+## Unblockable in every pose (overrides guard_results); neither a counter
+## stance nor Aegis (shield, reflect, ward) stops it. Every hit of an ultimate.
 @export var is_unblockable: bool = false
+## A move its user is in while throwing an ultimate (follow-ups included):
+## weak ki blasts don't stop it (Fighter._try_ultimate_armor).
+@export var is_ultimate: bool = false
 ## Grab: goes through any guard and can't be blocked, only broken with a
 ## timed GUARD press (see FighterTuning "Throws"). Damage, knockback and
 ## knockdown apply when the throw executes.

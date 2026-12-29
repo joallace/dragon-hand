@@ -5,7 +5,8 @@ extends Node
 ## or shader built per effect) and reuse pooled meshes, a quick repeat hit on
 ## the same victim plays a smaller burst, the ki aura flares up past full,
 ## settles and dies down after the charge, an ended ki blast / beam
-## dissipates instead of vanishing (not during a rollback), and the sprite shape / facing
+## dissipates instead of vanishing (not during a rollback), a character's own
+## hit look wears its fighter's colour, and the sprite shape / facing
 ## enums match the shader's constants.
 ##   godot --headless res://tests/vfx_test.tscn
 
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_test_shader_enums()
 	_test_no_instance_uniforms()
 	await _test_events()
+	await _test_hit_fx_colors()
 	await _test_aura()
 	await _test_projectile_visuals()
 	await _test_projectile_fade()
@@ -109,6 +111,59 @@ func _test_events() -> void:
 	hub.queue_free()
 	d.queue_free()
 	await get_tree().process_frame
+
+
+## A character's own hit look (CharacterDef.hit_fx) and Bulk's clap wear the
+## colour its fighter does (a versus pick, story's enemy colour), first hits
+## and quick repeats alike, not one fixed per character.
+func _test_hit_fx_colors() -> void:
+	var d := _new_match()
+	var hub := MatchEventHub.new()
+	add_child(hub)
+	hub.bind_director(d)
+	hub.watch(d.fighters)
+	var vfx := VfxManager.new()
+	add_child(vfx)
+	vfx.setup(hub)
+	var attacker := d.fighters[0]
+	var victim := d.fighters[1]
+	for id: StringName in [&"bulk", &"sprite", &"titan"]:
+		attacker.def = CharacterRegistry.load_def(id)
+		for color: Color in [Tuning.colors.enemy_color, Tuning.colors.color(1), Tuning.colors.color(5)]:
+			attacker.body_color = color
+			for heavy: bool in [false, true]:
+				vfx.clear()
+				var data := {"slot": attacker.slot, "position": victim.global_position + Vector3.UP,
+						"attacker_slot": attacker.slot, "victim_slot": victim.slot, "heavy": heavy}
+				for hit: String in ["hit", "repeat hit"]:
+					var from := vfx._active.size()
+					vfx._on_fighter_event(attacker, &"hit", data)
+					_check(_wears(vfx, from, color), "%s's %s %s wears #%s" % [id,
+							"heavy" if heavy else "light", hit, color.to_html(false)])
+			if id == &"bulk":
+				vfx.clear()
+				vfx._on_fighter_event(attacker, &"clap", {"slot": attacker.slot,
+						"position": attacker.global_position, "radius": 2.0})
+				_check(_wears(vfx, 0, color), "the clap wears #%s" % color.to_html(false))
+	vfx.queue_free()
+	hub.queue_free()
+	d.queue_free()
+	await get_tree().process_frame
+
+
+## Whether the effects from index `from` on are all `color`'s hue (white-hot
+## cores and dust aside), and at least one is.
+func _wears(vfx: VfxManager, from: int, color: Color) -> bool:
+	var seen := 0
+	for i in range(from, vfx._active.size()):
+		var c: Color = vfx._active[i].color
+		if c.s < 0.01 or is_equal_approx(c.h, Tuning.vfx.dust_color.h):
+			continue
+		var off := absf(c.h - color.h)
+		if minf(off, 1.0 - off) > 0.02:
+			return false
+		seen += 1
+	return seen > 0
 
 
 ## A body falling flat (land, body) kicks up dodge-style dust along the

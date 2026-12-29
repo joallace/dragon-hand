@@ -169,10 +169,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			_last_hit[victim.get_instance_id()] = now
 			if repeat:
 				var c := v.heavy_hit_color if data.get("heavy", false) else v.hit_color
-				match _hit_fx(f, data):
-					&"shock": c = v.shock_heavy_color if data.get("heavy", false) else v.shock_hit_color
-					&"star": c = v.star_heavy_color if data.get("heavy", false) else v.star_hit_color
-					&"slash": c = v.slash_heavy_color if data.get("heavy", false) else v.slash_hit_color
+				if _hit_fx(f, data) != &"":
+					c = _own_hit_color(f, data)
 				if data.get("blocked", false):
 					c = v.blocked_color
 				hit_spark(pos, c, v.hit_flash_size * v.hit_repeat_scale, v.hit_duration, v.spark_count_light / 2)
@@ -181,11 +179,11 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 				hit_spark(pos, v.ki_guard_color if ki_guard else v.blocked_color, v.hit_flash_size, v.hit_duration,
 						v.spark_count_light)
 			elif _hit_fx(f, data) == &"shock":
-				shock_hit(pos, data.get("heavy", false))
+				shock_hit(pos, _own_hit_color(f, data), data.get("heavy", false))
 			elif _hit_fx(f, data) == &"star":
-				star_hit(pos, data.get("heavy", false))
+				star_hit(pos, _own_hit_color(f, data), data.get("heavy", false))
 			elif _hit_fx(f, data) == &"slash":
-				slash_hit(pos, f.global_basis.x, data.get("heavy", false))
+				slash_hit(pos, f.global_basis.x, _own_hit_color(f, data), data.get("heavy", false))
 			elif data.get("heavy", false):
 				hit_spark(pos, v.heavy_hit_color, v.heavy_flash_size, v.heavy_duration, v.spark_count_heavy, true)
 			else:
@@ -359,8 +357,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"clap":  # Thunderclap: rings as wide as its reach, at the feet and the palms
 			var p := hub.event_position(f, data, 0.0)
 			var across := float(data.get("radius", 1.0)) * 2.0
-			shockwave(Vector3(p.x, 0.0, p.z), v.shock_heavy_color, across, v.ground_bounce_duration)
-			ring(p + up, v.shock_hit_color, across, v.heavy_duration)
+			shockwave(Vector3(p.x, 0.0, p.z), own_hit_color(f, true), across, v.ground_bounce_duration)
+			ring(p + up, own_hit_color(f, false), across, v.heavy_duration)
 		&"flame_burst":
 			var p := hub.event_position(f, data, 0.0)
 			var r := float(data.get("radius", 2.3)) * 2.0
@@ -435,10 +433,22 @@ func _hit_fx(f: Fighter, data: Dictionary) -> StringName:
 	return a.def.hit_fx if a != null and a.def != null else &""
 
 
-## A &"star" hit (Sprite): a small flash and glints popping out of it.
-func star_hit(pos: Vector3, heavy: bool) -> void:
+## Colour of `f`'s own hit look: the one it wears in this match, paler on a
+## light hit.
+func own_hit_color(f: Fighter, heavy: bool) -> Color:
 	var v := Tuning.vfx
-	var c := v.star_heavy_color if heavy else v.star_hit_color
+	return f.tint().lightened(v.own_heavy_lighten if heavy else v.own_hit_lighten)
+
+
+## own_hit_color of the attacker of a &"hit" event.
+func _own_hit_color(f: Fighter, data: Dictionary) -> Color:
+	var a := _director_fighter(f, data.get("attacker_slot", -1))
+	return own_hit_color(a if a != null else f, data.get("heavy", false))
+
+
+## A &"star" hit (Sprite): a small flash and glints popping out of it.
+func star_hit(pos: Vector3, c: Color, heavy: bool) -> void:
+	var v := Tuning.vfx
 	var secs := v.heavy_duration if heavy else v.hit_duration
 	hit_spark(pos, c, (v.heavy_flash_size if heavy else v.hit_flash_size) * v.star_flash_scale, secs, 0)
 	for i in v.star_count_heavy if heavy else v.star_count_light:
@@ -451,9 +461,8 @@ func star_hit(pos: Vector3, heavy: bool) -> void:
 
 ## A &"slash" hit (Titan): a small flash and a long cut across the target,
 ## slanted at random in the plane of its shoulders (`across`).
-func slash_hit(pos: Vector3, across: Vector3, heavy: bool) -> void:
+func slash_hit(pos: Vector3, across: Vector3, c: Color, heavy: bool) -> void:
 	var v := Tuning.vfx
-	var c := v.slash_heavy_color if heavy else v.slash_hit_color
 	var secs := v.heavy_duration if heavy else v.hit_duration
 	hit_spark(pos, c, (v.heavy_flash_size if heavy else v.hit_flash_size) * v.slash_flash_scale, secs, v.spark_count_light)
 	var slant := deg_to_rad(randf_range(-v.slash_slant_deg, v.slash_slant_deg))
@@ -473,9 +482,8 @@ func _cut(pos: Vector3, dir: Vector3, color: Color, length: float, secs: float) 
 
 ## A &"shock" hit (Bulk): a blunt flash with little debris and, on a heavy, a
 ## wide flat ring that outlives it.
-func shock_hit(pos: Vector3, heavy: bool) -> void:
+func shock_hit(pos: Vector3, c: Color, heavy: bool) -> void:
 	var v := Tuning.vfx
-	var c := v.shock_heavy_color if heavy else v.shock_hit_color
 	var size := (v.heavy_flash_size if heavy else v.hit_flash_size) * v.shock_flash_scale
 	var secs := v.heavy_duration if heavy else v.hit_duration
 	hit_spark(pos, c, size, secs, roundi((v.spark_count_heavy if heavy else v.spark_count_light) * v.shock_spark_share))

@@ -5013,9 +5013,17 @@ func _face_aim(max_step: float) -> void:
 
 
 func _face_toward(f: Fighter, max_step: float) -> void:
-	if f == null:
-		return
-	var to := f.global_position - global_position
+	if f != null:
+		_turn_toward(f.global_position, max_step)
+
+
+## Turn to `at` at once (placing a fighter, not a move of its own).
+func face_point(at: Vector3) -> void:
+	_turn_toward(at, PI)
+
+
+func _turn_toward(at: Vector3, max_step: float) -> void:
+	var to := at - global_position
 	to.y = 0.0
 	if to.length_squared() < 0.0001:
 		return

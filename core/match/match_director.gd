@@ -500,7 +500,8 @@ func wins_for_slot(slot: int) -> int:
 ## Round start transform of fighters[i]: teams on opposite sides of the ring
 ## (more than two teams: evenly around it), spawn_distance apart across the
 ## centre, teammates side by side spawn_team_spacing apart, facing inward.
-## Co-op: team 0 stands around the centre (CoopRun.human_transform).
+## Co-op: team 0 stands around the centre (CoopRun.human_transform), turned to
+## the first enemies once they are placed (CoopRun.start).
 func spawn_transform(i: int) -> Transform3D:
 	var f := fighters[i]
 	var teams := _teams()

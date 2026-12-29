@@ -12,7 +12,7 @@ var _match_end: Array = []  # winner slots
 
 func _ready() -> void:
 	var tests: Array[Callable] = [
-		_test_build_and_cap, _test_edge_spawn, _test_refill, _test_cleared,
+		_test_build_and_cap, _test_start_facing, _test_edge_spawn, _test_refill, _test_cleared,
 		_test_wipe, _test_time_out, _test_save_load, _test_versus_radius,
 		_test_enemy_health, _test_enemy_specials,
 	]
@@ -116,6 +116,40 @@ func _test_build_and_cap() -> void:
 	for f in humans:
 		near_ok = near_ok and Vector2(f.global_position.x, f.global_position.z).length() <= Tuning.coop.human_spawn_radius + 0.01
 	_check(near_ok, "team 0 starts around the centre")
+
+
+## From the very first frame (the intro), everyone on team 0 looks at the
+## middle of the enemies coming in, whatever the team size, in co-op and in story stages.
+func _test_start_facing() -> void:
+	for humans in [1, 2, 3, 4]:
+		_new_run(humans, 6, 0, _check_start_facing.bind("co-op, %d players" % humans))
+	for ringside: bool in [true, false]:
+		for n in [1, 2]:
+			var chars: Array[StringName] = []
+			for i in n:
+				chars.append(&"brawler")
+			var cfg := StoryRun.create(21, chars).stage_config()
+			cfg.story.ringside = ringside
+			_check_start_facing(cfg, "story, %d players, ringside %s" % [n, ringside])
+
+
+## Set `cfg` up without stepping and check team 0's facing.
+func _check_start_facing(cfg: MatchConfig, label: String) -> void:
+	var d := MatchDirector.new()
+	d.auto_step = false
+	add_child(d)
+	d.setup(cfg)
+	var foes := _team(d, CoopRun.ENEMY_TEAM)
+	var middle := Vector3.ZERO
+	for f in foes:
+		middle += f.global_position / foes.size()
+	var worst := 1.0
+	for f in _team(d, CoopRun.HUMAN_TEAM):
+		var to := middle - f.global_position
+		to.y = 0.0
+		worst = minf(worst, (-f.global_basis.z).dot(to.normalized()))
+	_check(d.phase == MatchDirector.Phase.INTRO and worst > 0.999, "team 0 starts facing the enemies (%s: %.3f)" % [label, worst])
+	d.queue_free()
 
 
 func _test_edge_spawn() -> void:

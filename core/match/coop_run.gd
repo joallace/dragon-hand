@@ -127,7 +127,7 @@ static func field_cap_for(config: MatchConfig) -> int:
 
 
 ## Team-0 start transform for the i-th of n teammates: around the centre at
-## human_spawn_radius, facing outward (enemies come from the ring edge).
+## human_spawn_radius, facing outward until start() turns them to the enemies.
 static func human_transform(i: int, n: int) -> Transform3D:
 	var a := TAU * i / maxi(n, 1)
 	var radial := Vector3(DetMath.sin(a), 0.0, DetMath.cos(a))
@@ -142,6 +142,24 @@ func start() -> void:
 	_break_left = -1
 	_boss_slots = PackedInt32Array()
 	_start_wave(0)
+	_face_first_enemies()
+
+
+## Turn team 0 to the middle of the enemies coming in. By position: nobody
+## can target an ENTERING enemy, so the players have no target yet.
+func _face_first_enemies() -> void:
+	var middle := Vector3.ZERO
+	var n := 0
+	for f in director.fighters:
+		if f.team == ENEMY_TEAM:
+			middle += f.global_position
+			n += 1
+	if n == 0:
+		return
+	middle /= n
+	for f in director.fighters:
+		if f.team == HUMAN_TEAM:
+			f.face_point(middle)
 
 
 ## Queue wave `i` and fill the field from it.

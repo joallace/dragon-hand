@@ -54,7 +54,7 @@ const _TRIGGERS := {
 ## Shapes that aren't one binding: [Xbox, others].
 const _SHAPES := {
 	"lstick": [0x21CB, 0x21CB], "rstick": [0x21CC, 0x21CC],
-	"lstick_up": [0x21BE, 0x21BE], "rstick_up": [0x21BF, 0x21BF],
+	"lstick_up": [0x21BE, 0x21BE], "lstick_down": [0x21C2, 0x21C2], "rstick_up": [0x21BF, 0x21BF],
 	"dpad": [0x2284, 0x21CE],
 	"dpad_up_down": [0x227F, 0x21A3], "dpad_left_right": [0x227E, 0x21A2],
 }
@@ -93,6 +93,7 @@ const UI_TOKENS := {
 	"lstick": [{"t": "shape", "i": "lstick"}, {}],
 	"rstick": [{"t": "shape", "i": "rstick"}, {}],
 	"lstick_up": [{"t": "shape", "i": "lstick_up"}, {}],
+	"lstick_down": [{"t": "shape", "i": "lstick_down"}, {}],
 	"rstick_up": [{"t": "shape", "i": "rstick_up"}, {}],
 	"dpad": [{"t": "shape", "i": "dpad"}, {}],
 }

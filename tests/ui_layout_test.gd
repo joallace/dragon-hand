@@ -215,6 +215,16 @@ func _check_story(tag: String) -> void:
 	await _assert_fits(s, "story shop " + tag)
 	s.queue_free()
 	await frames(1)
+	# A beaten general's powers: the usual pick, and other generals' (their
+	# portraits on the cards) for a player of that very general.
+	for who: StringName in [&"brawler", &"dragon_bulwark"]:
+		Game.story_run = StoryRun.create(1, [who] as Array[StringName])
+		Game.story_run.players[0]["boon"] = &"dragon_bulwark"
+		var b := (load(Game.SCENE_STORY) as PackedScene).instantiate() as StoryScreen
+		_vp.add_child(b)
+		await _assert_fits(b, "story powers (%s) %s" % [who, tag])
+		b.queue_free()
+		await frames(1)
 	# No run: the fighter select (big preview, card, strip, menu).
 	Game.story_run = null
 	var n := (load(Game.SCENE_STORY) as PackedScene).instantiate() as StoryScreen

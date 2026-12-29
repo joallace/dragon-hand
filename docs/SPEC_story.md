@@ -85,7 +85,7 @@ a new `WaveConfig.boss: StringName` (the general) on top of its minions.
 ## 4. Run flow
 
 ```
-title -> character select -> world map -> stage 1 -> map -> shop -> map -> stage 2 ...
+title -> character select -> world map -> stage 1 -> general's power (§7.5) -> map -> shop -> map -> stage 2 ...
       -> stage 4 -> map -> shop -> HQ (final boss, 3 phases) -> ending -> unlocks screen
 ```
 
@@ -289,8 +289,8 @@ Every item gets a balance pass with `coop_sim` before it ships (plan
   `getup_attack`, `air_smash`. Not the LIGHT string or the finisher: they
   chain through `cancel_into` lists that belong to their character.
 - A move ref is `"<character_id>/<move_id>"` (a generated
-  `data/moves/*.tres`). Candidates = every role move of every character
-  (generals included) that the slot doesn't already have in that role.
+  `data/moves/*.tres`). Candidates = every role move of every roster
+  character (not the generals': §7.5) that the slot doesn't already have in that role.
   Each shop offers `shop_move_offers` of them, drawn from the run seed and
   the node, **plus every move the player has unlocked** (§11). Buying a
   move unlocks it for good (plan §3: new options, not more power; it
@@ -345,6 +345,31 @@ ki bars + steps, a damage-taken multiplier from armour. Read from
 `MatchConfig.story.builds`, so every peer applies the same numbers.
 Floats here are from integer steps and tuning, the same on every
 platform.
+
+### 7.5 A beaten general's powers
+
+Beating a dragon general gives every player one of its powers, Hades-like:
+a pick of two or three (`StoryTuning.boon_min_choices`, 2), free, for the
+rest of the run. The shop never sells a general's move (nor one unlocked
+before this rule).
+
+- **On offer** (`StoryRun.boon_offers`): the moves the general teaches
+  (`StoryBuild.taught_moves`: its role moves that aren't exclusive to its
+  body, two each) less any already in use. When too few are left (the
+  player plays that very general) other generals' fill up, drawn from the
+  seed.
+- **Owed** (`boon` in the player dict, saved): set for every player when the
+  stage is cleared, down or not; `take_boon` (a run operation, like `buy`)
+  puts the move in its role, in place of the one there, and clears it. A
+  quit before the pick keeps it.
+- **The screen** (`StoryBoonPanel`, after the results, before the map):
+  a card per power with a looping little fight (`BoonDemo`: a private
+  `MatchDirector`, the player's own fighter doing the move on a sparring
+  partner, real effects), its name and its buttons. The pick: the card in
+  the middle of golden rays, the fighter charging in its aura, a choir
+  (`ui_power_chosen`, `tools/generate_choir_sfx.gd`) over the ducked music;
+  a press or click skips it after a second.
+- Test: `story_boon_test`.
 
 ## 8. World map
 
@@ -449,8 +474,8 @@ body variant, gold adornments, claws), added through
 `generate_moves.gd` profiles. Pool of 6, each a clear play style so the
 draw changes the run (names and look later): a grappler, a
 zoner with fire breath, a rushdown clawer, a counter-guard specialist, a
-teleporter, an armoured heavy. Their role moves join the shop's
-candidates (§7.1) once the player has beaten them in some run.
+teleporter, an armoured heavy. Beating one gives a pick of the moves it
+teaches (§7.5).
 
 Kits (proposal, 2026-12-18): `docs/story_generals_kits.md`
 gives each general an exclusive skill, its own specials, a turn at the
@@ -497,8 +522,7 @@ harder counter; the phantom's half-price teleports; the bulwark's double
 armour) and their CPU profile. Generals stay out of the lobby
 (`CharacterRegistry.ids()`); configs accept them only in boss fields.
 Beaten generals: `StoryUnlocks.generals()` (written when a stage with a
-general is cleared, `Game.fold_story_result`), passed to
-`StoryRun.shop_moves` / `can_buy` / `buy` as `generals`. Health orbs:
+general is cleared, `Game.fold_story_result`). Health orbs:
 `general_health_drop_at` is integer permille, a general beaten in one blow
 drops both orbs; the HQ boss (not a general) drops none until step 7.
 

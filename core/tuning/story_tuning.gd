@@ -66,6 +66,10 @@ extends Resource
 ## Heal of a boss's big orb, permille of max health.
 @export_range(0, 1000) var boss_health_drop_permille: int = 300
 
+## A beaten general's powers: each player picks one of at least this many
+## moves (StoryRun.boon_offers).
+@export_range(1, 3) var boon_min_choices: int = 2
+
 @export_group("Ringside")
 ## Stages whose fighters wait outside the ring and leap in with their wave
 ## (ArenaCatalog ids; elsewhere they appear at the ring's edge).

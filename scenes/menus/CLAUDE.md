@@ -54,6 +54,9 @@ floor is the globe, not world y = 0), spun by drag / right stick
 the `MapPanel` (`StoryCard`: picture of the stage under the cursor,
 portrait, health bar, coin; Fight / Shop / Give / Go per exit; the panel
 waits while the miniature walks);
-or the shop; `menu_shot only=story_select`).
+or the shop; a general just beaten: `StoryBoonPanel` first, a card per
+power with a `BoonDemo` (a private `MatchDirector` in a SubViewport looping
+that move on a sparring partner), then its choir celebration;
+`menu_shot only=story_select,story_boon,story_boon_taken`).
 
 Widgets, skin, fonts and button legends: `ui/CLAUDE.md`.

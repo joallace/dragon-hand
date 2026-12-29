@@ -45,6 +45,8 @@ extends Resource
 	&"ui_confirm": -4.0,
 	&"ui_back": -5.0,
 	&"ui_start": -2.0,
+	# The choir when a general's power is taken: over everything.
+	&"ui_power_chosen": 4.0,
 	&"step_stone": -14.0,
 	&"step_sand": -13.0,
 	&"step_wood": -13.0,

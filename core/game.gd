@@ -117,7 +117,7 @@ func fold_story_result(extra: Dictionary) -> void:
 		var res: Dictionary = extra["story"]
 		story_run.apply_result(res)
 		StorySave.save(story_run)
-		# A beaten dragon general's moves join later shops (SPEC_story §10.2).
+		# Its powers are picked on the story screen (StoryRun.boon_offers).
 		if bool(res.get("cleared", false)) and CharacterRegistry.is_general(current_config.story.general):
 			StoryUnlocks.beat_general(current_config.story.general)
 

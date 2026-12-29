@@ -532,6 +532,81 @@ extends Resource
 @export var story_shop_min_height: float = 160.0
 ## Shop rows: room kept at the right end for the price (coin + number).
 @export var story_shop_price_width: float = 84.0
+## A beaten general's powers (StoryBoonPanel): cards side by side, stacked
+## upright (px); the gap between them, the general's portrait over them and
+## the fonts of a power's name (at most / at least) and its input.
+@export var boon_card_size: Vector2 = Vector2(420, 400)
+@export var boon_card_size_portrait: Vector2 = Vector2(520, 380)
+@export var boon_card_gap: int = 28
+@export var boon_card_padding: float = 6.0
+@export var boon_portrait_size: float = 72.0
+@export var boon_owner_size: float = 52.0
+@export var boon_name_font: int = 26
+@export var boon_name_min_font: int = 16
+@export var boon_input_font: int = 24
+## Light in the giving general's colour behind the demo, and how dark the
+## card without the focus is.
+@export var boon_glow_alpha: float = 0.5
+@export var boon_unfocused_tint: Color = Color(0.5, 0.54, 0.52)
+@export var boon_focus_scale: float = 1.04
+## The focused card's border and glow, times the other widgets'.
+@export var boon_focus_border: float = 2.0
+@export var boon_focus_glow: float = 1.5
+@export var boon_focus_seconds: float = 0.15
+## Cards rise in one after the other (s, px); no pick before the last is in.
+@export var boon_in_seconds: float = 0.45
+@export var boon_in_stagger: float = 0.12
+@export var boon_in_rise: float = 70.0
+## The pick: the others leave, the card moves to the middle and grows, a
+## flash, rays turning behind it (deg/s), sparks; after boon_hold_seconds (or
+## a press, from boon_skip_seconds on) it all fades out to the map.
+@export var boon_pick_seconds: float = 0.55
+@export var boon_pick_scale: float = 1.12
+@export var boon_flash_alpha: float = 0.75
+@export var boon_flash_seconds: float = 0.7
+@export var boon_ray_count: int = 14
+@export var boon_ray_alpha: float = 0.42
+@export var boon_ray_speed_deg: float = 14.0
+## A ray's half width (share of its slice: thinnest, and more per step of 3).
+@export var boon_ray_width: Vector2 = Vector2(0.16, 0.1)
+## Sparks: how many, size (px), speed (least / most) and half the area they
+## start in (shares of the screen), spread (deg).
+@export var boon_spark_count: int = 60
+@export var boon_spark_size: float = 5.0
+@export var boon_spark_speed: Vector2 = Vector2(0.06, 0.2)
+@export var boon_spark_area: Vector2 = Vector2(0.4, 0.35)
+@export var boon_spark_spread_deg: float = 20.0
+@export var boon_hold_seconds: float = 3.8
+@export var boon_skip_seconds: float = 1.0
+@export var boon_out_seconds: float = 0.4
+## The demo in a card (BoonDemo): the fighters start this far apart (m), plus
+## this share of the move's lunge; a leap starts at this share of its range;
+## a ki or fire move this far away; never farther than the last.
+@export var boon_demo_gap: float = 1.2
+@export var boon_demo_lunge_share: float = 0.8
+@export var boon_demo_leap_share: float = 0.6
+@export var boon_demo_spawn_gap: float = 2.6
+@export var boon_demo_max_gap: float = 4.5
+## Its loop (frames): stance, the move, a hold on the outcome, at most this
+## long in all; the cut back to the start hides in a fade.
+@export var boon_demo_wait_frames: int = 36
+@export var boon_demo_hold_frames: int = 40
+@export var boon_demo_max_frames: int = 260
+@export var boon_demo_fade_frames: int = 9
+## Its camera: around the pair (deg: 90 = straight from the side, 180 = the
+## fighter's front), tilt down, field of view, height shown (m, scaled with
+## the body), room beside the pair (m), how far apart it still frames both (m), how fast
+## it follows (per second).
+@export var boon_demo_camera_yaw_deg: float = 105.0
+@export var boon_demo_camera_pitch_deg: float = 9.0
+@export var boon_demo_fov: float = 32.0
+@export var boon_demo_view_height: float = 2.5
+@export var boon_demo_view_margin: float = 1.9
+@export var boon_demo_view_gap: float = 6.5
+@export var boon_demo_camera_follow: float = 9.0
+@export var boon_demo_floor_radius: float = 6.0
+@export var boon_demo_floor_rim: float = 0.12
+@export var boon_demo_floor_rim_darken: float = 0.35
 ## Story world map (StoryMapView): a globe the miniature walks over. Its
 ## radius (m), the miniature's (and the generals') scale on it, and the
 ## globe's facets (longitude x latitude cells).

@@ -268,7 +268,7 @@ func _test_shop_moves() -> void:
 	var with := StoryBuild.all_role_moves([g])
 	_check(not without.any(func(r: String) -> bool: return r.begins_with("dragon_")) and with.has(ref)
 			and with.size() > without.size() and with.slice(0, without.size()) == without,
-			"a general's role moves join the candidates only once beaten")
+			"a general's role moves are listed only when asked for")
 	_check(StoryBuild.resolve_move(ref) == def.move(def.heavy_low) and StoryBuild.role_of(ref) == &"heavy_low",
 			"a general's move ref resolves")
 	var b := StoryBuild.empty()
@@ -280,7 +280,5 @@ func _test_shop_moves() -> void:
 			and not StoryUnlocks.beat_general(&"brawler"), "beaten generals are kept on this machine (generals only)")
 	var chars: Array[StringName] = [&"brawler"]
 	var r := StoryRun.create(3, chars)
-	var all := CharacterRegistry.GENERAL_IDS.duplicate()
-	var offered := r.shop_moves(0, [], all)
-	_check(offered.size() == Tuning.story.shop_move_offers and r.shop_moves(0, [ref], all).has(ref),
-			"the shop draws from them")
+	_check(r.shop_moves(0).size() == Tuning.story.shop_move_offers and not r.shop_moves(0, [ref]).has(ref),
+			"the shop doesn't sell them (tests/story_boon_test)")

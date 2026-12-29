@@ -218,6 +218,11 @@ func clear_signals() -> void:
 	_state.clear()
 
 
+## True while a sound over a menu needs the room (StoryBoonPanel's choir):
+## the same duck as the pause, without a signal for the cues to read.
+var hushed := false
+
+
 ## How far the pause duck is in: 0 = normal, 1 = fully turned down and
 ## muffled.
 func pause_duck() -> float:
@@ -265,7 +270,7 @@ func _push_state(delta: float) -> void:
 ## Eases the duck toward the pause signal and applies it (only on a change).
 func _update_duck(delta: float) -> void:
 	var t := Tuning.music
-	var target := clampf(_state.signal_value(t.pause_signal), 0.0, 1.0)
+	var target := 1.0 if hushed else clampf(_state.signal_value(t.pause_signal), 0.0, 1.0)
 	var step := delta / t.pause_fade_seconds if t.pause_fade_seconds > 0.0 else 1.0
 	var duck := move_toward(_duck, target, step)
 	if duck == _duck:

@@ -419,8 +419,11 @@ extends Resource
 @export var anti_air_grab_chance: Vector2 = Vector2(0.0, 0.0)
 ## Chance to taunt after landing a big throw (`&"big_throw_landed"`).
 @export var taunt_after_throw_chance: Vector2 = Vector2(0.0, 0.0)
-## Chance to grab and hurl a live friendly minion when `can_lackey_toss()` is true.
-@export var lackey_toss_chance: Vector2 = Vector2(0.0, 0.0)
+## Chance (each think) of a Belt lasso when `Fighter.can_lasso()`, at targets
+## from this far (m), and frames before the next one.
+@export var lasso_chance: Vector2 = Vector2(0.0, 0.0)
+@export_range(0.0, 10.0) var lasso_min_range: float = 2.8
+@export_range(0, 1200) var lasso_cooldown_frames: int = 300
 ## Walk-through (Bulwark): never dodges, and doesn't stop to guard or dodge
 ## projectiles (its plates take them).
 @export var walk_through: bool = false
@@ -495,7 +498,7 @@ extends Resource
 		"duck_punish_low_grab": Vector2(0.45, 0.95),
 		"anti_air_grab_chance": Vector2(0.35, 0.9),
 		"taunt_after_throw_chance": Vector2(0.45, 0.85),
-		"lackey_toss_chance": Vector2(0.45, 0.9),
+		"lasso_chance": Vector2(0.15, 0.4),
 	},
 	&"dragon_zoner": {
 		"level_skills": PackedFloat32Array([0.0, 0.11, 0.22, 0.32, 0.5, 0.714, 0.84, 0.96]),

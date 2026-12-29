@@ -109,6 +109,8 @@ PIECE_UV_STEP = 0.1
 PIECE_HELM, PIECE_BREAST, PIECE_GREAVES = 1, 2, 3
 # The Warden's body (FighterVisual._update_shield): its shield and two cracks.
 PIECE_SHIELD, PIECE_CRACK_1, PIECE_CRACK_2 = 1, 2, 3
+# The Grappler's championship belt (FighterVisual._update_belt: off for a lasso).
+PIECE_BELT = 1
 
 
 class armour:
@@ -1241,17 +1243,18 @@ def build_dragon(style=""):
     # Belt and sash ride the pelvis with the tail's root, not the waist: a
     # fallen general's tail lies against them (dragon_tail_test).
     if style == "grappler":  # championship belt instead of the sash
-        p.loft(DRAGON_BELT, PRIMARY_DARK, sides=14)
-        for y in (0.014, 0.110):
-            p.loft([(y - 0.009, 0.227, 0.191, 0.0), (y + 0.009, 0.227, 0.191, 0.0)], GOLD, sides=14,
-                   caps=False)                                                 # its edges
-        p.prism((0.0, 0.062, -0.170), (0.0, 0.062, -0.208), 0.122, 0.112, GOLD, sides=12, smooth=False)  # big plate
-        p.prism((0.0, 0.062, -0.206), (0.0, 0.062, -0.218), 0.082, 0.074, PRIMARY_DARK, sides=12, smooth=False)
-        p.blob((0.0, 0.062, -0.218), (0.046, 0.046, 0.020), TRIM)                  # its jewel
-        for deg in (62, 104, -62, -104):  # side plates
-            a = math.radians(deg)
-            p.prism(on_body(DRAGON_BELT, 0.062, a, -0.01), on_body(DRAGON_BELT, 0.062, a, 0.016), 0.050, 0.044,
-                    GOLD, sides=8, smooth=False)
+        with armour(p, PIECE_BELT):  # it takes it off to lasso you
+            p.loft(DRAGON_BELT, PRIMARY_DARK, sides=14)
+            for y in (0.014, 0.110):
+                p.loft([(y - 0.009, 0.227, 0.191, 0.0), (y + 0.009, 0.227, 0.191, 0.0)], GOLD, sides=14,
+                       caps=False)                                                 # its edges
+            p.prism((0.0, 0.062, -0.170), (0.0, 0.062, -0.208), 0.122, 0.112, GOLD, sides=12, smooth=False)  # big plate
+            p.prism((0.0, 0.062, -0.206), (0.0, 0.062, -0.218), 0.082, 0.074, PRIMARY_DARK, sides=12, smooth=False)
+            p.blob((0.0, 0.062, -0.218), (0.046, 0.046, 0.020), TRIM)                  # its jewel
+            for deg in (62, 104, -62, -104):  # side plates
+                a = math.radians(deg)
+                p.prism(on_body(DRAGON_BELT, 0.062, a, -0.01), on_body(DRAGON_BELT, 0.062, a, 0.016), 0.050, 0.044,
+                        GOLD, sides=8, smooth=False)
     else:
         p.loft(DRAGON_SASH, PRIMARY_DARK, sides=14)                              # sash
         p.loft([(0.036, 0.223, 0.187, 0.0), (0.052, 0.222, 0.186, 0.0)], GOLD, sides=14, caps=False)  # its cord

@@ -1,7 +1,7 @@
 extends Node
 ## Story general kit test: Grappler "the clinch" (`dragon_grappler`,
 ## docs/story_generals_kits.md §4.1, §5, §6). Proves every exclusive skill rule,
-## signature move, special, the Heel turn, lackey toss + gold spill, shop
+## signature move, special, the Heel turn, the Belt lasso, shop
 ## exclusion, CPU personality verbs, and rollback/save-load determinism.
 ##   godot --headless res://tests/grappler_kit_test.tscn
 
@@ -12,7 +12,6 @@ var _failures := 0
 
 
 func _ready() -> void:
-	Tuning.story.general_entry_ratio = 0.5  # Lackey toss needs a minion beside the general
 	var tests: Array[Callable] = [
 		_test_def_and_shop,
 		_test_grab_heights_and_breaks,
@@ -20,7 +19,8 @@ func _ready() -> void:
 		_test_bull_catch_and_spear,
 		_test_reversal_hold_mash_and_coop_rescue,
 		_test_specials_carry_swing_title_match,
-		_test_heel_turn_chains_and_lackey_toss,
+		_test_heel_turn_chains,
+		_test_belt_lasso,
 		_test_cpu_personality,
 		_test_rollback_and_save_load,
 	]
@@ -576,19 +576,9 @@ func _test_specials_carry_swing_title_match() -> void:
 	_check(z_phased and not g_ph.is_holding(),
 			"victim entering PHASE_TURN mid-hold releases Grappler cleanly without crash")
 
-	# Playable (non-boss) Grappler in 2v2 does NOT grab/hurl human teammates on BLAST.
-	var d_2v2 := _team_match([
-		{"char": &"dragon_grappler", "team": 0, "pos": Vector3(0.0, 0.0, 2.0), "boss": false},
-		{"char": &"brawler", "team": 0, "pos": Vector3(0.8, 0.0, 2.0)},
-		{"char": &"brawler", "team": 1, "pos": Vector3(0.0, 0.0, -3.0)},
-	])
-	var pg := d_2v2.fighter_for_slot(0)
-	pg.boss_phase = 1
-	_check(not pg.can_lackey_toss(), "playable (non-boss) Grappler never lackey-tosses a human teammate")
 
-
-# 7. The turn (Heel turn): PHASE_TURN, grab armour 2, chained throws + 2nd break window, Lackey toss + gold spill
-func _test_heel_turn_chains_and_lackey_toss() -> void:
+# 7. The turn (Heel turn): PHASE_TURN, grab armour 2, chained throws + 2nd break window
+func _test_heel_turn_chains() -> void:
 	# Trigger Heel turn at 50% HP.
 	var d := _match(&"dragon_grappler", &"brawler", 1.35)
 	var g := d.fighter_for_slot(0)
@@ -645,76 +635,148 @@ func _test_heel_turn_chains_and_lackey_toss() -> void:
 			"breaking the second Heel turn window escapes second throw (%.0f < %.0f dmg)"
 			% [ch_brk["dmg"], ch_full["dmg"]])
 
-	# Lackey toss in StoryStage: grabs live minion, hurls it at player, hits player AND spills minion gold!
-	for c in get_children():
-		remove_child(c)
-		c.free()
-	var run := StoryRun.create(11, [&"brawler"] as Array[StringName])
-	run.generals = [&"dragon_grappler"] as Array[StringName]
-	var cfg := run.stage_config()
-	cfg.round_time_seconds = 0
-	var ds := MatchDirector.new()
-	ds.auto_step = false
-	ds.source_factory = func(_p: PlayerSlotConfig) -> InputSource:
-		return ScriptedInput.new()
-	add_child(ds)
-	ds.setup(cfg)
-	while ds.phase != MatchDirector.Phase.FIGHT:
-		ds.step()
-	# Advance to the final wave where Grappler boss arrives, keeping one minion alive.
-	var boss: Fighter = null
-	var minion: Fighter = null
-	for step_i in 900:
-		boss = null
-		minion = null
-		for f in ds.fighters:
-			if f.team != CoopRun.ENEMY_TEAM or f.is_ko():
-				continue
-			if f.boss:
-				boss = f
-			elif ds.coop.is_last_wave() and minion == null and not f.is_entering():
-				minion = f
-			elif not f.is_entering():
-				f.health = 0.0
-		if boss != null and not boss.is_entering() and minion != null:
+
+## One Belt lasso at `dist`; `act` (d, ticks since the press) plays the victim.
+## Returns {caught, broke, dmg, gap (m, at the release), free: [grappler, victim]
+## ticks they were free at, y (victim's highest)}.
+func _lasso(dist: float, act: Callable = Callable(), phase: int = 1) -> Dictionary:
+	var d := _match(&"dragon_grappler", &"brawler", dist)
+	var g := d.fighter_for_slot(0)
+	var p := d.fighter_for_slot(1)
+	g.boss_phase = phase
+	var info := {"caught": false, "broke": false, "blast": false, "gap": -1.0, "free": [-1, -1], "y": 0.0}
+	g.event.connect(func(k: StringName, _data: Dictionary) -> void:
+		if k == &"throw":
+			info["caught"] = true
+		elif k == &"ki_blast":
+			info["blast"] = true
+	)
+	p.event.connect(func(k: StringName, _data: Dictionary) -> void:
+		if k == &"throw_break":
+			info["broke"] = true
+	)
+	var hp0 := p.health
+	(d.sources[0] as ScriptedInput).press_at_tick(d.tick + 1, B.BLAST, 2)
+	for i in 90:
+		if act.is_valid():
+			act.call(d, i)
+		d.step()
+		info["y"] = maxf(info["y"], p.global_position.y)
+		if not info["caught"]:
+			continue
+		if info["gap"] < 0.0 and p.current_state_name() == &"recoil":
+			info["gap"] = Vector2(g.global_position.x - p.global_position.x, g.global_position.z - p.global_position.z).length()
+		for k in 2:
+			if info["gap"] >= 0.0 and info["free"][k] < 0 and [g, p][k].current_state_name() == &"idle":
+				info["free"][k] = i
+	info["dmg"] = hp0 - p.health
+	return info
+
+
+# 7b. Belt lasso: Heel turn's BLAST, a high grab at mid range that reels you in
+func _test_belt_lasso() -> void:
+	var move := CharacterRegistry.load_def(&"dragon_grappler").move(Fighter.LASSO_MOVE)
+	if not _check(move != null and move.exclusive, "the Belt lasso exists and stays out of the shop"):
+		return
+	var plain := _lasso(4.8)
+	_check(plain["caught"] and plain["dmg"] > 5.0 and plain["dmg"] < 20.0,
+			"it catches you at 4.8 m for little damage (%.1f)" % plain["dmg"])
+	_check(plain["gap"] > 0.5 and plain["gap"] < 1.6 and plain["y"] < 0.01,
+			"and reels you to arm's length on your feet (%.2f m)" % plain["gap"])
+	_check(plain["free"][0] > 0 and plain["free"][0] == plain["free"][1],
+			"both can act again on the same tick (%s)" % [plain["free"]])
+	# The same with the Grappler ticking second (a story general does).
+	var d2 := _match(&"brawler", &"dragon_grappler", 4.0)
+	var g2 := d2.fighter_for_slot(1)
+	var p2 := d2.fighter_for_slot(0)
+	g2.boss_phase = 1
+	(d2.sources[1] as ScriptedInput).press_at_tick(d2.tick + 1, B.BLAST, 2)
+	var free2 := [-1, -1]
+	var let_go := false
+	for i in 90:
+		d2.step()
+		let_go = let_go or p2.current_state_name() == &"recoil"
+		for k in 2:
+			if let_go and free2[k] < 0 and [g2, p2][k].current_state_name() == &"idle":
+				free2[k] = i
+	_check(free2[0] > 0 and free2[0] == free2[1], "whoever ticks first (%s)" % [free2])
+	# Two on its line: the near one is caught, whatever their slots.
+	var d3 := _team_match([
+		{"char": &"brawler", "team": 0, "pos": Vector3(0.0, 0.0, -2.3)},
+		{"char": &"brawler", "team": 0, "pos": Vector3(0.0, 0.0, 0.0)},
+		{"char": &"dragon_grappler", "team": 1, "pos": Vector3(0.0, 0.0, 2.3), "boss": true},
+	])
+	var g3 := d3.fighter_for_slot(2)
+	g3.boss_phase = 1
+	(d3.sources[2] as ScriptedInput).press_at_tick(d3.tick + 1, B.BLAST, 2)
+	var caught := -1
+	for i in 40:
+		d3.step()
+		if caught < 0:
+			caught = g3.grabbed_victim_slot()
+	_check(caught == 1, "with two in line it catches the near one (slot %d)" % caught)
+	var near := _lasso(3.0)
+	_check(near["caught"], "it catches at 3 m too")
+	var far := _lasso(6.5)
+	_check(not far["caught"] and far["blast"], "past its reach BLAST is still the ki blast")
+	var before := _lasso(4.0, Callable(), 0)
+	_check(not before["caught"] and before["blast"], "and before the Heel turn too")
+
+	# Answers: duck, sway, break. A guard doesn't stop it.
+	var duck := _lasso(4.0, func(d: MatchDirector, i: int) -> void:
+		if i == move.startup - 4:
+			(d.sources[1] as ScriptedInput).flick(d.tick + 1, D.FORWARD))
+	_check(not duck["caught"] and duck["dmg"] == 0.0, "a duck goes under it")
+	for side: int in [D.LEFT, D.RIGHT]:
+		var sway := _lasso(4.0, func(d: MatchDirector, i: int) -> void:
+			if i == move.startup - 4:
+				(d.sources[1] as ScriptedInput).flick(d.tick + 1, side))
+		_check(not sway["caught"], "a sway to the %s leaves its line" % ("left" if side == D.LEFT else "right"))
+	var guard := _lasso(4.0, func(d: MatchDirector, i: int) -> void:
+		if i == 0:
+			(d.sources[1] as ScriptedInput).press_at_tick(d.tick + 1, B.GUARD, 60))
+	_check(guard["caught"] and not guard["broke"], "a held guard doesn't stop it")
+	var broke := _lasso(4.0, func(d: MatchDirector, _i: int) -> void:
+		var p := d.fighter_for_slot(1)
+		if p.current_state_name() == &"thrown" and p.state_frame() == 3:
+			(d.sources[1] as ScriptedInput).press_at_tick(d.tick + 1, B.GUARD, 1))
+	_check(broke["caught"] and broke["broke"] and broke["dmg"] == 0.0, "a timed guard press breaks it, no damage")
+
+	# Mid-reel: save, play on, load, play again: the same match.
+	var d := _match(&"dragon_grappler", &"brawler", 4.5)
+	var g := d.fighter_for_slot(0)
+	g.boss_phase = 1
+	(d.sources[0] as ScriptedInput).press_at_tick(d.tick + 1, B.BLAST, 2)
+	for i in 80:
+		d.step()
+		if g.is_holding() and g.lasso_reel_ratio() > 0.3:
 			break
-		ds.step()
-	if _check(boss != null and minion != null, "StoryStage has Grappler boss and live minion for Lackey toss"):
-		while boss.is_entering() or minion.is_entering():
-			ds.step()
-		var player := ds.fighter_for_slot(0)
-		boss.boss_phase = 1
-		boss.global_position = Vector3(0.0, 0.0, 3.0)
-		minion.global_position = Vector3(0.6, 0.0, 2.6)
-		player.global_position = Vector3(0.0, 0.0, -1.0)
-		for i in 4:
-			ds.step()
-		var p_hp0 := player.health
-		var m_hp0 := minion.health
-		var b_idx := ds.fighters.find(boss)
-		var m_idx := ds.fighters.find(minion)
-		var boss_script := ScriptedInput.new()
-		ds.sources[b_idx] = boss_script
-		ds.sources[m_idx] = ScriptedInput.new()
-		var tossed := {"yes": false, "gold": 0}
-		boss.event.connect(func(k: StringName, _data: Dictionary) -> void:
-			if k == &"lackey_toss":
-				tossed["yes"] = true
-		)
-		minion.event.connect(func(k: StringName, data: Dictionary) -> void:
-			if k == &"gold_dropped":
-				tossed["gold"] = int(tossed["gold"]) + int(data.get("value", 0))
-		)
-		_check(boss.can_lackey_toss(), "boss.can_lackey_toss() is true in Heel turn with minion in reach")
-		boss_script.press_at_tick(ds.tick + 1, B.BLAST, 2)
-		for i in 75:
-			ds.step()
-		_check(tossed["yes"] and player.health < p_hp0 and minion.health < m_hp0 and int(tossed["gold"]) > 0,
-				"Lackey toss hurls minion into player and spills gold (p %.0f->%.0f, m %.0f->%.0f, gold +%d)"
-				% [p_hp0, player.health, m_hp0, minion.health, tossed["gold"]])
+	_check(g.is_holding() and g.hold_kind() == &"lasso", "snapshot taken mid-reel")
+	var snap := d.save_state()
+	for i in 40:
+		d.step()
+	var hash_a := StateHash.of(d)
+	d.load_state(snap)
+	_check(g.lasso_reel_ratio() > 0.3, "the reel comes back with the snapshot")
+	for i in 40:
+		d.step()
+	_check(StateHash.of(d) == hash_a, "Belt lasso rollback re-sim gives the same state")
+
+	# The last health goes on the belt: a clean KO.
+	var dk := _match(&"dragon_grappler", &"brawler", 4.0)
+	var gk := dk.fighter_for_slot(0)
+	var pk := dk.fighter_for_slot(1)
+	gk.boss_phase = 1
+	pk.health = 1.0
+	(dk.sources[0] as ScriptedInput).press_at_tick(dk.tick + 1, B.BLAST, 2)
+	var ko := false
+	for i in 80:
+		dk.step()
+		ko = ko or pk.is_ko()
+	_check(ko and not gk.is_holding(), "a KO on the belt lets go of it")
 
 
-# 8. CPU personality verbs: walk-down, duck-punish Leg pick, anti-air Bull catch, showman taunt, lackey toss
+# 8. CPU personality verbs: walk-down, duck-punish Leg pick, anti-air Bull catch, showman taunt, Belt lasso
 func _test_cpu_personality() -> void:
 	# Answers repeated ducks with Leg pick.
 	var d_dk := _match(&"dragon_grappler", &"brawler", 1.5, 4)
@@ -757,21 +819,29 @@ func _test_cpu_personality() -> void:
 			break
 	_check(cpu_in != null and taunted, "CPU Grappler taunts after landing a big throw")
 
-	# Tosses a lackey in Heel turn when minion is in reach and opponent is at mid range.
-	var d_lt := _team_match([
-		{"char": &"dragon_grappler", "team": 1, "pos": Vector3(0.0, 0.0, 4.0), "cpu": 4, "boss": true},
-		{"char": &"brawler", "team": 0, "pos": Vector3(0.0, 0.0, -1.5)},
-		{"char": &"brawler", "team": 1, "pos": Vector3(0.8, 0.0, 3.6)},
-	])
-	var g_lt := d_lt.fighter_for_slot(0)
-	g_lt.boss_phase = 1
-	var tossed_cpu := false
-	for i in 80:
-		d_lt.step()
-		if g_lt.hold_kind() == &"lackey_toss":
-			tossed_cpu = true
-			break
-	_check(tossed_cpu, "CPU Grappler tosses a lackey in reach during Heel turn")
+	# In Heel turn it lassos someone who keeps away, but not again right after.
+	var d_ls := _match(&"dragon_grappler", &"brawler", 4.6, 4)
+	var g_ls := d_ls.fighter_for_slot(0)
+	var p_ls := d_ls.fighter_for_slot(1)
+	g_ls.boss_phase = 1
+	var thrown_at: Array[int] = []
+	var last_serial := -1
+	for i in 1500:
+		p_ls.health = p_ls.tuning.max_health
+		if g_ls.current_state_name() in [&"idle", &"walk"] and p_ls.current_state_name() == &"idle":
+			# Someone who keeps away: always 4.6 m off, in front of it.
+			p_ls.global_position = Vector3(0.0, 0.0, -2.3)
+			g_ls.global_position = Vector3(0.0, 0.0, 2.3)
+		d_ls.step()
+		var m_ls := g_ls.current_move()
+		if m_ls != null and m_ls.id == Fighter.LASSO_MOVE and g_ls.current_move_serial() != last_serial:
+			last_serial = g_ls.current_move_serial()
+			thrown_at.append(i)
+	var spaced := true
+	for i in range(1, thrown_at.size()):
+		spaced = spaced and thrown_at[i] - thrown_at[i - 1] >= Tuning.cpu.lasso_cooldown_frames
+	_check(thrown_at.size() >= 2 and spaced,
+			"CPU Grappler lassos a target that keeps away, with a rest between (ticks %s)" % [thrown_at])
 
 
 # 9. Rollback & save/load determinism across holds, Heel turn chains, and Balanced playable mode

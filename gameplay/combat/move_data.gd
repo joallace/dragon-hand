@@ -243,7 +243,8 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## (escaped by mashing, teammate hit, or Z-counter if z_counterable).
 @export var hold_unbreakable: bool = false
 ## Visual / mechanical hold flavour: &"", &"armlock", &"powerbomb", &"carry",
-## &"swing", &"title_match", &"lackey_toss".
+## &"swing", &"title_match", &"cloak", &"lasso" (these last two start after
+## the throw break window).
 @export var hold_kind: StringName = &""
 ## Anti-air grab (Bull catch): only catches airborne victims (jumps, launches),
 ## whiffing on grounded fighters.

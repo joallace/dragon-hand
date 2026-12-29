@@ -134,6 +134,8 @@ extends CombatEntity
 ##   &"blink"          {position}                     (gone mid-move; ends with
 ##                                                     &"reappear")
 ##   &"cloak_drag"     {target_slot, position}        (Cloak drag: both gone)
+##   &"lasso_reel"     {target_slot, position}        (Belt lasso: past the
+##                                                     break window, pulling in)
 ##   &"illusion_pop"   {attacker_slot, position}      (an illusion was hit;
 ##                                                     emitted by the illusion)
 ##   &"illusion_fade"  {position}                     (an illusion ran out)
@@ -336,6 +338,10 @@ enum PlateResult { NONE, HELD, BROKE }
 ## floor, or driven into it for good (Unbound). NONE without the skill.
 enum Shield { NONE, HELD, OUT, DROPPED, PLANTED }
 const MASH_BUTTONS: Array[int] = [InputFrame.Btn.LIGHT, InputFrame.Btn.HEAVY, InputFrame.Btn.GUARD, InputFrame.Btn.JUMP]
+## Iron grip's Belt lasso (Heel turn), on BLAST: no role in CharacterDef.
+const LASSO_MOVE := &"dragon_grappler_belt_lasso"
+## Holds that start once the throw break window has passed (MoveData.hold_kind).
+const LATE_HOLDS: Array[StringName] = [&"cloak", &"lasso"]
 const DODGE_NAMES: Array[StringName] = [&"none", &"duck", &"backflip", &"sway_l", &"sway_r"]
 const DODGE_KIND_NAMES: Array[StringName] = [&"dodge", &"air_tech", &"roll"]
 ## God Hand ducks into one of three low poses (G3 footage: wide-legged drop,
@@ -537,14 +543,13 @@ var _heat_cool_delay: int = 0
 var _heat_cool_tick: int = 0
 var _furnace_low: bool = false
 ## Iron grip (Grappler) state: active hold countdown/ticks/stage/struggles,
-## Heel turn throw chain counter, and hurled lackey flight state.
+## and Heel turn throw chain counter. (A Belt lasso keeps the spot it caught
+## its victim at in _leap_to.)
 var _hold_remaining: int = 0
 var _hold_tick: int = 0
 var _hold_stage: int = 0
 var _hold_struggles: int = 0
 var _throw_chain_count: int = 0
-var _hurled_by_slot: int = -1
-var _hurled_frames: int = 0
 ## Plate (Bulwark) state: armour points per piece (PIECE_HELM / PIECE_BREAST /
 ## PIECE_GREAVES, worn by HIGH / MID / LOW hits), the Shrug cancel window,
 ## Stripped's attack-speed carry, and Fortress fall's latched leap ends.
@@ -789,8 +794,6 @@ func reset_for_round(xform: Transform3D) -> void:
 	_hold_stage = 0
 	_hold_struggles = 0
 	_throw_chain_count = 0
-	_hurled_by_slot = -1
-	_hurled_frames = 0
 	_reset_plates()
 	_reset_aegis()
 	_frost = 0
@@ -1294,16 +1297,22 @@ func is_held_in_hold() -> bool:
 	return t != null and t.is_holding() and t.grabbed_victim_slot() == slot
 
 
-func is_hurled() -> bool:
-	return _hurled_frames > 0
-
-
 func throw_chain_count() -> int:
 	return _throw_chain_count
 
 
-func can_lackey_toss() -> bool:
-	return boss and has_skill(&"iron_grip") and boss_phase >= 1 and _lackey_candidate() != null
+## BLAST is the Belt lasso: Heel turn, with the aim target near enough for it.
+func can_lasso() -> bool:
+	return has_skill(&"iron_grip") and boss_phase >= 1 and def.move(LASSO_MOVE) != null \
+			and _in_strike_range(def.move(LASSO_MOVE))
+
+
+## Belt lasso: how far in the caught victim is, 0 (where it was caught, the
+## belt taut) .. 1 (arm's length); -1 = nobody on the belt.
+func lasso_reel_ratio() -> float:
+	if state != State.THROW or _move == null or _move.hold_kind != &"lasso" or _grabbed_victim() == null:
+		return -1.0
+	return clampf(float(_hold_tick) / maxi(_move.hold_frames, 1), 0.0, 1.0)
 
 
 ## Plate (Bulwark): the piece a hit of MoveData.Height `h` lands on.
@@ -1704,27 +1713,6 @@ func get_active_hitboxes() -> Array[Hitbox]:
 		shb.single_target = false
 		out.append(shb)
 		return out
-	if _hurled_frames > 0 and (state == State.KNOCKDOWN or state == State.KO):
-		var hurler := _fighter(_hurled_by_slot)
-		var lm := hurler.def.move(&"dragon_grappler_lackey_toss") if hurler != null and hurler.def != null else null
-		if hurler != null and lm != null:
-			var lhb := Hitbox.new()
-			lhb.source = self
-			lhb.attacker = hurler
-			lhb.move = lm
-			lhb.hit_id = hurler._move_serial * 256 + 100 + slot
-			var flat := Vector3(_vel.x, 0.0, _vel.z)
-			lhb.forward = flat.normalized() if flat.length_squared() > 0.0001 else hurler._fwd()
-			lhb.right = Vector3(-lhb.forward.z, 0.0, lhb.forward.x)
-			lhb.a = global_position + Vector3.UP * (tuning.body_height * 0.5)
-			lhb.b = lhb.a
-			lhb.radius = maxf(lm.hitbox_radius, tuning.body_radius + 0.2)
-			lhb.origin = global_position
-			lhb.damage_mult = hurler.damage_dealt_mult
-			lhb.is_melee = false
-			lhb.single_target = true
-			out.append(lhb)
-		return out
 	if state != State.ATTACK or not _move.is_active_frame(_state_frame):
 		return out
 	var m := _move
@@ -1769,9 +1757,6 @@ func get_active_hitboxes() -> Array[Hitbox]:
 
 func on_hitbox_contact(hb: Hitbox, _victim: Fighter, outcome: Contact) -> void:
 	super.on_hitbox_contact(hb, _victim, outcome)
-	if _hurled_frames > 0 and hb.source == self and (outcome == Contact.HIT or outcome == Contact.BLOCKED):
-		_finish_hurled_impact()
-		return
 	if outcome == Contact.HIT or outcome == Contact.BLOCKED:
 		_move_connected = true
 	if outcome == Contact.HIT:
@@ -1979,7 +1964,7 @@ func _try_actions(allow_guard: bool) -> bool:
 		if _try_special():
 			return true
 	if _consume(InputFrame.Btn.BLAST):
-		if can_lackey_toss() and _start_lackey_toss():
+		if can_lasso() and _start_move_id(LASSO_MOVE):
 			return true
 		if _try_ki_blast():
 			return true
@@ -2679,10 +2664,13 @@ func _on_grab(victim: Fighter) -> void:
 	_hold_struggles = 0
 	if _move != null and _move.hold_kind == &"title_match":
 		_hold_remaining = Tuning.boss.title_match_stage_frames
-	elif _move != null and _move.hold_frames > 0 and _move.hold_kind != &"cloak":
-		_hold_remaining = _move.hold_frames  # (Cloak drag: after the break window)
+	elif _move != null and _move.hold_frames > 0 and _move.hold_kind not in LATE_HOLDS:
+		_hold_remaining = _move.hold_frames
 	else:
 		_hold_remaining = 0
+	if _move != null and _move.hold_kind == &"lasso":
+		_leap_to = Vector3(victim.global_position.x, 0.0, victim.global_position.z)
+		_face_toward(victim, PI)
 	event.emit(&"throw", {"slot": slot, "target_slot": victim.slot, "position": global_position})
 
 
@@ -2704,7 +2692,9 @@ func _tick_thrown() -> void:
 		&"swing":
 			global_position = thrower.global_position + thrower._fwd() * Tuning.boss.giant_swing_hold_radius \
 					+ Vector3.UP * 0.55
-		&"powerbomb", &"lackey_toss":
+		&"lasso":
+			global_position = thrower._lasso_held_at(self)
+		&"powerbomb":
 			global_position = thrower.global_position + thrower._fwd() * 0.45 \
 					+ Vector3.UP * (thrower.tuning.body_height * 0.85)
 		&"carry":
@@ -2834,12 +2824,11 @@ func _tick_throw() -> void:
 						_execute_throw()
 						_state_frame = tuning.throw_break_frames
 			return
-		if kind == &"lackey_toss":
+		if kind == &"lasso":
 			_set_ground_velocity(Vector3.ZERO)
-			_face_target(_turn_step() * 2.5)
+			victim.global_position = _lasso_held_at(victim)
 			if _hold_remaining <= 0:
-				_hurl_lackey(victim)
-				_state_frame = tuning.throw_break_frames
+				_finish_lasso(victim)
 			return
 		if kind == &"carry":
 			_set_ground_velocity(_fwd() * Tuning.boss.mountain_carry_speed)
@@ -2881,6 +2870,10 @@ func _tick_throw() -> void:
 	if f == tuning.throw_break_frames and _grabbed_victim() != null:
 		if _move != null and _move.hold_kind == &"cloak":
 			_start_cloak_drag()
+			return
+		if _move != null and _move.hold_kind == &"lasso":
+			_hold_remaining = _move.hold_frames
+			event.emit(&"lasso_reel", {"slot": slot, "target_slot": _grab_partner_slot, "position": global_position})
 			return
 		_execute_throw()
 	if f >= tuning.throw_break_frames + tuning.throw_recovery_frames:
@@ -2957,77 +2950,30 @@ func _execute_throw() -> void:
 		event.emit(&"big_throw_landed", {"slot": slot, "target_slot": victim.slot, "position": global_position})
 
 
-## Closest live, grounded, non-boss same-team fighter in Lackey toss reach.
-func _lackey_candidate() -> Fighter:
-	if director == null or def == null or def.move(&"dragon_grappler_lackey_toss") == null:
-		return null
-	var best: Fighter = null
-	var best_d := Tuning.boss.lackey_toss_range
-	for f in director.fighters:
-		if f == self or f.team != team or f.boss or f.is_illusion() or f.is_ko() or f.is_airborne():
-			continue
-		if f.state in [State.THROWN, State.THROW, State.ENTERING, State.TELEPORT,
-				State.KNOCKDOWN, State.HITSTUN, State.VANISH_WAIT, State.REVIVE, State.FROZEN]:
-			continue
-		var d := Vector2(f.global_position.x - global_position.x, f.global_position.z - global_position.z).length()
-		if d <= best_d:
-			best_d = d
-			best = f
-	return best
+## Where a Belt lasso holds `victim`: where it was caught while the belt is
+## taut (the break window), then along the line to arm's length, slow at first
+## and yanked at the end.
+func _lasso_held_at(victim: Fighter) -> Vector3:
+	var t := maxf(lasso_reel_ratio(), 0.0)
+	return _leap_to.lerp(global_position + _fwd() * _throw_hold_distance(victim), t * t)
 
 
-func _start_lackey_toss() -> bool:
-	var minion := _lackey_candidate()
-	if minion == null:
-		return false
-	var m := def.move(&"dragon_grappler_lackey_toss")
-	if m == null:
-		return false
-	_move = m
-	_move_serial += 1
-	_throw_back = false
-	minion._end_vanish_battle(slot)
-	minion._enter(State.THROWN)
-	minion._grab_partner_slot = slot
-	minion._vel = Vector3.ZERO
-	minion._throw_breakable = false
-	_on_grab(minion)
-	return true
-
-
-func _hurl_lackey(minion: Fighter) -> void:
-	if target != null and not target.is_ko():
-		_face_toward(target, PI)
-	var dir := _fwd()
-	minion._grab_partner_slot = -1
-	_grab_partner_slot = -1
-	var hurl_vel := dir * Tuning.boss.lackey_toss_speed + Vector3.UP * Tuning.boss.lackey_toss_lift
-	minion.global_position = global_position + dir * _throw_hold_distance(minion) + Vector3.UP * 0.8
-	minion._hurled_by_slot = slot
-	minion._hurled_frames = Tuning.boss.lackey_toss_flight_frames
-	minion.clear_contacts()
-	var self_dmg := Tuning.boss.lackey_toss_minion_damage
-	minion._set_health(minion.health - self_dmg)
-	if minion.health <= 0.0:
-		minion._enter_ko(hurl_vel)
-	else:
-		minion._enter(State.KNOCKDOWN)
-		minion._land_frame = -1
-		minion._vel = hurl_vel
-	event.emit(&"lackey_toss", {"slot": slot, "minion_slot": minion.slot, "position": global_position})
-
-
-func _finish_hurled_impact() -> void:
-	if _hurled_frames <= 0:
+## Reeled in: the hold's damage, then both are let go at the same time, at
+## arm's length and on their feet, so what follows is a guess, not a combo.
+func _finish_lasso(victim: Fighter) -> void:
+	_apply_hold_damage(victim, _move.damage, &"hold_slam")
+	if victim.state != State.THROWN:
+		# KO, a phase turn or a Second Wind took it off the belt.
+		_grab_partner_slot = -1
+		_hold_remaining = 0
+		_state_frame = tuning.throw_break_frames
 		return
-	_hurled_frames = 0
-	_hurled_by_slot = -1
-	if not is_ko():
-		_set_health(health - Tuning.boss.lackey_toss_impact_minion_damage)
-		if health <= 0.0:
-			_enter_ko(Vector3(_vel.x * 0.3, 1.5, _vel.z * 0.3))
-		elif director != null and director.story != null:
-			director.story.shake_loose(self, Tuning.boss.lackey_toss_gold_spill)
+	victim._grab_partner_slot = -1
+	_grab_partner_slot = -1
+	# A victim ticking after this fighter already spends a frame of it this tick.
+	var late := 1 if director != null and director.fighters.find(victim) > director.fighters.find(self) else 0
+	victim._recoil(Tuning.boss.lasso_release_frames + late, Vector3.ZERO)
+	_recoil(Tuning.boss.lasso_release_frames, Vector3.ZERO)
 
 
 ## Where a grabbed victim is held: the tuned distance, or far enough for the
@@ -4940,10 +4886,6 @@ func _tick_timers() -> void:
 		_burn_wait -= 1
 	if _veil_cooldown > 0:
 		_veil_cooldown -= 1
-	if _hurled_frames > 0:
-		_hurled_frames -= 1
-		if _hurled_frames == 0:
-			_hurled_by_slot = -1
 	if _since_hit_landed < NEVER:
 		_since_hit_landed += 1
 	if _momentum > 0.0 and _since_hit_landed > tuning.momentum_hold_frames:
@@ -4983,8 +4925,6 @@ func _on_land() -> void:
 		State.KNOCKDOWN, State.KO, State.DOWNED, State.OUT:
 			_vel.x *= 0.5
 			_vel.z *= 0.5
-			if _hurled_frames > 0:
-				_finish_hurled_impact()
 		State.DODGE:
 			if _dodge_kind == DodgeKind.AIR_TECH:
 				_vel.x = 0.0
@@ -5332,7 +5272,6 @@ func save_state() -> Dictionary:
 		"hold_remaining": _hold_remaining, "hold_tick": _hold_tick,
 		"hold_stage": _hold_stage, "hold_struggles": _hold_struggles,
 		"throw_chain_count": _throw_chain_count,
-		"hurled_by": _hurled_by_slot, "hurled_frames": _hurled_frames,
 		"plates": _plates.duplicate(), "shrug_frames": _shrug_frames, "speed_carry": _speed_carry,
 		"leap_from": _leap_from, "leap_to": _leap_to,
 		"frenzy": _frenzy, "frenzy_idle": _frenzy_idle, "frenzy_cool_tick": _frenzy_cool_tick,
@@ -5461,8 +5400,6 @@ func load_state(s: Dictionary) -> void:
 	_hold_stage = s["hold_stage"]
 	_hold_struggles = s["hold_struggles"]
 	_throw_chain_count = s["throw_chain_count"]
-	_hurled_by_slot = s["hurled_by"]
-	_hurled_frames = s["hurled_frames"]
 	_plates = (s["plates"] as PackedInt32Array).duplicate()
 	_shrug_frames = s["shrug_frames"]
 	_speed_carry = s["speed_carry"]

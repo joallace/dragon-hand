@@ -642,7 +642,7 @@ func _generals() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p: Dictionary in [
 		{  # Grappler ("the clinch", docs/story_generals_kits.md §4.1): high/low grabs,
-			# grab armour, mashable holds, can't be thrown, Heel turn grab chains & lackey toss.
+			# grab armour, mashable holds, can't be thrown, Heel turn grab chains & Belt lasso.
 			"id": &"dragon_grappler", "name": "Grip General", "color": Color(0.7, 0.45, 0.2),
 			"skills": [&"iron_grip"],
 			# Bronze scales, cream plates, a red wrestler's belt and wraps.
@@ -1169,7 +1169,7 @@ func _apply_zoner_kit(d: Resource) -> void:
 ## Grappler kit ("the clinch", docs/story_generals_kits.md §4.1):
 ## - Shop teaches ONLY Leg pick (heavy_low) and Spear (dash_attack).
 ## - Exclusive: Clinch (high throw), Bull catch (anti-air grab), Reversal
-##   (counter arm-lock hold), Lackey toss (Heel turn minion hurl), Mountain
+##   (counter arm-lock hold), Belt lasso (Heel turn ranged grab), Mountain
 ##   carry (super1), Giant swing (super2), Title match (ultimate).
 func _apply_grappler_kit(d: Resource) -> void:
 	# Mark every inherited role move exclusive; only Leg pick and Spear join the
@@ -1237,18 +1237,19 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"shake": 0.4, "exclusive": true,
 	})
 	_save_move(reversal)
-	# Lackey toss (Heel turn, exclusive): grabs a live friendly minion and hurls it at the player.
-	var lackey_toss := _mk({}, {
-		"id": &"dragon_grappler_lackey_toss", "pose": &"lackey_toss",
-		"is_throw": true, "is_heavy": true,
-		"hold_unbreakable": true, "hold_frames": 16, "hold_kind": &"lackey_toss",
-		"startup": 6, "active": 4, "recovery": 24, "damage": 120.0,
-		"hitstun": 24, "knockback": Vector3(0, 4.5, 9.5), "knockdown": true,
-		"guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 22.0,
-		"hitbox_offset": Vector3(0, 1.1, 0.0), "hitbox_radius": 0.75,
-		"grants_hit_ki": false, "shake": 0.45, "exclusive": true,
+	# Belt lasso (Heel turn's BLAST, exclusive): twirls the belt overhead (the tell), then a high grab
+	# out to mid range that reels you to arm's length. Duck it, sway off its line, or break it like the
+	# Clinch; both recover together, so the grab that follows is a guess. No armour of its own.
+	var belt_lasso := _mk({}, {
+		"id": &"dragon_grappler_belt_lasso", "pose": &"belt_lasso",
+		"height": HIGH, "is_throw": true, "is_heavy": true,
+		"hold_frames": 18, "hold_kind": &"lasso",
+		"startup": 20, "active": 4, "recovery": 36, "damage": 48.0,
+		"hitbox_offset": Vector3(0, 1.35, 0.8), "hitbox_radius": 0.35, "hitbox_length": 3.9,
+		"strike_range": 5.3, "track_frames": 12,
+		"grants_hit_ki": false, "shake": 0.25, "exclusive": true,
 	})
-	_save_move(lackey_toss)
+	_save_move(belt_lasso)
 	# Super 1: Mountain carry — stomps twice & lowers horns (tell), runs across arena with armour 2;
 	# carries on catch and slams down; sway sideways to make it overrun and stumble.
 	var mountain_carry := _mk({}, {
@@ -1299,7 +1300,7 @@ func _apply_grappler_kit(d: Resource) -> void:
 		"grants_hit_ki": false, "hitstop": 14, "shake": 0.9, "exclusive": true,
 	})
 	_save_move(title_match)
-	for extra: Resource in [clinch, leg_pick, bull_catch, spear, reversal, lackey_toss,
+	for extra: Resource in [clinch, leg_pick, bull_catch, spear, reversal, belt_lasso,
 			mountain_carry, giant_swing, title_match]:
 		d.moves.append(load(extra.resource_path))
 	d.throw = &"dragon_grappler_clinch"

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ej1pq"]
+
+[resource]
+script = ExtResource("1_ej1pq")
+id = &"dragon_grappler_belt_lasso"
+pose = &"belt_lasso"
+height = 1
+startup = 20
+active = 4
+recovery = 36
+damage = 12.0
+is_throw = true
+is_heavy = true
+shake = 0.25
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.35, 0.8)
+hitbox_radius = 0.35
+hitbox_length = 3.9
+track_frames = 12
+exclusive = true
+hold_frames = 18
+hold_kind = &"lasso"
+strike_range = 5.3

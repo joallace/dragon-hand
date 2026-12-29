@@ -131,18 +131,36 @@ const ICE_BLOCK_ALPHA := 0.4
 ## Meta on meshes VfxManager.afterimage() must not copy (the blob shadow).
 const NO_AFTERIMAGE := &"no_afterimage"
 
+## The plain stand the other poses and tracks were authored over: what a pose
+## that leaves out its body or legs means (complete_pose), and what a wind-up
+## coils away from (StrikeMotion). Not the fighting stance (&"idle"), so
+## restyling that never moves an attack's or taunt's feet.
+const NEUTRAL := {
+	&"torso": Vector3(-6, -12, 0), &"head": Vector3(4, 12, 0),
+	&"sh_l": Vector3(45, 0, -10), &"el_l": Vector3(105, 0, 0),
+	&"sh_r": Vector3(35, 0, 10), &"el_r": Vector3(115, 0, 0),
+	&"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
+	&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0),
+	&"wr_l": Vector3.ZERO, &"wr_r": Vector3.ZERO, &"root": Vector3(0, -0.04, 0),
+}
+## The joints complete_pose fills from NEUTRAL.
+const NEUTRAL_FILL: Array[StringName] = [&"torso", &"head", &"hip_l", &"kn_l", &"hip_r", &"kn_r", &"root"]
+
 ## Named poses: joint -> rotation (deg). "root" = body offset (m). Attacks
 ## are MoveTracks (KEY_POSES); these are states and the get-up strike.
-## Missing joints fall back to &"idle".
+## Missing arms fall back to &"idle"'s guard, the body and legs to NEUTRAL.
 const POSES := {
+	# Fighting stance, left side leading: the chest bladed away behind the
+	# lead shoulder, the lead fist reaching out at eye level, the rear fist
+	# cocked by the chin over a tucked elbow, the knees soft on staggered feet.
 	&"idle": {
-		&"torso": Vector3(-6, -12, 0), &"head": Vector3(4, 12, 0),
-		&"sh_l": Vector3(45, 0, -10), &"el_l": Vector3(105, 0, 0),
-		&"sh_r": Vector3(35, 0, 10), &"el_r": Vector3(115, 0, 0),
-		&"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
-		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0),
+		&"torso": Vector3(-9, -32, 0), &"head": Vector3(5, 30, 0),
+		&"sh_l": Vector3(58, 14, -6), &"el_l": Vector3(82, 0, 0),
+		&"sh_r": Vector3(38, 14, 6), &"el_r": Vector3(132, 28, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0),
 		&"wr_l": Vector3.ZERO, &"wr_r": Vector3.ZERO,
-		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.04, 0),
+		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.055, 0),
 		&"tail_1": Vector3.ZERO, &"tail_2": Vector3.ZERO, &"tail_3": Vector3.ZERO,
 		&"tail_4": Vector3.ZERO, &"tail_5": Vector3.ZERO,
 	},
@@ -151,9 +169,9 @@ const POSES := {
 	# forearm clutched over the ribs, the head lifted back up to keep the
 	# opponent in sight.
 	&"idle_hurt": {
-		&"torso": Vector3(-20, -8, 7), &"head": Vector3(14, 10, -5),
+		&"torso": Vector3(-22, -24, 7), &"head": Vector3(14, 24, -5),
 		&"sh_l": Vector3(22, 0, -14), &"el_l": Vector3(80, 0, 0),
-		&"sh_r": Vector3(8, 0, 32), &"el_r": Vector3(128, 0, 0),
+		&"sh_r": Vector3(12, 20, 14), &"el_r": Vector3(112, 48, 0),
 		&"hip_l": Vector3(24, 0, -6), &"kn_l": Vector3(-34, 0, 0),
 		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-28, 0, 0),
 		&"wr_l": Vector3(0, 0, 15), &"wr_r": Vector3(-20, 0, 0),
@@ -251,10 +269,15 @@ const POSES := {
 		&"root": Vector3(0, -0.395, 0),
 		&"tail_1": Vector3(-32, 0, 0), &"tail_2": Vector3(-16, 0, 0), &"tail_3": Vector3(-10, 0, 0),
 		&"tail_4": Vector3(10, 0, 0), &"tail_5": Vector3(30, 0, 0)},
+	# Standing guards keep the idle stance's feet: blocking never shuffles them.
 	&"guard": {&"torso": Vector3(-12, 0, 0), &"sh_l": Vector3(80, 0, -30), &"el_l": Vector3(115, 0, 0),
-		&"sh_r": Vector3(80, 0, 30), &"el_r": Vector3(115, 0, 0), &"head": Vector3(4, 0, 0)},
+		&"sh_r": Vector3(80, 0, 30), &"el_r": Vector3(115, 0, 0), &"head": Vector3(4, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
 	&"guard_stun": {&"torso": Vector3(10, 0, 0), &"sh_l": Vector3(80, 0, -30), &"el_l": Vector3(115, 0, 0),
-		&"sh_r": Vector3(80, 0, 30), &"el_r": Vector3(115, 0, 0)},
+		&"sh_r": Vector3(80, 0, 30), &"el_r": Vector3(115, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
 	&"guard_break": {&"torso": Vector3(25, 0, 0), &"head": Vector3(20, 0, 0), &"sh_l": Vector3(30, 0, -85),
 		&"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(30, 0, 85), &"el_r": Vector3(20, 0, 0)},
 	&"charge": {&"torso": Vector3(6, 0, 0), &"head": Vector3(12, 0, 0), &"sh_l": Vector3(10, 0, -45),
@@ -312,7 +335,9 @@ const POSES := {
 	# --- guard poses (GUARD state; Fighter.GUARD_POSE_NAMES) -------------------
 	&"guard_high": {&"torso": Vector3(-5, 0, 0), &"head": Vector3(10, 0, 0),
 		&"sh_l": Vector3(150, 0, 18), &"el_l": Vector3(70, 0, 0),
-		&"sh_r": Vector3(150, 0, -18), &"el_r": Vector3(70, 0, 0)},
+		&"sh_r": Vector3(150, 0, -18), &"el_r": Vector3(70, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
 	&"guard_low": {&"torso": Vector3(-30, 0, 0), &"head": Vector3(18, 0, 0),
 		&"sh_l": Vector3(35, 0, 12), &"el_l": Vector3(45, 0, 0),
 		&"sh_r": Vector3(35, 0, -12), &"el_r": Vector3(45, 0, 0),
@@ -352,7 +377,9 @@ const POSES := {
 	# of the guard poses while the shield is on the arm).
 	&"guard_shield": {&"torso": Vector3(-10, -18, 0), &"head": Vector3(8, 14, 0),
 		&"sh_l": Vector3(48, 0, -4), &"el_l": Vector3(46, 57, 112),
-		&"sh_r": Vector3(25, 0, 15), &"el_r": Vector3(110, 0, 0)},
+		&"sh_r": Vector3(25, 0, 15), &"el_r": Vector3(110, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
 	# Caught in the ice: hunched, arms half up, one knee giving.
 	&"frozen": {&"torso": Vector3(-14, 10, 4), &"head": Vector3(-4, -8, 6),
 		&"sh_l": Vector3(38, 0, 8), &"el_l": Vector3(110, 0, 0),
@@ -1274,7 +1301,7 @@ func _with_idle_motion(pose: Dictionary) -> Dictionary:
 		return pose
 	var a := Tuning.anim
 	var shift := lerpf(1.0, a.hurt_weight_shift_scale, _hurt_mix) * (1.0 - _charge_mix)
-	return _add_idle_motion(pose, true, _charge_depth(), shift)
+	return _add_idle_motion(pose, true, _charge_depth(), shift, st == &"idle")
 
 
 ## Breath depth for the current charge / hurt mix (1 idle .. the hurt pant's
@@ -1313,7 +1340,8 @@ func _advance_breath(delta: float, charging: bool, hurt := false) -> void:
 
 ## Idle life on `pose`: the breath (scaled by `depth`) and the weight shift
 ## (scaled by `shift`); `body` false = only the head (kneeling on its hands).
-func _add_idle_motion(pose: Dictionary, body := true, depth := 1.0, shift := 1.0) -> Dictionary:
+## `rock` = standing in the fighting stance: the rock between the feet too.
+func _add_idle_motion(pose: Dictionary, body := true, depth := 1.0, shift := 1.0, rock := false) -> Dictionary:
 	var a := Tuning.anim
 	var t := _time + _idle_phase
 	var b := breath() * depth
@@ -1330,7 +1358,31 @@ func _add_idle_motion(pose: Dictionary, body := true, depth := 1.0, shift := 1.0
 	out[&"sh_l"] = (pose.get(&"sh_l", idle[&"sh_l"]) as Vector3) - Vector3(0, 0, b * a.breath_deg)
 	out[&"sh_r"] = (pose.get(&"sh_r", idle[&"sh_r"]) as Vector3) + Vector3(0, 0, b * a.breath_deg)
 	out[ROOT] = (pose.get(ROOT, idle[ROOT]) as Vector3) + Vector3(0, b * a.breath_bob, 0)
+	if rock:
+		_add_stance_rock(out, t, shift)
 	return out
+
+
+## The fighting stance never stands dead still (Tuning.anim stance_*): the
+## weight rocks between the lead and rear foot, sinking into the knees at
+## each end, and the fists drift behind it, the rear one later and less so
+## the arms never move as a pair. The legs swing against the rock to leave
+## the boots where they are (ground_feet does the height).
+func _add_stance_rock(out: Dictionary, t: float, amount: float) -> void:
+	var a := Tuning.anim
+	var phase := t * TAU * a.stance_rock_hz
+	var fore := sin(phase) * amount  # + = onto the lead foot (-Z)
+	out[ROOT] = (out[ROOT] as Vector3) - Vector3(0, fore * fore * a.stance_dip, fore * a.stance_rock)
+	var swing := rad_to_deg(fore * a.stance_rock / HIP_HEIGHT)
+	for leg in LEG_JOINTS:
+		out[leg[0]] = (out.get(leg[0], _rest[leg[0]]) as Vector3) - Vector3(swing, 0, 0)
+		out[leg[2]] = (out.get(leg[2], _rest[leg[2]]) as Vector3) + Vector3(swing, 0, 0)
+	var lead := sin(phase - a.stance_lead_lag * TAU) * amount * a.stance_hand_deg
+	var rear := sin(phase - a.stance_rear_lag * TAU) * amount * a.stance_hand_deg * a.stance_rear_share
+	out[&"sh_l"] = (out[&"sh_l"] as Vector3) + Vector3(lead, 0, 0)
+	out[&"el_l"] = (out.get(&"el_l", _rest[&"el_l"]) as Vector3) - Vector3(lead * a.stance_elbow_share, 0, 0)
+	out[&"sh_r"] = (out[&"sh_r"] as Vector3) + Vector3(rear, 0, 0)
+	out[&"el_r"] = (out.get(&"el_r", _rest[&"el_r"]) as Vector3) - Vector3(rear * a.stance_elbow_share, 0, 0)
 
 
 ## Follow-through: the head trails the torso's turn (counter-rotates by the
@@ -1343,18 +1395,21 @@ func _apply_head_lag() -> void:
 	head.rotation_degrees -= Vector3(clampf(lag.x, -m, m), clampf(lag.y, -m, m), clampf(lag.z, -m, m))
 
 
-## `pose` with the joints it leaves out filled in (Tuning.anim "Rig"): the
-## chest takes chest_twist_share of the torso twist (the waist keeps the
-## rest), each ankle flattens its boot against the floor. Poses and tracks
+## `pose` with the joints it leaves out filled in: the body and legs from
+## NEUTRAL (missing arms stay out: the caller's base, the idle guard), and
+## (Tuning.anim "Rig") the chest takes chest_twist_share of the torso twist
+## (the waist keeps the rest), each ankle flattens its boot against the floor. Poses and tracks
 ## are written for the waist+chest as one torso; setting &"chest" or an
 ## ankle explicitly opts out. Every pose goes through this (the visual,
 ## tests and tools), so they all see the same body.
 static func complete_pose(pose: Dictionary) -> Dictionary:
 	var a := Tuning.anim
-	var idle: Dictionary = POSES[&"idle"]
 	var out := pose.duplicate()
+	for j in NEUTRAL_FILL:
+		if not out.has(j):
+			out[j] = NEUTRAL[j]
 	if not pose.has(&"chest"):
-		var t: Vector3 = pose.get(&"torso", idle[&"torso"])
+		var t: Vector3 = out[&"torso"]
 		# Only the twist: the chest pivot sits on the waist's vertical axis, so
 		# splitting Y keeps the shoulders where the pose put them; splitting
 		# pitch/roll would curve the spine instead.
@@ -1364,8 +1419,8 @@ static func complete_pose(pose: Dictionary) -> Dictionary:
 		var an := StringName("an" + sfx)
 		if pose.has(an):
 			continue
-		var hip: Vector3 = pose.get(StringName("hip" + sfx), idle[StringName("hip" + sfx)])
-		var kn: Vector3 = pose.get(StringName("kn" + sfx), idle[StringName("kn" + sfx)])
+		var hip: Vector3 = out[StringName("hip" + sfx)]
+		var kn: Vector3 = out[StringName("kn" + sfx)]
 		out[an] = Vector3(clampf(-(hip.x + kn.x), -a.ankle_max_deg, a.ankle_max_deg), 0, 0)
 	return out
 
@@ -2868,7 +2923,7 @@ func _preview_process(delta: float) -> void:
 	elif _preview_charging:
 		pose = _add_idle_motion(complete_pose(POSES[&"charge"]), true, _charge_depth(), 1.0 - _charge_mix)
 	else:
-		pose = _add_idle_motion(_stance_pose(), not _is_on_seat())
+		pose = _add_idle_motion(_stance_pose(), not _is_on_seat(), 1.0, 1.0, preview_stance == &"")
 	var seated := 0.0
 	if _is_on_seat():
 		seated = CrowdPoses.seated_share(pose)
@@ -2887,7 +2942,7 @@ func _preview_process(delta: float) -> void:
 		# A track sinks to its knees (the defeat): boots stay out of the floor
 		# on the way down, as in a match (only lifted: a hop leaves them).
 		ground_feet(seated >= 1.0)
-	elif m == null and _is_on_seat():
+	elif m == null and (_is_on_seat() or (preview_stance == &"" and not _preview_charging)):
 		ground_feet(true)
 	var preview_tail_authored := (m != null and _tracked and MoveTracks.uses_tail(m.pose)) or pose_uses_tail(pose)
 	var preview_charging := _preview_charging and m == null and _preview_track == &""

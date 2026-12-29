@@ -21,6 +21,8 @@ func _check(cond: bool, what: String) -> void:
 
 
 func _ready() -> void:
+	# The idle's own sink between the feet, held still: this measures landings.
+	Tuning.anim.stance_dip = 0.0
 	_test_breath_rate()
 	_test_charge_pulse()
 	_test_landing_squash()

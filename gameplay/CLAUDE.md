@@ -41,7 +41,11 @@ defeat: not fighter states, previews play them with
 "sfx" cues are reported by `preview_cue`, never played by the visual),
 every pose completed by
 `FighterVisual.complete_pose` (chest twist, flat feet) and sprung
-(`Tuning.anim`). On this rig torso/head +X tilts BACK. Feet:
+(`Tuning.anim`). Joints a pose leaves out: body and legs from
+`FighterVisual.NEUTRAL` (the plain stand the tracks were tuned over, keep
+it), arms from `idle`, the fighting stance; `idle`'s footing is matched to
+the strike steps (`strike_gait_test`, `move_tracks_test`) and shared by the
+standing guards. On this rig torso/head +X tilts BACK. Feet:
 `FighterVisual.ground_feet` (leg IK, last thing each frame) keeps boots
 out of the floor, so don't fix sinking with root offsets;
 `tests/fighter_feet_test` checks every body. Walk:

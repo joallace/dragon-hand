@@ -5,7 +5,8 @@ extends Node
 ## slumps into the hurt idle and pants (hurt_breath_hz, deeper), the breath
 ## easing over without jumping the cycle; healed back it returns to the
 ## normal stance; charging ki on the last bar still breathes the charge
-## breath; and the match HUD's bar glows for the hurt fighter only.
+## breath; and the match HUD's bar glows for the hurt fighter only. Also the
+## healthy idle's guard and its rock between the feet (AnimTuning stance_*).
 ##   godot --headless res://tests/hurt_idle_test.tscn
 
 const B := InputFrame.Btn
@@ -22,6 +23,7 @@ func _check(cond: bool, what: String) -> void:
 
 func _ready() -> void:
 	_test_stance()
+	_test_fighting_stance()
 	_test_charge_on_last_bar()
 	await _test_hud_glow()
 	print("HURT IDLE TEST %s" % ("PASS" if _ok else "FAIL"))
@@ -127,6 +129,36 @@ func _test_stance() -> void:
 	(d.sources[0] as ScriptedInput).stick_at_tick(d.tick + 1, d.tick + 61, Vector2(1, 0))
 	_tick(d, 30)
 	_check(f.current_state_name() == &"walk" and v.is_hurt_idle(), "walking on the last bar: hurt stance (%s)" % f.current_state_name())
+
+
+## The idle is a bladed guard, not mirrored arms: the lead fist well ahead
+## of the rear one; it rocks between the feet with the fists drifting apart
+## in time, and the boots never slide under it.
+func _test_fighting_stance() -> void:
+	var d := _new_match()
+	var v := _visual(d.fighters[0])
+	_tick(d, 90)
+	var joints: Array[StringName] = [&"an_l", &"an_r", &"wr_l", &"wr_r", &"hip_l"]
+	var lo := {}
+	var hi := {}
+	var ahead := INF
+	for i in 180:
+		_tick(d)
+		for j in joints:
+			var p := v.to_local((v._joints[j] as Node3D).global_position)
+			lo[j] = p.min(lo.get(j, p))
+			hi[j] = p.max(hi.get(j, p))
+		var lead := v.to_local((v._joints[&"wr_l"] as Node3D).global_position)
+		var rear := v.to_local((v._joints[&"wr_r"] as Node3D).global_position)
+		ahead = minf(ahead, rear.z - lead.z)
+	_check(ahead > 0.15, "the lead fist stays ahead of the rear one (%.2f m)" % ahead)
+	for j: StringName in [&"an_l", &"an_r"]:
+		var slide := Vector2(hi[j].x - lo[j].x, hi[j].z - lo[j].z).length()
+		_check(slide < 0.01, "idle: %s doesn't slide (%.4f m)" % [j, slide])
+	var rock: float = hi[&"hip_l"].z - lo[&"hip_l"].z
+	_check(rock > Tuning.anim.stance_rock, "the hips rock between the feet (%.3f m)" % rock)
+	for j: StringName in [&"wr_l", &"wr_r"]:
+		_check((hi[j] - lo[j]).length() > 0.02, "%s drifts (%.3f m)" % [j, (hi[j] - lo[j]).length()])
 
 
 func _test_charge_on_last_bar() -> void:

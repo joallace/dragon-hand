@@ -79,7 +79,7 @@ static func windup_of(pose: StringName) -> Dictionary:
 			and float(keys[1][0]) < 1.0 and float(keys[2][0]) <= 1.0 and float(keys[2][2]) > 1.0 \
 			and MoveTracks.KEY_POSES.has(keys[0][1]):
 		var a := Tuning.anim
-		var idle := FighterVisual.rest_pose()
+		var rest := FighterVisual.complete_pose(FighterVisual.NEUTRAL)
 		var load_pose := _full(keys[0][1])
 		var chain := CHAIN.duplicate()
 		var kick := _kick_chain(keys[2][1])
@@ -89,9 +89,9 @@ static func windup_of(pose: StringName) -> Dictionary:
 		var start := load_pose.duplicate()
 		var deep := load_pose.duplicate()
 		for j: StringName in chain:
-			var from_idle := (load_pose[j] as Vector3) - (idle[j] as Vector3)
-			start[j] = (load_pose[j] as Vector3) - from_idle * a.windup_unwound
-			deep[j] = (load_pose[j] as Vector3) + (from_idle * a.windup_coil).limit_length(a.windup_coil_max_deg)
+			var from_rest := (load_pose[j] as Vector3) - (rest[j] as Vector3)
+			start[j] = (load_pose[j] as Vector3) - from_rest * a.windup_unwound
+			deep[j] = (load_pose[j] as Vector3) + (from_rest * a.windup_coil).limit_length(a.windup_coil_max_deg)
 		w = {"hold": float(keys[1][0]), "contact": float(keys[2][0]), "ease": float(keys[2][2]),
 			"chain": chain, "start": start, "deep": deep, "hit": _full(keys[2][1])}
 	_windups[pose] = w

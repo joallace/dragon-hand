@@ -323,6 +323,10 @@ func _test_air_tech(id: StringName, height: float, smoothed := false) -> void:
 ## the drawn body, still near where it began, doesn't jump onto the sim's
 ## but slides onto it within a moment.
 func _test_cut_short() -> void:
+	# (The idle's rock between the feet moves the hips too: held still here,
+	# this is about the dodge's travel.)
+	var rock := Tuning.anim.stance_rock
+	Tuning.anim.stance_rock = 0.0
 	var d := _new_match(&"brawler", Vector3.ZERO, YAWED_AT)
 	var f := d.fighters[0]
 	var v := _visual(f)
@@ -342,6 +346,7 @@ func _test_cut_short() -> void:
 	var off := _drawn(v).distance_to(_flat(v.global_position))
 	_check(gap > 0.3, "cut short: the drawn body was well off the sim's (%.2f m)" % gap)
 	_check(jump <= CUT_MAX_STEP, "cut short: no jump onto the sim's (%.3f m in a frame at most)" % jump)
+	Tuning.anim.stance_rock = rock
 	_check(off <= MEET_TOLERANCE, "cut short: on the sim's %d frames later (%.4f m off)" % [CUT_SETTLE_FRAMES, off])
 	d.queue_free()
 

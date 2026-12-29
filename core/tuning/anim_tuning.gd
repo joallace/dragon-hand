@@ -32,6 +32,20 @@ extends Resource
 ## Slow side-to-side weight shift.
 @export var weight_shift_hz: float = 0.21
 @export var weight_shift_deg: float = 2.5
+## Standing in the fighting stance, the weight rocks between the feet:
+## stance_rock (m) each way at stance_rock_hz, the body sinking stance_dip
+## (m) into the knees at each end. The lead fist drifts stance_hand_deg
+## behind it, the rear one stance_rear_share of that; each lags the rock by
+## its own share of a cycle, so the arms never move as a pair. The elbow
+## gives back stance_elbow_share of the shoulder's swing.
+@export var stance_rock_hz: float = 0.8
+@export var stance_rock: float = 0.022
+@export var stance_dip: float = 0.014
+@export var stance_hand_deg: float = 5.0
+@export var stance_rear_share: float = 0.5
+@export var stance_elbow_share: float = 1.4
+@export var stance_lead_lag: float = 0.12
+@export var stance_rear_lag: float = 0.4
 ## Charging ki the breath heaves: faster (the rate eases between the two at
 ## charge_breath_blend /s, the cycle never jumps), deeper by
 ## charge_breath_scale, no weight shift. The ki aura swells on each

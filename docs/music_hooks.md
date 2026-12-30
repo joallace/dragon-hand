@@ -117,8 +117,8 @@ each moment.
 In story mode the general (at the HQ, the final boss) comes in alone once
 its wave is down, with a 3.3 s leap nobody can act in
 (`Tuning.story.general_entrance_frames`). The songs of the stages on the
-story's map have a section for it, a tenser version of the same theme: the
-`boss` cue, on from the entrance to the end of the run. All seven are built
+story's map and the HQ's have a section for it, a tenser version of the same theme: the
+`boss` cue, on from the entrance to the end of the run. All eight are built
 the same way:
 
 - **Entrance.** Everything stops on the next eighth under a sting (the
@@ -137,8 +137,9 @@ the same way:
   a part of the boss form, and all of them sit in one `$:` block behind a
   `.pick()`, so a fight without a boss doesn't pay for them.
 
-Not for the match theme (no story stage plays it). The Dragon Clan HQ plays
-Giza's song, so Giza's section is the clan leader's.
+Not for the match theme (no story stage plays it). The Dragon Clan HQ's
+is the Dragon Emperor's: one section for his three forms (nothing publishes
+which form he is in).
 
 ## What the match publishes
 

@@ -15,6 +15,11 @@ const SILENT_PEAK := 1e-3
 ## decay for a while: "replaced" means this much quieter than it was.
 const REPLACED_PEAK := 0.05
 const FRAME_RATE := 60.0
+const CHOIR_SONG := """setcpm(60)
+$: note("[a3,e4]").s("choir_ah").attack(.05).sustain(1).release(.1).gain(1)
+"""
+## The song before it has faded out by then.
+const CHOIR_SETTLE_SEC := 2.0
 ## An engine that plays by itself, with frames this slow (a phone under
 ## load), must still put out about a second of music per second.
 const SLOW_FRAME_MSEC := 80
@@ -58,6 +63,14 @@ func _ready() -> void:
 	var stats: Dictionary = await _play(seconds)
 	_check(stats.finite and stats.rms > AUDIBLE_RMS and stats.peak <= 1.0,
 			"match track sounds: rms %.3f peak %.3f, slowest render %.2f ms" % [stats.rms, stats.peak, stats.slowest_ms])
+
+	# Only recorded sounds: silent if the samples never reached the synth.
+	loaded = await _load(CHOIR_SONG)
+	await _play(CHOIR_SETTLE_SEC)
+	stats = await _play(1.0)
+	_check(loaded[0] and loaded[1] == "" and stats.finite and stats.rms > AUDIBLE_RMS,
+			"the recorded choir sounds: rms %.3f %s" % [stats.rms, loaded.slice(0, 2)])
+	loaded = await _load(match_song)
 
 	if _engine.plays_itself():
 		# The synth runs on the audio thread: slow frames must not starve it

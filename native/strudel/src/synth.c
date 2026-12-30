@@ -1,11 +1,16 @@
 /* See synth.h. Freestanding C: no libc, no libm. */
 #include "synth.h"
 
+#include <stddef.h>
+
 #define MAX_VOICES 128
 #define SOFT_VOICES 112 /* past this many, the oldest voice fades out to make room */
 #define STEAL_FADE_SECONDS 0.05f
 #define MAX_LANES 16 /* supersaw unison ceiling */
 #define ORBITS 16
+#define MAX_ZONES 32 /* recorded notes in the sample file */
+#define SAMPLE_MAGIC 0x31534847u /* "GHS1" */
+#define PCM_SCALE (1.0f / 32768.0f)
 #define MAX_EVENTS 2048
 #define CHUNK 128 /* frames mixed per pass */
 #define CTRL 16 /* samples between pitch / filter updates */
@@ -84,6 +89,10 @@ typedef struct {
 	int lanes, stereo;
 	float lane_phase[MAX_LANES], lane_ratio[MAX_LANES], lane_l[MAX_LANES], lane_r[MAX_LANES];
 	float pw, pw_dt, pw_sweep, pw_phase;
+	const int16_t *pcm; /* sampled voice: its zone's loop */
+	int32_t pcm_frames;
+	float pcm_step; /* frames per cycle of the note */
+	double pcm_pos;
 	float cutoff, lp_k, lp_env, lp_attack, lp_decay, lp_sustain, lp_release;
 	float lp_a1, lp_a2, lp_a3, lp_ic1[2], lp_ic2[2];
 	float hcutoff, hp_k, hp_a1, hp_a2, hp_a3, hp_ic1[2], hp_ic2[2];
@@ -112,6 +121,13 @@ typedef struct {
 	int len, pos;
 } Allpass;
 
+typedef struct {
+	int bank;
+	const int16_t *pcm;
+	int32_t frames;
+	float rate, freq;
+} Zone;
+
 struct Synth {
 	float rate;
 	float master_gain;
@@ -131,6 +147,9 @@ struct Synth {
 	float duck_gain[ORBITS][CHUNK];
 	float comp_env, comp_attack, comp_release;
 	float limit_env, limit_release;
+	/* Kept by syn_reset(), which clears everything above. */
+	int zone_count;
+	Zone zones[MAX_ZONES];
 };
 
 /* ---- math without libm ---- */
@@ -355,6 +374,24 @@ static void setup_lanes(Voice *v, const float *f) {
 	}
 }
 
+/* The recorded note of `bank` nearest to `freq` (as a ratio), or null. */
+static const Zone *find_zone(const Synth *s, int bank, float freq) {
+	const Zone *best = 0;
+	float best_ratio = 0.0f;
+	for (int i = 0; i < s->zone_count; i++) {
+		const Zone *z = &s->zones[i];
+		if (z->bank != bank) {
+			continue;
+		}
+		float ratio = z->freq > freq ? z->freq / freq : freq / z->freq;
+		if (!best || ratio < best_ratio) {
+			best = z;
+			best_ratio = ratio;
+		}
+	}
+	return best;
+}
+
 /* Starts a voice from event fields. exp_tau > 0 selects a drum-style
  * exponential decay; pitch_oct sweeps the pitch down from that many octaves
  * above freq with time constant pitch_tau. */
@@ -412,6 +449,18 @@ static void start_voice(Synth *s, const float *f, int wave, float exp_tau, float
 	}
 	if (wave == SYN_SRC_SUPERSAW) {
 		setup_lanes(v, f);
+	}
+	if (wave >= SYN_SRC_SAMPLE) {
+		const Zone *z = find_zone(s, wave - SYN_SRC_SAMPLE, v->freq);
+		if (!z) {
+			v->active = 0;
+			return;
+		}
+		v->pcm = z->pcm;
+		v->pcm_frames = z->frames;
+		v->pcm_step = z->rate / z->freq;
+		v->pcm_pos = (double)((noise(v) + 1.0f) * 0.5f) * (double)z->frames;
+		v->stereo = 1;
 	}
 	if (wave == SYN_SRC_PULSE) {
 		v->pw = f[SYN_PW] > 0.0f ? f[SYN_PW] : DEFAULT_PULSE_WIDTH;
@@ -596,7 +645,11 @@ static void start_event(Synth *s, const float *f) {
 			break;
 		}
 		default:
-			if (source >= SYN_SRC_SINE && source <= SYN_SRC_PULSE && (f[SYN_FREQ] > 0.0f || (source >= SYN_SRC_WHITE && source <= SYN_SRC_BROWN))) {
+			if (source >= SYN_SRC_SAMPLE && source < SYN_SRC_SAMPLE + SYN_BANKS) {
+				if (f[SYN_FREQ] > 0.0f) {
+					start_voice(s, f, source, 0.0f, 0.0f, 0.0f);
+				}
+			} else if (source >= SYN_SRC_SINE && source <= SYN_SRC_PULSE && (f[SYN_FREQ] > 0.0f || (source >= SYN_SRC_WHITE && source <= SYN_SRC_BROWN))) {
 				start_voice(s, f, source, 0.0f, 0.0f, 0.0f);
 			}
 			break;
@@ -640,7 +693,24 @@ static void voice_control(const Synth *s, Voice *v) {
 	}
 }
 
-/* One sample into out[0] (mono) or out[0..1] (a stereo supersaw). */
+/* A loop read at a fractional frame (0 <= pos < frames), cubic (Hermite). */
+static float read_loop(const int16_t *pcm, int32_t frames, double pos) {
+	int32_t i = (int32_t)pos;
+	if (i >= frames) {
+		i = frames - 1;
+	}
+	float t = (float)(pos - (double)i);
+	float a = (float)pcm[i > 0 ? i - 1 : frames - 1];
+	float b = (float)pcm[i];
+	float c = (float)pcm[i + 1 < frames ? i + 1 : i + 1 - frames];
+	float d = (float)pcm[i + 2 < frames ? i + 2 : i + 2 - frames];
+	float c1 = 0.5f * (c - a);
+	float c2 = a - 2.5f * b + 2.0f * c - 0.5f * d;
+	float c3 = 0.5f * (d - a) + 1.5f * (b - c);
+	return (((c3 * t + c2) * t + c1) * t + b) * PCM_SCALE;
+}
+
+/* One sample into out[0] (mono) or out[0..1] (a stereo supersaw or a loop). */
 static void oscillator(Voice *v, float *out) {
 	float inc = v->dt;
 	if (v->fm_index != 0.0f) {
@@ -661,6 +731,29 @@ static void oscillator(Voice *v, float *out) {
 		}
 		out[0] = l; /* mono: every lane is centred, so l == r */
 		out[1] = r;
+		return;
+	}
+	if (v->pcm) {
+		double frames = (double)v->pcm_frames;
+		double pos = v->pcm_pos + (double)(inc * v->pcm_step);
+		if (!(pos >= 0.0 && pos < frames)) {
+			/* In one step: an extreme bend skips many loops a sample, and deep
+			 * FM runs backwards. */
+			double loops = pos / frames;
+			if (!(loops > -1e15 && loops < 1e15)) {
+				loops = 0.0;
+				pos = 0.0;
+			}
+			int64_t whole = (int64_t)loops;
+			pos -= (double)(whole - (loops < (double)whole)) * frames;
+			if (!(pos >= 0.0 && pos < frames)) { /* rounding */
+				pos = 0.0;
+			}
+		}
+		v->pcm_pos = pos;
+		double other = pos + 0.5 * frames;
+		out[0] = read_loop(v->pcm, v->pcm_frames, pos);
+		out[1] = read_loop(v->pcm, v->pcm_frames, other >= frames ? other - frames : other);
 		return;
 	}
 	v->phase += inc;
@@ -956,7 +1049,7 @@ static float follower(const Synth *s, float seconds) {
 void syn_reset(Synth *s) {
 	float rate = s->rate;
 	float master_gain = s->master_gain;
-	zero(s, sizeof(Synth));
+	zero(s, (uint32_t)offsetof(Synth, zone_count));
 	s->rate = rate;
 	s->master_gain = master_gain;
 	s->rng = NOISE_SEED;
@@ -985,7 +1078,40 @@ void syn_reset(Synth *s) {
 void syn_init(Synth *s, float sample_rate) {
 	s->rate = sample_rate > 8000.0f ? sample_rate : 8000.0f;
 	s->master_gain = 1.0f;
+	s->zone_count = 0;
 	syn_reset(s);
+}
+
+int syn_load_samples(Synth *s, const void *file, int bytes) {
+	const uint32_t *head = (const uint32_t *)file;
+	/* Voices may be reading the samples being replaced. */
+	for (int i = 0; i < MAX_VOICES; i++) {
+		if (s->voices[i].pcm) {
+			s->voices[i].active = 0;
+		}
+	}
+	s->zone_count = 0;
+	if (bytes < 8 || head[0] != SAMPLE_MAGIC || head[1] > MAX_ZONES) {
+		return 0;
+	}
+	int count = (int)head[1];
+	int64_t at = 8 + 16 * (int64_t)count;
+	if (at > bytes) {
+		return 0;
+	}
+	for (int i = 0; i < count; i++) {
+		const uint32_t *h = head + 2 + 4 * i;
+		const float *hf = (const float *)(const void *)h;
+		Zone z = { (int)h[0], (const int16_t *)(const void *)((const char *)file + at), (int32_t)h[1], hf[2], hf[3] };
+		at += 2 * (int64_t)h[1];
+		if (h[0] >= SYN_BANKS || h[1] < 4 || at > bytes || !(z.rate >= 1000.0f && z.rate <= 192000.0f)
+				|| !(z.freq >= 10.0f && z.freq <= 20000.0f)) {
+			return 0;
+		}
+		s->zones[i] = z;
+	}
+	s->zone_count = count;
+	return count;
 }
 
 void syn_set_master_gain(Synth *s, float gain) {

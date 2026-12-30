@@ -147,6 +147,36 @@ that track, kept note for note, with the fight added under it.
   deep hit and a B7 stab ring out, an atabaque heartbeat. Final KO: E
   minor. With no game state: the same 3044 notes over 70 s.
 
+## dragon_hq: a lament for an emperor (new, awaiting a listen)
+
+The final stage. The user asked for something inspired by "Bergentrückung"
+(Asgore's prelude in Undertale), but tenser, with the generated choir. Taken
+from it: the mood (a king who has to be fought, grief before rage, a slow
+choir over broken chords); no melody or progression is quoted.
+
+- **Place:** the court choir (recorded singers, `choir_ah` / `choir_oh`), a
+  lyre, a tolling bell, Roman horns, gold struck on an anvil. G minor, 138
+  BPM in 12/8, the only stage song in triplets.
+- **Idea:** the old lament bass, sinking by half steps under the riff (G F# F E
+  Eb D C# D); the climax answers with the throne theme (a step, a rise, a long
+  look down) on the bII.
+- **Fight:** a resonant gallop bass, a military backbeat, stabs three against
+  the bar's four, the choir chanting faster and faster in the build.
+- **Form:** A lyre + ground, the choir hushed, then open; B the theme, choir and
+  horns; break (D pedal, the choir almost alone); build; A' horn counter-line.
+- **Balance:** the bass carries "aggressive" here too (boss form 0.19 -> 0.46 by
+  its level and resonance alone); taking the choir out made no difference.
+- **Reacts** (Beach Bar's moments). FIGHT!: the choir shouts twice. Ultimate:
+  everything stops under the choir on the b9, half a bar of timpani roll, the
+  climax for 8 bars. Danger: the band drops out for 4 bars of drums and anvil,
+  the choir climbs the D7b9 to call it back. Round KO: a deep hit and the
+  choir's D7b9, a timpani heartbeat. Final KO: G major, the song's only
+  major rest.
+- **Boss (the Dragon Emperor):** out: the lyre. In: the throne theme down among
+  the men in octaves with Ab and Db, the women shouting back, trombones three
+  against four, a bass in unbroken triplets, the anvil on two and four; the
+  bell and the choir on G against Ab walk him in.
+
 ## story_map: the clan's march, the fighter's answer (new, awaiting a listen)
 
 Story mode's world map (not a fight: the walk between two). The user asked
@@ -192,7 +222,7 @@ boss". What each takes out of its theme and puts in (chords in the headers):
 - **times_square**: out: four on the floor, open hats, the arpeggio. In:
   half time, a wobbling reese and an 808, an alarm ticking on the half
   step, the LED lead an octave down.
-- **giza** (also the HQ, so the clan leader's): out: sagat, oud. In: war
+- **giza**: out: sagat, oud. In: war
   horns and a choir, the mizmar's call an octave down, the snake in
   sixteenths, Bb (the tritone) against E.
 

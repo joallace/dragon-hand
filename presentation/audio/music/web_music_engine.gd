@@ -74,7 +74,8 @@ func _init(sample_rate: float) -> void:
 		"deadline_step_msec": t.web_deadline_step_msec,
 	}
 	_id = int(_host.create(FileAccess.get_file_as_string(StrudelEngine.BUNDLE),
-			Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(SYNTH_WASM)), JSON.stringify(config)))
+			Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(SYNTH_WASM)),
+			Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(StrudelEngine.SAMPLES)), JSON.stringify(config)))
 	if _id <= 0:
 		_host = null
 

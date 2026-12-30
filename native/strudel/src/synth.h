@@ -107,8 +107,11 @@ enum {
 	SYN_SRC_HT,
 	SYN_SRC_CR,
 	SYN_SRC_RD,
-	SYN_SRC_SBD /* synth bass drum: SYN_FREQ, SYN_DECAY body, SYN_PENV / SYN_PDECAY drop */
+	SYN_SRC_SBD, /* synth bass drum: SYN_FREQ, SYN_DECAY body, SYN_PENV / SYN_PDECAY drop */
+	SYN_SRC_SAMPLE = 32 /* .. + SYN_BANKS - 1: a bank of syn_load_samples(), pitched like an oscillator */
 };
+
+#define SYN_BANKS 8
 
 typedef struct Synth Synth;
 
@@ -117,6 +120,17 @@ uint32_t syn_sizeof(void);
 void syn_init(Synth *s, float sample_rate);
 /* Drops every voice, queued event and effect tail; the clock restarts at 0. */
 void syn_reset(Synth *s);
+/* The recorded sounds of SYN_SRC_SAMPLE + bank, kept across syn_reset()
+ * (syn_init() forgets them). `file` is read in place: 4-byte aligned, and it
+ * must outlive the synth. Little-endian:
+ *   "GHS1", uint32 zone count,
+ *   per zone: uint32 bank, uint32 frames, float sample rate, float Hz,
+ *   then each zone's frames, int16 mono.
+ * A zone is one seamless loop of a held note; a note plays the zone of its
+ * bank nearest in pitch, from a random point, the right ear half a loop
+ * apart from the left. Returns the zones loaded, 0 (and no samples) when the
+ * file makes no sense. */
+int syn_load_samples(Synth *s, const void *file, int bytes);
 /* Queues `count` events. Events already in the past start immediately. */
 void syn_schedule(Synth *s, const double *records, int count);
 /* Renders `frames` stereo frames into out[2 * frames] and advances the clock. */

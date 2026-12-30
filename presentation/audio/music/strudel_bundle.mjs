@@ -26921,9 +26921,13 @@ var SRC = {
   cr: 25,
   cy: 25,
   rd: 26,
-  sbd: 27
+  sbd: 27,
+  choir_ah: 32,
+  choir_oh: 33
+  // recorded (tools/generate_choir_samples.gd)
 };
 var FIRST_DRUM = SRC.bd;
+var LAST_DRUM = SRC.sbd;
 var DEFAULT_CPS = 0.5;
 var DEFAULT_SOURCE = "triangle";
 var DEFAULT_NOTE = 36;
@@ -27068,7 +27072,7 @@ function record(out, hap, start, duration, cps) {
     return;
   }
   const source = SRC[name3];
-  const drum = source >= FIRST_DRUM;
+  const drum = source >= FIRST_DRUM && source <= LAST_DRUM;
   const base = out.length;
   for (let i2 = 0; i2 < FIELDS; i2++) out.push(0);
   const amp = envelope(value2.attack, value2.decay, value2.sustain, value2.release, AMP_ENVELOPE);

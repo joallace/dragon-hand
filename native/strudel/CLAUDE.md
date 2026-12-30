@@ -15,6 +15,10 @@ directly). A new control = a field appended before `SYN_RESERVED` in
 enum in `tests/music_test.gd`, `FIELDS` in `tools/music_render.gd`; then
 rebuild all three (bundle, `build.sh`, `web/build_wasm.sh`).
 
+Recorded sounds (`SYN_SRC_SAMPLE` + bank) come from one file both hosts hand
+to `syn_load_samples` (layout in `synth.h`; rendered by
+`tools/generate_choir_samples.gd`).
+
 `js/`: the bundle's sources (`host.mjs` glue, pinned npm packages); after
 editing, `npm ci --ignore-scripts && npm run build` there (needs Node) and
 commit the regenerated `presentation/audio/music/strudel_bundle.*`.

@@ -102,7 +102,8 @@ Each area's details live in its own `CLAUDE.md`, read it before working there.
   hand-edit the .wav files; rerun the script, then `--import`. Exception: the
   ringside crowd (`crowd_*.wav`) is synthesized voices, edited in `RECIPES`
   of `tools/generate_crowd_sfx.gd`; so is the power choir
-  (`tools/generate_choir_sfx.gd`).
+  (`tools/generate_choir_sfx.gd`) and the songs' choir
+  (`tools/generate_choir_samples.gd`).
 - Generated assets are never hand-edited: fighter models come from
   `tools/blender/build_fighter.py` (`gameplay/CLAUDE.md`).
 - Gameplay runs only in `sim_tick` (never `_process`/`_physics_process`), must

@@ -8,6 +8,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 OUT="${1:-../../../presentation/audio/music/synth.wasm}"
 clang --target=wasm32 -O2 -nostdlib -ffreestanding -fno-builtin -Wall -Wextra \
-	-Wl,--no-entry -Wl,--strip-all -Wl,--initial-memory=4194304 \
+	-Wl,--no-entry -Wl,--strip-all -Wl,--initial-memory=5242880 \
 	-o "$OUT" synth_wasm.c
 ls -l "$OUT"

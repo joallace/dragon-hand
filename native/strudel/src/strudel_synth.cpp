@@ -14,6 +14,7 @@ const int MAX_RENDER_FRAMES = 1 << 20;
 void StrudelSynth::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "sample_rate"), &StrudelSynth::setup);
 	ClassDB::bind_method(D_METHOD("reset"), &StrudelSynth::reset);
+	ClassDB::bind_method(D_METHOD("load_samples", "file"), &StrudelSynth::load_samples);
 	ClassDB::bind_method(D_METHOD("get_event_fields"), &StrudelSynth::get_event_fields);
 	ClassDB::bind_method(D_METHOD("schedule", "records"), &StrudelSynth::schedule);
 	ClassDB::bind_method(D_METHOD("render", "frames"), &StrudelSynth::render);
@@ -40,6 +41,13 @@ void StrudelSynth::setup(double p_sample_rate) {
 void StrudelSynth::reset() {
 	std::lock_guard<std::mutex> lock(mutex);
 	syn_reset(synth);
+}
+
+int StrudelSynth::load_samples(const PackedByteArray &p_file) {
+	std::lock_guard<std::mutex> lock(mutex);
+	PackedByteArray previous = samples; // alive until the synth has let go of it
+	samples = p_file;
+	return syn_load_samples(synth, samples.ptr(), (int)samples.size());
 }
 
 void StrudelSynth::schedule(const PackedFloat64Array &p_records) {

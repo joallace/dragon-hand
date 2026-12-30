@@ -47,6 +47,17 @@ extends Resource
 ## The stage's general (the last: the final boss) CPU level.
 @export var general_level: PackedInt32Array = PackedInt32Array([3, 4, 5, 6, 7])
 
+@export_group("Party (co-op runs, SPEC_story §12)")
+## What each player past the first adds to a stage, percent of its solo
+## value (party_scaled): minions per wave,
+@export_range(0, 300) var party_enemies_percent: int = 50
+## the general's (or final boss's) max health,
+@export_range(0, 300) var party_boss_health_percent: int = 60
+## the gold of the minions and of the general (purses are per player),
+@export_range(0, 300) var party_gold_percent: int = 75
+## and the minions' health orbs.
+@export_range(0, 300) var party_health_drops_percent: int = 75
+
 @export_group("Generals")
 ## True: every dragon general is playable from the start. False: a general
 ## joins the playable roster once beaten in story mode (StoryUnlocks.generals).
@@ -165,6 +176,12 @@ extends Resource
 ## Number of stages in a run: the generals' plus the HQ.
 func stage_count() -> int:
 	return generals_per_run + 1
+
+
+## `base` for a party of `players`: `percent` more of it per player past the
+## first, rounded (integers only: the same on every peer).
+static func party_scaled(base: int, percent: int, players: int) -> int:
+	return (base * (100 + percent * maxi(players - 1, 0)) + 50) / 100
 
 
 ## Entry `stage` of `values`, or its last entry past the end (1 when empty).

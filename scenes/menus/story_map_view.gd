@@ -913,7 +913,7 @@ func _build_miniature() -> void:
 	_visual.name = "Fighter"
 	_visual.preview_def = def
 	_visual.preview_live = true
-	_visual.preview_tint = def.color
+	_visual.preview_tint = StoryRun.color_of(p)
 	_visual.own_floor = true
 	_anchor.add_child(_visual)
 

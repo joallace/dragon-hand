@@ -9,14 +9,16 @@ extends Node
 ## for the session (e.g. coop.melee_tokens_per_player=1).
 ## `story=<stage>` (SPEC_story §15) plays that story stage instead, built by
 ## StoryRun.stage_config (its waves, general, levels), the offscreen rule
-## off only, with one CPU player at `level`; `seconds` still caps a run.
+## off only, with `humans` CPU players at `level` (a party: the stage grows
+## with it, Tuning.story party_*); `seconds` still caps a run, `seed` is the
+## first run's (split a long batch over processes).
 ## It reports clear rate, stage length, when the general entered and the
 ## player's health left (what carries to the next stage). `general=<id>`
 ## (e.g. dragon_bulwark) makes that the stage's general instead of the drawn one.
 
 ## Attacker state name -> hits landed on team 0 without a token on the victim.
 var _untokened_states: Dictionary = {}
-var _args := {"runs": 8, "humans": 1, "enemies": 4, "level": 3, "enemy_level": 3, "seconds": 120, "story": -1}
+var _args := {"runs": 8, "humans": 1, "enemies": 4, "level": 3, "enemy_level": 3, "seconds": 120, "story": -1, "seed": 1000}
 var _general: StringName = &""
 
 
@@ -86,17 +88,20 @@ func _story_batch(stage: int) -> void:
 	var health := 0.0
 	var n: int = _args["runs"]
 	for i in n:
-		var chars: Array[StringName] = [&"brawler"]
-		var run := StoryRun.create(1000 + i, chars)
+		var chars: Array[StringName] = []
+		chars.resize(clampi(_args["humans"], 1, StoryRun.MAX_PLAYERS))
+		chars.fill(&"brawler")
+		var run := StoryRun.create(_args["seed"] + i, chars)
 		run.stage = clampi(stage, 0, run.stage_count() - 1)
 		if _general != &"" and run.stage < run.generals.size():
 			run.generals[run.stage] = _general
 		var cfg := run.stage_config()
-		cfg.players[0].input_kind = PlayerSlotConfig.InputKind.CPU
-		cfg.players[0].cpu_level = _args["level"]
+		for p in cfg.players:
+			p.input_kind = PlayerSlotConfig.InputKind.CPU
+			p.cpu_level = _args["level"]
 		cfg.round_time_seconds = _args["seconds"]
 		var entered := [-1]
-		var r := _run(1000 + i, cfg, func(d: MatchDirector) -> void:
+		var r := _run(_args["seed"] + i, cfg, func(d: MatchDirector) -> void:
 			if entered[0] < 0 and d.coop != null and d.coop.is_last_wave() and not d.coop.boss_pending():
 				entered[0] = d.tick)
 		cleared += int(r["cleared"])

@@ -54,6 +54,14 @@ extends RefCounted
 ## shared level makes an override, stepping back onto it follows it again).
 ## `level_of` resolves a level for the MatchConfig.
 ##
+## Story (Mode.STORY, offline only: SPEC_story §12): the lobby gathers a
+## party of MIN_PARTY..max_humans, with no enemy rules and no stage picker;
+## the screen then takes `party_run` / `party_devices` to the world map. With
+## a party's run saved (`story_saved`) the tab opens on continuing it
+## (`story_resume`, the STORY_RUN rule switches to a new run): one slot per
+## player of that run with their fighter and colour locked, LEFT / RIGHT hops
+## to another free one (`_claim`), and a CPU stands in for those nobody took.
+##
 ## Memory (offline, `remember` / `restore`): the rules, picks and CPU seats
 ## of the last visit per mode come back on the next one; with
 ## `with_players` (back from a match: Change Setup) the joined players are
@@ -67,7 +75,7 @@ enum Row {
 	COOP_STRUCTURE, ENEMY_COUNT, WAVES, ENEMY_LEVEL, ENEMY_ROSTER,
 	ALLY, ALLY_LEVEL, ALLY_CHARACTER, FRIENDLY_FIRE, MODE,
 	TEAM, SEAT, SEAT_TYPE, SEAT_TEAM, LOCK_TEAMS, COLOR, STAGE, CPU_LEVEL_ALL,
-	ENEMY_SPECIALS, ENEMY_HEALTH, BOSS_STATS,
+	ENEMY_SPECIALS, ENEMY_HEALTH, BOSS_STATS, STORY_RUN,
 }  # SEAT and STAGE are unused (they keep the other rows' wire values; the
    # stage is picked on the stage picker, `set_stage`)
 
@@ -83,7 +91,10 @@ const EV_JOIN := &"join"
 const EV_SEAT := &"seat"
 
 ## Offline modes, in MODE row order.
-const LOCAL_MODES: Array[MatchConfig.Mode] = [MatchConfig.Mode.LOCAL_VERSUS, MatchConfig.Mode.COOP]
+const LOCAL_MODES: Array[MatchConfig.Mode] = [MatchConfig.Mode.LOCAL_VERSUS, MatchConfig.Mode.COOP,
+	MatchConfig.Mode.STORY]
+## Fewest players of a new story party (alone: the story screen's solo run).
+const MIN_PARTY := 2
 const ONLINE_MODES: Array[MatchConfig.Mode] = [MatchConfig.Mode.ONLINE, MatchConfig.Mode.COOP]
 const MIN_ROUNDS := 1
 const MAX_ROUNDS := 5
@@ -97,6 +108,8 @@ const LEVEL_ALL := -1
 static var _memory: Dictionary = {}
 ## Co-op run setup remembered across visits (separate from versus).
 static var _coop_memory: Dictionary = {}
+## The story party's picks and players.
+static var _story_memory: Dictionary = {}
 ## The CPU level rule, remembered for both modes (-1: not set yet).
 static var _memory_level_all: int = -1
 
@@ -133,6 +146,15 @@ var time_options: PackedInt32Array
 var stage_index: int = 0
 ## The stage picker is up (see the header; read it through stage_pick_open).
 var picking_stage := false
+
+# Story party (STORY mode only).
+## The party's run in the suspend file, or null.
+var story_saved: StoryRun
+## Going on with story_saved (its players' slots) instead of a new run.
+var story_resume := false
+## What happened to a saved run that can't go on ("" = nothing; the screen
+## shows it once).
+var story_note := ""
 
 # Co-op run setup (COOP mode only).
 var coop_structure: int = Tuning.coop.default_structure
@@ -187,8 +209,15 @@ func roster() -> Array[StringName]:
 ## Switch mode: rebuild the slot layout, keeping joined humans (and their
 ## picks) where the new layout still has a human slot.
 func set_mode(m: MatchConfig.Mode) -> void:
-	var old := slots.duplicate()
+	if m == MatchConfig.Mode.STORY:
+		_load_story()
 	mode = m
+	_relayout()
+
+
+## Build the mode's slots anew around who is there (see set_mode).
+func _relayout() -> void:
+	var old := slots.duplicate()
 	configure_for_mode()
 	# Offline players keep their slot number where the new layout has it.
 	var keep_index := not online
@@ -217,6 +246,9 @@ func configure_for_mode() -> void:
 	match mode:
 		MatchConfig.Mode.COOP:
 			for i in mini(Tuning.net.max_humans, Tuning.net.max_fighters):
+				types.append(SlotType.HUMAN)
+		MatchConfig.Mode.STORY:
+			for i in story_saved.players.size() if story_resume else _party_places():
 				types.append(SlotType.HUMAN)
 		_:
 			for i in Tuning.net.max_fighters:
@@ -256,6 +288,8 @@ func mode_fits(m: MatchConfig.Mode) -> bool:
 	match m:
 		MatchConfig.Mode.COOP:
 			places = mini(Tuning.net.max_humans, Tuning.net.max_fighters)
+		MatchConfig.Mode.STORY:
+			places = _party_places()
 	return joined_humans() <= places
 
 
@@ -263,11 +297,105 @@ static func mode_name(m: MatchConfig.Mode) -> String:
 	match m:
 		MatchConfig.Mode.COOP:
 			return "Co-op"
+		MatchConfig.Mode.STORY:
+			return "Story"
 	return "Versus"
 
 
 func is_coop() -> bool:
 	return mode == MatchConfig.Mode.COOP
+
+
+func is_story() -> bool:
+	return mode == MatchConfig.Mode.STORY
+
+
+# --- story party ----------------------------------------------------------------
+
+static func _party_places() -> int:
+	return mini(mini(Tuning.net.max_humans, Tuning.net.max_fighters), StoryRun.MAX_PLAYERS)
+
+
+## Read the party's saved run; continue it when everyone here fits in it. One
+## that can't go on (quit mid-stage, another version) is left out, with a
+## story_note; its file stays until a new run replaces it (looking at the tab
+## deletes nothing).
+func _load_story() -> void:
+	var loaded := StorySave.load_run(true)
+	story_saved = loaded["run"]
+	story_note = ""
+	if loaded["status"] in [StorySave.Status.OTHER_VERSION, StorySave.Status.BROKEN]:
+		story_note = "The saved run is from another version: it can't go on"
+	elif story_saved != null and story_saved.is_over():
+		story_note = "The last run was quit mid-stage: it is lost"
+		story_saved = null
+	story_resume = story_saved != null and joined_humans() <= story_saved.players.size()
+
+
+## Slot `i`'s fighter, an index into roster(): the player's pick, or the
+## saved run's.
+func fighter_index(i: int) -> int:
+	if is_story() and story_resume:
+		return maxi(roster().find(StringName(story_saved.players[i]["character"])), 0)
+	return clampi(slots[i].char_index, 0, maxi(roster().size() - 1, 0))
+
+
+## The player in slot `idx` takes the next fighter of the saved run nobody
+## has, `dir` ways along.
+func _claim(idx: int, dir: int) -> void:
+	for k in range(1, slots.size()):
+		var j := posmod(idx + dir * k, slots.size())
+		if slots[j].state == SlotState.EMPTY:
+			var before := _keyboard_layouts()
+			_swap_slots(idx, j)
+			if _keyboard_layouts() == before:
+				return
+			_swap_slots(idx, j)  # would hand someone other keys: not that one
+
+
+func _swap_slots(a: int, b: int) -> void:
+	var s := slots[a]
+	slots[a] = slots[b]
+	slots[b] = s
+
+
+## Layout of each keyboard player here (Slot -> Bindings profile): it
+## goes by their place among the players.
+func _keyboard_layouts() -> Dictionary:
+	var here := slots.filter(func(s: Slot) -> bool: return s.state != SlotState.EMPTY)
+	var kinds := here.map(func(s: Slot) -> int: return s.device_kind)
+	var out := {}
+	for i in here.size():
+		if kinds[i] == Bindings.Kind.KEYBOARD:
+			out[here[i]] = Bindings.profile_for(kinds, i, Bindings.keyboard_layouts())
+	return out
+
+
+## The run this party sets off on: the saved one, or a new one from
+## `run_seed` with a player per joined slot, in slot order.
+func party_run(run_seed: int) -> StoryRun:
+	if story_resume:
+		return story_saved
+	var ids := roster()
+	var colors := resolved_colors()
+	var characters: Array[StringName] = []
+	var picks := PackedInt32Array()
+	for i in slots.size():
+		if slots[i].state != SlotState.EMPTY:
+			characters.append(ids[fighter_index(i)])
+			picks.append(colors[i])
+	return StoryRun.create(run_seed, characters, false, picks)
+
+
+## Game.story_devices for party_run(): who plays each of its players.
+func party_devices() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s in slots:
+		if s.state != SlotState.EMPTY:
+			out.append({"device_kind": s.device_kind, "device_id": s.device_id})
+		elif story_resume:
+			out.append({"cpu": true})
+	return out
 
 
 ## Team versus: players pick teams and any slot can hold a CPU.
@@ -425,6 +553,8 @@ func command(idx: int, cmd: int) -> StringName:
 ## locked the teams).
 func rows_for(idx: int) -> Array[int]:
 	var r: Array[int] = [Row.CHARACTER, Row.COLOR]
+	if is_story() and story_resume:
+		return [Row.CHARACTER]
 	var guest := online and idx >= 0 and idx < slots.size() and slots[idx].owner_peer != Transport.HOST_PEER
 	if team_mode() and not (guest and lock_teams):
 		r.append(Row.TEAM)
@@ -437,6 +567,10 @@ func rows_for(idx: int) -> Array[int]:
 ## the enemies, the ally.
 func rule_rows() -> Array[int]:
 	var r: Array[int] = []
+	if is_story():
+		if story_saved != null:
+			r.append(Row.STORY_RUN)
+		return r
 	if is_coop():
 		r.append_array([Row.COOP_STRUCTURE, Row.ENEMY_COUNT])
 		if coop_structure == CoopConfig.Structure.WAVES:
@@ -514,7 +648,10 @@ func _change_row(idx: int, dir: int) -> void:
 		s.cursor = Row.CHARACTER
 	match s.cursor:
 		Row.CHARACTER:
-			s.char_index = posmod(s.char_index + dir, maxi(roster().size(), 1))
+			if is_story() and story_resume:
+				_claim(idx, dir)
+			else:
+				s.char_index = posmod(s.char_index + dir, maxi(roster().size(), 1))
 		Row.COLOR:
 			_step_color(idx, dir)
 		Row.TEAM:
@@ -579,6 +716,11 @@ func change_rule(row: int, dir: int) -> bool:
 			cpu_level_all = clampi(cpu_level_all + dir, 0, Tuning.cpu.level_count() - 1)
 		Row.BOSS_STATS:
 			boss_stats = not boss_stats
+		Row.STORY_RUN:
+			if not story_resume and joined_humans() > story_saved.players.size():
+				return false  # more players than that run has
+			story_resume = not story_resume
+			_relayout()
 	unready_all()
 	fix_cursors()
 	return true
@@ -642,6 +784,11 @@ func _toggle_ally() -> bool:
 ## slot's own default on. Picks are unique (_step_color), so slots only share
 ## a colour when the palette is smaller than the field.
 func resolved_colors() -> PackedInt32Array:
+	if is_story() and story_resume:
+		var run_colors := PackedInt32Array()
+		for p in story_saved.players:
+			run_colors.append(int(p["color"]) if int(p["color"]) >= 0 else int(p["slot"]))
+		return run_colors
 	var taken := PackedInt32Array()
 	for i in slots.size():
 		if _picked_color(i) >= 0:
@@ -760,10 +907,13 @@ func fix_cursors() -> void:
 
 
 ## The match can start: one joined human, every joined one ready; versus
-## also needs two fighters on two teams (teams_ok).
+## also needs two fighters on two teams (teams_ok), a new story run MIN_PARTY
+## players.
 func all_ready() -> bool:
 	if nobody_joined() or not slots.all(func(s: Slot) -> bool: return s.state != SlotState.JOINED):
 		return false
+	if is_story():
+		return story_resume or joined_humans() >= MIN_PARTY
 	return is_coop() or teams_ok()
 
 
@@ -812,7 +962,7 @@ func stage_pick_open() -> bool:
 
 ## Everyone is ready (and the countdown ran out): show the stage picker.
 func open_stage_pick() -> bool:
-	if not all_ready():
+	if not all_ready() or is_story():  # the world map picks a story's stages
 		return false
 	picking_stage = true
 	return true
@@ -985,7 +1135,7 @@ func to_dict() -> Dictionary:
 func apply_dict(d: Dictionary) -> bool:
 	var ss: Variant = d.get("slots")
 	var m: Variant = d.get("mode")
-	if not ss is Array or not m is int or m < 0 or m >= MatchConfig.Mode.size() \
+	if not ss is Array or not m is int or m < 0 or m > MatchConfig.Mode.COOP \
 			or (ss as Array).size() > Tuning.net.max_fighters:
 		return false
 	mode = m
@@ -1058,7 +1208,12 @@ func remember() -> void:
 	var teams: Array[int] = []
 	var colors: Array[int] = []
 	var seats: Array[Dictionary] = []
-	for s in slots:
+	var order := slots.duplicate()
+	if is_story() and not story_resume:
+		# As party_run numbers its players, so each comes back to their fighter.
+		order = slots.filter(func(s: Slot) -> bool: return s.state != SlotState.EMPTY)
+		order.append_array(slots.filter(func(s: Slot) -> bool: return s.state == SlotState.EMPTY))
+	for s: Slot in order:
 		chars.append(s.char_index)
 		teams.append(s.team)
 		colors.append(s.color_index)
@@ -1066,6 +1221,9 @@ func remember() -> void:
 			"joined": s.type == SlotType.HUMAN and s.state != SlotState.EMPTY,
 			"kind": s.device_kind, "device": s.device_id})
 	_memory_level_all = cpu_level_all
+	if is_story():
+		_story_memory = {"chars": chars, "colors": colors, "seats": seats}
+		return
 	if is_coop():
 		_coop_memory = {
 			"chars": chars, "colors": colors, "time": time_options[time_index], "structure": coop_structure,
@@ -1086,7 +1244,7 @@ func remember() -> void:
 func restore(with_players := false, pads: PackedInt32Array = PackedInt32Array()) -> void:
 	if _memory_level_all >= 0:
 		cpu_level_all = Tuning.cpu.clamp_level(_memory_level_all)
-	var m := _coop_memory if is_coop() else _memory
+	var m := _story_memory if is_story() else (_coop_memory if is_coop() else _memory)
 	if m.is_empty():
 		return
 	_restore_seats(m.get("seats", []), with_players, pads)
@@ -1101,6 +1259,8 @@ func restore(with_players := false, pads: PackedInt32Array = PackedInt32Array())
 	var colors: Array = m.get("colors", [])
 	for i in mini(colors.size(), slots.size()):
 		slots[i].color_index = clampi(int(colors[i]), -1, Tuning.colors.count() - 1)
+	if is_story():
+		return
 	if m.has("boss_stats"):
 		boss_stats = bool(m["boss_stats"])
 	if not is_coop():

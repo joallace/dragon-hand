@@ -36,6 +36,11 @@ var _restart_cover: CanvasLayer
 ## when the match ends, and the run saved (StorySave), so leaving from the
 ## results screen keeps it.
 var story_run: StoryRun
+## Who plays story_run's players on this machine, in their order (never run
+## data): {"device_kind", "device_id"}, or {"cpu": true} for one who isn't
+## here. Set by the lobby's Story tab for a party; empty = a solo run, on the
+## device used last.
+var story_devices: Array[Dictionary] = []
 
 
 ## Start the next stage of story_run: marks it in progress (a quit mid-stage

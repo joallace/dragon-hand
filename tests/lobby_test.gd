@@ -13,6 +13,8 @@ var _net: LoopbackNetwork
 
 
 func _ready() -> void:
+	# Never the player's saved run (the Story tab reads it).
+	StorySave.party_path = OS.get_cache_dir().path_join("dragon_hand_lobby_test_%d.dat" % OS.get_process_id())
 	_test_model_modes()
 	_test_model_wire()
 	_test_model_online_coop()
@@ -157,8 +159,8 @@ func _test_model_stage() -> void:
 
 func _test_model_modes() -> void:
 	var m := LobbyModel.new(MatchConfig.Mode.LOCAL_VERSUS)
-	check(m.modes() == ([MatchConfig.Mode.LOCAL_VERSUS, MatchConfig.Mode.COOP] as Array[MatchConfig.Mode]),
-			"local lobby's modes: Versus / Co-op (CPUs are seated in versus, no Versus CPU tab)")
+	check(m.modes() == ([MatchConfig.Mode.LOCAL_VERSUS, MatchConfig.Mode.COOP, MatchConfig.Mode.STORY] as Array[MatchConfig.Mode]),
+			"local lobby's modes: Versus / Co-op / Story (CPUs are seated in versus, no Versus CPU tab)")
 	check(LobbyModel.new(MatchConfig.Mode.VERSUS_CPU).mode == MatchConfig.Mode.LOCAL_VERSUS,
 			"a lobby asked for Versus CPU (an old match's mode) opens on Versus")
 	var a := m.join(Bindings.Kind.PAD, 0)
@@ -168,9 +170,10 @@ func _test_model_modes() -> void:
 	check(m.slots[a].state == LobbyModel.SlotState.JOINED and m.slots[a].char_index == 1
 			and m.slots[a].device_id == 0, "joined human keeps slot, device and pick across a mode switch")
 	m.change_rule(LobbyModel.Row.MODE, 1)
-	check(m.mode == MatchConfig.Mode.LOCAL_VERSUS and m.cpu_slot() < 0, "the modes wrap back to Versus")
-	check(m.change_rule(LobbyModel.Row.MODE, -1) and m.is_coop() and m.change_rule(LobbyModel.Row.MODE, 1)
-			and m.mode == MatchConfig.Mode.LOCAL_VERSUS and not m.change_rule(LobbyModel.Row.MODE, 2),
+	check(m.is_story() and m.change_rule(LobbyModel.Row.MODE, 1)
+			and m.mode == MatchConfig.Mode.LOCAL_VERSUS and m.cpu_slot() < 0, "then Story, and the modes wrap back to Versus")
+	check(m.change_rule(LobbyModel.Row.MODE, -1) and m.is_story() and m.change_rule(LobbyModel.Row.MODE, 1)
+			and m.mode == MatchConfig.Mode.LOCAL_VERSUS and not m.change_rule(LobbyModel.Row.MODE, 3),
 			"the previous mode wraps too, and a full turn changes nothing")
 	check(not m.change_rule(LobbyModel.Row.ENEMY_COUNT, 1) and not m.change_rule(LobbyModel.Row.CHARACTER, 1),
 			"a rule the mode doesn't have can't be changed")

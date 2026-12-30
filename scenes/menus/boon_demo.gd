@@ -38,6 +38,8 @@ var performed := false
 var connected := false
 
 var _character := &""
+## Palette index of the player's colour (-1 = the character's own).
+var _color := -1
 var _viewport: SubViewport
 var _camera: Camera3D
 var _hub: MatchEventHub
@@ -56,13 +58,14 @@ var _aim := Vector3.ZERO
 var _distance := 0.0
 
 
-static func create(character: StringName, p_ref: String) -> BoonDemo:
+static func create(character: StringName, p_ref: String, color_index := -1) -> BoonDemo:
 	var d := BoonDemo.new()
 	d.name = "Demo"
 	d.ref = p_ref
 	d.role = StoryBuild.role_of(p_ref)
 	d.move = StoryBuild.resolve_move(p_ref)
 	d._character = character
+	d._color = color_index
 	return d
 
 
@@ -156,6 +159,7 @@ func _build_fight() -> void:
 	var ps := PlayerSlotConfig.new()
 	ps.slot = ME
 	ps.character_id = _character
+	ps.color_index = _color
 	cfg.players.append(ps)
 	cfg.story = StoryStageConfig.new()
 	var b := StoryBuild.empty()

@@ -22,10 +22,24 @@ extends Control
 ## run still marked in a stage when this screen opens was quit mid-stage:
 ## it is lost (no save inside a stage).
 ##
-## Single player on this machine: the fighter plays on the device used
-## last (Prompts.last_kind / last_pad).
+## Solo: the fighter plays on the device used last (Prompts.last_kind /
+## last_pad).
+##
+## A party (StoryRun.is_party, gathered in the lobby's Story tab, on the
+## devices in Game.story_devices) shares this one screen, so one player acts
+## at a time (`acting`): the leader (the first one here) on the map, then
+## each in turn picks their power, shops (Shop) and gives (Give); another
+## player's pad or keyboard does nothing meanwhile (`may_act`). The mouse
+## and devices nobody plays on always work, and so does everyone's while the
+## acting player's pad is unplugged. Fight asks everyone here to confirm
+## (`_readying`). A player who isn't here is a CPU in the fights; the leader
+## picks their powers. A party's run that ended offers another one, in the
+## lobby.
 
 const TITLE := "THE DRAGON CLAN"
+
+## Set before Game.goto(Game.SCENE_STORY) with a new run: the map swings in.
+static var pending_intro := false
 
 ## Tests: replaces Game.goto(path) when valid.
 var navigate: Callable
@@ -67,6 +81,17 @@ var _card: StoryCard
 var _cursor_exit := -1
 ## The miniature is walking to the node just moved to: the panel waits.
 var _walking := false
+## Party: the give stop goes round the players, like the shop (_shopping).
+var _giving := false
+## Whose turn it is there (an index into the run's players).
+var _turn_at := 0
+## Party: Fight was pressed, everyone here confirms (player index -> true).
+var _readying := false
+var _confirmed: Dictionary = {}
+## A party's run just ended: its outcome and the way to another one.
+var _party_over := false
+## Tests: the connected pads (Array of device ids) when set.
+var pads_override: Variant = null
 
 
 func _ready() -> void:
@@ -75,9 +100,13 @@ func _ready() -> void:
 	_restore_run()
 	resized.connect(_fit)
 	Settings.video_applied.connect(_fit)
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	MenuHelpers.follow_orientation(self, func(portrait: bool) -> void:
 		_portrait = portrait
 		_build())
+	if pending_intro and _panel != null:
+		_play_intro()
+	pending_intro = false
 
 
 func _exit_tree() -> void:
@@ -101,10 +130,177 @@ func _restore_run() -> void:
 	if run.in_stage:
 		run.abandon()
 	if run.is_over():
-		_notice = outcome_text(run)
-		StorySave.clear()
-		Game.story_run = null
+		_end_run(run)
 
+
+## `run` is over: its outcome goes over what comes next (the new-run setup,
+## or a party's way back to the lobby).
+func _end_run(run: StoryRun) -> void:
+	_notice = outcome_text(run)
+	_readying = false
+	_party_over = run.is_party()
+	StorySave.clear(run.is_party())
+	Game.story_run = null
+
+
+# --- party --------------------------------------------------------------------
+
+func is_party() -> bool:
+	return Game.story_run != null and Game.story_run.is_party()
+
+
+## Input of player `k` (index into the run's players), {} when unknown.
+func _device_of(k: int) -> Dictionary:
+	return Game.story_devices[k] if k >= 0 and k < Game.story_devices.size() else {}
+
+
+## The run's players on this machine (indices); the others are CPUs.
+func players_here() -> Array[int]:
+	var out: Array[int] = []
+	for k in Game.story_run.players.size():
+		if not bool(_device_of(k).get("cpu", false)):
+			out.append(k)
+	return out
+
+
+## Who picks the route: the first player here.
+func leader() -> int:
+	var here := players_here()
+	return here[0] if not here.is_empty() else 0
+
+
+## Whose input counts now (an index into the run's players).
+func acting() -> int:
+	if _boon != null:
+		for k in Game.story_run.players.size():
+			if int(Game.story_run.players[k]["slot"]) == _boon.slot and k in players_here():
+				return k
+	elif _shopping or _giving:
+		return _turn_at
+	return leader()
+
+
+## Player `k`'s device is there (a pad may have been unplugged).
+func _is_connected(k: int) -> bool:
+	var d := _device_of(k)
+	if int(d.get("device_kind", Bindings.Kind.KEYBOARD)) != Bindings.Kind.PAD:
+		return true
+	var pads: Array = pads_override if pads_override is Array else Array(Input.get_connected_joypads())
+	return int(d.get("device_id", -1)) in pads
+
+
+## A pad nobody plays on takes the place of a party's missing one (it may
+## come back under another id); one going away may leave everyone else ready.
+func _on_pad_changed(device: int, connected: bool) -> void:
+	if not is_party():
+		return
+	if connected:
+		var missing := -1
+		for k in players_here():
+			var d := _device_of(k)
+			if int(d.get("device_kind", -1)) != Bindings.Kind.PAD:
+				continue
+			if int(d["device_id"]) == device:
+				return
+			if missing < 0 and not _is_connected(k):
+				missing = k
+		if missing >= 0:
+			Game.story_devices[missing]["device_id"] = device
+	elif _readying and _all_confirmed():
+		_start_fight()
+
+
+## The players here on the device `event` came from (two keyboard players
+## share one).
+func _owners_of(event: InputEvent) -> Array[int]:
+	var out: Array[int] = []
+	var kind := -1
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		kind = Bindings.Kind.PAD
+	elif event is InputEventKey:
+		kind = Bindings.Kind.KEYBOARD
+	if kind < 0:
+		return out
+	for k in players_here():
+		var d := _device_of(k)
+		if int(d.get("device_kind", -1)) == kind and (kind != Bindings.Kind.PAD or int(d["device_id"]) == event.device):
+			out.append(k)
+	return out
+
+
+## `event` may steer the screen now: not from a player whose turn it isn't.
+func may_act(event: InputEvent) -> bool:
+	if not is_party():
+		return true
+	var owners := _owners_of(event)
+	var k := acting()
+	return owners.is_empty() or k in owners or not _is_connected(k)
+
+
+## "P2" of player `k` of the run.
+static func tag_of(run: StoryRun, k: int) -> String:
+	return "P%d" % (int(run.players[k]["slot"]) + 1)
+
+
+## Start going round the players here (shop, give stop).
+func _first_turn() -> void:
+	_turn_at = leader()
+
+
+## The next player's turn, or back to the map after the last.
+func _next_turn() -> void:
+	if is_party():
+		for k in players_here():
+			if k > _turn_at:
+				_turn_at = k
+				_build()
+				return
+	_shopping = false
+	_giving = false
+	_build()
+
+
+## Everyone here has to confirm the fight, but those whose pad is gone.
+func _all_confirmed() -> bool:
+	return players_here().all(func(k: int) -> bool: return _confirmed.has(k) or not _is_connected(k))
+
+
+## Player `k` is ready to fight; the last one starts it.
+func confirm(k: int) -> void:
+	if not _readying or _confirmed.has(k):
+		return
+	_confirmed[k] = true
+	Sfx.play(&"ui_confirm")
+	if _all_confirmed():
+		_start_fight()
+	else:
+		_build()
+
+
+func _cancel_ready() -> void:
+	_readying = false
+	_confirmed.clear()
+	Sfx.play(&"ui_back")
+	_build()
+
+
+## Keys and pads while everyone confirms: accept = that player is ready (two
+## keyboard players: one press each), back = nobody is.
+func _ready_input(event: InputEvent) -> void:
+	if not (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion
+			or event is InputEventAction):
+		return
+	get_viewport().set_input_as_handled()
+	if event.is_action_pressed("ui_cancel"):
+		_cancel_ready()
+	elif event.is_action_pressed("ui_accept"):
+		for k in _owners_of(event):
+			if not _confirmed.has(k):
+				confirm(k)
+				return
+
+
+# --- screen -------------------------------------------------------------------
 
 ## The world map's track while there is a run; "" (the menus' track) while
 ## picking a fighter. Music picks this up on the scene change, and when a
@@ -149,8 +345,12 @@ func _build() -> void:
 	_cursor_exit = -1
 	if Game.story_run == null:
 		_shopping = false
+		_giving = false
 		_drop_map_view()
-		_build_setup()
+		if _party_over:
+			_build_party_over()
+		else:
+			_build_setup()
 		return
 	if Game.story_run.boon_slot() >= 0:
 		_col.queue_free()
@@ -165,6 +365,11 @@ func _build() -> void:
 		_shopping = false
 		_build_map_panel(Game.story_run)
 		return
+	_finish_column()
+
+
+## The centred column's prompt, and the column on screen.
+func _finish_column() -> void:
 	_prompt_label = MenuHelpers.prompt("{accept} select     {back} back")
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(_prompt_label)
@@ -173,6 +378,18 @@ func _build() -> void:
 	_fit()
 	if _shop == null:
 		MenuHelpers.focus_first(_list)
+
+
+## A party's run ended: another one with the same players, or the menu.
+func _build_party_over() -> void:
+	var again := MenuHelpers.button("New Run", _on_play_together)
+	again.name = "NewRun"
+	var menu := MenuHelpers.button("Main Menu", _on_main_menu)
+	menu.name = "MainMenuButton"
+	_list = MenuHelpers.vlist([again, menu])
+	_list.name = "Buttons"
+	_col.add_child(_list)
+	_finish_column()
 
 
 func _fit() -> void:
@@ -243,7 +460,7 @@ func _fit_panel() -> void:
 
 
 func _build_shop(run: StoryRun) -> void:
-	_shop = StoryShopPanel.create(run, int(run.players[0]["slot"]), _portrait)
+	_shop = StoryShopPanel.create(run, int(run.players[_turn_at if is_party() else 0]["slot"]), _portrait)
 	_shop.closed.connect(_on_shop_closed)
 	_list = null
 	_col.add_child(_shop)
@@ -260,15 +477,15 @@ func _build_boon(run: StoryRun) -> void:
 	add_child(_root)
 
 
-## Open the shop (the ladder's Shop button).
+## Open the shop (the ladder's Shop button); a party goes in one by one.
 func open_shop() -> void:
 	_shopping = true
+	_first_turn()
 	_build()
 
 
 func _on_shop_closed() -> void:
-	_shopping = false
-	_build()
+	_next_turn()
 
 
 ## The new-run setup fills the screen (title, notice, the fighter select,
@@ -288,6 +505,7 @@ func _build_setup() -> void:
 	var difficulty := _difficulty if _difficulty >= 0 else u.story_difficulty_default
 	_select = StoryFighterSelect.create(MenuHelpers.character_ids(), _pick, difficulty, _portrait)
 	_select.start_requested.connect(_on_start_run)
+	_select.party_requested.connect(_on_play_together)
 	_select.main_menu_requested.connect(_on_main_menu)
 	_col.add_child(_select)
 	var hint := MenuHelpers.prompt("{left_right} fighter     {accept} select     {back} back")
@@ -361,7 +579,11 @@ func _build_map_panel(run: StoryRun) -> void:
 		g.move_child(l, 0)
 		_col.add_child(g)
 	var buttons: Array = []
-	if run.at_fight():
+	if _readying:
+		buttons = _ready_buttons(run)
+	elif _giving:
+		buttons = _give_buttons(run)
+	elif run.at_fight():
 		var who := MenuHelpers.character_name(run.boss_for(run.stage))
 		var fight := MenuHelpers.button(("Retry: %s" if run.retrying else "Fight: %s") % who, _on_fight, _walking)
 		fight.name = "FightButton"
@@ -371,14 +593,15 @@ func _build_map_panel(run: StoryRun) -> void:
 		var shop := MenuHelpers.button("Shop", open_shop, _walking)
 		shop.name = "ShopButton"
 		buttons.append(shop)
-	if run.current_kind() == StoryMapNode.Kind.GIVE:
-		var amount := give_amount(run)
-		var give := MenuHelpers.button("Give %d" % amount, _on_give,
-				_walking or run.can_give(int(run.players[0]["slot"]), amount) != "")
-		give.name = "GiveButton"
-		give.icon = StoryCard.COIN
-		buttons.append(give)
-	for j in run.exits():
+	if run.current_kind() == StoryMapNode.Kind.GIVE and not _giving:
+		if is_party():
+			var give := MenuHelpers.button("Give gold", open_give, _walking)
+			give.name = "GiveButton"
+			give.icon = StoryCard.COIN
+			buttons.append(give)
+		else:
+			buttons.append(_give_button(run, 0))
+	for j in run.exits() if not _giving and not _readying else PackedInt32Array():
 		var go := MenuHelpers.button(exit_text(run, j), _on_go.bind(j), _walking)
 		go.name = "Go%d" % j
 		go.icon = CharacterRegistry.portrait(run.node_general(j)) if run.map().node(j).is_fight() else StoryCard.COIN
@@ -386,9 +609,9 @@ func _build_map_panel(run: StoryRun) -> void:
 		go.mouse_entered.connect(_show_node.bind(j))
 		go.mouse_exited.connect(func() -> void: _show_node(_cursor_exit))
 		buttons.append(go)
-	var abandon := MenuHelpers.button("Abandon", _on_abandon, _walking)
+	var abandon := MenuHelpers.button("Abandon", _on_abandon, _walking or _readying)
 	abandon.name = "AbandonButton"
-	var menu := MenuHelpers.button("Main Menu", _on_main_menu, _walking)
+	var menu := MenuHelpers.button("Main Menu", _on_main_menu, _walking or _readying)
 	menu.name = "MainMenuButton"
 	for b: Button in buttons:
 		b.add_theme_constant_override("icon_max_width", u.story_map_button_icon)
@@ -407,7 +630,7 @@ func _build_map_panel(run: StoryRun) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list = MenuHelpers.vlist(buttons, false)
+	_list = MenuHelpers.vlist(_two_to_a_row(buttons) if _readying else buttons, false)
 	_list.name = "Buttons"
 	_list.add_theme_constant_override("separation", u.story_map_button_separation)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -430,6 +653,9 @@ func _build_map_panel(run: StoryRun) -> void:
 	_prompt_label = MenuHelpers.prompt("{accept} select    {back} back    {rstick} spin")
 	_prompt_label.key_template = "{accept} select    {back} back    Drag to spin"
 	_prompt_label.touch_template = "Drag the globe to spin it"
+	if _readying:
+		_prompt_label.set_prompt("Everyone: {accept} ready    {back} cancel")
+		_prompt_label.touch_template = "Tap your name when you are ready"
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(_prompt_label)
 	_root = _panel
@@ -441,11 +667,59 @@ func _build_map_panel(run: StoryRun) -> void:
 		MenuHelpers.focus_first(_list)
 
 
-## Gold one Give press hands over: Tuning.story.give_step, or what the
-## player has left.
-static func give_amount(run: StoryRun) -> int:
-	var gold := int(run.players[0]["gold"]) if not run.players.is_empty() else 0
+## Gold one Give press of player `k` hands over: Tuning.story.give_step, or
+## what they have left.
+static func give_amount(run: StoryRun, k := 0) -> int:
+	var gold := int(run.players[k]["gold"]) if k < run.players.size() else 0
 	return clampi(gold, 1, Tuning.story.give_step)
+
+
+func _give_button(run: StoryRun, k: int) -> Button:
+	var amount := give_amount(run, k)
+	var give := MenuHelpers.button(("%s gives %d" % [tag_of(run, k), amount]) if is_party() else "Give %d" % amount,
+			_on_give, _walking or run.can_give(int(run.players[k]["slot"]), amount) != "")
+	give.name = "GiveButton"
+	give.icon = StoryCard.COIN
+	return give
+
+
+## A party's give stop: the player whose turn it is gives, then the next.
+func _give_buttons(run: StoryRun) -> Array:
+	var done := MenuHelpers.button("%s is done" % tag_of(run, _turn_at), _next_turn)
+	done.name = "GiveDone"
+	return [_give_button(run, _turn_at), done]
+
+
+## Open the give stop to the party, one by one.
+func open_give() -> void:
+	_giving = true
+	_first_turn()
+	_build()
+
+
+## Everyone confirms the fight: a row per player here (a click or a tap
+## counts as theirs; keys and pads: _ready_input).
+func _ready_buttons(run: StoryRun) -> Array:
+	var out: Array = []
+	for k in players_here():
+		var on := _confirmed.has(k)
+		var b := MenuHelpers.button("%s  %s" % [tag_of(run, k), "READY!" if on else "ready?"], confirm.bind(k), on)
+		b.name = "Ready%d" % k
+		out.append(b)
+	return out
+
+
+## Rows of two of `buttons`, so all four players' show without scrolling.
+static func _two_to_a_row(buttons: Array) -> Array:
+	var rows: Array = []
+	for i in buttons.size():
+		if i % 2 == 0:
+			rows.append(HBoxContainer.new())
+		var b := buttons[i] as Button
+		b.custom_minimum_size.x = 0.0  # half the panel, not a menu button's width
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		(rows[-1] as HBoxContainer).add_child(b)
+	return rows
 
 
 ## Look at exit `j` (the cursor is on its button): its ring pulses and the
@@ -514,16 +788,41 @@ func _on_start_run() -> void:
 	var characters: Array[StringName] = [_select.picked_id()]
 	# The Difficulty pick isn't used yet (no difficulty system).
 	Game.story_run = StoryRun.create(randi() & 0x7FFFFFFF, characters)
+	Game.story_devices = []
 	StorySave.save(Game.story_run)
 	_notice = ""
 	_build()
-	_panel.visible = false
-	_map_view.play_intro()
+	_play_intro()
 	Music.follow_scene()
 
 
+## A new run: the camera swings in on the globe, the panel comes after it.
+func _play_intro() -> void:
+	_panel.visible = false
+	_map_view.play_intro()
+
+
+## A party is gathered in the lobby's Story tab, the last one's players
+## seated again.
+func _on_play_together() -> void:
+	Lobby.pending_mode = MatchConfig.Mode.STORY
+	Lobby.pending_players = true
+	_goto(Game.SCENE_LOBBY)
+
+
+## Fight: a party confirms first.
 func _on_fight() -> void:
-	var devices := [local_device()]
+	if is_party() and players_here().size() > 1:
+		_readying = true
+		_confirmed.clear()
+		confirm(leader())
+		return
+	_start_fight()
+
+
+func _start_fight() -> void:
+	_readying = false
+	var devices: Array = Game.story_devices if is_party() else [local_device()]
 	if start_stage.is_valid():
 		Game.story_run.begin_stage()
 		StorySave.save(Game.story_run)
@@ -558,7 +857,8 @@ func _on_give() -> void:
 	var run := Game.story_run
 	if run == null or run.players.is_empty():
 		return
-	if run.give(int(run.players[0]["slot"]), give_amount(run)):
+	var k := _turn_at if _giving else 0
+	if run.give(int(run.players[k]["slot"]), give_amount(run, k)):
 		StorySave.save(run)
 	_build()
 	var b := find_child("GiveButton", true, false) as Button
@@ -577,9 +877,7 @@ func _on_abandon_resolved(yes: bool) -> void:
 		MenuHelpers.focus_first(_list)
 		return
 	Game.story_run.abandon()
-	_notice = outcome_text(Game.story_run)
-	StorySave.clear()
-	Game.story_run = null
+	_end_run(Game.story_run)
 	_build()
 	Music.follow_scene()
 
@@ -596,9 +894,14 @@ func _goto(path: String) -> void:
 		Game.goto(path)
 
 
-## Any press skips a new run's opening (and does nothing else).
+## Any press skips a new run's opening (and does nothing else); a party's
+## players only act on their turn (before the focused button sees it).
 func _input(event: InputEvent) -> void:
 	if _map_view == null or not _map_view.is_intro():
+		if _readying:
+			_ready_input(event)
+		elif not may_act(event):
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventJoypadButton
 			or event is InputEventMouseButton or event is InputEventAction):
@@ -610,7 +913,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _prompt != null or _shop != null or _boon != null:
 		return  # those panels handle their own back
 	if event.is_action_pressed("ui_cancel"):
-		_on_main_menu()
+		if _giving:
+			_next_turn()
+		else:
+			_on_main_menu()
 		get_viewport().set_input_as_handled()
 	elif get_viewport().gui_get_focus_owner() == null and (event.is_action_pressed("ui_up")
 			or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_accept")

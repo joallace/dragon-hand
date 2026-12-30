@@ -898,8 +898,8 @@ func _apply_mode_flags(f: Fighter) -> void:
 		f.balanced_general = not config.boss_stats and not (coop != null and coop.is_boss_slot(f.illusion_of))
 		f.body_color = f.def.color if coop != null and coop.is_boss_slot(f.illusion_of) \
 				else config.color_of(f.illusion_of)
-		if _is_coop_enemy(f) and not coop.is_boss_slot(f.illusion_of):
-			f.health_scale = config.coop.enemy_health_scale()  # the same bar as its phantom's
+		if _is_coop_enemy(f):  # the same bar as its phantom's
+			f.health_scale = _enemy_health_scale(coop.is_boss_slot(f.illusion_of))
 		return
 	f.downable = coop != null and f.team == CoopRun.HUMAN_TEAM
 	f.boss = _is_coop_enemy(f) and coop.is_boss_slot(f.slot)
@@ -910,12 +910,20 @@ func _apply_mode_flags(f: Fighter) -> void:
 			and CharacterRegistry.is_general(f.def.id)
 	# A boss wears its own colours, not the shared enemy colour.
 	f.body_color = f.def.color if f.boss and f.def != null else config.color_of(f.slot)
-	f.health_scale = config.coop.enemy_health_scale() if _is_coop_enemy(f) and not f.boss else 1.0
+	f.health_scale = _enemy_health_scale(f.boss) if _is_coop_enemy(f) else 1.0
 	# Story shop build (config players only; applied in the fighter's _ready).
 	f.story_build = config.story.build_for(f.slot) \
 			if config.story != null and f.team == CoopRun.HUMAN_TEAM and config_index(f.slot) >= 0 else {}
 	if StoryBuild.is_empty(f.story_build):
 		f.story_build = {}
+
+
+## Max health multiplier of a co-op enemy: the run's enemy health, or a
+## boss's own (full, more against a story party).
+func _enemy_health_scale(is_boss: bool) -> float:
+	if not is_boss:
+		return config.coop.enemy_health_scale()
+	return config.story.boss_health_scale() if config.story != null else 1.0
 
 
 func _is_coop_enemy(f: Fighter) -> bool:

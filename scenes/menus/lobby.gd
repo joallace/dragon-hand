@@ -78,6 +78,12 @@ extends Control
 ##   guests watch the host's cursor. B / ESC from anyone goes back to
 ##   character select: the owner un-readies everyone, a guest its own
 ##   players (a guest with none leaves the room). No joining while it is up.
+## Story (offline): the party's lobby (LobbyModel "Story"): no rules, room or
+##   stage picker; everyone ready -> the world map (StoryScreen) with
+##   Game.story_run and Game.story_devices set. A saved party run is continued
+##   unless the options' Run row says New: its fighters stand over the cards,
+##   each player joins as one of them and left / right hops to another free
+##   one.
 ## More than two slots (team versus, co-op) use compact cards. In co-op the
 ##   CPU ally is shown in the last empty slot (model.ally_place()).
 ## Couch + online: every local device joins its own slot (up to
@@ -100,7 +106,7 @@ const CMD_MODE_NEXT := 103
 const RULE_ROWS: Array[int] = [
 	Row.LOCK_TEAMS, Row.ROUNDS, Row.COOP_STRUCTURE, Row.ENEMY_COUNT, Row.WAVES, Row.CPU_LEVEL_ALL, Row.ENEMY_LEVEL,
 	Row.ENEMY_ROSTER, Row.ENEMY_SPECIALS, Row.ENEMY_HEALTH, Row.ALLY, Row.ALLY_LEVEL, Row.ALLY_CHARACTER,
-	Row.FRIENDLY_FIRE, Row.TIMER, Row.BOSS_STATS]
+	Row.FRIENDLY_FIRE, Row.TIMER, Row.BOSS_STATS, Row.STORY_RUN]
 ## The options screen's pages (tabs, LB / RB while it is open): a name and
 ## the rule rows it may hold. A mode's page with none of its rows is left
 ## out; the room actions get a page of their own (ROOM_PAGE).
@@ -112,6 +118,7 @@ const COOP_PAGES: Array = [
 const VERSUS_PAGES: Array = [
 	["Match", [Row.LOCK_TEAMS, Row.ROUNDS, Row.CPU_LEVEL_ALL, Row.TIMER, Row.BOSS_STATS]],
 ]
+const STORY_PAGES: Array = [["Story", [Row.STORY_RUN]]]
 const ROOM_PAGE := "Room"
 ## Action items of the options screen (after the rule rows; negative, so an
 ## item is either a Row or one of these).
@@ -215,6 +222,7 @@ func _ready() -> void:
 	pending_players = false
 	model = Net.room.model if Net.room != null else _local_model
 	_build_ui()
+	_take_story_note()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	Net.room_code_changed.connect(_on_room_code_changed)
 	Net.signaling_problem.connect(_on_signaling_problem)
@@ -237,6 +245,22 @@ func is_online() -> bool:
 
 func is_coop() -> bool:
 	return model.is_coop()
+
+
+func is_story() -> bool:
+	return model.is_story()
+
+
+## The options pages of the mode.
+func _mode_pages() -> Array:
+	return STORY_PAGES if is_story() else (COOP_PAGES if is_coop() else VERSUS_PAGES)
+
+
+## Say once what happened to a saved party run (LobbyModel.story_note).
+func _take_story_note() -> void:
+	if is_story() and model.story_note != "":
+		_notice = model.story_note
+		model.story_note = ""
 
 
 ## This machine runs the lobby: its players change the mode, the rules and
@@ -458,6 +482,7 @@ func _owner_change(req: Dictionary, local: Callable) -> bool:
 		ok = local.call()
 	if ok:
 		_countdown = UiTheme.tuning().join_start_delay
+		_take_story_note()
 	Sfx.play(&"ui_move" if ok else &"ui_back")
 	_refresh()
 	return ok
@@ -587,7 +612,7 @@ func option_pages() -> Array[Dictionary]:
 	var pages: Array[Dictionary] = []
 	var rules := model.rule_rows()
 	var placed: Array[int] = []
-	for def: Array in (COOP_PAGES if is_coop() else VERSUS_PAGES):
+	for def: Array in _mode_pages():
 		var rows: Array[int] = []
 		for r in rules:
 			if r in def[1]:
@@ -601,7 +626,7 @@ func option_pages() -> Array[Dictionary]:
 			loose.append(r)
 	if not loose.is_empty():
 		if pages.is_empty():
-			pages.append({"name": (COOP_PAGES if is_coop() else VERSUS_PAGES)[0][0], "items": loose})
+			pages.append({"name": _mode_pages()[0][0], "items": loose})
 		else:
 			(pages[0]["items"] as Array[int]).append_array(loose)
 	var actions := _room_actions()
@@ -641,7 +666,7 @@ func select_options_page(i: int) -> void:
 ## The room actions this machine has (open / direct IP, copy, close / leave).
 func _room_actions() -> Array[int]:
 	var items: Array[int] = []
-	if Net.online_available():
+	if Net.online_available() and not is_story():  # a party is this machine's (for now)
 		if not is_online():
 			items.append(ACT_ROOM)
 			if two_room_kinds():
@@ -661,6 +686,11 @@ func options_open() -> bool:
 ## un-readied, so the match can't start under it.
 func open_options() -> void:
 	if _options_open or _started or picking_stage():
+		return
+	if is_story() and model.rule_rows().is_empty():
+		_notice = "No party run to continue: a new one starts"
+		Sfx.play(&"ui_back")
+		_refresh()
 		return
 	_options_open = true
 	_options_page = 0
@@ -1150,7 +1180,9 @@ func _process(delta: float) -> void:
 			_countdown = UiTheme.tuning().join_start_delay
 		elif all_ready() and not _options_open:
 			_countdown -= delta
-			if _countdown <= 0.0:
+			if _countdown <= 0.0 and is_story():
+				_start_story()
+			elif _countdown <= 0.0:
 				_open_stage_pick()
 		else:
 			_countdown = UiTheme.tuning().join_start_delay
@@ -1174,6 +1206,20 @@ func _start() -> void:
 	match_requested.emit(cfg)
 	if auto_start:
 		Game.start_match(cfg)
+
+
+## The party sets off: its run (saved from here on) and who plays whom, then
+## the world map (a new run's swings in).
+func _start_story() -> void:
+	_started = true
+	model.remember()
+	Game.story_run = model.party_run(randi() & 0x7FFFFFFF)
+	Game.story_devices = model.party_devices()
+	StoryScreen.pending_intro = not model.story_resume
+	StorySave.save(Game.story_run)
+	Sfx.play(&"ui_confirm")
+	if auto_start:
+		Game.goto(Game.SCENE_STORY)
 
 
 # --- Stage select ------------------------------------------------------------------
@@ -1400,8 +1446,8 @@ func _fit_portrait_chrome() -> void:
 	_root.offset_right = -mx
 	var back := MenuHelpers.back_button_rect()
 	if _portrait:
-		var tabs_w := _tab_bar.get_combined_minimum_size().x
 		var back_right := back.end.x + u.back_clearance_gap
+		var tabs_w := _fit_mode_tabs(size.x - mx - back_right)
 		var fits_centered := size.x > 0.0 and (size.x - tabs_w) * 0.5 >= back_right
 		var fits_beside := size.x > 0.0 and size.x - mx - back_right >= tabs_w
 		if fits_centered or fits_beside:
@@ -1428,6 +1474,19 @@ func _fit_portrait_chrome() -> void:
 		_refresh_options()
 	_layout_cards()
 	_size_lineup()
+
+
+## Upright: the mode tabs at the largest font that fits `room` (beside Back);
+## at full size when even the smallest doesn't. Returns the bar's width.
+func _fit_mode_tabs(room: float) -> float:
+	var u := UiTheme.tuning()
+	var sizes: Array = range(u.join_tab_font_portrait, u.join_tab_min_font_portrait - 1, -1) if room > 0.0 else []
+	for fs: int in sizes + [u.join_tab_font_portrait]:
+		for b in _tab_buttons:
+			b.add_theme_font_size_override("font_size", fs)
+		if _tab_bar.get_combined_minimum_size().x <= room:
+			break
+	return _tab_bar.get_combined_minimum_size().x
 
 
 ## Step the options page tabs down on narrow portrait screens so they never
@@ -1942,12 +2001,18 @@ func _refresh_lineup() -> void:
 		var s := slots[i]
 		var is_ally := i in ally
 		var c := lineup_column_of(i)
-		if s.state == SlotState.EMPTY and not is_ally:
+		if s.state == SlotState.EMPTY and not is_ally and not _waits_for_player(i):
 			_lineup.hide_slot(c)
 			continue
-		var char_index := model.coop_ally_char if is_ally else s.char_index
+		var char_index := model.coop_ally_char if is_ally else model.fighter_index(i)
 		var ready := s.type == SlotType.HUMAN and s.state == SlotState.READY and not is_ally
 		_lineup.show_slot(c, ids[clampi(char_index, 0, ids.size() - 1)], _ui[i]["color"], ready)
+
+
+## Nobody took slot `i`, a fighter of the saved party run (their card and
+## lineup place show them anyway).
+func _waits_for_player(i: int) -> bool:
+	return is_story() and model.story_resume and slots[i].state == SlotState.EMPTY
 
 
 ## The lineup's columns: one per card sideways; upright, where the cards go
@@ -1993,7 +2058,7 @@ func _refresh_info(ui: Dictionary, id: StringName, shown: bool) -> void:
 	if d == null:
 		return
 	tagline.text = d.tagline.to_upper()
-	var pips := CharacterSheet.pips(id, model.boss_stats)
+	var pips := CharacterSheet.pips(id, model.boss_stats and not is_story())  # a run is Balanced
 	var rows: Array[Dictionary] = []
 	for st in CharacterSheet.Stat.size():
 		rows.append({"name": CharacterSheet.NAMES[st], "value": pips[st], "max": u.lobby_stat_pips,
@@ -2053,15 +2118,16 @@ func _refresh_card(i: int) -> void:
 				seat_cursor, u.color_text_dim)
 
 	var character: Label = ui["character"]
-	character.visible = not empty
-	var char_index := clampi(model.coop_ally_char if is_ally else s.char_index, 0, ids.size() - 1)
+	var shown := not empty or _waits_for_player(i)
+	character.visible = shown
+	var char_index := clampi(model.coop_ally_char if is_ally else model.fighter_index(i), 0, ids.size() - 1)
 	var char_id := ids[char_index]
 	var char_cursor := _row_cursor(i, Row.CHARACTER, Row.ALLY_CHARACTER if is_ally else Row.CPU_CHARACTER)
 	_set_row(ui, "character", MenuHelpers.character_name(char_id), char_cursor, u.color_text)
 	var picker: CharacterStrip = ui["picker"]
-	picker.visible = not empty
+	picker.visible = shown
 	picker.show_pick(ids, char_index, color, not char_cursor.is_empty(), ui["compact"])
-	_refresh_info(ui, char_id, not empty)
+	_refresh_info(ui, char_id, shown)
 
 	var level: Label = ui["level"]
 	level.visible = is_ally or is_cpu
@@ -2100,6 +2166,8 @@ func _refresh_card(i: int) -> void:
 		state.template = ("PRESS {pad:start} / {key:start}" if _keyboard_can_join() else "PRESS {pad:start}") \
 			if _can_join_more() else "WAITING FOR%sA PLAYER..." % gap
 		state.set_color(u.color_text)
+		if _waits_for_player(i):
+			tip = "or a CPU plays them"
 	elif _focus.has(i):
 		state.template = "AT SEAT %d" % (focus_of(i) + 1)
 		state.set_color(color)
@@ -2202,7 +2270,14 @@ func _key_pair(pad_token: String, i: int, action: String) -> String:
 func _refresh_rules() -> void:
 	var parts: PackedStringArray = []
 	var time: int = model.time_options[model.time_index]
-	if is_coop():
+	if is_story():
+		if model.story_resume:
+			parts.append(_story_run_text())
+		elif model.story_saved != null:
+			parts.append("New run: replaces the saved one (%d players)" % model.story_saved.players.size())
+		else:
+			parts.append("New run for 2 to %d players" % slots.size())
+	elif is_coop():
 		if model.coop_structure != CoopConfig.Structure.WAVES:
 			parts.append("Brawl: %d enemies" % model.coop_enemy_count)
 		elif model.coop_endless():
@@ -2231,6 +2306,12 @@ func _refresh_rules() -> void:
 			parts.append("Full boss stats" if model.boss_stats else "Balanced bosses")
 	_rules_label.text = "  -  ".join(parts)
 	_balance_bar()
+
+
+## The saved party run in a few words.
+func _story_run_text() -> String:
+	var run := model.story_saved
+	return "Saved run: stage %d of %d" % [run.stage + 1, run.stage_count()]
 
 
 ## A CPU's level as its row shows it: the level name, marked "(all)" while it
@@ -2279,6 +2360,8 @@ func _rule_text(r: int) -> Array:
 			return ["Enemy health", "%d%%" % model.coop_enemy_health + (" (one hit)" if model.coop_enemy_health == 0 else "")]
 		Row.BOSS_STATS:
 			return ["Boss stats", "Boss" if model.boss_stats else "Balanced"]
+		Row.STORY_RUN:
+			return ["Run", "Continue" if model.story_resume else "New"]
 	return ["", ""]
 
 
@@ -2293,6 +2376,11 @@ func _rule_blurb(item: int) -> String:
 			return "Enemy max health, from a full bar down to one hit"
 		Row.BOSS_STATS:
 			return "Boss: full story-boss stats for playable generals; Balanced: scaled to the main roster"
+		Row.STORY_RUN:
+			if model.story_saved == null:
+				return ""
+			return "%s, %d players" % [_story_run_text(), model.story_saved.players.size()] if model.story_resume \
+					else "Starting a new run erases the party's saved one"
 	return ""
 
 
@@ -2369,7 +2457,7 @@ func _refresh_options() -> void:
 			b.add_theme_font_size_override("font_size", btn_fs)
 			for col in ["font_color", "font_hover_color"]:
 				b.add_theme_color_override(col, u.color_focus if on else u.color_text)
-	_options_header.text = ("CO-OP RUN" if is_coop() else "MATCH RULES") + ("" if mine else "  (THE HOST'S)")
+	_options_header.text = ("STORY" if is_story() else ("CO-OP RUN" if is_coop() else "MATCH RULES")) + ("" if mine else "  (THE HOST'S)")
 	var keys := "{up_down} row     {left_right} change     {accept} select     {back} back" if mine \
 		else "The host sets the rules     {back} back"
 	if names.size() > 1:
@@ -2385,14 +2473,14 @@ func _refresh_hint() -> void:
 	# Shared keys only: a keyboard player's own layout keys are on their card.
 	var owner_keys := can_manage()
 	_hint_label.template = "{start} join     {accept} ready     {back} back%s     {options} options" \
-			% ("     {tab_prev}/{tab_next} game     {seat} seats" if owner_keys else "")
+			% (("     {tab_prev}/{tab_next} game" + ("" if is_story() else "     {seat} seats")) if owner_keys else "")
 	_hint_label.key_template = "{accept} %s     {back} back%s     {options} options" \
 			% ["join" if _keyboard_can_join() else "ready",
 				"     {tab_prev}/{tab_next} game" if owner_keys else ""]
 	# Touch: what to tap (the rows' arrows show themselves), unless the
 	# status line already says it.
 	var tip := "Tap a free card to join" if _touch_can_join() else \
-			("Tap an empty card for a CPU" + (" ally" if is_coop() else "") if owner_keys else "")
+			("Tap an empty card for a CPU" + (" ally" if is_coop() else "") if owner_keys and not is_story() else "")
 	_hint_label.touch_template = "" if tip.is_empty() or _status_label.touch_template.containsn(tip) else tip
 
 
@@ -2407,7 +2495,8 @@ func _refresh_room() -> void:
 	var by_code := Net.backend == PlatformCaps.NetBackend.WEBRTC
 	_copy_button.visible = _can_copy()
 	_copy_button.text = "Copy link" if by_code and Net.invite_text() != Net.room_code else "Copy"
-	_direct_button.visible = not is_online() and two_room_kinds()
+	_room_button.visible = Net.online_available() and not is_story()
+	_direct_button.visible = not is_online() and two_room_kinds() and not is_story()
 	var parts: PackedStringArray = []
 	if not is_online():
 		parts.append("Local")
@@ -2481,6 +2570,8 @@ func _refresh_status() -> void:
 		_status_label.template = "{back} leave the room" if is_online() else "{back} back to menu"
 	elif is_online() and is_coop():
 		_status_label.template = _coop_online_status()
+	elif is_story() and not model.story_resume and model.joined_humans() < LobbyModel.MIN_PARTY:
+		_status_label.template = "Waiting for another player (alone: Story in the main menu)"
 	elif model.team_mode() and not model.teams_ok():
 		if not is_online() or Net.is_host():
 			_status_label.touch_template = "Needs two teams: tap an empty card for a CPU"

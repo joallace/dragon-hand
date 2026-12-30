@@ -848,6 +848,9 @@ var own_floor := false
 ## Body colour of a preview (alpha 0 = preview_def's own); set before
 ## adding the visual to the tree (body and aura take it when built).
 var preview_tint := Color(0, 0, 0, 0)
+## Preview of the clan's henchman (Fighter.henchman in a match): the body's
+## CPU variant; set before adding the visual to the tree.
+var preview_henchman := false
 ## Pose a preview stands in when it plays nothing (&"" = idle; the general
 ## waiting outside the ring).
 var preview_stance := &""
@@ -2970,9 +2973,12 @@ func _build() -> void:
 	# Spin pivots around the hips so backflips/knockdowns rotate the whole body.
 	_build_rig()
 	var d: CharacterDef = _fighter.def if _fighter else preview_def
-	var path := model_path_for(d)
+	var clan := _fighter.henchman if _fighter else preview_henchman
+	var path := model_path_for(d, clan)
 	if FighterModel.available(path):
-		_mat = FighterModel.make_material(tint, d.palette if d != null else {}, d != null and d.metallic_gold)
+		# A henchman's only gold is the clan's: collar, leash, emblem.
+		var metallic := clan or (d != null and d.metallic_gold)
+		_mat = FighterModel.make_material(tint, d.palette if d != null else {}, metallic)
 		var extra := {}
 		if d != null and d.belly_radius > 0.0:
 			extra[&"belly"] = _belly_transform(d.belly_radius)
@@ -3073,11 +3079,19 @@ func _setup_gait(d: CharacterDef) -> void:
 		_gait.set_boot(_sole_points[0])
 
 
-## The body model a character wears: its own when it loads, else the shared one.
-static func model_path_for(d: CharacterDef) -> String:
-	if d != null and FighterModel.available(d.model_path):
-		return d.model_path
-	return Tuning.vfx.fighter_model_path
+## The body model a character wears: its own when it loads, else the shared
+## one; for a `clan_henchman`, that body's CPU variant if it has one (looked up
+## first: the curtain loads only the variant for the horde).
+static func model_path_for(d: CharacterDef, clan_henchman: bool = false) -> String:
+	var shared := Tuning.vfx.fighter_model_path
+	for own: String in [d.model_path if d != null else "", shared]:
+		if own.is_empty():
+			continue
+		if clan_henchman and FighterModel.available(FighterModel.cpu_variant_path(own)):
+			return FighterModel.cpu_variant_path(own)
+		if FighterModel.available(own):
+			return own
+	return shared
 
 
 ## Joint nodes (no meshes): spin pivots around the hips so backflips and

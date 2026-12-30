@@ -12,14 +12,19 @@ rigidly skinned mesh whose skeleton copies the rig each frame, toon +
 outline shaders, palette slot in UV.x, blob shadow; primitives if the
 model is missing). Model: `tools/blender/build_fighter.py`, run with
 `~/opt/blender-5.3.0-linux-x64/blender --background --factory-startup
---python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan|dragon|dragon_<style>
+--python tools/blender/build_fighter.py -- [char=brawler|bulk|sprite|titan|<those>_cpu|dragon|dragon_<style>
 preview=<dir>]` (`dragon`: the story generals' shared body; `dragon_grappler` ... `dragon_bulwark`:
 each general's, `DRAGON_STYLES`; `dragon_emperor`: the final boss, `greatsword`: his sword) (writes `assets/models/fighter_<char>.glb`; never
 hand-edit it), then `--import`. Colours past the primary: the shared ones
 in `Tuning.vfx`, or the character's `CharacterDef.palette` (the generals'). One body per character on the same rig
 (`CharacterDef.model_path`, set by the `model` key of a
 `generate_moves.gd` profile; empty or missing = the Brawler's), drawn
-before `body_scale`. `visual_pose_test` checks the posed model against
+before `body_scale`. Each roster body also has a CPU variant, the clan's
+henchman (`char=<fighter>_cpu`: `cpu=True` in the builder drops the
+accessories, adds the gold collar, leash and emblem): co-op and story
+enemies wear it (`Fighter.henchman`, a mode flag; previews
+`preview_henchman`), versus CPUs and hired allies don't. After changing a
+roster body, rebuild both files; `cpu_variants_test`. `visual_pose_test` checks the posed model against
 the floor, `body_clip_test` that each body's skin (the generals' hide too) stays under its
 jacket, vest, top or strap (nested shells: keep the gap when editing one),
 `character_model_test` every character's (the story generals'

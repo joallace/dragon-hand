@@ -169,6 +169,7 @@ func _add_body(index: int, character: StringName) -> void:
 	else:
 		v.preview_stance = STAND_STANCE
 		v.preview_tint = Tuning.colors.enemy_color
+		v.preview_henchman = true
 	b.visual = v
 	b.anchor.add_child(v)
 	v.own_floor = true  # its shadow follows it as it walks

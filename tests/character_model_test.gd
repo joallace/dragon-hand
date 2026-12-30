@@ -59,7 +59,12 @@ func _ready() -> void:
 		if not is_gen:
 			_test_floor(id, d, v)
 		v.queue_free()
-	_check(own > 0, "at least one character has its own model")
+		if not is_gen:  # its CPU variant (the clan's henchman)
+			var h := _make(d, true)
+			_check(_bones_with_parts(h) == want_bones, "%s's CPU variant covers the expected joints" % id)
+			_test_floor(StringName(id + "_cpu"), d, h)
+			h.queue_free()
+	_check(own > 0,"at least one character has its own model")
 	# A missing model file falls back to the shared body, not primitives.
 	var broken := CharacterDef.new()
 	broken.model_path = "res://assets/models/does_not_exist.glb"
@@ -86,9 +91,10 @@ func _test_floor(id: StringName, d: CharacterDef, v: FighterVisual) -> void:
 		_check(top <= max_top, "%s %s crouches low (top %.3f)" % [id, pose, top])
 
 
-func _make(d: CharacterDef) -> FighterVisual:
+func _make(d: CharacterDef, henchman: bool = false) -> FighterVisual:
 	var v := FighterVisual.new()
 	v.preview_def = d
+	v.preview_henchman = henchman
 	add_child(v)
 	return v
 

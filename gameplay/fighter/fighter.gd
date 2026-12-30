@@ -358,6 +358,9 @@ var team: int = 0
 ## Set by the director before the fighter enters the tree, from the config
 ## (alpha 0 = unset). A view of the config, so not part of save_state.
 var body_color: Color = Color(0, 0, 0, 0)
+## Drawn as the clan's henchman (the body's CPU variant, FighterVisual): a
+## co-op enemy that isn't a boss. Set like body_color, presentation only.
+var henchman: bool = false
 ## Who this fighter fights: facing, fighter-space stick, attack tracking,
 ## lunges, sidesteps, aimed blasts. Null = none (keeps its facing). Picked by
 ## the MatchDirector; saved by slot.

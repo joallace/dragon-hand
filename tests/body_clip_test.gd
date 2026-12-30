@@ -46,6 +46,9 @@ func _ready() -> void:
 		_check(SKIN_BONES.has(id), "%s is listed in SKIN_BONES" % id)
 		if SKIN_BONES.has(id) and not (SKIN_BONES[id] as Array).is_empty():
 			_test_body(id)
+			# The CPU variants too; Titan's wears nothing on the chest.
+			if not CharacterRegistry.is_general(id) and id != &"titan":
+				_test_body(id, true)
 	print("BODY CLIP TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
 
@@ -56,9 +59,10 @@ func _check(cond: bool, what: String) -> void:
 		printerr("FAIL: ", what)
 
 
-func _test_body(id: StringName) -> void:
+func _test_body(id: StringName, henchman: bool = false) -> void:
 	var v := FighterVisual.new()
 	v.preview_def = CharacterRegistry.load_def(id)
+	v.preview_henchman = henchman
 	add_child(v)
 	for x: float in [-1.0, 0.0, 1.0]:
 		for y in YAWS:

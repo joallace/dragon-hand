@@ -27,6 +27,9 @@ extends MusicEngine
 
 ## Strudel's pattern engine + the host glue, built by native/strudel/js.
 const BUNDLE := "res://presentation/audio/music/strudel_bundle.mjs"
+## The synth's recorded sounds (choir_ah, choir_oh), rendered by
+## tools/generate_choir_samples.gd; layout in native/strudel/src/synth.h.
+const SAMPLES := "res://presentation/audio/music/choir.samples"
 const BUNDLE_MODULE := "music/bundle.mjs"
 const BOOT := "import '%s';" % BUNDLE_MODULE
 ## Finest query slice (a power of two), reached only at the slowest tempos.
@@ -77,6 +80,8 @@ func _init(sample_rate: float) -> void:
 		return
 	_synth = ClassDB.instantiate(&"StrudelSynth")
 	_synth.setup(sample_rate)
+	if _synth.load_samples(FileAccess.get_file_as_bytes(SAMPLES)) == 0:
+		push_warning("music: no samples in " + SAMPLES)
 	_rate = sample_rate
 	_synth.set_master_gain(Tuning.music.master_gain)
 	_fields = _synth.get_event_fields()

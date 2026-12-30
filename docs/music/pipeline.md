@@ -102,7 +102,8 @@ Our synth (`native/strudel/src/synth.c`) follows superdough's names and
 defaults: `s()` sine, sawtooth, square, triangle, `supersaw` (`unison`,
 `detune`, `spread`), `pulse` (`pw`, `pwrate`, `pwsweep`, `pw("w:rate:sweep")`),
 white / pink / brown noise; drums bd sd hh oh cp rim lt mt ht cr rd and
-`sbd` (a synth kick: `decay`, `penv`, `pdecay`; note sets its pitch); ADSR,
+`sbd` (a synth kick: `decay`, `penv`, `pdecay`; note sets its pitch); a recorded
+choir, `choir_ah` and `choir_oh` (below); ADSR,
 `lpf` / `hpf` + resonance, the filter envelope, `penv` + `pattack` /
 `pdecay` / `psustain` / `prelease` / `panchor` / `pcurve`, FM (`fm`, `fmh`,
 `fmattack` / `fmdecay` / `fmsustain` / `fmrelease`, `fmenv`), `vib`,
@@ -111,7 +112,17 @@ shape, skew, phase), `orbit` + `duck` / `duckattack` / `duckdepth`
 (sidechain), `delay` (time defaults to 3/16 cycle, feedback 0.5) and `room`
 (size in seconds, default 2). One delay line and one reverb for the whole
 song (not per orbit); a master compressor and a -1 dBFS limiter. Missing:
-samples, `glide`, `vowel`, `phaser`, the 24 dB / ladder filters, `bandf`.
+sample packs, `glide`, `vowel`, `phaser`, the 24 dB / ladder filters, `bandf`.
+
+**The choir** is `presentation/audio/music/choir.samples`: nine of the power
+choir's singers holding a vowel, one seamless loop per recorded note, rendered
+by `godot --headless --script res://tools/generate_choir_samples.gd` (`--
+wav=<folder>` also writes the loops to listen to). It plays like an oscillator
+(note, ADSR, filters, vibrato; stereo by itself): give it an `.attack()`, or a
+short one with a short `.decay()` for a chant. strudel.cc and rustel don't have
+it, so a song's choir is missing from `ref.wav`. A new recorded sound: a bank
+in the generator, its name in `SRC` (`native/strudel/js/host.mjs`), a bundle
+rebuild; the web synth takes files up to 1 MB (`WASM_MAX_SAMPLE_BYTES`).
 
 A layer's `.gain()` replaces the gains its sections set: use `.postgain()`
 for a level on the whole layer.

@@ -3,6 +3,7 @@
 #include <mutex>
 
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
@@ -21,6 +22,8 @@ public:
 
 	void setup(double p_sample_rate);
 	void reset();
+	// The recorded sounds (layout in synth.h), after setup(); zones loaded.
+	int load_samples(const PackedByteArray &p_file);
 	// Doubles per event in schedule() (layout in synth.h).
 	int get_event_fields() const { return SYN_EVENT_FIELDS; }
 	void schedule(const PackedFloat64Array &p_records);
@@ -37,6 +40,7 @@ protected:
 private:
 	Synth *synth = nullptr;
 	std::mutex mutex;
+	PackedByteArray samples; // the synth reads it in place
 };
 
 } // namespace godot

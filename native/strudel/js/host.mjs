@@ -46,8 +46,10 @@ const SRC = {
   white: 4, noise: 4, pink: 5, brown: 6, supersaw: 7, pulse: 8,
   bd: 16, sd: 17, sn: 17, hh: 18, ch: 18, oh: 19, cp: 20, rim: 21, rs: 21,
   lt: 22, mt: 23, ht: 24, cr: 25, cy: 25, rd: 26, sbd: 27,
+  choir_ah: 32, choir_oh: 33, // recorded (tools/generate_choir_samples.gd)
 };
 const FIRST_DRUM = SRC.bd;
+const LAST_DRUM = SRC.sbd;
 
 // Strudel's own defaults (superdough), so pasted songs sit at a similar level.
 const DEFAULT_CPS = 0.5;
@@ -205,7 +207,7 @@ function record(out, hap, start, duration, cps) {
     return;
   }
   const source = SRC[name];
-  const drum = source >= FIRST_DRUM;
+  const drum = source >= FIRST_DRUM && source <= LAST_DRUM;
   const base = out.length;
   for (let i = 0; i < FIELDS; i++) out.push(0);
   const amp = envelope(value.attack, value.decay, value.sustain, value.release, AMP_ENVELOPE);

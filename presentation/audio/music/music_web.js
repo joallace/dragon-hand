@@ -119,6 +119,11 @@
         const synth = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), {}).exports;
         synth.music_init(sampleRate);
         synth.music_set_master_gain(o.master_gain);
+        const samples = new Uint8Array(o.samples);
+        if (samples.length > 0 && samples.length <= synth.music_max_sample_bytes()) {
+          new Uint8Array(synth.memory.buffer, synth.music_sample_buffer(), samples.length).set(samples);
+          synth.music_load_samples(samples.length);
+        }
         this.synth = synth;
         this.fields = synth.music_event_fields();
         this.capacity = synth.music_max_events();
@@ -314,7 +319,7 @@
   }
 
   class Engine {
-    constructor(bundleText, wasmBase64, config) {
+    constructor(bundleText, wasmBase64, samplesBase64, config) {
       this.config = config;
       this.workerUrl = workerUrlFor(bundleText);
       this.ctx = null; // the shared AudioContext
@@ -357,11 +362,12 @@
           this.ctx = ctx;
           this.fields = info.fields;
           this.capacity = info.capacity;
+          const samples = Uint8Array.from(atob(samplesBase64), (c) => c.charCodeAt(0));
           this.node = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
             numberOfInputs: 0,
             numberOfOutputs: 1,
             outputChannelCount: [2],
-            processorOptions: { wasm: info.bytes.slice().buffer, master_gain: config.master_gain, report_seconds: REPORT_SECONDS },
+            processorOptions: { wasm: info.bytes.slice().buffer, samples: samples.buffer, master_gain: config.master_gain, report_seconds: REPORT_SECONDS },
           });
           this.node.port.onmessage = (event) => this.onState(event.data);
           this.node.onprocessorerror = () => this.breakDown('music synth crashed');
@@ -732,9 +738,9 @@
   globalThis.GHMusic = {
     // bundleText: strudel_bundle.mjs; wasmBase64: synth.wasm; configJson: see
     // web_music_engine.gd. Returns the engine's id.
-    create(bundleText, wasmBase64, configJson) {
+    create(bundleText, wasmBase64, samplesBase64, configJson) {
       const id = nextId++;
-      engines.set(id, new Engine(String(bundleText), String(wasmBase64), JSON.parse(configJson)));
+      engines.set(id, new Engine(String(bundleText), String(wasmBase64), String(samplesBase64), JSON.parse(configJson)));
       return id;
     },
     load(id, code) { engine(id)?.load(String(code)); },

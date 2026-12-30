@@ -17,7 +17,7 @@ enum F { START, DURATION, SOURCE, FREQ, GAIN, ATTACK, DECAY, SUSTAIN, RELEASE, C
 	ORBIT, DUCKORBIT, DUCKATTACK, DUCKDEPTH,
 	TREMRATE, TREMDEPTH, TREMSHAPE, TREMSKEW, TREMPHASE, RESERVED, COUNT }
 enum Src { SINE, SAWTOOTH, SQUARE, TRIANGLE, WHITE, PINK, BROWN, SUPERSAW, PULSE,
-	BD = 16, SD, HH, OH, CP, RIM, LT, MT, HT, CR, RD, SBD }
+	BD = 16, SD, HH, OH, CP, RIM, LT, MT, HT, CR, RD, SBD, CHOIR_AH = 32, CHOIR_OH }
 const MAX_VOICES := 128
 ## Master limiter ceiling (synth.c LIMIT_CEILING, -1 dBFS) plus rounding.
 const LIMIT_CEILING := 0.9
@@ -47,6 +47,7 @@ func _ready() -> void:
 	_test_synth_sources()
 	_test_synth_shaping()
 	_test_synth_extras()
+	_test_synth_samples()
 	_test_synth_robustness()
 	_test_runtime_limits()
 	await _test_engine()
@@ -342,6 +343,68 @@ func _test_synth_extras() -> void:
 		stack.append_array(_event(0.0, Src.SAWTOOTH, {F.FREQ: 55.0 * (1 + i), F.GAIN: 1.0}))
 	var limited := _render_one(stack)
 	_check(_peak(limited) <= LIMIT_CEILING, "master limiter holds the peak (%.3f)" % _peak(limited))
+
+
+## The recorded choir (synth.h, syn_load_samples).
+func _test_synth_samples() -> void:
+	var file := FileAccess.get_file_as_bytes(StrudelEngine.SAMPLES)
+	var synth := _synth()
+	synth.schedule(_event(0.0, Src.CHOIR_AH))
+	_check(_peak(synth.render(_seconds(0.3))) < SILENCE, "a sampled sound with no samples is silent")
+	synth = _synth()
+	var zones: int = synth.load_samples(file)
+	_check(zones > 0, "the choir's samples load (%d notes)" % zones)
+	for source: int in [Src.CHOIR_AH, Src.CHOIR_OH]:
+		for hz: float in [82.4, 220.0, 293.7, 587.3]:
+			synth.reset()  # keeps the samples
+			# Longer than the loop, so its seam is in there.
+			synth.schedule(_event(0.0, source, {F.FREQ: hz, F.DURATION: 5.0}))
+			var held: PackedVector2Array = synth.render(_seconds(4.0))
+			var quietest := 1.0
+			for k in range(1, 8):
+				quietest = minf(quietest, _rms(held, _seconds(k * 0.5), _seconds((k + 1) * 0.5)))
+			var on_pitch := _pitch_energy(held, hz)
+			var off_pitch := _pitch_energy(held, hz * 1.0595)
+			_check(quietest > 0.02 and on_pitch > off_pitch * 3.0,
+					"choir %d sings %.0f Hz and holds it (quietest half second %.3f, on / off pitch %.4f / %.4f)"
+					% [source, hz, quietest, on_pitch, off_pitch])
+	# As fast as a song can make the loop run, forwards and backwards.
+	synth.reset()
+	synth.schedule(_event(0.0, Src.CHOIR_AH, {F.FREQ: 20000.0, F.PENV: 96.0, F.PANCHOR: -2.0, F.FMI: 64.0, F.FMH: 32.0}))
+	var started := Time.get_ticks_msec()
+	var wild: PackedVector2Array = synth.render(_seconds(0.5))
+	var took := Time.get_ticks_msec() - started
+	_check(took < 500 and _peak(wild) <= 1.0, "an extreme bend on a sampled note renders in time (%d ms)" % took)
+	synth.reset()
+	synth.schedule(_event(0.0, Src.CHOIR_OH + 1))
+	_check(_peak(synth.render(_seconds(0.3))) < SILENCE, "a bank the file doesn't have is silent")
+	var broken := file.duplicate()
+	broken.encode_u32(12, 0x7fffffff)  # the first note's frame count
+	for bad: PackedByteArray in [PackedByteArray(), file.slice(0, 6), file.slice(0, 100), file.slice(0, file.size() / 2), broken]:
+		_check(synth.load_samples(bad) == 0, "a broken sample file (%d bytes) is refused" % bad.size())
+	synth.schedule(_event(synth.get_time(), Src.CHOIR_AH))
+	_check(_peak(synth.render(_seconds(0.3))) < SILENCE, "nothing plays from a refused file")
+
+
+## How much of `frames` is at the first four harmonics of `hz`, singers a
+## little off included (the loudest of a few bins each).
+func _pitch_energy(frames: PackedVector2Array, hz: float) -> float:
+	var total := 0.0
+	var from := _seconds(1.0)
+	var count := _seconds(0.5)
+	for harmonic in range(1, 5):
+		var best := 0.0
+		for bin in range(-1, 2):
+			var step := TAU * hz * harmonic * (1.0 + bin * 0.006) / RATE
+			var re := 0.0
+			var im := 0.0
+			for i in count:
+				var x := frames[from + i].x * (0.5 - 0.5 * cos(TAU * i / count))
+				re += x * cos(step * i)
+				im += x * sin(step * i)
+			best = maxf(best, (re * re + im * im) / (float(count) * count))
+		total += best
+	return sqrt(total)
 
 
 func _test_synth_robustness() -> void:

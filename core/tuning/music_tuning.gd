@@ -25,6 +25,7 @@ extends Resource
 	&"cristo_redentor": "res://data/music/cristo_redentor.strudel",
 	&"taj_mahal": "res://data/music/taj_mahal.strudel",
 	&"giza": "res://data/music/giza.strudel",
+	&"dragon_hq": "res://data/music/dragon_hq.strudel",
 }
 ## A file named <track>.strudel in this folder replaces the built-in track,
 ## without rebuilding the game. If it fails to load, the built-in one plays.
@@ -45,7 +46,7 @@ extends Resource
 	&"cristo_redentor": &"cristo_redentor",
 	&"taj_mahal": &"taj_mahal",
 	&"giza": &"giza",
-	&"dragon_hq": &"giza",  # no song of its own yet
+	&"dragon_hq": &"dragon_hq",
 }
 ## Track for a match on a stage with no entry in arena_tracks.
 @export var match_track: StringName = &"match"

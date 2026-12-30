@@ -5,10 +5,12 @@
 
 #define WASM_MAX_EVENTS 512
 #define WASM_MAX_FRAMES 8192
+#define WASM_MAX_SAMPLE_BYTES (1 << 20)
 #define EXPORT(name) __attribute__((export_name(#name)))
 
 static Synth synth;
 static double event_buffer[WASM_MAX_EVENTS * SYN_EVENT_FIELDS];
+static uint32_t sample_buffer[WASM_MAX_SAMPLE_BYTES / 4];
 static float out_buffer[WASM_MAX_FRAMES * 2];
 
 /* The compiler may still emit calls to these for struct copies. */
@@ -58,6 +60,20 @@ EXPORT(music_schedule) void music_schedule(int count) {
 	if (count > 0) {
 		syn_schedule(&synth, event_buffer, count < WASM_MAX_EVENTS ? count : WASM_MAX_EVENTS);
 	}
+}
+
+/* Where the page writes the sample file (at most music_max_sample_bytes())
+ * before music_load_samples(bytes); it stays there. */
+EXPORT(music_sample_buffer) uint32_t *music_sample_buffer(void) {
+	return sample_buffer;
+}
+
+EXPORT(music_max_sample_bytes) int music_max_sample_bytes(void) {
+	return WASM_MAX_SAMPLE_BYTES;
+}
+
+EXPORT(music_load_samples) int music_load_samples(int bytes) {
+	return syn_load_samples(&synth, sample_buffer, bytes < WASM_MAX_SAMPLE_BYTES ? bytes : WASM_MAX_SAMPLE_BYTES);
 }
 
 /* Renders up to music_max_frames() interleaved stereo frames; returns where. */

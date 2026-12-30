@@ -1,0 +1,93 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_lquha"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_jump_kick.tres" id="2_rhmmo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_dive_kick.tres" id="3_51uxb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_air_smash.tres" id="4_m656h"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_duck_kick.tres" id="5_algm3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_getup_kick.tres" id="6_2yy2y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_throw.tres" id="7_p8pqx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut1.tres" id="8_70d4c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut2.tres" id="9_1nct6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut3.tres" id="10_c64vm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_pommel.tres" id="11_uboc1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cleave.tres" id="12_4r7c8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_level.tres" id="13_6bunr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_reap.tres" id="14_tu4jy"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_thrust.tres" id="15_bbvxe"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_breath.tres" id="16_52n84"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph.tres" id="17_02bfx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph_2.tres" id="18_orwvr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph_3.tres" id="19_8pbvl"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_sunfire.tres" id="20_sfpjq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_heavens_fall.tres" id="21_rplt0"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="22_rpy6r"]
+
+[resource]
+script = ExtResource("22_rpy6r")
+id = &"dragon_emperor"
+display_name = "Dragon Emperor"
+color = Color(0.95, 0.95, 0.97, 1)
+body_scale = Vector3(1.5, 1.5, 1.5)
+model_path = "res://assets/models/fighter_dragon_emperor.glb"
+health_bars = 5
+gait = {
+"arm_swing_deg": 12.0,
+"bounce": 0.03,
+"crouch": 0.1,
+"duty": 0.5,
+"lean_deg": 7.0,
+"lift": 0.13,
+"side_crouch": 0.1,
+"side_step_legs": 0.75,
+"stance_width": 0.34,
+"step_legs": 0.8
+}
+palette = {
+"cloth": Color(0.62, 0.03, 0.09, 1),
+"hair": Color(0.1, 0.08, 0.11, 1),
+"primary_dark": Color(0.68, 0.71, 0.8, 1),
+"skin": Color(0.93, 0.86, 0.72, 1),
+"sole": Color(0.07, 0.25, 0.85, 1),
+"trim": Color(0.96, 0.92, 0.82, 1)
+}
+ki_fx = &"fire"
+metallic_gold = true
+weapon_path = "res://assets/models/greatsword.glb"
+stance = &"blade_idle"
+tagline = "The greatsword"
+difficulty = 3
+traits = PackedStringArray("Long reach, blind up close", "A missed heavy sticks in the floor")
+moves = Array[ExtResource("1_lquha")]([ExtResource("2_rhmmo"), ExtResource("3_51uxb"), ExtResource("4_m656h"), ExtResource("5_algm3"), ExtResource("6_2yy2y"), ExtResource("7_p8pqx"), ExtResource("8_70d4c"), ExtResource("9_1nct6"), ExtResource("10_c64vm"), ExtResource("11_uboc1"), ExtResource("12_4r7c8"), ExtResource("13_6bunr"), ExtResource("14_tu4jy"), ExtResource("15_bbvxe"), ExtResource("16_52n84"), ExtResource("17_02bfx"), ExtResource("18_orwvr"), ExtResource("19_8pbvl"), ExtResource("20_sfpjq"), ExtResource("21_rplt0")])
+light_string = Array[StringName]([&"dragon_emperor_cut1", &"dragon_emperor_cut2", &"dragon_emperor_cut3"])
+heavy = &"dragon_emperor_cleave"
+heavy_high = &"dragon_emperor_level"
+heavy_low = &"dragon_emperor_reap"
+jump_attack = &"dragon_emperor_jump_kick"
+jump_heavy = &"dragon_emperor_dive_kick"
+duck_heavy = &"dragon_emperor_duck_kick"
+air_smash = &"dragon_emperor_air_smash"
+getup_attack = &"dragon_emperor_getup_kick"
+dash_attack = &"dragon_emperor_thrust"
+ki_blast = &"dragon_emperor_breath"
+throw = &"dragon_emperor_throw"
+super1 = &"dragon_emperor_triumph"
+super2 = &"dragon_emperor_sunfire"
+ultimate = &"dragon_emperor_heavens_fall"
+close_light = &"dragon_emperor_pommel"
+stat_overrides = {
+"backflip_distance": 2.0533333333333332,
+"body_height": 2.7,
+"body_radius": 0.7425000000000002,
+"dash_speed": 12.0,
+"duck_height": 1.35,
+"getup_attack_invuln_frames": 17,
+"jump_velocity": 6.4,
+"knockback_taken_mult": 0.5,
+"lying_height": 0.675,
+"max_health": 2200.0,
+"sway_distance": 1.1733333333333333,
+"walk_speed": 4.2
+}
+skills = Array[StringName]([&"heavy_blade"])
+phase_defs = Array[StringName]([&"dragon_emperor_hand", &"dragon_emperor_gold"])

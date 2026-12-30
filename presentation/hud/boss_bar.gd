@@ -10,6 +10,7 @@ var health: HudHealthBar
 var ki: HudKiGauge
 var name_label: Label
 var _slot := -1
+var _def: CharacterDef
 
 
 func _init() -> void:
@@ -42,6 +43,8 @@ func follow(f: Fighter, fill: float = 1.0) -> void:
 		_slot = f.slot
 		health.bars = HudHealthBar.bars_of(f)
 		ki.bars = Tuning.fighter.ki_bars
+	if first or f.def != _def:  # (the final boss's last form has a name of its own)
+		_def = f.def
 		name_label.text = CharacterRegistry.display_name(f.def.id).to_upper() if f.def != null else ""
 	var r := f.health_ratio() * clampf(fill, 0.0, 1.0)
 	if r != health.ratio:

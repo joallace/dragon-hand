@@ -143,6 +143,8 @@ var skill: float
 ## Tuning.cpu; a boss's profile copy (CpuTuning.for_character) once its
 ## fighter is bound. Config, not state: a rebuilt brain binds it again.
 var cfg: CpuTuning
+## Character `cfg` was picked for (_resolve); never saved, it follows the def.
+var cfg_for: StringName = &""
 var rng := RandomNumberGenerator.new()
 var director: MatchDirector
 var slot: int = -1
@@ -341,9 +343,12 @@ func _resolve() -> bool:
 		if me == null:
 			return false
 		me.event.connect(_on_my_event)
-		if me.def != null:  # a boss plays its own style (CpuTuning.boss_profiles)
-			cfg = Tuning.cpu.for_character(me.def.id)
-			skill = cfg.level_skill(level)
+	# A boss plays its own style (CpuTuning.boss_profiles), one per form (read
+	# from the def, so a rollback across a change needs nothing saved here).
+	if me.def != null and me.def.id != cfg_for:
+		cfg_for = me.def.id
+		cfg = Tuning.cpu.for_character(cfg_for)
+		skill = cfg.level_skill(level)
 	var want := me.target.slot if me.target else -1
 	if want != _opp_slot:
 		if _opp_slot >= 0:
@@ -1394,7 +1399,7 @@ func _neutral_options(d: float) -> Dictionary:
 				too_far += _p(cfg.special_chance) * cfg.beam_weight
 	var ult := me.def.move(me.def.ultimate)
 	if me.ki >= t.ultimate_cost_bars * bar and ult != null and not (cool and ult.heat_gain > 0) \
-			and ult.min_frenzy <= me.frenzy():
+			and ult.min_frenzy <= me.frenzy() and me.health_ratio() <= cfg.ultimate_below_health:
 		var ult_ok := d <= _reach(ult) + 2.5 if ult.is_throw else true
 		if not ult.is_throw and ult.spawn_kind == &"" and ult.leap_height <= 0.0:
 			ult_ok = d <= _reach(ult) + 1.0  # a melee ultimate (Flay): get in reach first
@@ -1531,6 +1536,13 @@ func _do_option(option: StringName, d: float) -> void:
 func _close_attack() -> void:
 	if not _may_attack(K.MELEE):
 		_tokenless(_dist())
+		return
+	if _inside_blade():  # only its close_light reaches here
+		if _roll(cfg.throw_chance):
+			_throw()
+		else:
+			_string_left = 0
+			_tap(B.LIGHT, _clock)
 		return
 	var t := me.tuning
 	var low_grab := me.def.move(me.def.heavy_low)
@@ -2598,6 +2610,13 @@ func _strafe_sign() -> float:
 
 func _jab() -> MoveData:
 	return me.def.move(me.def.light_string[0])
+
+
+## The target stands too close for my weapon: inside the range of my
+## close_light (CharacterDef: the Emperor's pommel).
+func _inside_blade() -> bool:
+	var close := me.def.move(me.def.close_light)
+	return close != null and _dist() <= close.strike_range
 
 
 func _dist() -> float:

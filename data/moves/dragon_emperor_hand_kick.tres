@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_rt2yi"]
+
+[resource]
+script = ExtResource("1_rt2yi")
+id = &"dragon_emperor_hand_kick"
+button = 1
+pose = &"claw_smash_right"
+startup = 12
+active = 4
+recovery = 9
+damage = 12.937499999999998
+hitstun = 26
+guard_ki_cost = 9.2
+hitbox_offset = Vector3(0.15, 1.5, 1.05)
+hitbox_radius = 0.62
+lunge_speed = 5.5
+lunge_frames = 6
+cancel_start = 19
+cancel_end = 24
+cancel_into = Array[StringName]([&"dragon_emperor_hand_ender", &"dragon_emperor_hand_finisher_4", &"dragon_emperor_hand_upper_hook", &"dragon_emperor_hand_sweep"])
+special_cancelable = true
+charge_move = &"dragon_emperor_hand_charge_punch"
+exclusive = true

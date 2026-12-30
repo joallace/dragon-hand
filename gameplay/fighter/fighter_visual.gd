@@ -124,6 +124,8 @@ const BELT_HAND_AT := Vector3(0.0, -0.08, 0.0)
 ## Eyes in head space, the shield's middle in forearm space (m).
 const EYE_AT := Vector3(0.075, 0.24, -0.2)
 const SHIELD_AT := Vector3(-0.2, -0.12, 0.0)
+## The greatsword's grip in the right hand's space (m), blade out past the thumb.
+const WEAPON_GRIP_AT := Vector3(0.0, -0.13, -0.045)
 ## Ice block: size over the body (width, height share) and how clear it is.
 const ICE_BLOCK_RADIUS := 0.62
 const ICE_BLOCK_HEIGHT := 1.12
@@ -161,6 +163,19 @@ const POSES := {
 		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0),
 		&"wr_l": Vector3.ZERO, &"wr_r": Vector3.ZERO,
 		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.055, 0),
+		&"tail_1": Vector3.ZERO, &"tail_2": Vector3.ZERO, &"tail_3": Vector3.ZERO,
+		&"tail_4": Vector3.ZERO, &"tail_5": Vector3.ZERO,
+	},
+	# The Emperor's stance (CharacterDef.stance): upright, the greatsword
+	# resting on his right shoulder, the left hand loose.
+	&"blade_idle": {
+		&"torso": Vector3(-2, -16, 0), &"head": Vector3(2, 16, 0),
+		&"sh_l": Vector3(12, 0, -16), &"el_l": Vector3(38, 0, 0),
+		&"sh_r": Vector3(38, 0, 16), &"el_r": Vector3(112, 0, 0),
+		&"hip_l": Vector3(15, 0, -5), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 5), &"kn_r": Vector3(-15, 0, 0),
+		&"wr_l": Vector3.ZERO, &"wr_r": Vector3(6, 0, 0),
+		&"spin": Vector3.ZERO, &"root": Vector3(0, -0.04, 0),
 		&"tail_1": Vector3.ZERO, &"tail_2": Vector3.ZERO, &"tail_3": Vector3.ZERO,
 		&"tail_4": Vector3.ZERO, &"tail_5": Vector3.ZERO,
 	},
@@ -427,6 +442,19 @@ const POSES := {
 		&"sh_r": Vector3(162, 0, 16), &"el_r": Vector3(18, 0, 0),
 		&"hip_l": Vector3(10, 0, -16), &"kn_l": Vector3(-25, 0, 0),
 		&"hip_r": Vector3(10, 0, 16), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0)},
+	# Chest bite: hugging the victim into the maw.
+	&"throw_bite": {&"torso": Vector3(-20, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(74, 0, 6), &"el_l": Vector3(74, 0, 0),
+		&"sh_r": Vector3(74, 0, -6), &"el_r": Vector3(74, 0, 0),
+		&"hip_l": Vector3(26, 0, -8), &"kn_l": Vector3(-34, 0, 0),
+		&"hip_r": Vector3(-18, 0, 8), &"kn_r": Vector3(-24, 0, 0), &"root": Vector3(0, -0.075, 0)},
+	# Golden Emperor down on one knee, a fist on the floor, head hanging.
+	&"gilded_kneel": {&"torso": Vector3(-40, 12, 0), &"head": Vector3(-20, 0, 0),
+		&"sh_l": Vector3(70, 0, -10), &"el_l": Vector3(70, 0, 0),
+		&"sh_r": Vector3(56, 0, 10), &"el_r": Vector3(8, 0, 0),
+		&"hip_l": Vector3(84, 0, -8), &"kn_l": Vector3(-88, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-88, 0, 0), &"an_r": Vector3(-60, 0, 0),
+		&"root": Vector3(0, -0.38, 0)},
 	# Held by a thrower: lifted, limp.
 	&"thrown": {&"torso": Vector3(15, 0, 10), &"head": Vector3(30, 0, 0),
 		&"sh_l": Vector3(10, 0, -25), &"el_l": Vector3(10, 0, 0),
@@ -927,6 +955,13 @@ var _eye_glows: Array[MeshInstance3D] = []
 var _ward_glow: MeshInstance3D
 ## Belt lasso (Grappler): the belt off its waist.
 var _belt_lash: BeltLash
+## CharacterDef.weapon_path (the Emperor's greatsword): in the right hand, or
+## standing in the floor once thrown (_update_weapon).
+var _weapon: Node3D
+## Model this body was built from (_take_form).
+var _built_model := ""
+## Slip: a ring per slip left (built the first time the form has the skill).
+var _slip_rings: Array[MeshInstance3D] = []
 ## Block of ice round a frozen fighter (built the first time it freezes).
 var _ice_block: MeshInstance3D
 ## Glowing material: the model's toon material or the primitives' body colour.
@@ -1032,11 +1067,45 @@ func _ready() -> void:
 		_fighter.event.connect(_on_event)
 
 
+## The fighter took a form with another body (the final boss's last): a new
+## visual in this one's place. While he goes down into the hoard the old one
+## is still drawn. A rollback or a restart in place swaps back the same way.
+func _take_form() -> bool:
+	if model_path_for(_fighter.def, _fighter.henchman) == _built_model or (_fighter.def.fresh_health \
+			and _fighter.current_state_name() == &"phase_turn" and _hoard_u() < 0.5):
+		return false
+	var f := _fighter
+	var v := FighterVisual.new()
+	f.remove_child(self)
+	queue_free()
+	v.name = "Visual"
+	f.add_child(v)
+	v.snap()
+	v._process(0.0)  # posed, and the sword where it stands, on this very frame
+	return true
+
+
+## The last form's change, 0..1.
+func _hoard_u() -> float:
+	return clampf(_fighter.state_frame() / float(maxi(Tuning.boss.golden_transition_frames, 1)), 0.0, 1.0)
+
+
+## How far under the floor he is drawn (m): into the hoard, and out of it.
+func _hoard_depth() -> float:
+	if not _fighter.def.fresh_health or _fighter.current_state_name() != &"phase_turn":
+		return 0.0
+	var u := _hoard_u()
+	var down := smoothstep(0.2, 0.48, u) if u < 0.5 else 1.0 - smoothstep(0.52, 0.85, u)
+	return down * _fighter.tuning.body_height * Tuning.vfx.hoard_depth_heights
+
+
 func _process(delta: float) -> void:
 	super(delta)
 	if _fighter == null:
 		if preview_live and _body != null:
 			_preview_process(delta)
+		return
+	if _take_form():
 		return
 	_time += delta
 	_body.visible = not _fighter.is_vanished()
@@ -1089,6 +1158,7 @@ func _process(delta: float) -> void:
 	_update_flash(delta)
 	_aura.update(delta, _fighter.is_gaining_ki(), _fighter.ki >= _fighter.ki_max(), _body.visible, breath())
 	_update_ko_fade(delta)
+	global_position.y -= _hoard_depth()
 
 
 ## This fighter comes in from `from` (world, outside the ring) while it is
@@ -1195,6 +1265,9 @@ func _target_pose() -> Dictionary:
 		_state_key = &""
 		return _track_pose(m0, pose_key)
 	_anim_serial = -1
+	if f.is_kneeling():
+		_state_key = &""
+		return POSES[&"gilded_kneel"]
 	var id := f.current_pose()
 	var skey := StateTracks.key_for(f.current_state_name(), id, f.dodge_kind(),
 		f.def.id if f.def != null else &"")
@@ -1207,12 +1280,12 @@ func _target_pose() -> Dictionary:
 		if POSES.has(windup):
 			id = windup
 		else:
-			return POSES[&"idle"]
+			return stance_pose()
 	elif f.attack_phase() == 2 and f.current_move() != null:
 		# Ease back to stance during the second half of recovery.
 		var m := f.current_move()
 		if f.state_frame() > m.startup + m.active + m.recovery / 2:
-			return POSES[&"idle"]
+			return stance_pose()
 	var pose_id := pose_id_for(id, f.current_state_name(), f.state_frame(), f.tuning, f.duck_variant(),
 			f.hold_kind(), f.is_holding(), f.hold_stage())
 	if pose_id == &"hitstun":
@@ -1221,7 +1294,15 @@ func _target_pose() -> Dictionary:
 		pose_id = &"idle_hurt"
 	elif pose_id in Fighter.GUARD_POSE_NAMES and f.shield_up():
 		pose_id = &"guard_shield"
+	if pose_id == &"idle":
+		return stance_pose()
 	return POSES.get(pose_id, POSES[&"idle"])
+
+
+## The character's own standing pose (CharacterDef.stance), else idle.
+func stance_pose() -> Dictionary:
+	var d: CharacterDef = _fighter.def if _fighter != null else preview_def
+	return POSES[d.stance] if d != null and d.stance != &"" else POSES[&"idle"]
 
 
 ## Hitstun pose `pose`, thrown the way the blow travelled.
@@ -1255,7 +1336,7 @@ func _state_track_pose(key: StringName) -> Dictionary:
 		_state_key = key
 		_anim_frame = at
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
-	return StateTracks.sample(key, _state_track_frame(), _fighter.tuning, POSES[&"idle"])
+	return StateTracks.sample(key, _state_track_frame(), _fighter.tuning, stance_pose())
 
 
 ## Where the state track is drawn, in its own frames: the smoothed state
@@ -1291,7 +1372,7 @@ func _track_pose(m: MoveData, pose_key: StringName = &"") -> Dictionary:
 	var u := MoveTracks.timeline_u(m, frame)
 	if m.is_charge_strike():
 		u = StrikeMotion.charge_u(_move_track, u, MoveTracks.timeline_u(m, m.charge_frame))
-	var pose := MoveTracks.sample(_move_track, u, POSES[&"idle"])
+	var pose := MoveTracks.sample(_move_track, u, stance_pose())
 	StrikeMotion.follow_through(_move_track, u, pose, _fighter.move_connected(), m.is_heavy)
 	return pose
 
@@ -1745,6 +1826,8 @@ static func pose_id_for(id: StringName, state_name: StringName, frame: int, tuni
 				match p_hold_kind:
 					&"armlock":
 						return &"throw_armlock"
+					&"bite":
+						return &"throw_bite"
 					&"carry":
 						return &"throw_carry"
 					&"swing":
@@ -1776,7 +1859,10 @@ func _update_ko_fade(delta: float) -> void:
 	if is_equal_approx(a, _fade):
 		return
 	_fade = a
-	for node in _body.find_children("*", "MeshInstance3D", true, false):
+	var drawn := _body.find_children("*", "MeshInstance3D", true, false)
+	if _weapon != null and _weapon.get_parent() == self:  # (thrown: not on the body)
+		drawn.append_array(_weapon.find_children("*", "MeshInstance3D", true, false))
+	for node in drawn:
 		(node as GeometryInstance3D).transparency = a
 
 
@@ -2429,6 +2515,11 @@ func _update_flash(delta: float) -> void:
 			_set_glow(Color(1.0, 0.85, 0.55), 0.55)
 		elif _fighter.is_stripped():
 			_set_glow(Color(0.9, 0.25, 0.15), 0.2)
+		elif _fighter.is_gilded():
+			# Molten: hotter the nearer he is to his knee, cooling on it.
+			var gr := _fighter.gild_ratio()
+			var heat := 0.08 if _fighter.is_kneeling() else lerpf(0.16, 0.6, gr) * (1.0 + 0.2 * gr * sin(_time * 9.0))
+			_set_glow(Tuning.vfx.fire_color.lerp(Tuning.vfx.fire_hot, gr), heat)
 		elif _fighter.has_skill(&"rend") and _fighter.frenzy_ratio() > 0.5:
 			# Frenzy past half (Flay is open): the body runs hot too.
 			var fr := (_fighter.frenzy_ratio() - 0.5) / 0.5
@@ -2442,6 +2533,8 @@ func _update_flash(delta: float) -> void:
 	_update_belt()
 	_update_ice_block()
 	_update_mask()
+	_update_weapon()
+	_update_slip_rings()
 
 
 ## Aegis (Warden): the shield and its cracks on the model, Judgement's eyes and
@@ -2975,6 +3068,7 @@ func _build() -> void:
 	var d: CharacterDef = _fighter.def if _fighter else preview_def
 	var clan := _fighter.henchman if _fighter else preview_henchman
 	var path := model_path_for(d, clan)
+	_built_model = path
 	if FighterModel.available(path):
 		# A henchman's only gold is the clan's: collar, leash, emblem.
 		var metallic := clan or (d != null and d.metallic_gold)
@@ -2984,6 +3078,13 @@ func _build() -> void:
 			extra[&"belly"] = _belly_transform(d.belly_radius)
 		_skeleton = FighterModel.create(path, _rig, extra, _mat)
 		_has_tail = FighterModel.has_part(path, TAIL_JOINTS[0])
+	# A later form's body is merged (and cached) now, not mid-fight.
+	for id: StringName in (d.phase_defs if d != null else ([] as Array[StringName])):
+		var later := model_path_for(CharacterRegistry.load_def(id))
+		if later != path and FighterModel.available(later):
+			var warmed := FighterModel.create(later, _rig, {}, _mat)
+			if warmed != null:
+				warmed.free()
 	if _skeleton != null:
 		_body.add_child(_skeleton)
 	else:
@@ -3035,6 +3136,7 @@ func _build() -> void:
 		for side: float in [-1.0, 1.0]:
 			_eye_glows.append(_add_glow(&"head", Vector3(EYE_AT.x * side, EYE_AT.y, EYE_AT.z), "EyeGlow"))
 		_ward_glow = _add_glow(&"el_l", SHIELD_AT, "WardGlow")
+	_build_weapon(tint, d)
 
 	_rest = rest_pose()
 	var rest := _rest
@@ -3044,6 +3146,78 @@ func _build() -> void:
 	_idle_phase = randf() / maxf(Tuning.anim.breath_hz, 0.01)
 	_breath_phase = randf()
 	_tail_phase = randf()
+
+
+## Slip (the Emperor's Dragon Hand): how many light hits he can still sway out of.
+func _update_slip_rings() -> void:
+	var on := _fighter.has_skill(&"slip")
+	var v := Tuning.vfx
+	if on and _slip_rings.is_empty():
+		for i in Tuning.boss.slip_rings:
+			var g := FxMaterials.sprite(FxMaterials.Shape.RING, v.slip_ring_color)
+			g.name = "SlipRing%d" % i
+			g.set_meta(NO_AFTERIMAGE, true)
+			var a := deg_to_rad((float(i) - float(Tuning.boss.slip_rings - 1) * 0.5) * v.slip_ring_step_deg)
+			g.position = Vector3(sin(a) * v.slip_ring_arc, v.slip_ring_height, -cos(a) * v.slip_ring_arc)
+			g.scale = Vector3.ONE * v.slip_ring_size
+			FxMaterials.param(g, &"fx_progress", 0.35)
+			(_joints[&"torso"] as Node3D).add_child(g)
+			_slip_rings.append(g)
+	for i in _slip_rings.size():
+		_slip_rings[i].visible = on and _body.visible and not _fighter.is_ko() and i < _fighter.slips_left()
+
+
+## The character's weapon in its right hand (none without a weapon_path).
+func _build_weapon(tint: Color, d: CharacterDef) -> void:
+	if d == null or d.weapon_path == "" or not ResourceLoader.exists(d.weapon_path) or not _joints.has(&"wr_r"):
+		return
+	if _fighter == null and not d.has_skill(&"heavy_blade"):
+		return  # a preview of a later form: the sword is long gone
+	if _fighter != null and not _fighter.base_def().phase_defs.is_empty():
+		d = _fighter.base_def()  # one sword, whatever the form
+		tint = d.color
+	_weapon = (load(d.weapon_path) as PackedScene).instantiate() as Node3D
+	_weapon.name = "Weapon"
+	var mat := FighterModel.make_material(tint, d.palette, d.metallic_gold)
+	for mi: Node in _weapon.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
+	(_joints[&"wr_r"] as Node3D).add_child(_weapon)
+	_hold_weapon()
+
+
+func _hold_weapon() -> void:
+	_weapon.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)), WEAPON_GRIP_AT)
+
+
+## The weapon follows the form the sim is in (so a rollback or a restart in
+## place puts it back in the hand): held in the first, then standing where he
+## threw it, point down.
+func _update_weapon() -> void:
+	if _weapon == null:
+		return
+	var hand := _joints[&"wr_r"] as Node3D
+	var thrown := _fighter.boss_phase > 0
+	var home: Node = self if thrown else hand
+	if _weapon.get_parent() != home:
+		_weapon.reparent(home, false)
+		_weapon.top_level = thrown
+		for mi: Node in _weapon.find_children("*", "MeshInstance3D", true, false):
+			if thrown:  # a teleport leaves no ghost of it
+				mi.set_meta(NO_AFTERIMAGE, true)
+			else:
+				mi.remove_meta(NO_AFTERIMAGE)
+		if not thrown:
+			_hold_weapon()
+	if thrown:
+		var v := Tuning.vfx
+		var lean := Basis.from_euler(Vector3(PI + deg_to_rad(v.blade_stand_lean_deg), 0.0, 0.0))
+		var at := _fighter.thrown_blade_position() + Vector3.UP * v.blade_stand_height
+		if _fighter.current_state_name() == &"phase_turn" and _fighter.boss_phase == 1:
+			# Thrown over the shoulder, end over end.
+			var u := clampf(float(_fighter.state_frame()) / float(maxi(v.blade_throw_frames, 1)), 0.0, 1.0)
+			at = (hand.global_transform * WEAPON_GRIP_AT).lerp(at, u) + Vector3.UP * sin(u * PI) * v.blade_throw_height
+			lean = lean * Basis.from_euler(Vector3((1.0 - u) * v.blade_throw_turns * TAU, 0.0, 0.0))
+		_weapon.global_transform = Transform3D(lean.scaled(_fighter.base_def().body_scale), at)
 
 
 ## A hidden icy flare on `joint` (the Warden's tells).

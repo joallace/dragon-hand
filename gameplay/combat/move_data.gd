@@ -115,6 +115,10 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## push-outs point from the attacker's center toward each victim instead of
 ## along the attacker's facing. Center the hitbox on the body (z = 0).
 @export var radial: bool = false
+## A swung weapon: over the active frames the capsule turns about the
+## attacker from x to y degrees (0 = ahead, + = to its right). Every angle
+## passed since the last frame hits, once per swing. ZERO = straight ahead.
+@export var swing_deg: Vector2 = Vector2.ZERO
 
 @export_group("Movement")
 ## Forward speed (m/s) applied for `lunge_frames` frames from `lunge_start`.
@@ -331,7 +335,8 @@ func hitstop_frames(t: FighterTuning) -> int:
 ## sway (stick side, else alternating).
 @export var feint_sway: bool = false
 ## Feral (Clawer's turn): whiffed, its recovery lasts
-## Tuning.boss.feral_whiff_recovery_mult times as long.
+## Tuning.boss.feral_whiff_recovery_mult times as long. Weight of gold (the
+## Emperor's greatsword): whiffed, Tuning.boss.blade_stuck_frames longer.
 @export var whiff_punish: bool = false
 ## Starts automatically when this move ends, hit or not (Crosswind's passes).
 @export var chain_next: StringName = &""

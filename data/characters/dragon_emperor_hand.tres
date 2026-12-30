@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_f6dc7"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_jab1.tres" id="2_w0uhh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_jab2.tres" id="3_ftcc8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hook.tres" id="4_qfm1i"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_kick.tres" id="5_uwt16"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_ender.tres" id="6_68d40"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_1.tres" id="7_sce2j"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_1_charged.tres" id="8_ob4mm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_2.tres" id="9_k4nxb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_2_charged.tres" id="10_faqyb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_3.tres" id="11_227fn"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_3_charged.tres" id="12_7n4ur"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_4.tres" id="13_u6jvj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_4_charged.tres" id="14_8w3aq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher.tres" id="15_mesbm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_finisher_charged.tres" id="16_1b5xo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_upper_hook.tres" id="17_4xnfe"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_upper_hook_charged.tres" id="18_osk63"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_sweep.tres" id="19_g3gy1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_sweep_charged.tres" id="20_jdw3n"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_kick_mid.tres" id="21_0gabq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_charge_punch.tres" id="22_gpa7d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_smash_up.tres" id="23_y68xq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_smash_down.tres" id="24_kvsao"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_smash_left.tres" id="25_o4l5p"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_smash_right.tres" id="26_r2fv3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_charge_kick.tres" id="27_1kov6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_jump_kick.tres" id="28_ijtay"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_dive_kick.tres" id="29_voqfd"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_air_smash.tres" id="30_p7svo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_duck_kick.tres" id="31_uxwe1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_getup_kick.tres" id="32_ekm4b"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_dash_punch.tres" id="33_k87dg"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_throw.tres" id="34_mt3to"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_counter.tres" id="35_ub3ai"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_ki_blast.tres" id="36_f02x5"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_ki_blast_charged.tres" id="37_yfi23"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_rush.tres" id="38_v5er1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_rush_2.tres" id="39_gp7tp"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_rush_3.tres" id="40_5lmow"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_rush_4.tres" id="41_1726q"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_rush_finish.tres" id="42_k8ngh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_beam.tres" id="43_um62t"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_ultimate.tres" id="44_luwan"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_straight.tres" id="45_7hjjc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_talon.tres" id="46_ly2wo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_liver.tres" id="47_kf6bg"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_talons.tres" id="48_oss88"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_talons_2.tres" id="49_wvr21"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_fist.tres" id="50_ue7bd"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred.tres" id="51_mc5at"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_1.tres" id="52_rx2ek"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_2.tres" id="53_4lfid"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_3.tres" id="54_x6re1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_4.tres" id="55_xumrf"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_5.tres" id="56_rlflq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_6.tres" id="57_gp1q0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_hand_hundred_end.tres" id="58_18lb1"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="59_ff0im"]
+
+[resource]
+script = ExtResource("59_ff0im")
+id = &"dragon_emperor_hand"
+display_name = "Dragon Emperor"
+color = Color(0.95, 0.95, 0.97, 1)
+body_scale = Vector3(1.5, 1.5, 1.5)
+model_path = "res://assets/models/fighter_dragon_emperor.glb"
+health_bars = 5
+gait = {
+"arm_swing_deg": 12.0,
+"bounce": 0.03,
+"crouch": 0.1,
+"duty": 0.5,
+"lean_deg": 7.0,
+"lift": 0.13,
+"side_crouch": 0.1,
+"side_step_legs": 0.75,
+"stance_width": 0.34,
+"step_legs": 0.8
+}
+palette = {
+"cloth": Color(0.62, 0.03, 0.09, 1),
+"hair": Color(0.1, 0.08, 0.11, 1),
+"primary_dark": Color(0.68, 0.71, 0.8, 1),
+"skin": Color(0.93, 0.86, 0.72, 1),
+"sole": Color(0.07, 0.25, 0.85, 1),
+"trim": Color(0.96, 0.92, 0.82, 1)
+}
+ki_fx = &"fire"
+metallic_gold = true
+tagline = "The Dragon Hand"
+difficulty = 3
+traits = PackedStringArray("Slips light hits, three at a time", "Winded once they are spent")
+moves = Array[ExtResource("1_f6dc7")]([ExtResource("2_w0uhh"), ExtResource("3_ftcc8"), ExtResource("4_qfm1i"), ExtResource("5_uwt16"), ExtResource("6_68d40"), ExtResource("7_sce2j"), ExtResource("8_ob4mm"), ExtResource("9_k4nxb"), ExtResource("10_faqyb"), ExtResource("11_227fn"), ExtResource("12_7n4ur"), ExtResource("13_u6jvj"), ExtResource("14_8w3aq"), ExtResource("15_mesbm"), ExtResource("16_1b5xo"), ExtResource("17_4xnfe"), ExtResource("18_osk63"), ExtResource("19_g3gy1"), ExtResource("20_jdw3n"), ExtResource("21_0gabq"), ExtResource("22_gpa7d"), ExtResource("23_y68xq"), ExtResource("24_kvsao"), ExtResource("25_o4l5p"), ExtResource("26_r2fv3"), ExtResource("27_1kov6"), ExtResource("28_ijtay"), ExtResource("29_voqfd"), ExtResource("30_p7svo"), ExtResource("31_uxwe1"), ExtResource("32_ekm4b"), ExtResource("33_k87dg"), ExtResource("34_mt3to"), ExtResource("35_ub3ai"), ExtResource("36_f02x5"), ExtResource("37_yfi23"), ExtResource("38_v5er1"), ExtResource("39_gp7tp"), ExtResource("40_5lmow"), ExtResource("41_1726q"), ExtResource("42_k8ngh"), ExtResource("43_um62t"), ExtResource("44_luwan"), ExtResource("45_7hjjc"), ExtResource("46_ly2wo"), ExtResource("47_kf6bg"), ExtResource("48_oss88"), ExtResource("49_wvr21"), ExtResource("50_ue7bd"), ExtResource("51_mc5at"), ExtResource("52_rx2ek"), ExtResource("53_4lfid"), ExtResource("54_x6re1"), ExtResource("55_xumrf"), ExtResource("56_rlflq"), ExtResource("57_gp1q0"), ExtResource("58_18lb1")])
+light_string = Array[StringName]([&"dragon_emperor_hand_jab1", &"dragon_emperor_hand_jab2", &"dragon_emperor_hand_hook", &"dragon_emperor_hand_kick", &"dragon_emperor_hand_ender"])
+heavy = &"dragon_emperor_hand_straight"
+heavy_high = &"dragon_emperor_hand_talon"
+heavy_low = &"dragon_emperor_hand_sweep"
+finisher = &"dragon_emperor_hand_finisher"
+jump_attack = &"dragon_emperor_hand_jump_kick"
+jump_heavy = &"dragon_emperor_hand_dive_kick"
+duck_heavy = &"dragon_emperor_hand_duck_kick"
+air_smash = &"dragon_emperor_hand_air_smash"
+getup_attack = &"dragon_emperor_hand_getup_kick"
+dash_attack = &"dragon_emperor_hand_liver"
+ki_blast = &"dragon_emperor_hand_ki_blast"
+throw = &"dragon_emperor_hand_throw"
+counter = &"dragon_emperor_hand_counter"
+super1 = &"dragon_emperor_hand_hundred"
+super2 = &"dragon_emperor_hand_talons"
+ultimate = &"dragon_emperor_hand_fist"
+stat_overrides = {
+"backflip_distance": 2.0533333333333332,
+"body_height": 2.7,
+"body_radius": 0.7425000000000002,
+"dash_speed": 16.0,
+"duck_height": 1.35,
+"getup_attack_invuln_frames": 16,
+"jump_velocity": 6.4,
+"knockback_taken_mult": 0.5,
+"lying_height": 0.675,
+"max_health": 2200.0,
+"sway_distance": 1.1733333333333333,
+"walk_speed": 6.0
+}
+skills = Array[StringName]([&"slip"])

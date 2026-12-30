@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_px85n"]
+
+[resource]
+script = ExtResource("1_px85n")
+id = &"dragon_emperor_sunfire_shot"
+active = 50
+damage = 62.5
+hitstun = 34
+guard_stun = 18
+knockback = Vector3(0, 5, 8)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 60.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 10
+shake = 0.5
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.72, 0.8)
+hitbox_length = 10.0
+travel_speed = 50.0
+ki_power = 3
+beam_sweep_deg = 140.0
+sweep_high_only = true
+exclusive = true

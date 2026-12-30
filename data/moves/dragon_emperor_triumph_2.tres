@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_2mctw"]
+
+[resource]
+script = ExtResource("1_2mctw")
+id = &"dragon_emperor_triumph_2"
+pose = &"blade_reap"
+height = 2
+startup = 24
+active = 6
+recovery = 8
+damage = 35.0
+hitstun = 34
+guard_stun = 16
+knockback = Vector3(-2, 5, 3)
+knockdown = true
+loop_group = &"trip"
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.5
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 0.35, 2.45)
+hitbox_radius = 0.35
+hitbox_length = 1.75
+swing_deg = Vector2(80, -80)
+lunge_speed = 5.0
+lunge_frames = 14
+armor_hits = 3
+exclusive = true
+chain_next = &"dragon_emperor_triumph_3"

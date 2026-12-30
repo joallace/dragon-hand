@@ -41,6 +41,8 @@ var _dropped_gold: int = 0
 var _expired_gold: int = 0
 ## Team-0 slots that used their Second wind this stage (slot -> true).
 var _second_wind: Dictionary = {}
+## Final boss forms whose orb is out (his boss_phase when it dropped).
+var _phase_orbs: int = 0
 ## Clear window frames left; -1 = not in the window.
 var _clear_left: int = -1
 ## Scatter RNG (state, saved).
@@ -66,6 +68,7 @@ func start() -> void:
 	_dropped_gold = 0
 	_expired_gold = 0
 	_second_wind.clear()
+	_phase_orbs = 0
 	_clear_left = -1
 	_rng.seed = _mix_seed(director.config.rng_seed, 0x5EED601D)
 	_plan(director.coop.planned_minions() if director.coop != null else 0)
@@ -108,8 +111,8 @@ func on_minion_queued(f: Fighter) -> void:
 
 ## CoopRun spawned the wave's boss: story.general_gold. A dragon general
 ## (CharacterRegistry.GENERAL_IDS) also carries two big health orbs (§5.3):
-## one at general_health_drop_at, one when beaten. The final boss drops its
-## orbs at its phase changes instead (build step 7).
+## one at general_health_drop_at, one when beaten. The final boss drops one
+## as each phase change starts and none when beaten (_drop_phase_orbs).
 func on_boss_spawned(f: Fighter) -> void:
 	var orb := Tuning.story.boss_health_drop_permille \
 			if f.def != null and CharacterRegistry.is_general(f.def.id) else 0
@@ -124,6 +127,7 @@ func _carry(f: Fighter, gold: int, orb: int, mid_orb: int) -> void:
 ## Once per tick after combat (MatchDirector.step): carriers release what
 ## their health lost.
 func sim_tick(_tick: int) -> void:
+	_drop_phase_orbs()
 	if _carriers.is_empty():
 		return
 	var per := maxi(Tuning.story.gold_per_drop, 1)
@@ -150,6 +154,15 @@ func sim_tick(_tick: int) -> void:
 			if amount > 0:
 				c[3] = int(c[3]) - amount
 				_release_gold(f, amount, _drop_point(f))
+
+
+## A big orb as the final boss's phase change starts (§5.3): while he can't
+## act, so there is time to take it.
+func _drop_phase_orbs() -> void:
+	for f in director.fighters:
+		if f.boss and not f.is_ko() and not f.base_def().phase_defs.is_empty() and f.boss_phase > _phase_orbs:
+			_phase_orbs = f.boss_phase
+			_spawn(Pickup.Kind.HEALTH, Tuning.story.boss_health_drop_permille, _drop_point(f))
 
 
 ## Carrier `f` is down (or leaving the field): drop all the gold it still
@@ -396,6 +409,7 @@ func save_state() -> Dictionary:
 		"purse": _sorted(_purse), "carriers": _sorted(_carriers, true),
 		"minions_spawned": _minions_spawned, "dropped": _dropped_gold, "expired": _expired_gold,
 		"clear_left": _clear_left, "rng": _rng.state, "second_wind": _sorted(_second_wind),
+		"phase_orbs": _phase_orbs,
 	}
 
 
@@ -408,6 +422,7 @@ func load_state(s: Dictionary) -> void:
 	_clear_left = s["clear_left"]
 	_rng.state = s["rng"]
 	_second_wind = s["second_wind"].duplicate()
+	_phase_orbs = s["phase_orbs"]
 	if _shares.is_empty() and director.coop != null:
 		_plan(director.coop.planned_minions())
 

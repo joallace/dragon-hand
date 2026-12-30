@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_jd41s"]
+
+[resource]
+script = ExtResource("1_jd41s")
+id = &"dragon_emperor_hand_talon"
+button = 2
+pose = &"claw_hammer"
+height = 1
+startup = 20
+active = 4
+recovery = 34
+damage = 28.75
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(0, -4, 3)
+knockdown = true
+loop_group = &"bounce"
+guard_ki_cost = 40.0
+guard_results = Array[int]([1, 1, 4])
+ground_bounce = true
+is_heavy = true
+shake = 0.5
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.65, 1.1)
+hitbox_radius = 0.6
+lunge_speed = 6.0
+lunge_frames = 14
+exclusive = true

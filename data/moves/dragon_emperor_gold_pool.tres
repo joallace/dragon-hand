@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_5n8e5"]
+
+[resource]
+script = ExtResource("1_5n8e5")
+id = &"dragon_emperor_gold_pool"
+height = 2
+active = 1
+damage = 2.5
+hitstun = 14
+guard_stun = 8
+knockback = Vector3(0, 0, 1)
+guard_ki_cost = 6.0
+guard_results = Array[int]([1, 1, 1])
+hitstop = 2
+grants_hit_ki = false
+exclusive = true

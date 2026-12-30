@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_qh6no"]
+
+[resource]
+script = ExtResource("1_qh6no")
+id = &"dragon_emperor_breath_shot"
+active = 34
+damage = 7.0
+knockback = Vector3(0, 0, 2.5)
+guard_ki_cost = 8.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 1
+grants_hit_ki = false
+multi_hit_interval = 9
+hitbox_offset = Vector3(0, 1.7, 0.8)
+hitbox_radius = 0.5
+hitbox_length = 10.0
+travel_speed = 22.0
+ki_power = 3
+exclusive = true

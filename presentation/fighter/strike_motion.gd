@@ -40,6 +40,12 @@ const BLOWS := {
 	&"smash_right": Vector3(1.0, 0.0, 0.3), &"smash_left": Vector3(-1.0, 0.0, 0.3),
 	&"hammer": Vector3(0.0, -1.0, 0.4), &"uppercut": Vector3(0.0, 1.0, 0.4),
 	&"kick_low": Vector3(-1.0, 0.0, 0.3), &"dash_punch": Vector3(-0.4, 0.0, 1.0),
+	&"blade_cut_right": Vector3(-1.0, 0.0, 0.4), &"blade_cut_left": Vector3(1.0, 0.0, 0.4),
+	&"blade_cut_late": Vector3(-1.0, 0.0, 0.5), &"blade_level": Vector3(-1.0, 0.0, 0.3),
+	&"blade_reap": Vector3(-1.0, 0.0, 0.3), &"blade_cleave": Vector3(0.0, -1.0, 0.4),
+	&"blade_fall": Vector3(0.0, -1.0, 0.4),
+	&"gold_punch_l": Vector3(0.5, -0.4, 1.0), &"gold_punch_r": Vector3(-0.5, -0.4, 1.0),
+	&"gold_straight": Vector3(-0.4, -0.3, 1.0),
 }
 
 ## Follow-through timing on the track's timeline (MoveTracks.timeline_u):

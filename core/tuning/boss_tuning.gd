@@ -10,6 +10,37 @@ extends Resource
 ## half kicks in (SPEC_story §10.1, story_generals_kits.md §2).
 @export_range(1, 300) var boss_phase_transition_frames: int = 54
 
+@export_group("Weight of gold (Emperor, sword)")
+## A whiffed MoveData.whiff_punish swing buries the greatsword in the floor:
+## this many more frames of recovery, open to anything.
+@export_range(0, 180) var blade_stuck_frames: int = 45
+## Where the thrown greatsword ends up when he drops it: this far to his
+## right and behind him (m), kept inside the ring by the margin.
+@export var blade_thrown_offset: Vector2 = Vector2(3.5, 3.0)
+@export_range(0.0, 5.0) var blade_ring_margin: float = 1.0
+## Swung weapons (MoveData.swing_deg): the most a swing turns between two
+## places it is tested at (deg), so a fast one leaves no gaps.
+@export_range(1.0, 45.0) var swing_step_deg: float = 12.0
+
+@export_group("Slip (Emperor, Dragon Hand)")
+## Rings on his knuckles: each light hit he sways out of spends one; at 0 he
+## is winded (open) for slip_winded_frames and gets them all back.
+@export_range(1, 10) var slip_rings: int = 3
+@export_range(1, 300) var slip_winded_frames: int = 90
+## Frames without slipping before one ring comes back.
+@export_range(1, 1200) var slip_refill_frames: int = 240
+## The Golden Emperor: frames of his last change (into the hoard and out of
+## it, unhittable); then Gilded: damage that drops him to one knee, frames he
+## stays there, and what he takes there.
+@export_range(1, 600) var golden_transition_frames: int = 150
+@export_range(1.0, 2000.0) var gilded_stagger_damage: float = 260.0
+## Added to that stagger by each blow of his ducked perfectly.
+@export_range(0.0, 2000.0) var gilded_duck_stagger: float = 65.0
+@export_range(1, 600) var gilded_kneel_frames: int = 170
+@export_range(1.0, 3.0) var gilded_kneel_damage_mult: float = 1.5
+## Where the chest bite holds its victim (hold_kind `bite`): m ahead of him, m up.
+@export var bite_hold_at: Vector2 = Vector2(1.0, 1.3)
+
 @export_group("Playable (Balanced)")
 ## Max health multiplier applied to playable generals when Boss stats is set
 ## to Balanced (MatchConfig.boss_stats = false); actual story/co-op wave

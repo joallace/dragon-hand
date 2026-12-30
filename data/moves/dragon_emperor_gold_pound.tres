@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_mpkq5"]
+
+[resource]
+script = ExtResource("1_mpkq5")
+id = &"dragon_emperor_gold_pound"
+button = 2
+pose = &"hammer_fist"
+height = 1
+startup = 36
+active = 5
+recovery = 46
+damage = 50.0
+hitstun = 34
+guard_stun = 20
+knockback = Vector3(0, -4, 4)
+knockdown = true
+loop_group = &"bounce"
+guard_ki_cost = 44.0
+guard_results = Array[int]([1, 1, 4])
+ground_bounce = true
+is_heavy = true
+hitstop = 12
+shake = 0.8
+z_counterable = true
+hitbox_offset = Vector3(0, 1.3, 1.9)
+hitbox_radius = 1.05
+track_frames = 24
+exclusive = true
+crushes_guard = true
+strike_range = 4.5

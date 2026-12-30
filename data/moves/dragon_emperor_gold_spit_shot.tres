@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_aovgj"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_pool.tres" id="2_26s8v"]
+
+[resource]
+script = ExtResource("1_aovgj")
+id = &"dragon_emperor_gold_spit_shot"
+active = 1
+damage = 22.5
+hitstun = 26
+guard_stun = 14
+knockback = Vector3(0, 3.5, 4.5)
+knockdown = true
+guard_ki_cost = 28.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 2.5, 1)
+hitbox_radius = 0.6
+spawn_move = ExtResource("2_26s8v")
+travel_speed = 15.0
+lifetime_frames = 100
+ki_power = 3
+projectile_gravity = 20.0
+spawns_hazard = true
+exclusive = true

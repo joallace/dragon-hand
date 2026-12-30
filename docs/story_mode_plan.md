@@ -140,8 +140,8 @@ change the story run.
 - **Boss rule:** no health regeneration and no stalling behind
   invulnerable time; phases change on damage taken, never on a timer
   (§4.1).
-- Every boss stays a ground fighter on the shared rig except the final
-  boss's last phase (§7).
+- Every boss stays a ground fighter on the shared rig, the final boss's last
+  phase included (§7).
 
 ## 7. Final boss: three phases at the Dragon Clan HQ
 
@@ -156,11 +156,11 @@ most adorned of all the dragons.
    sword away and fights with his own hands and claws. He gets faster
    than with the sword: a dangerous knuckle brawler like God Hand's Tiger
    Joe, with claw strikes mixed in (the mini-bosses may use claws too).
-3. **The gold dragon.** Beaten in that form, he dives into his mountain of
-   gold, merges with it and rises as a giant gold dragon: a set-piece last
-   fight in the spirit of God Hand's final Angra battle. It is the one
-   non-humanoid fight in the game and needs its own spec section (the
-   player stays on the ground; fighters never fly).
+3. **The Golden Emperor.** Beaten in that form, he sinks into his gold,
+   merges with it and rises 4 m tall, a maw open in his chest, with a full
+   health bar: a last fight in the spirit of God Hand's Demon Elvis
+   (decided 2026-12-29, instead of a giant dragon like Angra: he stays a
+   ground fighter on the shared rig).
 
 ## 8. Gold and the shop
 
@@ -196,7 +196,7 @@ most adorned of all the dragons.
   changes; story run state is plain data (`to_dict`/`from_dict`) so it can
   cross the wire later.
 - Models from `tools/blender/build_fighter.py` (dragon-folk body variant,
-  gold adornments; the giant dragon is a new model).
+  gold adornments).
 - The final boss's phase changes happen mid-fight inside the sim.
 
 ## 10. Build order (each step playable on its own)
@@ -224,8 +224,8 @@ most adorned of all the dragons.
    globe); forks pick between two generals, give nodes take gold for the
    ending, shops only on shop nodes (`docs/SPEC_story.md` §8).
 7. **Final boss phases 1 and 2:** greatsword + fire breath, then claws;
-   mid-fight phase switch.
-8. **Final boss phase 3:** the giant gold dragon set piece.
+   mid-fight phase switch. Done 2026-12-29.
+8. **Final boss phase 3:** the Golden Emperor. Done 2026-12-29.
 9. **Story framing:** emblems on minions, a story piece per general,
    the gold-based endings.
 10. **Arena mode** (separate, §4.3): endless waves, shop, persistent
@@ -264,8 +264,6 @@ carry over, gold and stats don't; the Arena is a separate mode, later.
 - Shop between stages only, or also between waves?
 - Generals drawn from the seed, picked by map branches, or both?
 - The ending rule: gold held at the end, gold given away, allies hired?
-- How the giant gold dragon fight plays (the player's options against a
-  giant: weak points, platforms of gold, QTE-like finishers?).
 - How story text is presented (stills, in-engine scenes, text on the
   world map).
 

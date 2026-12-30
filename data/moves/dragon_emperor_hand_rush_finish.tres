@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_ie36q"]
+
+[resource]
+script = ExtResource("1_ie36q")
+id = &"dragon_emperor_hand_rush_finish"
+pose = &"finisher"
+startup = 6
+recovery = 27
+damage = 34.5
+hitstun = 40
+guard_stun = 12
+knockback = Vector3(0, 8, 9)
+knockdown = true
+guard_ki_cost = 17.25
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+hitstop = 14
+grants_hit_ki = false
+single_target = true
+hitbox_offset = Vector3(0, 1.4949999, 1.02)
+hitbox_radius = 0.66
+exclusive = true

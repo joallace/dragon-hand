@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_hviy4"]
+
+[resource]
+script = ExtResource("1_hviy4")
+id = &"dragon_emperor_hand_liver"
+button = 1
+pose = &"hook"
+startup = 13
+active = 4
+recovery = 28
+damage = 22.5
+hitstun = 30
+guard_stun = 14
+knockback = Vector3(-1, 0, 1)
+stagger_frames = 40
+loop_group = &"crumple"
+guard_ki_cost = 24.0
+guard_results = Array[int]([1, 1, 1])
+is_heavy = true
+shake = 0.45
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.2, 1)
+hitbox_radius = 0.62
+lunge_speed = 13.0
+lunge_frames = 13
+track_frames = 9
+low_profile = true
+exclusive = true

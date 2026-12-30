@@ -1,0 +1,92 @@
+[gd_resource type="Resource" script_class="CharacterDef" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_qn4jx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_jump_kick.tres" id="2_faf8y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_dive_kick.tres" id="3_nboq4"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_air_smash.tres" id="4_25qke"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_duck_kick.tres" id="5_f132n"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_getup_kick.tres" id="6_cdft6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_fist1.tres" id="7_ml57y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_fist2.tres" id="8_e6f1u"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_fist3.tres" id="9_pso2l"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_right.tres" id="10_ano6d"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_stomp.tres" id="11_468ye"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_pound.tres" id="12_baysx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_ram.tres" id="13_8g0nv"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_spit.tres" id="14_1tebh"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_bite.tres" id="15_qmbvo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_bite_2.tres" id="16_lkvgg"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_landslide.tres" id="17_u7bfw"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_spew.tres" id="18_iugt0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_rush.tres" id="19_m6pis"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_rush_2.tres" id="20_eou8w"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_rush_3.tres" id="21_7nmmq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_rush_bite.tres" id="22_nofor"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="23_685o4"]
+
+[resource]
+script = ExtResource("23_685o4")
+id = &"dragon_emperor_gold"
+display_name = "Golden Emperor"
+color = Color(0.98, 0.72, 0.16, 1)
+body_scale = Vector3(2.2, 2.2, 2.2)
+model_path = "res://assets/models/fighter_dragon_emperor_gold.glb"
+health_bars = 5
+gait = {
+"arm_swing_deg": 12.0,
+"bounce": 0.045,
+"crouch": 0.1,
+"duty": 0.5,
+"lean_deg": 7.0,
+"lift": 0.16,
+"side_crouch": 0.1,
+"side_step_legs": 0.75,
+"stance_width": 0.34,
+"step_legs": 0.8
+}
+palette = {
+"cloth": Color(0.95, 0.2, 0.04, 1),
+"hair": Color(0.12, 0.03, 0.02, 1),
+"primary_dark": Color(0.78, 0.46, 0.07, 1),
+"skin": Color(1, 0.86, 0.42, 1),
+"sole": Color(1, 0.45, 0.05, 1),
+"trim": Color(1, 0.9, 0.6, 1)
+}
+ki_fx = &"fire"
+metallic_gold = true
+weapon_path = "res://assets/models/greatsword.glb"
+tagline = "The hoard itself"
+difficulty = 3
+traits = PackedStringArray("Nothing makes him flinch", "Beat him down to one knee")
+moves = Array[ExtResource("1_qn4jx")]([ExtResource("2_faf8y"), ExtResource("3_nboq4"), ExtResource("4_25qke"), ExtResource("5_f132n"), ExtResource("6_cdft6"), ExtResource("7_ml57y"), ExtResource("8_e6f1u"), ExtResource("9_pso2l"), ExtResource("10_ano6d"), ExtResource("11_468ye"), ExtResource("12_baysx"), ExtResource("13_8g0nv"), ExtResource("14_1tebh"), ExtResource("15_qmbvo"), ExtResource("16_lkvgg"), ExtResource("17_u7bfw"), ExtResource("18_iugt0"), ExtResource("19_m6pis"), ExtResource("20_eou8w"), ExtResource("21_7nmmq"), ExtResource("22_nofor")])
+light_string = Array[StringName]([&"dragon_emperor_gold_fist1", &"dragon_emperor_gold_fist2", &"dragon_emperor_gold_fist3"])
+heavy = &"dragon_emperor_gold_right"
+heavy_high = &"dragon_emperor_gold_pound"
+heavy_low = &"dragon_emperor_gold_stomp"
+jump_attack = &"dragon_emperor_gold_jump_kick"
+jump_heavy = &"dragon_emperor_gold_dive_kick"
+duck_heavy = &"dragon_emperor_gold_duck_kick"
+air_smash = &"dragon_emperor_gold_air_smash"
+getup_attack = &"dragon_emperor_gold_getup_kick"
+dash_attack = &"dragon_emperor_gold_ram"
+ki_blast = &"dragon_emperor_gold_spit"
+throw = &"dragon_emperor_gold_bite"
+super1 = &"dragon_emperor_gold_landslide"
+super2 = &"dragon_emperor_gold_spew"
+ultimate = &"dragon_emperor_gold_rush"
+stat_overrides = {
+"backflip_distance": 1.4,
+"body_height": 3.9600000000000004,
+"body_radius": 1.0890000000000002,
+"dash_speed": 11.0,
+"duck_height": 1.9800000000000002,
+"getup_attack_invuln_frames": 17,
+"jump_velocity": 6.4,
+"knockback_taken_mult": 0.5,
+"lying_height": 0.9900000000000001,
+"max_health": 1500.0,
+"sway_distance": 0.8,
+"walk_speed": 3.2
+}
+skills = Array[StringName]([&"gilded"])
+fresh_health = true

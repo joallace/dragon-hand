@@ -1684,6 +1684,59 @@ def _emperor_extras(parts):
         _chain(h, ring, [0.008] * 9, GOLD, sides=5)
         _gem(h, (0.165 * side, 0.008, 0.055), (0.015, 0.028, 0.015), SOLE)
 
+    if GOLDEN:
+        _golden_maw(c)
+    else:
+        _emperor_chest(c)
+    _emperor_plate(parts)
+
+
+# Building the final boss's last form (char=dragon_emperor_gold): the emperor's
+# body and plate, a maw where the cuirass and the cape were.
+GOLDEN = False
+
+
+def build_golden_emperor():
+    global GOLDEN
+    GOLDEN = True
+    return build_dragon("emperor")
+
+
+def _golden_maw(c):
+    """A dragon's maw open across the chest: gold lips, two rows of teeth, the
+    throat black with an ember at the back, eyes over it, gold running off."""
+    def front(x, y, out):  # on the chest's front at (x, y), `out` m off it
+        return (x, y, 0.014 - 0.205 * math.sqrt(max(1.0 - (x / 0.31) ** 2, 0.0)) - out)
+    cy, rx, ry = 0.135, 0.205, 0.125
+    c.blob((0.0, cy, -0.165), (rx, ry, 0.062), HAIR, subdiv=2)                       # throat
+    c.blob((0.0, cy - 0.050, -0.205), (0.085, 0.034, 0.040), CLOTH, subdiv=2)        # tongue
+    c.blob((0.0, cy + 0.020, -0.214), (0.040, 0.034, 0.020), SOLE)                   # ember
+    n = 18
+    ring = [front(rx * 1.04 * math.sin(math.tau * k / n), cy + ry * 1.08 * math.cos(math.tau * k / n), 0.016)
+            for k in range(n + 1)]
+    _chain(c, ring, [0.036] * (n + 1), GOLD, sides=7)                                 # lips
+    for i in range(7):  # teeth, the outer ones longest
+        x = -0.150 + 0.050 * i
+        arch = ry * math.sqrt(max(1.0 - (x / rx) ** 2, 0.0))
+        tall = 0.066 if i in (1, 5) else 0.044
+        for way in (1.0, -1.0):
+            root = front(x, cy + way * arch, 0.026)
+            c.cone(root, (x * 0.96, root[1] - way * tall, root[2] - 0.012), 0.018, TRIM, sides=5)
+    for side in (-1.0, 1.0):  # its eyes under heavy brows
+        eye = front(0.120 * side, 0.300, 0.012)
+        _gem(c, eye, (0.030, 0.018, 0.018), CLOTH)
+        _spike(c, front(0.060 * side, 0.318, 0.010), front(0.215 * side, 0.372, 0.050), 0.030, GOLD, (0.0, 0.0, 0.0))
+        c.blob(front(0.030 * side, 0.284, 0.020), (0.018, 0.013, 0.014), HAIR)        # nostrils
+    for x, y, tall in ((-0.17, 0.02, 0.10), (-0.06, -0.01, 0.13), (0.05, -0.01, 0.09), (0.15, 0.02, 0.14)):  # it runs
+        top = front(x, y, 0.010)
+        c.blob(top, (0.022, 0.026, 0.018), GOLD)
+        c.cone(top, (x, y - tall, top[2]), 0.017, GOLD, sides=6)
+    for i in range(5):  # slabs of the hoard down the back
+        y = 0.330 - 0.085 * i
+        _spike(c, (0.0, y, 0.190), (0.0, y + 0.10, 0.340 - 0.020 * i), 0.052, GOLD, (0.0, 0.0, 0.0))
+
+
+def _emperor_chest(c):
     # Cuirass: the bulwark's shell, gold, with enamel chevrons and a great ruby.
     plate = [(-0.045, 0.274, 0.238, 0.008)] + _grown(DRAGON_CHEST[1:6], 0.046)
     c.loft(plate, GOLD, sides=14, caps=False)
@@ -1743,6 +1796,9 @@ def _emperor_extras(parts):
         c.prism((0.205 * side, 0.350, -0.115), (0.225 * side, 0.350, -0.160), 0.048, 0.040, GOLD, sides=8, smooth=False)
         _gem(c, (0.226 * side, 0.350, -0.164), (0.027, 0.027, 0.020), SOLE)
 
+
+def _emperor_plate(parts):
+    p = parts["pelvis"]
     for side, sfx in ((-1.0, "_l"), (1.0, "_r")):
         a = parts["sh" + sfx]  # layered pauldrons, enamel-edged, winged
         for x, y, r, tall in ((0.052, -0.110, 0.174, 0.110), (0.056, -0.045, 0.192, 0.130), (0.050, 0.025, 0.206, 0.155)):
@@ -1997,7 +2053,15 @@ EMPEROR_PREVIEW = {
     PRIMARY: (0.95, 0.95, 0.97), PRIMARY_DARK: (0.68, 0.71, 0.80), SKIN: (0.93, 0.86, 0.72), CLOTH: (0.62, 0.03, 0.09),
     TRIM: (0.96, 0.92, 0.82), HAIR: (0.10, 0.08, 0.11), GOLD: (0.95, 0.72, 0.20), SOLE: (0.07, 0.25, 0.85),
 }
-PREVIEW_COLORS = {"dragon_emperor": EMPEROR_PREVIEW, "greatsword": EMPEROR_PREVIEW}
+BUILDERS["dragon_emperor_gold"] = build_golden_emperor
+PREVIEW_ZOOM_OUT["dragon_emperor_gold"] = 1.25
+PREVIEW_SCALE["dragon_emperor_gold"] = (2.2, 2.2, 2.2)
+GOLDEN_PREVIEW = {
+    PRIMARY: (0.98, 0.72, 0.16), PRIMARY_DARK: (0.78, 0.46, 0.07), SKIN: (1.0, 0.86, 0.42), CLOTH: (0.95, 0.2, 0.04),
+    TRIM: (1.0, 0.9, 0.6), HAIR: (0.12, 0.03, 0.02), GOLD: (0.95, 0.72, 0.20), SOLE: (1.0, 0.45, 0.05),
+}
+PREVIEW_COLORS = {"dragon_emperor": EMPEROR_PREVIEW, "greatsword": EMPEROR_PREVIEW,
+                  "dragon_emperor_gold": GOLDEN_PREVIEW}
 
 
 def make_materials(char):

@@ -41,6 +41,11 @@ extends Resource
 ## Render Slot.GOLD with the metallic Gold material (presentation only; the
 ## story's dragon generals).
 @export var metallic_gold: bool = false
+## Weapon drawn in its right hand (presentation only: a prop of
+## build_fighter.py, origin in the grip, blade along +y); empty = none.
+@export var weapon_path: String = ""
+## Standing pose (FighterVisual.POSES, presentation only); empty = &"idle".
+@export var stance: StringName = &""
 @export_group("Lobby info")
 ## Presentation only (the lobby's character preview): one line on how the
 ## character plays, how hard it is to pick up (1 = start here, see
@@ -94,6 +99,9 @@ extends Resource
 @export var super2: StringName = &""
 ## Back + SPECIAL with a full gauge.
 @export var ultimate: StringName = &""
+## LIGHT with the target inside this move's strike_range (too close for the
+## light string: the Emperor's pommel shove); empty = always the string.
+@export var close_light: StringName = &""
 
 @export_group("Stats")
 ## FighterTuning property name -> value, applied on a per-fighter copy.
@@ -102,6 +110,14 @@ extends Resource
 ## &"furnace" (heat + vent + stoked turn), &"retreating_breath" (backflip
 ## cancels into super2). Each bit is read at a single place in the sim.
 @export var skills: Array[StringName] = []
+## Later forms of a boss that changes mid-fight (the final boss, SPEC_story
+## §10.3): character ids, taken in turn as its health crosses
+## Tuning.story.final_boss_phase_at. Same fighter, slot and health; the form's
+## moves, skills and stats replace these.
+@export var phase_defs: Array[StringName] = []
+## As a later form: starts on a full health bar of its own, and the form
+## before it can't be knocked out (the last blow brings this one on).
+@export var fresh_health: bool = false
 
 
 func has_skill(skill: StringName) -> bool:

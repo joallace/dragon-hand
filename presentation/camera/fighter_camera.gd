@@ -209,6 +209,11 @@ func _desired(delta: float) -> Array:
 		dist = t.free_roam_distance
 		height = t.free_roam_height
 		look_h = t.free_roam_look_height
+	var facing: Fighter = fighter.soft_target() if free else fighter.target
+	if facing != null and is_instance_valid(facing):
+		var over := maxf(facing.tuning.body_height - t.tall_from, 0.0)
+		dist += over * t.tall_distance_per_meter
+		look_h += over * t.tall_look_per_meter
 	var yaw := _yaw
 	var back := Vector3(sin(yaw), 0.0, cos(yaw))
 	var right := Vector3.UP.cross(back)  # screen-right when looking along -back

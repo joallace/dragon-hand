@@ -1017,6 +1017,136 @@ const BASE_KEY_POSES := {
 		&"sh_l": Vector3(40, 0, -14), &"el_l": Vector3(45, 9, 77), &"sh_r": Vector3(62, 0, 14),
 		&"el_r": Vector3(118, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
 		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# --- The Emperor's greatsword (blade_*). Both fists on the grip; the wrist
+	# lays the blade along the forearm (wr_r x about -80), at 0 it stands
+	# across it (over the shoulder in blade_idle). Every cut starts with the
+	# blade held where it comes from, long enough to read.
+	# Drawn back to his right, chest height...
+	&"blade_right_load": {&"torso": Vector3(4, -48, 0), &"head": Vector3(2, 44, 0), &"sh_l": Vector3(62, -48, 0),
+		&"el_l": Vector3(38, 0, 0), &"sh_r": Vector3(66, -40, 0), &"el_r": Vector3(30, 0, 0), &"wr_r": Vector3(-62, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, 0.02)},
+	&"blade_right_hit": {&"torso": Vector3(-10, -26, 0), &"head": Vector3(4, 22, 0), &"sh_l": Vector3(66, -46, 0),
+		&"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(68, -30, 0), &"el_r": Vector3(8, 0, 0), &"wr_r": Vector3(-82, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.05)},
+	# ...and through to his left, where the second cut starts.
+	&"blade_left_load": {&"torso": Vector3(-6, 50, 0), &"head": Vector3(2, -42, 0), &"sh_l": Vector3(62, 4, 0),
+		&"el_l": Vector3(26, 0, 0), &"sh_r": Vector3(68, 40, 0), &"el_r": Vector3(20, 0, 0), &"wr_r": Vector3(-70, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.05)},
+	&"blade_left_hit": {&"torso": Vector3(-10, 34, 0), &"head": Vector3(4, -28, 0), &"sh_l": Vector3(66, -6, 0),
+		&"el_l": Vector3(16, 0, 0), &"sh_r": Vector3(68, 34, 0), &"el_r": Vector3(8, 0, 0), &"wr_r": Vector3(-82, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.05)},
+	# The late third: higher, wound right round, held.
+	&"blade_late_load": {&"torso": Vector3(10, -62, -6), &"head": Vector3(0, 56, 0), &"sh_l": Vector3(92, -52, 0),
+		&"el_l": Vector3(50, 0, 0), &"sh_r": Vector3(98, -34, 0), &"el_r": Vector3(48, 0, 0), &"wr_r": Vector3(-40, 0, 0),
+		&"hip_l": Vector3(5, 0, -5), &"kn_l": Vector3(-8, 0, 0), &"hip_r": Vector3(-5, 0, 5),
+		&"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.025, 0.03)},
+	# Pommel: the blade back over the shoulder, the grip's end driven out.
+	&"blade_pommel_load": {&"torso": Vector3(6, -30, 0), &"head": Vector3(-2, 26, 0), &"sh_l": Vector3(50, -30, 0),
+		&"el_l": Vector3(105, 0, 0), &"sh_r": Vector3(30, 0, 14), &"el_r": Vector3(135, 0, 0), &"wr_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(5, 0, -5), &"kn_l": Vector3(-8, 0, 0), &"hip_r": Vector3(-5, 0, 5),
+		&"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.025, 0.03)},
+	&"blade_pommel_hit": {&"torso": Vector3(-24, 26, 0), &"head": Vector3(14, -22, 0), &"sh_l": Vector3(70, -34, 0),
+		&"el_l": Vector3(50, 0, 0), &"sh_r": Vector3(92, 8, 0), &"el_r": Vector3(44, 0, 0), &"wr_r": Vector3(50, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
+	# Cleave: straight up over the head; driven into the floor; stuck there.
+	&"blade_cleave_load": {&"torso": Vector3(18, 0, 0), &"head": Vector3(-14, 0, 0), &"sh_l": Vector3(172, 0, 22),
+		&"el_l": Vector3(28, 0, 0), &"sh_r": Vector3(176, 0, -14), &"el_r": Vector3(24, 0, 0), &"wr_r": Vector3(-62, 0, 0),
+		&"hip_l": Vector3(5, 0, -5), &"kn_l": Vector3(-8, 0, 0), &"hip_r": Vector3(-5, 0, 5),
+		&"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.025, 0.03)},
+	&"blade_cleave_hit": {&"torso": Vector3(-36, 0, 0), &"head": Vector3(28, 0, 0), &"sh_l": Vector3(84, -10, 24),
+		&"el_l": Vector3(14, 0, 0), &"sh_r": Vector3(84, 6, -18), &"el_r": Vector3(6, 0, 0), &"wr_r": Vector3(-74, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
+	&"blade_cleave_over": {&"torso": Vector3(-42, 0, 0), &"head": Vector3(30, 0, 0), &"sh_l": Vector3(74, -10, 24),
+		&"el_l": Vector3(14, 0, 0), &"sh_r": Vector3(74, 6, -18), &"el_r": Vector3(6, 0, 0), &"wr_r": Vector3(-76, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.07)},
+	# Level cut: coiled right at head height, then the whole body turns
+	# through it, arms out.
+	&"blade_level_load": {&"spin": Vector3(0, -70, 0), &"torso": Vector3(2, -50, 0), &"head": Vector3(0, 50, 0),
+		&"sh_l": Vector3(88, -50, 0), &"el_l": Vector3(34, 0, 0), &"sh_r": Vector3(92, -30, 0), &"el_r": Vector3(22, 0, 0),
+		&"wr_r": Vector3(-68, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"blade_level_hit": {&"spin": Vector3(0, -45, 0), &"torso": Vector3(-2, -36, 0), &"head": Vector3(0, 30, 0),
+		&"sh_l": Vector3(88, -48, 0), &"el_l": Vector3(16, 0, 0), &"sh_r": Vector3(90, -20, 0), &"el_r": Vector3(4, 0, 0),
+		&"wr_r": Vector3(-86, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"blade_level_over": {&"spin": Vector3(0, 175, 0), &"torso": Vector3(-2, 45, 0), &"head": Vector3(0, -30, 0),
+		&"sh_l": Vector3(88, -4, 0), &"el_l": Vector3(16, 0, 0), &"sh_r": Vector3(90, 40, 0), &"el_r": Vector3(4, 0, 0),
+		&"wr_r": Vector3(-86, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	&"blade_level_back": {&"spin": Vector3(0, 80, 0), &"torso": Vector3(-6, 10, 0), &"head": Vector3(2, -10, 0),
+		&"sh_l": Vector3(50, -20, 0), &"el_l": Vector3(60, 0, 0), &"sh_r": Vector3(50, 0, 10), &"el_r": Vector3(80, 0, 0),
+		&"wr_r": Vector3(-20, 0, 0), &"hip_l": Vector3(5, 0, -20), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 20), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.074, 0.0)},
+	# Reap: folded over the lead knee, the blade skimming the floor.
+	&"blade_reap_load": {&"torso": Vector3(-34, -56, 0), &"head": Vector3(22, 48, 0), &"sh_l": Vector3(62, -46, 0),
+		&"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(54, -40, 0), &"el_r": Vector3(10, 0, 0), &"wr_r": Vector3(-68, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, 0.0)},
+	&"blade_reap_hit": {&"torso": Vector3(-46, -32, 0), &"head": Vector3(34, 26, 0), &"sh_l": Vector3(74, -46, 0),
+		&"el_l": Vector3(10, 0, 0), &"sh_r": Vector3(66, -26, 0), &"el_r": Vector3(4, 0, 0), &"wr_r": Vector3(-66, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.05)},
+	&"blade_reap_over": {&"torso": Vector3(-42, 50, 0), &"head": Vector3(30, -36, 0), &"sh_l": Vector3(66, 0, 0),
+		&"el_l": Vector3(16, 0, 0), &"sh_r": Vector3(64, 34, 0), &"el_r": Vector3(6, 0, 0), &"wr_r": Vector3(-68, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.05)},
+	# Thrust: the hilt at the hip, the point at you; then all of it forward.
+	&"blade_thrust_load": {&"torso": Vector3(-6, -40, 0), &"head": Vector3(4, 38, 0), &"sh_l": Vector3(70, -36, 0),
+		&"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-14, 0, 14), &"el_r": Vector3(92, 0, 0), &"wr_r": Vector3(-78, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, 0.04)},
+	&"blade_thrust_hit": {&"torso": Vector3(-28, 30, 0), &"head": Vector3(22, -26, 0), &"sh_l": Vector3(-20, 0, -40),
+		&"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(106, -22, 0), &"el_r": Vector3(6, 0, 0), &"wr_r": Vector3(-84, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	# Breath: reared back with the chest full, then the head thrust out; the
+	# sword stays on the shoulder.
+	&"blade_breath_load": {&"torso": Vector3(18, 0, 0), &"head": Vector3(26, 0, 0), &"sh_l": Vector3(-20, 0, -46),
+		&"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(28, 0, 30), &"el_r": Vector3(112, 0, 0), &"wr_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(5, 0, -5), &"kn_l": Vector3(-8, 0, 0), &"hip_r": Vector3(-5, 0, 5),
+		&"kn_r": Vector3(-8, 0, 0), &"root": Vector3(0, -0.025, 0.03)},
+	&"blade_breath_shot": {&"torso": Vector3(-30, 0, 0), &"head": Vector3(22, 0, 0), &"sh_l": Vector3(-34, 0, -40),
+		&"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(44, 0, 34), &"el_r": Vector3(118, 0, 0), &"wr_r": Vector3(10, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
+	# --- Golden Emperor: 4 m tall, so every blow comes DOWN at you: the trunk
+	# folds over the lead knee and the arm goes out below the shoulder.
+	&"gold_l_load": {&"torso": Vector3(12, 34, 0), &"head": Vector3(-14, -30, 0), &"sh_l": Vector3(168, 0, -16),
+		&"el_l": Vector3(46, 0, 0), &"sh_r": Vector3(40, 0, 18), &"el_r": Vector3(80, 0, 0),
+		&"hip_l": Vector3(5, 0, -12), &"kn_l": Vector3(-14, 0, 0), &"hip_r": Vector3(-10, 0, 12),
+		&"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.05, 0.03)},
+	&"gold_l_hit": {&"torso": Vector3(-46, -34, 0), &"head": Vector3(36, 26, 0), &"sh_l": Vector3(96, 0, 6),
+		&"el_l": Vector3(4, 0, 0), &"sh_r": Vector3(-30, 0, 34), &"el_r": Vector3(50, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	&"gold_r_load": {&"torso": Vector3(8, -44, 0), &"head": Vector3(-10, 40, 0), &"sh_r": Vector3(-34, 0, 36),
+		&"el_r": Vector3(104, 0, 0), &"sh_l": Vector3(74, 0, -10), &"el_l": Vector3(30, 0, 0),
+		&"hip_l": Vector3(5, 0, -12), &"kn_l": Vector3(-14, 0, 0), &"hip_r": Vector3(-10, 0, 12),
+		&"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.05, 0.05)},
+	&"gold_r_hit": {&"torso": Vector3(-46, 36, 0), &"head": Vector3(36, -28, 0), &"sh_r": Vector3(96, 0, -6),
+		&"el_r": Vector3(4, 0, 0), &"sh_l": Vector3(-34, 0, -34), &"el_l": Vector3(50, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	# The maw: arms flung back, the chest thrust out over you, then hugging.
+	&"gold_maw_load": {&"torso": Vector3(24, 0, 0), &"head": Vector3(20, 0, 0), &"sh_l": Vector3(20, 0, -84),
+		&"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(20, 0, 84), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(5, 0, -18), &"kn_l": Vector3(-25, 0, 0), &"hip_r": Vector3(5, 0, 18),
+		&"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.07, 0.04)},
+	&"gold_maw_spit": {&"torso": Vector3(-22, 0, 0), &"head": Vector3(34, 0, 0), &"sh_l": Vector3(-40, 0, -50),
+		&"el_l": Vector3(30, 0, 0), &"sh_r": Vector3(-40, 0, 50), &"el_r": Vector3(30, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
+	&"gold_maw_bite": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(30, 0, 0), &"sh_l": Vector3(78, 0, 8),
+		&"el_l": Vector3(58, 0, 0), &"sh_r": Vector3(78, 0, -8), &"el_r": Vector3(58, 0, 0),
+		&"hip_l": Vector3(45, 0, -5), &"kn_l": Vector3(-50, 0, 0), &"hip_r": Vector3(-25, 0, 5),
+		&"kn_r": Vector3(-20, 0, 0), &"root": Vector3(0, -0.16, -0.08)},
 }
 
 ## Move pose -> keys [u, pose, ease].
@@ -1474,6 +1604,87 @@ const BASE_TRACKS := {
 		[0.0, &"horns_hit", EASE_OUT], [0.5, &"horns_hit", LINEAR],
 		[1.0, &"horns_toss", EASE_IN], [2.0, &"horns_toss", LINEAR], [3.0, &"idle", EASE_IN_OUT],
 	],
+	# --- Emperor, greatsword. The heavies stay down through most of the
+	# recovery: stretched over a stuck blade (Fighter.recovery_extra), he is
+	# seen hauling at it.
+	&"blade_cut_right": [
+		[0.0, &"blade_right_load", EASE_OUT], [0.75, &"blade_right_load", LINEAR],
+		[1.0, &"blade_right_hit", EASE_IN], [2.0, &"blade_left_load", LINEAR],
+		[2.5, &"blade_left_load", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_cut_left": [
+		[0.0, &"blade_left_load", EASE_OUT], [0.7, &"blade_left_load", LINEAR],
+		[1.0, &"blade_left_hit", EASE_IN], [2.0, &"blade_right_load", LINEAR],
+		[2.5, &"blade_right_load", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_cut_late": [
+		[0.0, &"blade_late_load", EASE_OUT], [0.88, &"blade_late_load", LINEAR],
+		[1.0, &"blade_right_hit", EASE_IN], [2.0, &"blade_left_load", LINEAR],
+		[2.6, &"blade_left_load", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_pommel": [
+		[0.0, &"blade_pommel_load", EASE_OUT], [0.5, &"blade_pommel_load", LINEAR],
+		[1.0, &"blade_pommel_hit", EASE_IN], [2.2, &"blade_pommel_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_cleave": [
+		[0.0, &"blade_cleave_load", EASE_OUT], [0.86, &"blade_cleave_load", LINEAR],
+		[1.0, &"blade_cleave_hit", EASE_IN], [2.0, &"blade_cleave_over", EASE_OUT],
+		[2.7, &"blade_cleave_over", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_level": [
+		[0.0, &"blade_level_load", EASE_OUT], [0.82, &"blade_level_load", LINEAR],
+		[1.0, &"blade_level_hit", EASE_IN], [2.0, &"blade_level_over", LINEAR],
+		[2.5, &"blade_level_over", LINEAR], [2.75, &"blade_level_back", EASE_IN_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_reap": [
+		[0.0, &"blade_reap_load", EASE_OUT], [0.8, &"blade_reap_load", LINEAR],
+		[1.0, &"blade_reap_hit", EASE_IN], [2.0, &"blade_reap_over", LINEAR],
+		[2.7, &"blade_reap_over", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_thrust": [
+		[0.0, &"blade_thrust_load", EASE_OUT], [0.85, &"blade_thrust_load", LINEAR],
+		[1.0, &"blade_thrust_hit", EASE_IN], [2.0, &"blade_thrust_hit", LINEAR],
+		[2.6, &"blade_thrust_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"blade_breath": [
+		[0.0, &"blade_breath_load", EASE_OUT], [0.85, &"blade_breath_load", LINEAR],
+		[1.0, &"blade_breath_shot", EASE_IN], [2.7, &"blade_breath_shot", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Heaven's fall: the sword raised (the tell), a crouch, the leap with it
+	# still up, brought down on landing.
+	&"blade_fall": [
+		[0.0, &"blade_cleave_load", EASE_OUT], [0.38, &"blade_cleave_load", LINEAR],
+		[0.47, &"blade_thrust_load", EASE_IN_OUT], [0.56, &"blade_cleave_load", EASE_OUT],
+		[0.92, &"blade_cleave_load", LINEAR], [1.0, &"blade_cleave_hit", EASE_IN],
+		[2.0, &"blade_cleave_over", EASE_OUT], [2.75, &"blade_cleave_over", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# --- Golden Emperor ---
+	&"gold_punch_l": [
+		[0.0, &"gold_l_load", EASE_OUT], [0.8, &"gold_l_load", LINEAR],
+		[1.0, &"gold_l_hit", EASE_IN], [2.3, &"gold_l_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_punch_r": [
+		[0.0, &"gold_r_load", EASE_OUT], [0.75, &"gold_r_load", LINEAR],
+		[1.0, &"gold_r_hit", EASE_IN], [2.3, &"gold_r_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_straight": [
+		[0.0, &"gold_r_load", EASE_OUT], [0.88, &"gold_r_load", LINEAR],
+		[1.0, &"gold_r_hit", EASE_IN], [2.6, &"gold_r_hit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	# Up on one leg (the tell), then the horns down and across the ring.
+	&"gold_ram": [
+		[0.0, &"stomp_lift", EASE_OUT], [0.78, &"stomp_lift", LINEAR], [0.9, &"horns_load", EASE_IN],
+		[1.0, &"horns_hit", EASE_IN], [2.0, &"horns_hit", LINEAR],
+		[2.6, &"horns_load", EASE_OUT], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_spew": [
+		[0.0, &"gold_maw_load", EASE_OUT], [0.85, &"gold_maw_load", LINEAR],
+		[1.0, &"gold_maw_spit", EASE_IN], [2.6, &"gold_maw_spit", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
+	&"gold_bite": [
+		[0.0, &"gold_maw_load", EASE_OUT], [0.8, &"gold_maw_load", LINEAR],
+		[1.0, &"gold_maw_bite", EASE_IN], [2.6, &"gold_maw_bite", LINEAR], [3.0, &"idle", EASE_IN_OUT],
+	],
 }
 
 ## Contact poses -> [striking limb, the move whose hitbox it must reach].
@@ -1523,6 +1734,9 @@ const NO_CONTACT: Array[StringName] = [
 	&"belly_burst", &"steamroller", &"sumo_slaps", &"thunderclap", &"quake_drop",
 	&"pinball",
 	&"lance", &"skyline", &"eclipse", &"flying_knee",
+	&"blade_cut_right", &"blade_cut_left", &"blade_cut_late", &"blade_pommel", &"blade_cleave", &"blade_level",
+	&"blade_reap", &"blade_thrust", &"blade_breath", &"blade_fall",
+	&"gold_punch_l", &"gold_punch_r", &"gold_straight", &"gold_ram", &"gold_spew", &"gold_bite",
 ]
 ## Tail tracks drawn as another one on a body that has no tail.
 const TAILLESS := {&"whip_tail": &"whip_kick"}
@@ -1767,26 +1981,31 @@ static func sample(pose: StringName, u: float, base: Dictionary) -> Dictionary:
 ## Keys [t, pose, ease] (ascending t) sampled at `u` (StateTracks too).
 ## Every key is completed (FighterVisual.complete_pose) before blending, so
 ## joints a key sets that `base` lacks (an explicit ankle or chest) survive
-## and the result is already complete.
+## and the result is already complete. An &"idle" key is `base` itself: the
+## character's own stance (CharacterDef.stance).
 static func sample_keys(keys: Array, u: float, base: Dictionary) -> Dictionary:
 	var full_base := FighterVisual.complete_pose(base)
 	var i := 0
 	while i < keys.size() and float(keys[i][0]) <= u:
 		i += 1
 	if i == 0:
-		return _full(FighterVisual.complete_pose(pose_of(keys[0][1])), full_base)
+		return _full(_key_pose(keys[0][1], full_base), full_base)
 	if i >= keys.size():
-		return _full(FighterVisual.complete_pose(pose_of(keys[-1][1])), full_base)
+		return _full(_key_pose(keys[-1][1], full_base), full_base)
 	var a: Array = keys[i - 1]
 	var b: Array = keys[i]
 	var s := (u - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.0001)
 	var k := ease(clampf(s, 0.0, 1.0), float(b[2]))
-	var pa := FighterVisual.complete_pose(pose_of(a[1]))
-	var pb := FighterVisual.complete_pose(pose_of(b[1]))
+	var pa := _key_pose(a[1], full_base)
+	var pb := _key_pose(b[1], full_base)
 	var out := {}
 	for j: StringName in full_base:
 		out[j] = (pa.get(j, full_base[j]) as Vector3).lerp(pb.get(j, full_base[j]), k)
 	return out
+
+
+static func _key_pose(id: StringName, full_base: Dictionary) -> Dictionary:
+	return full_base if id == &"idle" else FighterVisual.complete_pose(pose_of(id))
 
 
 static func _full(p: Dictionary, base: Dictionary) -> Dictionary:

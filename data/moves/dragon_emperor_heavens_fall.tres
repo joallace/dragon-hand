@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_4k8wc"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_fall_ring.tres" id="2_2vl6q"]
+
+[resource]
+script = ExtResource("1_4k8wc")
+id = &"dragon_emperor_heavens_fall"
+pose = &"blade_fall"
+startup = 70
+active = 5
+recovery = 84
+damage = 90.0
+hitstun = 40
+knockback = Vector3(0, 6, 8)
+knockdown = true
+loop_group = &"blow_away"
+is_unblockable = true
+is_ultimate = true
+is_heavy = true
+hitstop = 14
+shake = 0.9
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 0.7, 0)
+hitbox_radius = 2.3
+radial = true
+lunge_start = 34
+lunge_frames = 36
+track_frames = 33
+armor_hits = 3
+spawn_kind = &"hazard_ring"
+spawn_frame = 70
+spawn_move = ExtResource("2_2vl6q")
+exclusive = true
+leap_height = 5.0

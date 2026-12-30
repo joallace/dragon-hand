@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_bg2ev"]
+
+[resource]
+script = ExtResource("1_bg2ev")
+id = &"dragon_emperor_level"
+button = 2
+pose = &"blade_level"
+height = 1
+startup = 28
+active = 9
+recovery = 36
+damage = 35.0
+hitstun = 30
+guard_stun = 18
+knockback = Vector3(-4, 4, 8)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 30.0
+guard_results = Array[int]([1, 1, 4])
+is_heavy = true
+shake = 0.5
+z_counterable = true
+hitbox_offset = Vector3(0, 1.75, 2.45)
+hitbox_radius = 0.35
+hitbox_length = 1.75
+swing_deg = Vector2(100, -260)
+lunge_speed = 3.0
+lunge_frames = 12
+track_frames = 20
+armor_hits = 2
+exclusive = true
+whiff_punish = true
+strike_range = 4.8

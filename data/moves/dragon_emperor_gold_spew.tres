@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_auvgr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_gold_spew_shot.tres" id="2_uk5tk"]
+
+[resource]
+script = ExtResource("1_auvgr")
+id = &"dragon_emperor_gold_spew"
+pose = &"gold_spew"
+startup = 36
+active = 0
+recovery = 60
+damage = 0.0
+grants_hit_ki = false
+spawn_kind = &"ki_blast"
+spawn_frame = 36
+spawn_move = ExtResource("2_uk5tk")
+spawn_count = 3
+spawn_spread_deg = 32.0
+exclusive = true

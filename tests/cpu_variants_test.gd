@@ -76,6 +76,8 @@ func _test_gold(id: StringName, v: FighterVisual) -> void:
 func _test_coop() -> void:
 	var d := _director(MatchConfig.Mode.COOP)
 	_check(_all_dressed(d), "co-op: the enemies wear the variant, the CPU-driven players don't")
+	_check(not d.fighters.any(func(f: Fighter) -> bool: return _visual(f)._take_form()),
+		"the variant isn't taken for a new form (the body would be rebuilt every frame)")
 	var snap := d.save_state()
 	for f in d.fighters.duplicate():
 		if f.team == CoopRun.ENEMY_TEAM:

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_43cwv"]
+
+[resource]
+script = ExtResource("1_43cwv")
+id = &"dragon_emperor_gold_rush"
+pose = &"gold_ram"
+startup = 50
+active = 26
+recovery = 4
+damage = 50.0
+hitstun = 32
+guard_stun = 18
+knockback = Vector3(0, 5, 13)
+knockdown = true
+loop_group = &"blow_away"
+guard_ki_cost = 60.0
+guard_results = Array[int]([1, 1, 1])
+is_ultimate = true
+is_heavy = true
+shake = 0.7
+grants_hit_ki = false
+hitbox_offset = Vector3(0, 1.1, 1.3)
+hitbox_radius = 0.95
+lunge_speed = 20.0
+lunge_start = 48
+lunge_frames = 28
+track_frames = 44
+exclusive = true
+chain_next = &"dragon_emperor_gold_rush_2"

@@ -16,6 +16,10 @@ If KWin aborts (no image, "X connection broken"), run it with
 `KWIN_COMPOSE=Q` (software compositing; the game still draws on the GPU).
 Not for timing (`frame_probe`): the virtual screen isn't real pacing.
 
+`tools/boss_fight.tscn`: play straight against the final boss (or
+`boss=<general>`) in a window, no minions, no story run: `godot
+res://tools/boss_fight.tscn -- [form=1|2|3 char=brawler level=7 pad=0|1]`.
+
 `tools/matchup_sim.tscn`: headless roster balance: CPU vs CPU rounds for every
 character pairing, sides swapped. `godot --headless res://tools/matchup_sim.tscn
 -- runs=24 levels=2,4,6,7 [seed=1 only=titan]`; a pairing needs ~50 rounds to
@@ -189,7 +193,8 @@ of the victory / defeat animations (needs a window): `-- out=<dir>
 `tools/story_shot.tscn` a story stage's fighters waiting ringside, a wave
 leaping in, the general's entrance and its fixed bar (needs a window):
 `-- out=<dir> [arena=beach_bar players=2 general=dragon_warden seed=21
-stage=0 only=crowd,wave,entrance,fight]`; `only=bench` = the waiting crowd
+stage=0 only=crowd,wave,entrance,fight]`; `arena=dragon_hq stage=4
+only=golden[,kneel]` = the final boss's last change and form; `only=bench` = the waiting crowd
 from its own cameras, through its reactions (`react=cheer,roar,groan,welcome,wave_lost`),
 and the seated wave getting up (`steps=9` shots, 0 = none);
 `tools/touch_shot.tscn` the touch screen controls and menus by touch, in a

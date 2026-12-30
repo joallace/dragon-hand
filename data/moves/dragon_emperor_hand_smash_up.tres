@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_jmvo6"]
+
+[resource]
+script = ExtResource("1_jmvo6")
+id = &"dragon_emperor_hand_smash_up"
+pose = &"uppercut"
+height = 1
+startup = 11
+active = 4
+recovery = 43
+damage = 15.812499999999998
+hitstun = 26
+guard_stun = 16
+knockback = Vector3(0, 9.5, 1.5)
+knockdown = true
+stagger_frames = 30
+loop_group = &"launch"
+loop_group_weak = &"short_charge_up"
+guard_ki_cost = 46.0
+guard_results = Array[int]([1, 1, 4])
+is_heavy = true
+z_counterable = true
+hitbox_offset = Vector3(0.1, 1.725, 1.02)
+hitbox_radius = 0.66
+lunge_speed = 6.5
+lunge_start = 5
+lunge_frames = 7
+cancel_start = 14
+cancel_end = 38
+cancel_requires_hit = true
+special_cancelable = true
+charge_frame = 5
+charge_max_frames = 45
+charge_damage_mult = 2.2
+charge_guard_mult = 1.4
+charge_knockdown_ratio = 0.3
+short_knockback = Vector3(0, 0, 1.5)
+short_guard_results = Array[int]([0, 0, 0])
+short_cancel_into = Array[StringName]([&"dragon_emperor_hand_jab1", &"dragon_emperor_hand_finisher_3", &"dragon_emperor_hand_upper_hook", &"dragon_emperor_hand_sweep"])
+exclusive = true

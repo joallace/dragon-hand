@@ -25,6 +25,16 @@
 //             stab ring out, then a surdo heartbeat until FIGHT!
 //   final KO  the beat stops and the song resolves to D minor, the first
 //             time it does; silence until the results
+//   boss      (story mode) the beach empties: everything stops on the next
+//             eighth under a surdo and low trombones on Eb over D, a bar of
+//             caixa roll, and from the second bar line the boss fight plays
+//             until the end, 24 bars, looping:
+//     riff 8    Dm Dm(b5) Eb/D G#dim | (x2): the cavaquinho's riff an octave
+//               down, the bass in sixteenths; no agogô, tamborim or cuíca
+//     climax 8  Gm A7 Dm Ab | Gm Eb Bb A7b9   tamborzão, trumpets, trombones
+//     break 4   surdos and caixa under the trombones, strings trembling
+//     build 4   A Bb B C#, rolls, riser
+//             ultimate, danger and the KOs work as above, in its climax
 setcpm(130 / 4)
 
 // A layer's parts [A, B, break, build, A'] as the 32-bar form.
@@ -40,21 +50,33 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // from the second bar line), or until the next FIGHT! (an ultimate that
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
-  .mul(since("fight").gt(since("ultimate")))
+  .mul(since("fight").gt(since("ultimate"))).mul(since("boss").gt(since("ultimate")))
+// A story boss: 0 = none, 2 = its entrance (from the next eighth until the
+// second bar line; everything is out but the sting), 1 = the boss fight.
+const boss = cue("boss", 1 / 8)
+  .mul(since("boss", 1 / 8).lt(1).add(since("boss", 1).lt(1)).gt(0).add(1))
+// A part through the fight: `loop`, or `climax` in danger / after an ultimate.
+const fight = (loop, climax, band, danger) => ultimate.pick([
+  danger.pick([
+    loop,
+    band ? from("danger", climax.late(4)).mask(since("danger", 1).gte(4)) : from("danger", climax),
+  ]),
+  from("ultimate", climax.late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+])
 // A layer through the fight: its form, from A at every FIGHT!; the climax
 // while danger lasts (a band layer only after 4 bars of bateria); after an
 // ultimate, out until the second bar line, then the climax for 8 bars.
 // `extra`: the layer's own moments.
 const layer = (p, band = false, extra = silence) => calm.pick([stack(
-  ultimate.pick([
-    cue("danger").pick([
-      from("fight", form(p)),
-      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
-    ]),
-    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
-  ]),
+  boss.pick([fight(from("fight", form(p)), p[1], band, cue("danger")), silence]),
   extra,
 ), silence])
+// A layer of the boss fight: [riff, climax, break, build] as a 24-bar form
+// from the end of the entrance. A danger older than the boss doesn't count:
+// the boss gets its riff first.
+const bossDanger = cue("danger").mul(since("danger", 1).lt(since("boss", 1)))
+const bossForm = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+const bossLayer = (p, band = false) => fight(from("boss", bossForm(p).late(1)), p[1], band, bossDanger)
 
 // Surdo (the kick): the high surdo on 1 and 3, the deep one on 2 and 4 in
 // the riff; the tamborzão (3-3-4-3-3) in the climax. Ducks orbit 2.
@@ -129,7 +151,7 @@ $: layer([
   silence,
 ], true, stack(
   on("ultimate", note("d7 ~"), 1 / 8),
-  on("danger", arrange([3, silence], [1, call]), 1, 4).mask(cue("danger")),
+  on("danger", arrange([3, silence], [1, call]), 1, 4).mask(bossDanger),
 )).s("sine").vib(28).vibmod(.6).attack(.005).decay(.12).sustain(.6).release(.04).gain(.28)
 // FIGHT!: the mestre calls the bateria in.
 $: on("fight", note("[d7 ~ d7 d7 ~ ~ ~ ~]"), 1 / 8)
@@ -195,6 +217,103 @@ $: layer([
 // Riser into A.
 $: layer([silence, silence, silence, s("pink").slow(4), silence], true)
   .attack(5).sustain(1).release(.05).hpf(1200).gain(.49)
+
+// The boss's own voice: low trombones, the filter swelling open.
+const trombones = (p) => p.s("supersaw").unison(5).detune(.22).spread(.5)
+  .lpf(420).lpenv(2.6).lpattack(.2).lpdecay(.5).lpsustain(.4).resonance(2).shape(.5)
+  .attack(.04).decay(.5).sustain(.7).release(.3).room(.3).roomsize(1.6)
+
+// Boss entrance: a surdo and the trombones, then a bar of caixa roll.
+$: stack(
+  trombones(on("boss", note("[d2,a2,eb3]"), 1 / 8)).release(1.4).postgain(1.1),
+  on("boss", stack(s("sbd").note("d1").decay(1.3).pdecay(.08), s("cr").gain(.6)), 1 / 8).postgain(1.1),
+  on("boss", s("sd*16").gain(saw.range(.1, .85)), 1).shape(.4).hpf(500).room(.2),
+  on("boss", s("[~ sbd]*2 sbd*4").note("d2").gain(saw.range(.5, 1)), 1).pdecay(.08).decay(.3),
+).mask(cue("boss", 1 / 8)).mask(calm.lt(1))
+
+// The boss fight (one block, so it costs nothing without a boss).
+$: calm.pick([boss.pick([silence, stack(
+  // Surdos: the deep one alone, stalking; the tamborzão in the climax.
+  bossLayer([
+    s("sbd ~ ~ sbd ~ ~ sbd ~ sbd ~ ~ ~ ~ ~ sbd sbd"),
+    s("sbd ~ ~ sbd ~ ~ sbd ~ sbd ~ sbd ~ ~ sbd ~ sbd").gain(1.1),
+    s("sbd ~ ~ ~ ~ ~ sbd sbd"),
+    s("<sbd*4 sbd*4 sbd*8 sbd*8>"),
+  ]).note("d2").decay(.45).pdecay(.08).duck(2).duckattack(.18).duckdepth(.5).postgain(1.1),
+  bossLayer([
+    s("~ sd ~ <sd sd sd [sd [sd sd]]>"),
+    stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.3)),
+    silence,
+    s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .8).slow(4)),
+  ]).shape(.5).lpf(5500).room(.22).roomsize(1).postgain(1.05),
+  // Caixa never stops: a march under everything.
+  bossLayer([s("sd*16"), s("sd*16"), s("sd*16").gain("[.2 .06 .08 .2 .06 .08 .2 .1]*2"), s("sd*16")])
+    .gain("[.4 .1 .12 .34 .1 .12 .34 .16]*2").hpf(1800).pan(.45).postgain(1.2),
+  bossLayer([silence, s("white*16"), silence, s("white*16")])
+    .hpf(6500).attack(.002).decay(.04).sustain(0).pan(.32).gain("[.32 .12 .22 .12]*4").postgain(1.4),
+  bossLayer([s("<cr ~!3>"), s("<cr ~!3>"), s("<cr ~!3>"), silence]).gain(.6),
+  // Bass: sixteenths on D, Eb and Ab (the b2 and the b5) leaning in.
+  bossLayer([
+    note(`<
+      [d1 ~ d1 d1 ~ d1 d2 ~ d1 ~ d1 d1 ~ f1 eb1 ~]
+      [d1 ~ d1 d1 ~ d1 d2 ~ ab1 ~ ab1 ab1 ~ g1 f1 eb1]
+      [eb1 ~ eb1 eb1 ~ eb1 eb2 ~ d1 ~ d1 d1 ~ g1 f1 eb1]
+      [ab1 ~ ab1 ab1 ~ ab1 ab2 ~ b1 ~ b1 b1 ~ bb1 a1 cs2]>`).gain(.9),
+    note("0 ~ ~ 0 ~ ~ 12 ~ 0 ~ 0 ~ ~ 12 ~ 10").add(note("<31 33 26 32 31 27 34 33>")).gain(1.05),
+    note("d1*8").gain("[.8 .5]*4"),
+    note("<a1*8 bb1*8 b1*8 cs2*8>"),
+  ], true).s("sawtooth").lpf(480).lpenv(3).lpdecay(.11).lpsustain(.22).resonance(9)
+    .shape(.55).decay(.17).sustain(.5).release(.04).postgain(1.75),
+  // Cavaquinho: its riff an octave down, darker chords, driven.
+  bossLayer([
+    note(`<
+      [d4 f4 a4 d4 ~ a4 c5 a4 ~ f4 a4 d5 ~ c5 a4 f4]
+      [d4 f4 ab4 d4 ~ ab4 c5 ab4 ~ f4 ab4 d5 ~ c5 ab4 f4]
+      [eb4 g4 bb4 eb4 ~ bb4 d5 bb4 ~ g4 bb4 eb5 ~ d5 bb4 g4]
+      [d4 f4 ab4 d4 ~ ab4 b4 ab4 ~ f4 ab4 b4 d5 b4 ab4 f4]>`),
+    silence, silence, silence,
+  ], true).s("sawtooth").superimpose((x) => x.add(note(-12.1)))
+    .hpf(150).lpf(2100).lpenv(1.8).lpdecay(.08).shape(.5)
+    .attack(.002).decay(.12).sustain(.12).release(.04).pan(.42).room(.15).postgain(.62),
+  // Trombones: a swell every other bar, the tamborzão in the climax.
+  trombones(bossLayer([
+    note("<[d2,a2] ~ [eb2,bb2] ~ [d2,a2] [d2,ab2] [eb2,bb2] [ab1,f2]>").gain(.75),
+    note("<[g2,d3] [a2,e3] [d2,a2] [ab2,eb3] [g2,d3] [eb2,bb2] [bb2,f3] [a2,g3]>").struct("[x ~ ~ x ~ ~ x ~]").gain(.75),
+    note("<[d2,eb3] ~ [d2,ab2] ~>").gain(.65),
+    note("<~ ~ [b1,f2] [cs2,bb2]>").gain(.75),
+  ], true)).postgain(.85),
+  // Brass stabs: a cluster on the off beat, bars 5 on; the climax's chords.
+  bossLayer([
+    note("<[d4,eb4,a4] [d4,f4,ab4] [eb4,g4,d5] [d4,f4,b4]>").mask("<0!4 1!4>")
+      .struct("~ ~ ~ x ~ ~ x ~ ~ ~ ~ ~ ~ ~ ~ ~"),
+    note(`<[g3,bb3,d4,f4] [a3,cs4,e4,g4] [d4,f4,a4,c5] [ab3,c4,eb4,gb4]
+      [g3,bb3,d4,f4] [g3,bb3,eb4,g4] [bb3,d4,f4,a4] [a3,cs4,g4,bb4]>`)
+      .struct("x ~ ~ x ~ ~ x ~ x ~ x ~ ~ x ~ ~"),
+    silence,
+    note("<[a3,cs4,e4,g4] [bb3,d4,f4,ab4] [b3,d4,f4,ab4] [cs4,e4,g4,bb4]>").struct("x*8").gain(saw.range(.3, .8).slow(4)),
+  ], true).s("supersaw").unison(5).detune(.3).spread(.7).lpf(2600).lpenv(2).lpdecay(.1)
+    .attack(.005).decay(.14).sustain(.3).release(.06).shape(.35).orbit(2).postgain(1.05),
+  // Strings: a tremolo creeping up by half steps; the break's Eb over D.
+  bossLayer([
+    note("<~ ~ ~ ~ d5*16 d5*16 eb5*16 f5*16>").gain("<0 0 0 0 .3 .36 .42 .5>"),
+    silence,
+    note("<eb5*16 d5*16 eb5*16 ab5*16>").gain("<.3 .34 .4 .46>"),
+    note("<e5*16 f5*16 ab5*16 bb5*16>").gain("<.4 .46 .52 .6>"),
+  ], true).s("sawtooth").superimpose((x) => x.add(note(12.08)))
+    .attack(.01).decay(.1).sustain(.5).release(.08).lpf(3000).hpf(300).room(.3).postgain(.75),
+  // Trumpets: the climax's line, bent through the b5.
+  bossLayer([
+    silence,
+    note("<[d6@3 eb6] [e6@2 cs6 g6] [f6@3 a6] [ab6@2 gb6 eb6] [g6@3 bb6] [bb6@2 g6 eb6] [a6@2 f6 d6] [cs6@2 e6 bb6]>"),
+    silence,
+    silence,
+  ], true).s("sawtooth").superimpose((x) => x.add(note(.12)))
+    .attack(.03).decay(.25).sustain(.7).release(.12)
+    .lpf(3200).lpenv(1.5).lpattack(.04).lpdecay(.2).shape(.35).vib(5).vibmod(.1)
+    .room(.3).roomsize(1.2).delay(.12).postgain(.9),
+  bossLayer([silence, silence, silence, s("pink").slow(4)], true)
+    .attack(5).sustain(1).release(.05).hpf(1200).gain(.49),
+), silence]), silence])
 
 // Between rounds (and co-op waves): a surdo heartbeat from the bar line
 // after the KO (under the stab still ringing) until the band is back;

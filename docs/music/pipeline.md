@@ -44,6 +44,9 @@ Optional: `rustel` (`~/.rustel/bin/rustel`) for the reference render.
      plays from 2 s before it. Judge each reaction by ear there: an event
      (`on()`, `since()` on an eighth grid) lands within half a second, on
      the beat; a cue on the bar grid (danger) on the next bar line;
+   - `boss.wav` + `boss.marks.json`, for a song with a boss section: the
+     same through `tools/music/boss_story.json` (the plain song, the general
+     coming in, the whole boss form, an ultimate, danger, the end);
    - `ours.png` / `ref.png`: mel spectrogram, chroma, loudness per 4 bars.
      Look at them (they are how a model "hears" density, register, the arc);
    - `analysis.txt`: loudness, bands, key / mode, arc, mood heads

@@ -29,6 +29,8 @@ extends Node
 ##   breather       co-op: 1 between waves
 ##   enemies_left   co-op: enemies still to beat in this wave
 ##   downed         co-op: players down or out
+##   boss_in        co-op: 1 from the wave boss's entrance (story's general or
+##                  final boss) until the run is over or starts again
 ## Events, immediate stream (cosmetic: deduplicated, muted in a resim):
 ##   hit, heavy_hit (unblocked hits), block, guard_break, perfect_dodge,
 ##   vanish (teleport / vanish), super, ultimate, ko, downed_player, revived,
@@ -161,6 +163,7 @@ func publish() -> void:
 	Music.set_signal(&"breather", float(coop != null and coop.in_break()))
 	Music.set_signal(&"enemies_left", coop.enemies_left() if coop != null else 0)
 	Music.set_signal(&"downed", downed if coop != null else 0)
+	Music.set_signal(&"boss_in", float(coop != null and coop.boss_entered()))
 
 
 ## Whether `f` is one of "the fighters" the signals describe (see header).

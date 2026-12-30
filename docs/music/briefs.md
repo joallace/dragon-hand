@@ -170,6 +170,32 @@ group", and a little epic. D minor at 116 BPM.
   turned up, the master compressor levelled the march with the climax.
 - **Reacts:** to nothing (no fight on the map).
 
+## Boss sections (2026-12-29, awaiting a listen)
+
+Story stages only; how they work: [music_hooks.md](../music_hooks.md), "The
+boss". What each takes out of its theme and puts in (chords in the headers):
+
+- **taj_mahal**: out: manjira, harmonium. In: a karnal (long war trumpet)
+  and a temple bell, a half-time backbeat, the sitar's riff an octave down
+  through G#dim, the esraj trembling on the b2.
+- **beach_bar**: out: agogô, cuíca, tamborim, the whistle's calls. In: low
+  trombones, a caixa march that never stops, the cavaquinho's riff an
+  octave down with the b5, trembling strings.
+- **cristo_redentor**: out: pandeiro, most of the berimbau. In: the Dies
+  irae chanted low over the gallop, a church bell, half time.
+- **eiffel_tower**: out: the swing, the pompe (back as a hammer in the
+  climax), brushes, clarinet. In: a pipe organ, the accordion's tune an
+  octave down over Bb/A and Bb7.
+- **great_wall**: out: the drone, the woodblock, the guzheng's tune. In:
+  doubled drums, long horns, the erhu's tune an octave down with Eb and Bb;
+  the opera's accelerating woodblock walks the general on.
+- **times_square**: out: four on the floor, open hats, the arpeggio. In:
+  half time, a wobbling reese and an 808, an alarm ticking on the half
+  step, the LED lead an octave down.
+- **giza** (also the HQ, so the clan leader's): out: sagat, oud. In: war
+  horns and a choir, the mizmar's call an octave down, the snake in
+  sixteenths, Bb (the tritone) against E.
+
 ## Extended to 32 bars, not reworked (awaiting a listen)
 
 great_wall, times_square and match: bars 1-16 are the old loop note for

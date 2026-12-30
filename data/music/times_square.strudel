@@ -22,6 +22,17 @@
 //             ring out, then a kick heartbeat until FIGHT!
 //   final KO  the beat stops and the song resolves to C minor; silence
 //             until the results
+//   boss      (story mode) a blackout: everything stops on the next eighth
+//             under an 808 boom and the reese on C against Db, a bar of clap
+//             roll under the siren, and from the second bar line the boss
+//             fight plays until the end, 24 bars, looping:
+//     riff 8    Cm Cm Db/C Cm | Ab Gdim Gb G7b9: half time, the reese
+//               wobbling, the LED lead an octave down and broken up, a
+//               ticking alarm; no four on the floor, open hats or arpeggio
+//     climax 8  Fm G7 Cm Gb | Fm Ab Db G7b9   breakbeat, lead up high, stabs
+//     break 4   the reese and the alarm over a pulsing C
+//     build 4   G Ab A B, rolls, riser
+//             ultimate, danger and the KOs work as above, in its climax
 setcpm(150 / 4)
 
 // A layer's parts [bars 1-16, climax, break, build] as the 32-bar form.
@@ -37,21 +48,33 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // from the second bar line), or until the next FIGHT! (an ultimate that
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
-  .mul(since("fight").gt(since("ultimate")))
+  .mul(since("fight").gt(since("ultimate"))).mul(since("boss").gt(since("ultimate")))
+// A story boss: 0 = none, 2 = its entrance (from the next eighth until the
+// second bar line; everything is out but the sting), 1 = the boss fight.
+const boss = cue("boss", 1 / 8)
+  .mul(since("boss", 1 / 8).lt(1).add(since("boss", 1).lt(1)).gt(0).add(1))
+// A part through the fight: `loop`, or `climax` in danger / after an ultimate.
+const fight = (loop, climax, band, danger) => ultimate.pick([
+  danger.pick([
+    loop,
+    band ? from("danger", climax.late(4)).mask(since("danger", 1).gte(4)) : from("danger", climax),
+  ]),
+  from("ultimate", climax.late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+])
 // A layer through the fight: its form, from bar 1 at every FIGHT!; the
 // climax while danger lasts (a band layer only after 4 bars of drums);
 // after an ultimate, out until the second bar line, then the climax for 8
 // bars. `extra`: the layer's own moments.
 const layer = (p, band = false, extra = silence) => calm.pick([stack(
-  ultimate.pick([
-    cue("danger").pick([
-      from("fight", form(p)),
-      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
-    ]),
-    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
-  ]),
+  boss.pick([fight(from("fight", form(p)), p[1], band, cue("danger")), silence]),
   extra,
 ), silence])
+// A layer of the boss fight: [riff, climax, break, build] as a 24-bar form
+// from the end of the entrance. A danger older than the boss doesn't count:
+// the boss gets its riff first.
+const bossDanger = cue("danger").mul(since("danger", 1).lt(since("boss", 1)))
+const bossForm = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+const bossLayer = (p, band = false) => fight(from("boss", bossForm(p).late(1)), p[1], band, bossDanger)
 
 // Kick four on the floor, doubled before the turnaround; ducks the reese
 // (orbit 2) from the climax on. One hit a bar in the break.
@@ -186,10 +209,114 @@ $: stack(
   on("fight", note("[c6@2 ~ c6@2 ~ ~ ~]"), 1 / 8),
   stack(
     on("ultimate", note("c6 ~").vib(1.5).vibmod(5), 1 / 8),
-    on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ c6@2 c6@2]")]), 1, 4).mask(cue("danger")),
+    on("danger", arrange([3, silence], [1, note("[~ ~ ~ ~ c6@2 c6@2]")]), 1, 4).mask(bossDanger),
   ).mask(calm.lt(1)),
 ).s("square").lpf(2200).penv(-12).pdecay(.25).attack(.01).decay(.1).sustain(.8).release(.1)
   .room(.3).delay(.2).delaytime(.2).delayfeedback(.3).gain(.4)
+
+// The boss's own voice: the reese let loose, wobbling.
+const growl = (p) => p.s("supersaw").unison(5).detune(.45).spread(.5).resonance(5).shape(.55)
+  .attack(.01).decay(.3).sustain(.85).release(.06)
+
+// Boss entrance: the blackout, then a bar of clap roll under the siren.
+$: stack(
+  growl(on("boss", note("[c2,g2,db3]"), 1 / 8)).lpf(500).lpenv(2).lpdecay(.6).release(1.2).room(.4).postgain(.8),
+  on("boss", stack(s("sbd").note("c1").decay(1.4).pdecay(.08), s("cr").gain(.6)), 1 / 8).postgain(1.1),
+  on("boss", s("cp*4 cp*8").gain(saw.range(.15, .85)), 1).room(.2),
+  on("boss", note("c5").s("square").lpf(1800).penv(12).pattack(1.4).pdecay(.1).psustain(1)
+    .attack(.3).sustain(.8).release(.05).gain(.3), 1).room(.3),
+).mask(cue("boss", 1 / 8)).mask(calm.lt(1))
+
+// The boss fight (one block, so it costs nothing without a boss).
+$: calm.pick([boss.pick([silence, stack(
+  // Kick: a broken half-time pattern; four on the floor in the climax.
+  bossLayer([
+    s("<[bd ~ ~ ~ ~ ~ bd ~ ~ ~ bd ~ ~ ~ ~ ~] [bd ~ ~ bd ~ ~ bd ~ ~ ~ bd ~ ~ bd ~ bd]>"),
+    s("<[bd bd bd bd]!3 [bd bd bd [bd bd]]>"),
+    s("<[bd ~ ~ ~] [bd ~ ~ [~ bd]]>"),
+    s("<bd*4 bd*4 bd*8 bd*8>"),
+  ]).gain(1.05).duck(2).duckattack(.16).duckdepth(.6),
+  // 808 under the riff.
+  bossLayer([s("<[sbd ~ ~ ~ ~ ~ sbd ~] [sbd ~ ~ sbd ~ ~ sbd ~]>"), silence, s("sbd ~ ~ ~"), silence])
+    .note("c1").pdecay(.06).decay(.6).gain(.85),
+  bossLayer([
+    stack(s("~ ~ cp ~").gain(.95), s("~ ~ sd ~").gain(.7)),
+    s("~ cp ~ cp").gain(.75),
+    silence,
+    s("<~ cp*4 cp*8 cp*16>").gain(saw.range(.2, .85).slow(4)),
+  ]).room(.25),
+  bossLayer([
+    s("~ ~ ~ sd ~ ~ ~ sd ~ sd ~ ~ ~ ~ sd sd").gain(.3),
+    s("<[~ ~ ~ ~ sd ~ ~ sd ~ sd ~ ~ sd ~ ~ sd]!3 [~ ~ ~ ~ sd ~ ~ sd ~ sd sd ~ sd sd sd sd]>")
+      .gain("[.3 .3 .3 .3 .9 .3 .3 .35 .3 .35 .3 .3 .9 .35 .35 .45]"),
+    silence,
+    silence,
+  ]).shape(.45).lpf(6000).room(.12),
+  bossLayer([
+    s("<hh*16 [hh*8 hh*12]>").gain("[.34 .1 .2 .1]*4"),
+    s("hh*16").gain("[.34 .14 .24 .14]*4"),
+    s("hh*8").gain("[.2 .1]*4"),
+    s("hh*16").gain("[.32 .14 .22 .14]*4"),
+  ]),
+  bossLayer([s("<cr ~!3>"), s("<cr ~!3>"), s("<cr ~!3>"), silence], true).gain(.42),
+  // Bass: the rolling 16ths, Db and Gb leaning in.
+  bossLayer([
+    note(`<
+      [~ c2 c2 c3 ~ c2 c2 c3 ~ c2 c2 c3 ~ db2 c2 bb1]
+      [~ c2 c2 c3 ~ c2 c2 c3 ~ c2 c2 gb2 ~ f2 eb2 db2]
+      [~ db2 db2 db3 ~ db2 db2 db3 ~ c2 db2 db3 ~ f2 eb2 db2]
+      [~ c2 c2 c3 ~ c2 c2 c3 ~ gb2 gb2 gb2 ~ f2 eb2 b1]
+      [~ ab1 ab1 ab2 ~ ab1 ab1 ab2 ~ ab1 ab1 ab2 ~ eb2 c2 ab1]
+      [~ g1 g1 g2 ~ g1 g1 g2 ~ db2 db2 db2 ~ bb1 ab1 g1]
+      [~ gb1 gb1 gb2 ~ gb1 gb1 gb2 ~ gb1 gb1 gb2 ~ db2 bb1 gb1]
+      [~ g1 g1 g2 ~ g1 g1 g2 ~ g1 g1 g2 ~ ab1 b1 d2]>`).lpf(620),
+    roll.add(note("<29 31 36 30 29 32 37 31>")).lpf(1000),
+    note("c2*8").lpf(420).velocity("[.8 .5]*4"),
+    roll.add(note("<31 32 33 35>")).lpf("<400 600 850 1200>"),
+  ], true).s("sawtooth").lpenv(2.6).lpdecay(.09).resonance(9).shape(.42)
+    .decay(.12).sustain(.2).release(.03).gain(.88),
+  // Reese: wobbling through the riff (faster every other bar).
+  growl(bossLayer([
+    note("<c2 c2 db2 c2 ab1 g1 gb1 g1>").tremolosync("<4 8 4 6>"),
+    note("<f1 g1 c2 gb1 f1 ab1 db2 g1>").tremolosync(4),
+    note("<[c2,db3] c2 [c2,gb2] c2>").tremolosync(8),
+    silence,
+  ], true)).lpf("<480 640 480 760>").tremolodepth(.75).tremoloshape("sine").orbit(2).gain(.66),
+  // Stabs: clusters thrown in from bar 5; the climax on the syncopation.
+  stab(bossLayer([
+    note("<[c4,eb4,ab4] [db4,g4,bb4] [db4,gb4,bb4] [b3,f4,ab4]>").mask("<0!4 1!4>")
+      .struct("~ ~ ~ x ~ ~ x ~"),
+    note(`<
+      [c4,f4,ab4,c5] [b3,f4,g4,d5] [c4,eb4,g4,c5] [db4,gb4,bb4,db5]
+      [c4,f4,ab4,c5] [c4,eb4,ab4,c5] [db4,f4,ab4,db5] [b3,f4,ab4,d5]>`)
+      .struct("x ~ ~ x ~ x ~ x").superimpose((x) => x.add(note(.12))),
+    silence,
+    note("<[g3,b3,d4,f4] [ab3,c4,eb4,gb4] [a3,c4,eb4,gb4] [b3,d4,f4,ab4]>")
+      .struct("<[x ~ ~ x ~ ~ x ~]!2 x*8 x*8>").velocity("<.7 .8 .9 1>"),
+  ], true)).shape(.2),
+  // Alarm: a two-note tick on the half step, never quite even.
+  bossLayer([
+    note("<[c6 ~ c6 db6]*2 [c6 ~ c6 db6]*2 [db6 ~ db6 c6]*2 [c6 gb6 c6 db6]*2>").gain(.26),
+    note("[c6 ~ c6 c6]*2").gain(.18),
+    note("<[c6 ~ c6 db6]*2 [c6 ~ c6 gb6]*2>").gain(.3),
+    note("<[d6 ~ d6 d6]*2 [eb6 ~ eb6 eb6]*2 [eb6 gb6]*4 [f6 ab6]*4>").gain("<.24 .28 .32 .36>"),
+  ], true).s("square").lpf(2800).decay(.05).sustain(0).pan(sine.range(.25, .75).slow(2)).delay(.15).delaytime(.2),
+  // Lead: the LED sign's tune an octave down, flickering; up high after.
+  bossLayer([
+    note(`<
+      [g4 ~ g4 f4 eb4 ~ f4 gb4] [~ c5 ~ bb4 gb4 ~ f4 eb4]
+      [ab4 ~ f4 db4 ~ f4 ab4 ~] [g4 ~ gb4 ~ eb4 ~ c4 ~]
+      [c5 ~ c5 ab4 eb4 ~ ab4 c5] [db5 ~ bb4 g4 ~ bb4 db5 ~]
+      [db5 ~ bb4 gb4 ~ bb4 db5 gb5] [f5 ~ ab5 f5 d5 ~ b4 ab4]>`).superimpose((x) => x.add(note(-12)).velocity(.7)),
+    note(`<
+      [c6@3 ab5] [b5@2 d6 f6] [eb6@3 g6] [gb6@2 db6 bb5]
+      [f6@3 ab6] [eb6@2 ab6 c6] [f6@2 db6 ab5] [g6@2 f6 ab6]>`).superimpose((x) => x.add(note(-12)).velocity(.7)),
+    silence,
+    note("<~ ~ ~ [b4 d5 f5 ab5 b5 d6 f6 ab6]>"),
+  ], true).s("square").crush(6).lpf(3200).decay(.16).sustain(.45).release(.06).shape(.2)
+    .vib(6).vibmod(.08).delay(.2).delaytime(.2).delayfeedback(.3).gain(.46),
+  bossLayer([silence, silence, silence, s("white").slow(4).attack(5.5)], true).release(.05).hpf(1800).gain(.12),
+), silence]), silence])
 
 // Between rounds (and co-op waves): a kick heartbeat from the bar line
 // after the KO (under the stab still ringing) until the band is back;

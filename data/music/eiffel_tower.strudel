@@ -29,6 +29,18 @@
 //             on the accordion ring out, then a kick heartbeat until FIGHT!
 //   final KO  the beat stops and the band plays its last cadence, E7b9 to
 //             Am6, ringing out; silence until the results
+//   boss      (story mode) everything stops on the next eighth under a pipe
+//             organ on A against Bb, two bars of snare roll, and from the
+//             third bar line the boss fight plays until the end, 24 bars,
+//             looping, played straight (the swing is gone):
+//     riff 8    Am Am Bb/A Am | F7 E7b9 Bb7 E7b9: the tune an octave down
+//               and soured, the bass in driven 8ths, the organ; no pompe,
+//               brushes or clarinet
+//     climax 8  Dm Am F7 E7b9 | Dm Bdim Bb7 E7b9: the accordion at full
+//               height, the pompe hammered, violin
+//     break 4   the organ on an E pedal, tremolo violin on F, toms
+//     build 4   E F F# G#, rolls, riser
+//             ultimate, danger and the KOs work as above, in its climax
 setcpm(192 / 4)
 
 // A layer's parts [bars 1-16, push, break, last four] as the 32-bar form.
@@ -44,21 +56,34 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // from the second bar line), or until the next FIGHT! (an ultimate that
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
-  .mul(since("fight").gt(since("ultimate")))
+  .mul(since("fight").gt(since("ultimate"))).mul(since("boss").gt(since("ultimate")))
+// A story boss: 0 = none, 2 = its entrance (from the next eighth until the
+// third bar line, the bars are short; everything is out but the sting), 1 =
+// the boss fight.
+const boss = cue("boss", 1 / 8)
+  .mul(since("boss", 1 / 8).lt(1).add(since("boss", 1).lt(2)).gt(0).add(1))
+// A part through the fight: `loop`, or `climax` in danger / after an ultimate.
+const fight = (loop, climax, band, danger) => ultimate.pick([
+  danger.pick([
+    loop,
+    band ? from("danger", climax.late(4)).mask(since("danger", 1).gte(4)) : from("danger", climax),
+  ]),
+  from("ultimate", climax.late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+])
 // A layer through the fight: its form, from bar 1 at every FIGHT!; the
 // push while danger lasts (a band layer only after 4 bars of drums); after
 // an ultimate, out until the second bar line, then the push for 8 bars.
 // `extra`: the layer's own moments.
 const layer = (p, band = false, extra = silence) => calm.pick([stack(
-  ultimate.pick([
-    cue("danger").pick([
-      from("fight", form(p)),
-      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
-    ]),
-    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
-  ]),
+  boss.pick([fight(from("fight", form(p)), p[1], band, cue("danger")), silence]),
   extra,
 ), silence])
+// A layer of the boss fight: [riff, climax, break, build] as a 24-bar form
+// from the end of the entrance. A danger older than the boss doesn't count:
+// the boss gets its riff first.
+const bossDanger = cue("danger").mul(since("danger", 1).lt(since("boss", 1)))
+const bossForm = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+const bossLayer = (p, band = false) => fight(from("boss", bossForm(p).late(2)), p[1], band, bossDanger)
 const swing = (p) => p.swingBy(1 / 3, 4)
 
 // Kick: soft under the band, four on the floor in the push; ducks the
@@ -140,7 +165,7 @@ $: layer([
 const fill = s("<~!7 [~ ~ [sd sd sd] [sd ~ sd]]>")
 $: layer([fill, fill, silence, s("<~!3 [~ ~ [sd sd sd] [sd ~ sd]]>")]).hpf(900).gain(.45)
 $: layer([s("<cr ~!15>"), s("<cr ~!7>"), silence, s("<cr ~!3>")], false,
-  on("danger", arrange([4, silence], [1, s("cr")]), 1, 5).mask(cue("danger"))).gain(.38)
+  on("danger", arrange([4, silence], [1, s("cr")]), 1, 5).mask(bossDanger)).gain(.38)
 
 // Toms: the break's pulse.
 $: layer([silence, silence, arrange([2, s("[lt ~ ~ lt] ~ [mt ~ lt] ~")], [2, silence]), silence]).gain(.6)
@@ -165,7 +190,7 @@ const accordion = (p) => p.superimpose((x) => x.add(note(.14)), (x) => x.add(not
   .attack(.012).decay(.15).sustain(.6).release(.06)
   .room(.25).delay(.12).delaytime(.156).gain(.36)
 $: accordion(layer([tune.mask("<1!8 0!4 1!4>"), tune, silence, swing(tuneEnd)], true,
-  on("danger", swing(arrange([3, silence], [1, note("[~ ~ ~ ~ gs5 b5 d6 f6]")])), 1, 4).mask(cue("danger"))))
+  on("danger", swing(arrange([3, silence], [1, note("[~ ~ ~ ~ gs5 b5 d6 f6]")])), 1, 4).mask(bossDanger)))
 $: layer([silence, tune, silence, swing(tuneEnd)], true).add(note(-12))
   .s("pulse").pw(.3).lpf(1800).shape(.2).attack(.012).decay(.15).sustain(.6).release(.06)
   .room(.2).gain(.22)
@@ -195,6 +220,103 @@ $: layer([
 // Riser: pink noise swelling over the last two bars of the break.
 $: layer([silence, silence, arrange([2, silence], [2, s("pink").slow(2)]), silence], true)
   .attack(2.3).sustain(1).release(.05).hpf(1200).gain(.3)
+
+// The boss's own voice: a pipe organ, ranks at the octave and the twelfth.
+const organ = (p) => p.superimpose((x) => x.add(note(12)).velocity(.6), (x) => x.add(note(19.02)).velocity(.25))
+  .s("square").lpf(1900).attack(.02).decay(.2).sustain(.9).release(.15).shape(.2)
+  .room(.5).roomsize(3)
+
+// Boss entrance: the organ on a half step, then two bars of snare roll.
+$: stack(
+  organ(on("boss", note("[a2,e3,a3,bb3]"), 1 / 8)).release(1.4).postgain(.3),
+  on("boss", note("a1"), 1 / 8).s("sawtooth").lpf(320).shape(.5).decay(.6).sustain(.5).release(1).postgain(1),
+  kick(on("boss", s("sbd"), 1 / 8)).decay(1.3).pdecay(.08).postgain(1.1),
+  on("boss", s("cr"), 1 / 8).gain(.6),
+  on("boss", s("<sd*8 sd*16>").gain(saw.range(.1, .8).slow(2)), 1, 2).shape(.4).lpf(6000).room(.2),
+).mask(cue("boss", 1 / 8)).mask(calm.lt(1))
+
+// The boss fight (one block, so it costs nothing without a boss).
+$: calm.pick([boss.pick([silence, stack(
+  // Kick: a march, then four on the floor.
+  kick(bossLayer([
+    s("<[sbd ~ sbd ~ sbd ~ ~ sbd] [sbd ~ sbd ~ sbd ~ sbd sbd]>").gain(1.1),
+    s("sbd*4").gain(1.25),
+    s("[sbd ~ ~ ~]").gain(.9),
+    s("<sbd*4 sbd*4 sbd*8 sbd*8>"),
+  ])).duck(2).duckattack(.16).duckdepth(.45),
+  // Snare: the backbeat without its swing, ghosts closing the bar.
+  bossLayer([
+    stack(s("~ sd ~ sd"), s("~ ~ ~ [~ ~ sd sd]").gain(.3)),
+    stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28)),
+    silence,
+    s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .8).slow(4)),
+  ]).shape(.45).lpf(6000).room(.18).postgain(.9),
+  bossLayer([
+    s("hh*8").gain("[.34 .14]*4"),
+    s("hh*8").gain("[.42 .2]*4"),
+    silence,
+    s("hh*8").gain(saw.range(.1, .35).slow(4)),
+  ]),
+  bossLayer([
+    s("<~!3 [~ ~ [mt mt] [lt lt]]>"),
+    s("<~!3 [~ ~ [ht mt] [lt lt]]>"),
+    s("[lt ~ ~ lt] ~ [mt ~ lt] ~"),
+    s("<~ ~ ~ [ht ht mt mt lt lt lt lt]>"),
+  ]).gain(.65),
+  bossLayer([s("<cr ~!3>"), s("<cr ~!3>"), s("<cr ~!3>"), silence]).gain(.42),
+  // Bass: driven 8ths, Bb on top of A.
+  growl(bossLayer([
+    note(`<
+      [a1 a1 a2 a1 bb1 a1 a2 a1] [a1 a1 a2 a1 e2 eb2 c2 bb1]
+      [bb1 bb1 bb2 bb1 a1 bb1 d2 bb1] [a1 a1 a2 a1 c2 b1 bb1 gs1]
+      [f1 f1 f2 f1 c2 f1 a1 eb2] [e1 e1 e2 e1 f1 e1 d2 gs1]
+      [bb1 bb1 bb2 bb1 f2 bb1 ab1 f1] [e1 e1 e2 e1 f1 e1 gs1 b1]>`),
+    note("0 0 12 0 0 12 0 12").add(note("<26 33 29 28 26 35 34 28>")).gain(1.1),
+    note("e1*8").gain("[.5 .3]*4"),
+    note("<e1*8 f1*8 fs1*8 gs1*8>"),
+  ], true)).shape(.45).postgain(1.25),
+  // Organ: long chords under the riff, a chromatic crawl in the break.
+  organ(bossLayer([
+    note("<[a2,e3,a3,c4] [a2,e3,a3,c4] [bb2,f3,bb3,d4] [a2,e3,a3,c4] [f2,c3,a3,eb4] [e2,b2,gs3,d4] [bb2,f3,ab3,d4] [e2,b2,gs3,f4]>"),
+    silence,
+    note("<[e2,b2,e3,f3] [e2,b2,d3,gs3] [e2,bb2,db3,g3] [e2,b2,d3,gs3]>").velocity(.6),
+    note("<[e2,gs2,d3] [f2,a2,eb3] [fs2,a2,eb3] [gs2,b2,d3,f3]>"),
+  ], true)).orbit(2).postgain(.17),
+  // La pompe comes back in the climax as a hammer.
+  bossLayer([
+    silence,
+    note(`<[d4,f4,a4,b4] [a3,c4,e4,fs4] [f3,a3,eb4,f4] [e3,gs3,d4,f4]
+      [d4,f4,a4,b4] [b3,d4,f4,a4] [bb3,d4,f4,ab4] [e3,gs3,d4,f4]>`).struct("x*8").gain("[.36 .62]*4"),
+    silence,
+    note("<[e3,gs3,d4] [f3,a3,eb4] [fs3,a3,eb4] [gs3,b3,d4,f4]>").struct("x*8").gain(saw.range(.25, .65).slow(4)),
+  ], true).s("sawtooth").lpf(2300).hpf(180).decay(.07).sustain(0).release(.03).shape(.25)
+    .pan(.4).room(.15).orbit(2),
+  // Accordion: the tune, an octave down and soured; up high in the climax.
+  accordion(bossLayer([
+    note(`<
+      [e4 a4 c5 e5 ~ eb5 c5 b4] [a4 ~ e4 c4 ~ e4 a4 eb5]
+      [d5 bb4 f4 d4 f4 bb4 d5 f5] [e5 ~ c5 ~ a4 ~ gs4 ~]
+      [eb5 ~ c5 a4 f4 a4 c5 eb5] [d5 ~ b4 gs4 e4 gs4 b4 d5]
+      [f5 d5 bb4 ab4 bb4 d5 f5 ab5] [gs5 ~ f5 e5 d5 ~ b4 gs4]>`).superimpose((x) => x.add(note(-12)).velocity(.7)),
+    note(`<
+      [a5 ~ f5 d5 f5 a5 d6 f6] [e6 ~ c6 a5 c6 e6 a6 e6]
+      [eb6 ~ c6 a5 f5 a5 c6 eb6] [d6 ~ b5 gs5 e5 gs5 b5 f6]
+      [f6 d6 a5 f5 a5 d6 f6 a6] [f6 d6 b5 a5 b5 d6 f6 b6]
+      [ab6 ~ f6 d6 bb5 d6 f6 ab6] [gs6 ~ f6 e6 d6 ~ b5 gs5]>`),
+    silence,
+    note("<~ ~ ~ [gs4 b4 d5 f5 gs5 b5 d6 f6]>"),
+  ], true)).shape(.35).postgain(1.15),
+  // Violin: tremolo on the half step, then the climax's long notes.
+  bossLayer([
+    note("<~ ~ ~ ~ eb6*16 f6*16 f6*16 gs6*16>").gain("<0 0 0 0 .3 .36 .42 .5>"),
+    note("<[f6@3 d6] [e6@3 c6] [eb6@3 a5] [d6@2 f6@2] [a6@3 f6] [b6@3 a6] [ab6@3 f6] [gs6@2 f6 d6]>").gain(.5),
+    note("<f6*16 f6*16 e6*16 [f6*8 gs6*8]>").gain("<.2 .24 .28 .36>"),
+    silence,
+  ], true).s("sawtooth").attack(.02).decay(.3).sustain(.75).release(.15).lpf(3400).resonance(2)
+    .shape(.15).vib(6).vibmod(.22).room(.4).roomsize(2),
+  bossLayer([silence, silence, silence, s("pink").slow(4)], true)
+    .attack(4.5).sustain(1).release(.05).hpf(1200).gain(.3),
+), silence]), silence])
 
 // Between rounds (and co-op waves): a kick heartbeat from the bar line
 // after the KO (under the chord still ringing) until the band is back;

@@ -6,7 +6,8 @@
 Every take folder (<root>/<song>/<take>/, written by pipeline.sh) gets a
 section: our render and the rustel reference side by side, the match story
 render (the song through tools/music/match_story.json: its level over time
-with the moments marked; click one to hear it from just before), the
+with the moments marked; click one to hear it from just before), the same
+for a story boss (boss_story.json) when the song has a boss section, the
 analysis images, the metric table, the harmony report and a notes box.
 Notes stay in the browser (localStorage) until "Copy notes" puts them on
 the clipboard as Markdown, ready for docs/music/feedback.md or the chat.
@@ -107,10 +108,10 @@ def clock(t):
     return f"{int(t // 60)}:{t % 60:04.1f}"
 
 
-def story_block(folder, rel):
-    """The match story render: player, level strip with the moments, seek buttons."""
-    data = read(os.path.join(folder, "story.marks.json"))
-    if not data or not os.path.exists(os.path.join(folder, "story.wav")):
+def story_block(folder, rel, stem, title, what):
+    """A story render (match or boss): player, level strip with the moments, seek buttons."""
+    data = read(os.path.join(folder, stem + ".marks.json"))
+    if not data or not os.path.exists(os.path.join(folder, stem + ".wav")):
         return ""
     marks = json.loads(data)
     seconds = max(float(marks["seconds"]), 1e-3)
@@ -135,9 +136,9 @@ def story_block(folder, rel):
                    f"<text class='label' x='{x(t) + 3:.1f}' y='{row}' data-seek='{t}'>{label}</text>")
         buttons.append(f"<button class='seek' data-seek='{t}'>{clock(t)} {label}</button>")
     svg.append(f"<line class='head' x1='0' x2='0' y1='0' y2='{height}'/></svg>")
-    return (f"<div class='story'><strong>Match story</strong> <span class='muted'>(the song through a scripted "
-            f"first-to-2 match; a moment plays from {STORY_LEAD_IN:g} s before it)</span>"
-            f"<audio controls preload='none' src='{rel}/story.wav'></audio>{''.join(svg)}"
+    return (f"<div class='story'><strong>{title}</strong> <span class='muted'>(the song through {what}; "
+            f"a moment plays from {STORY_LEAD_IN:g} s before it)</span>"
+            f"<audio controls preload='none' src='{rel}/{stem}.wav'></audio>{''.join(svg)}"
             f"<div>{''.join(buttons)}</div></div>")
 
 
@@ -161,7 +162,8 @@ def take_section(root, song, take):
                      + (f"<img loading='lazy' src='{rel}/{stem}.png' alt='{label} spectrogram'>"
                         if os.path.exists(os.path.join(folder, stem + ".png")) else "") + "</div>")
     parts.append("</div>")
-    parts.append(story_block(folder, rel))
+    parts.append(story_block(folder, rel, "boss", "Boss story", "a story stage's last wave: the general comes in"))
+    parts.append(story_block(folder, rel, "story", "Match story", "a scripted first-to-2 match"))
     layers = sorted(f for f in os.listdir(os.path.join(folder, "layers"))) if os.path.isdir(
         os.path.join(folder, "layers")) else []
     if layers:

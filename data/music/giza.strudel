@@ -25,6 +25,18 @@
 //   final KO  the beat stops and the band plays the cadence's last step,
 //             the F chord (as on a round KO) falling to E, ringing out;
 //             silence until the results
+//   boss      (story mode: the Dragon Clan HQ plays this song, so this is the
+//             clan leader's) everything stops on the next eighth under horns
+//             and a choir on E against F, a bar of darbuka roll, and from
+//             the second bar line the boss fight plays until the end, 24
+//             bars, looping:
+//     riff 8    E  E  F/E  E | E  Bb/E  Dm  F: the mizmar's call an octave
+//               down with the horns, the snake in sixteenths, a low choir;
+//               no sagat, no oud
+//     climax 8  Am G F E | Dm F Bb E7b9   mizmar up high, choir, saws
+//     break 4   choir and horns over a pulsing E, darbuka
+//     build 4   A Bb B D, rolls, riser
+//             ultimate, danger and the KOs work as above, in its climax
 setcpm(150 / 4)
 
 // A layer's parts [A, B, break, build, A'] as the 32-bar form.
@@ -40,21 +52,33 @@ const calm = cue("calm", 1 / 8).add(cue("calm"))
 // from the second bar line), or until the next FIGHT! (an ultimate that
 // wins a round is not carried into the next one).
 const ultimate = since("ultimate", 1 / 8).lt(1).add(since("ultimate", 1).lt(9))
-  .mul(since("fight").gt(since("ultimate")))
+  .mul(since("fight").gt(since("ultimate"))).mul(since("boss").gt(since("ultimate")))
+// A story boss: 0 = none, 2 = its entrance (from the next eighth until the
+// second bar line; everything is out but the sting), 1 = the boss fight.
+const boss = cue("boss", 1 / 8)
+  .mul(since("boss", 1 / 8).lt(1).add(since("boss", 1).lt(1)).gt(0).add(1))
+// A part through the fight: `loop`, or `climax` in danger / after an ultimate.
+const fight = (loop, climax, band, danger) => ultimate.pick([
+  danger.pick([
+    loop,
+    band ? from("danger", climax.late(4)).mask(since("danger", 1).gte(4)) : from("danger", climax),
+  ]),
+  from("ultimate", climax.late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
+])
 // A layer through the fight: its form, from A at every FIGHT!; the climax
 // while danger lasts (a band layer only after 4 bars of drums); after an
 // ultimate, out until the second bar line, then the climax for 8 bars.
 // `extra`: the layer's own moments.
 const layer = (p, band = false, extra = silence) => calm.pick([stack(
-  ultimate.pick([
-    cue("danger").pick([
-      from("fight", form(p)),
-      band ? from("danger", p[1].late(4)).mask(since("danger", 1).gte(4)) : from("danger", p[1]),
-    ]),
-    from("ultimate", p[1].late(1)).mask(since("ultimate", 1 / 8).gte(1)).mask(since("ultimate", 1).gte(1)),
-  ]),
+  boss.pick([fight(from("fight", form(p)), p[1], band, cue("danger")), silence]),
   extra,
 ), silence])
+// A layer of the boss fight: [riff, climax, break, build] as a 24-bar form
+// from the end of the entrance. A danger older than the boss doesn't count:
+// the boss gets its riff first.
+const bossDanger = cue("danger").mul(since("danger", 1).lt(since("boss", 1)))
+const bossForm = (p) => arrange([8, p[0]], [8, p[1]], [4, p[2]], [4, p[3]])
+const bossLayer = (p, band = false) => fight(from("boss", bossForm(p).late(1)), p[1], band, bossDanger)
 
 // Darbuka: maqsum (doum tek - tek doum - tek -); the doum drops in pitch.
 // Half a bar of roll into the climax after an ultimate; a bar of it calling
@@ -72,7 +96,7 @@ $: layer([
   maqsum,
 ], false, stack(
   on("ultimate", s("~ rim*8").gain(saw.range(-.3, 1)), 1),
-  on("danger", arrange([3, silence], [1, s("rim*16").gain(saw.range(.3, 1))]), 1, 4).mask(cue("danger")),
+  on("danger", arrange([3, silence], [1, s("rim*16").gain(saw.range(.3, 1))]), 1, 4).mask(bossDanger),
 ))
 
 // Kick: 3-3-2 in the riff, driving on the climax; ducks orbit 2 (saws, stabs).
@@ -170,6 +194,100 @@ $: layer([
 // Riser into A.
 $: layer([silence, silence, silence, s("pink").slow(4), silence], true)
   .attack(6).sustain(1).release(.05).hpf(1200).gain(.35)
+
+// The boss's own voices: war horns, the filter swelling open; a low choir.
+const horns = (p) => p.s("supersaw").unison(5).detune(.22).spread(.5)
+  .lpf(420).lpenv(2.6).lpattack(.2).lpdecay(.5).lpsustain(.4).resonance(2).shape(.5)
+  .attack(.04).decay(.5).sustain(.7).release(.3).room(.35).roomsize(2)
+const choir = (p) => p.s("supersaw").unison(5).detune(.18).spread(.9).lpf(1500)
+  .attack(.12).sustain(.9).release(.4).room(.45).roomsize(2.5)
+
+// Boss entrance: horns and choir on the b2, then a bar of darbuka roll.
+$: stack(
+  horns(on("boss", note("[e2,b2,f3]"), 1 / 8)).release(1.4).postgain(1),
+  choir(on("boss", note("[e3,b3,f4]"), 1 / 8)).attack(.03).release(1.4).postgain(.5),
+  on("boss", stack(s("sbd").note("e1").decay(1.3).pdecay(.08), s("cr").gain(.6)), 1 / 8),
+  on("boss", s("rim*8 rim*16").gain(saw.range(.2, 1)), 1),
+  on("boss", s("~ ~ sd*4 sd*8").gain(saw.range(.1, .8)), 1).shape(.45).lpf(6000).room(.2),
+).mask(cue("boss", 1 / 8)).mask(calm.lt(1))
+
+// The boss fight (one block, so it costs nothing without a boss).
+$: calm.pick([boss.pick([silence, stack(
+  // Darbuka: the maqsum's doums doubled, its teks filled in.
+  bossLayer([
+    stack(maqsum, s("[~ rim rim ~]*4").hpf(2500).gain(.3)),
+    stack(maqsum, s("[~ rim rim ~]*4").hpf(2500).gain(.3)),
+    maqsum,
+    s("<rim*8 rim*16 rim*16 rim*16>").gain(saw.range(.2, .7).slow(4)),
+  ]),
+  bossLayer([
+    s("sbd ~ ~ sbd ~ ~ sbd ~ sbd ~ ~ sbd ~ ~ sbd sbd").gain(1),
+    s("sbd ~ ~ sbd ~ ~ sbd [~ sbd]").gain(1.15),
+    s("sbd ~ ~ ~").gain(.8),
+    s("<sbd*4 sbd*4 sbd*8 sbd*8>"),
+  ]).note("e1").decay(.42).pdecay(.06).duck(2).duckattack(.18).duckdepth(.5).postgain(.95),
+  bossLayer([
+    s("~ sd ~ <sd sd sd [sd [sd sd]]>"),
+    stack(s("~ sd ~ sd"), s("[~ sd]*4").gain(.28)),
+    silence,
+    s("<~ sd*4 sd*8 sd*16>").gain(saw.range(.25, .75).slow(4)),
+  ]).shape(.5).lpf(5500).room(.25).roomsize(1).postgain(.85),
+  bossLayer([s("hh*16"), s("hh*16"), s("hh*8"), s("hh*16")]).gain("[.32 .1 .2 .1]*4"),
+  bossLayer([s("<cr ~!3>"), s("<cr ~!3>"), s("<cr ~!3>"), silence]).gain(.45),
+  // Bass: the snake in sixteenths, F and Bb coiled around E.
+  bossLayer([
+    note(`<
+      [e1 ~ e1 e1 e2 ~ e1 e1 f1 ~ e1 e1 gs1 ~ f1 e1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 f1 ~ e1 e1 b1 ~ bb1 f1]
+      [f1 ~ f1 f1 f2 ~ f1 f1 e1 ~ f1 f1 a1 ~ gs1 f1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 f1 ~ e1 e1 d2 ~ c2 b1]
+      [e1 ~ e1 e1 e2 ~ e1 e1 f1 ~ e1 e1 gs1 ~ f1 e1]
+      [bb1 ~ bb1 bb1 bb2 ~ bb1 bb1 e1 ~ e1 e1 bb1 ~ a1 f1]
+      [d1 ~ d1 d1 d2 ~ d1 d1 f1 ~ d1 d1 a1 ~ gs1 a1]
+      [f1 ~ f1 f1 f2 ~ f1 f1 c2 ~ b1 a1 gs1 ~ f1 gs1]>`).gain(.95),
+    note("0 0 12 0 0 12 0 7").add(note("<33 31 29 28 26 29 34 28>")).gain(1.1),
+    note("e1*8").gain("[.8 .5]*4"),
+    note("<a1*8 bb1*8 b1*8 d2*8>"),
+  ], true).s("sawtooth").lpf(460).lpenv(3).lpdecay(.11).lpsustain(.22).resonance(9)
+    .shape(.45).decay(.17).sustain(.5).release(.04).postgain(1.35),
+  // Mizmar: its call down where the horns are; the climax's cry.
+  mizmar(bossLayer([
+    note(`<
+      [e4 ~ f4 gs4 ~ f4 e4 ~] [~ ~ ~ ~ gs4 a4 bb4 b4]
+      [c5 ~ a4 f4 ~ a4 c5 ~] [b4 gs4 f4 e4 d4 ~ e4 ~]
+      [e5 ~ f5 gs5 ~ f5 e5 ~] [f5 ~ d5 bb4 ~ d5 f5 ~]
+      [a5 ~ f5 d5 ~ f5 a5 ~] [c6 a5 f5 a5 gs5 f5 e5 f5]>`).superimpose((x) => x.add(note(-12)).velocity(.8)),
+    note("<[c7@2 e7 c7] [b6@2 d7 b6] [a6@2 c7 a6] [gs6@2 b6 gs6] [a6@3 f6] [c7@2 a6 f6] [d7@3 bb6] [gs6@2 b6 f7]>"),
+    silence,
+    note("<~ ~ ~ [gs5 b5 d6 f6 gs6 f6 d6 b5]>"),
+  ], true)).lpf(3000).postgain(.95),
+  // War horns: a swell on each odd bar; the climax's cadence hammered.
+  horns(bossLayer([
+    note("<[e2,b2] ~ [f2,c3] ~ [e2,b2] [e2,bb2] [d2,a2] [f2,c3]>").gain(.75),
+    note("<[a2,e3] [g2,d3] [f2,c3] [e2,b2] [d2,a2] [f2,c3] [bb2,f3] [e2,d3]>").struct("[x ~ ~ x ~ ~ x ~]").gain(.75),
+    note("<[e2,f3] ~ [e2,bb2] ~>").gain(.65),
+    note("<~ ~ [b1,a2] [d2,b2]>").gain(.75),
+  ], true)).postgain(.75),
+  // Choir: joins at bar 5, holds the clash in the break.
+  choir(bossLayer([
+    note("<~ ~ ~ ~ [e3,gs3,b3] [e3,bb3,d4] [d3,f3,a3,d4] [f3,a3,c4]>").gain(.6),
+    note(`<[a3,c4,e4] [g3,b3,d4] [f3,a3,c4] [e3,gs3,b3]
+      [d3,a3,f4] [f3,c4,a4] [f3,bb3,d4] [e3,gs3,d4,f4]>`).gain(.6),
+    note("<[e3,b3,f4] [e3,b3,e4] [e3,bb3,f4] [e3,b3,e4]>").gain(.65),
+    silence,
+  ], true)).orbit(2).postgain(.8),
+  // Saws: the climax's wall and the build.
+  bossLayer([
+    silence,
+    note(`<[a2,e3,c4] [g2,d3,b3] [f2,c3,a3] [e3,gs3,b3]
+      [d3,f3,a3] [f3,a3,c4] [bb2,f3,d4] [e3,gs3,d4]>`).lpf(2400),
+    silence,
+    note("<[e3,a3,c4] [f3,bb3,d4] [f3,b3,d4] [e3,gs3,d4,f4]>").lpf(saw.range(500, 3500).slow(4)),
+  ], true).s("supersaw").unison(7).detune(.25).spread(.8)
+    .attack(.05).sustain(.9).release(.25).gain(.5).orbit(2),
+  bossLayer([silence, silence, silence, s("pink").slow(4)], true)
+    .attack(6).sustain(1).release(.05).hpf(1200).gain(.35),
+), silence]), silence])
 
 // Between rounds (and co-op waves): a doum heartbeat from the bar line
 // after the KO (under the chord still ringing) until the band is back;

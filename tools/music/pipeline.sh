@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One take of a song through the music pipeline (docs/music/pipeline.md):
 # renders it with the game's synth (+ note events), through a scripted match
-# (the match story: how it reacts to the game) and with rustel as a
+# (the match story: how it reacts to the game), a story boss's entrance and
+# fight if it has a boss section (boss_story.json), and with rustel as a
 # reference, measures both, checks the harmony, and rebuilds the listening
 # page builds/music_preview/index.html.
 #   tools/music/pipeline.sh <song> [take-label]     # song = data/music/<song>.strudel or a path
@@ -53,6 +54,12 @@ if [[ "${NO_STORY:-0}" != 1 ]]; then
 	timeout 600 "$GODOT" --headless res://tools/music_render.tscn -- "song=$OUT/song.strudel" \
 		"story=${STORY:-$ROOT/tools/music/match_story.json}" "out=$OUT/story.wav" "marks=$OUT/story.marks.json" 2>&1 \
 		| grep '^MUSIC_RENDER' | grep -v ' layer ' || true
+	if grep -q 'cue("boss"' "$SONG"; then
+		echo "== boss story"
+		timeout 600 "$GODOT" --headless res://tools/music_render.tscn -- "song=$OUT/song.strudel" \
+			"story=$ROOT/tools/music/boss_story.json" "out=$OUT/boss.wav" "marks=$OUT/boss.marks.json" 2>&1 \
+			| grep '^MUSIC_RENDER' | grep -v ' layer ' || true
+	fi
 fi
 
 if [[ "${NO_REF:-0}" != 1 && -x "$RUSTEL" ]]; then

@@ -93,7 +93,12 @@ gl_compatibility`).
 `Sfx` autoload (play by sound name, voice pool, keyed loops, menu focus
 blip) and `MatchSfx` (fighter events/states + director signals -> sounds).
 Mix volumes in `data/tuning/sfx.tres`; menu sounds play on the UI bus, the
-rest on SFX. Footsteps come from the drawn walk (`WalkGait.foot_down` ->
+rest on SFX. With a single view `MatchSfx` pans a fighter's sounds to its
+side of the camera and lowers the far ones (`Tuning.sfx` "Position",
+`Sfx.play_panned`: AudioStreamPlayer2D voices, web samples skip bus
+effects); split screen, KO / ultimate / match sounds and a Phantom among
+its illusions stay centred (`tests/sfx_position_test`). A new fighter sound
+goes through `_play_at`. Footsteps come from the drawn walk (`WalkGait.foot_down` ->
 `FighterVisual.footstep`), not the sim: `step_<surface>` per stage
 (`Tuning.sfx.arena_surfaces`; a new stage or surface needs its
 `step_`/`land_` sounds, `tests/footstep_sfx_test` checks), shifted by

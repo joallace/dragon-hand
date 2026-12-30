@@ -99,6 +99,7 @@ func _ready() -> void:
 
 	views = ViewLayout.new()
 	add_child(views)
+	sfx.views = views
 
 	hud = MatchHud.new()
 	add_child(hud)

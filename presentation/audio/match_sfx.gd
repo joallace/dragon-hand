@@ -2,8 +2,14 @@ class_name MatchSfx
 extends Node
 ## Plays match sound effects (through the Sfx autoload) in response to fighter
 ## events, fighter state changes and director signals. Observes only; never
-## touches gameplay state. Sounds are non-positional: with split screen there
-## is no single listener, so both players hear everything equally.
+## touches gameplay state.
+##
+## Position: on a screen with a single view a fighter's sounds are panned to
+## its side of the camera and drop a little far from it (Tuning.sfx
+## "Position", placement()). Centred: the match's own sounds (round, timer,
+## waves, KO, ultimates), and a Phantom among its illusions (and theirs), or
+## the ears would tell the real one. Split screen has no single listener:
+## everything is centred, both players hear it equally.
 ##
 ## Streams (MatchEventHub, docs/SPEC_online.md §9):
 ##   immediate — fighter events, state entries (attack swing whoosh unless the
@@ -34,6 +40,8 @@ signal played(id: StringName)
 
 var director: MatchDirector
 var hub: MatchEventHub
+## The match's views: their camera listens (null: everything centred).
+var views: ViewLayout
 
 var _last_seconds := -2
 ## FighterVisual instance id -> true once its footstep is connected.
@@ -138,12 +146,62 @@ func _on_footstep(_foot: int, f: Fighter) -> void:
 ## play_varied() shifted by `f`'s footstep weight.
 func _play_weighted(f: Fighter, id: StringName) -> void:
 	var w := weight_offset(f.def if is_instance_valid(f) else null)
-	_play(id, pow(2.0, w.x / 12.0), w.y)
+	_play(f, id, pow(2.0, w.x / 12.0), w.y)
 
 
-func _play(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> void:
-	Sfx.play_varied(id, pitch, volume_db)
+func _play(f: Fighter, id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> void:
+	_play_at(f, id, pitch, volume_db)
 	played.emit(id)
+
+
+## Play `id` from where `f` is (`varied`: with the random pitch jitter).
+func _play_at(f: Fighter, id: StringName, pitch: float = 1.0, volume_db: float = 0.0, varied: bool = true) -> void:
+	if varied:
+		pitch *= Sfx.jitter()
+	var cam := _listener()
+	if cam == null or not is_instance_valid(f):
+		Sfx.play(id, pitch, volume_db)
+		return
+	var at := _placement_of(f, cam)
+	Sfx.play_panned(id, at.x, pitch, volume_db + at.y)
+
+
+## The camera of the only view; null in split screen or without views.
+func _listener() -> Camera3D:
+	if not is_instance_valid(views) or views.cameras.size() != 1:
+		return null
+	var cam: Camera3D = views.cameras.values()[0]
+	return cam if is_instance_valid(cam) and cam.is_inside_tree() else null
+
+
+func _placement_of(f: Fighter, cam: Camera3D) -> Vector2:
+	return Vector2.ZERO if _has_doubles(f) else placement(cam.global_transform, f.global_position)
+
+
+## `f` is an illusion, or has some out or on their way (they stand up at the
+## end of the tick, after the sound of the teleport or blink that left them).
+func _has_doubles(f: Fighter) -> bool:
+	if f.is_illusion() or f.is_unmasked():
+		return true
+	var m := f.current_move()
+	if m != null and m.mirrors > 0:
+		return true
+	for o in director.fighters:
+		if is_instance_valid(o) and o.illusion_of == f.slot:
+			return true
+	return false
+
+
+## Vector2(pan, dB) of a sound at `at` heard from the camera `cam`, on the
+## ground plane: the pan follows the bearing, so it eases back to the centre
+## behind the camera instead of jumping sides.
+static func placement(cam: Transform3D, at: Vector3) -> Vector2:
+	var t := Tuning.sfx
+	var to := Vector2(at.x - cam.origin.x, at.z - cam.origin.z)
+	var right := Vector2(cam.basis.x.x, cam.basis.x.z).normalized()
+	var pan := to.normalized().dot(right) * t.pan_max
+	var away := clampf(inverse_lerp(t.pos_near_distance, t.pos_far_distance, to.length()), 0.0, 1.0)
+	return Vector2(pan, away * t.pos_far_db)
 
 
 ## Ki charge loop = "fighter is in &"charge" now": state entries are muted
@@ -156,10 +214,14 @@ func _sync_charge_loops() -> void:
 
 func _set_charge_loop(f: Fighter, charging: bool) -> void:
 	if charging and not Sfx.is_looping(f):
-		Sfx.play(&"ki_charge_start")
-		Sfx.start_loop(f, &"ki_charge_loop")
+		_play_at(f, &"ki_charge_start", 1.0, 0.0, false)
+		Sfx.start_loop(f, &"ki_charge_loop", _listener() != null)
 	elif not charging and Sfx.is_looping(f):
 		Sfx.stop_loop(f)
+	var cam := _listener()
+	if charging and cam != null:
+		var at := _placement_of(f, cam)
+		Sfx.place_loop(f, at.x, at.y)
 
 
 ## Last-seconds ticks follow the round timer's whole seconds.
@@ -214,7 +276,7 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"land":
 			_play_weighted(f, &"body_fall" if data.get("body", false) else land_sound(_surface()))
 		&"wakeup":
-			_play(&"wakeup")
+			_play(f, &"wakeup")
 		&"hit":
 			var t := Tuning.sfx
 			var combo: int = data.get("combo", 0)
@@ -222,111 +284,113 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			if data.get("blocked", false):
 				match data.get("guard_result", -1):
 					MoveData.GuardResult.KI_GUARD:
-						Sfx.play_varied(&"ki_guard")
+						_play_at(f, &"ki_guard")
 					MoveData.GuardResult.PUSH_OFF, MoveData.GuardResult.PUSH_STOP:
 						pass  # the push_off event plays its own clang
 					_:
-						Sfx.play_varied(&"hit_block")
+						_play_at(f, &"hit_block")
 			elif data.get("heavy", false):
-				Sfx.play_varied(_heavy_sound(data), pitch)
+				_play_at(f, _heavy_sound(data), pitch)
 			else:
-				Sfx.play_varied(&"hit_light", pitch)
+				_play_at(f, &"hit_light", pitch)
 		&"super_start":
 			match data.get("kind", &""):
-				&"rush": Sfx.play(&"super_rush")
+				&"rush": _play_at(f, &"super_rush", 1.0, 0.0, false)
 				# (The kind names the slot: a bodily super 2, Quake drop say, charges no beam.)
-				&"beam": Sfx.play(&"super_rush" if _is_bodily(f.current_move()) else &"beam_charge")
+				&"beam": _play_at(f, &"super_rush" if _is_bodily(f.current_move()) else &"beam_charge", 1.0, 0.0, false)
 		&"ultimate_start":
 			Sfx.play(&"ultimate")
 		&"charge_start":
-			Sfx.play(&"ki_charge_start")
+			_play_at(f, &"ki_charge_start", 1.0, 0.0, false)
 		&"charge_release":
-			Sfx.play_varied(&"swing_heavy")
+			_play_at(f, &"swing_heavy")
 		&"beam":
-			Sfx.play(&"beam_fire")
+			_play_at(f, &"beam_fire", 1.0, 0.0, false)
 		&"flame_burst":
-			Sfx.play_varied(&"beam_fire", 1.15)
+			_play_at(f, &"beam_fire", 1.15)
 		&"vent_start":
-			Sfx.play_varied(&"guard_break", 0.75)
+			_play_at(f, &"guard_break", 0.75)
 		&"grab_slip":  # (a plate_hit sounds as its blocked hit)
-			Sfx.play_varied(&"hit_block", 0.8)
+			_play_at(f, &"hit_block", 0.8)
 		&"plate_broken":
-			Sfx.play_varied(&"guard_break", 0.85)
+			_play_at(f, &"guard_break", 0.85)
 		&"plates_shed":
-			Sfx.play_varied(&"guard_break", 0.65)
+			_play_at(f, &"guard_break", 0.65)
 		&"shrug_cancel":
-			Sfx.play_varied(&"counter_guard", 0.8)
+			_play_at(f, &"counter_guard", 0.8)
 		&"stomp":
-			Sfx.play_varied(&"ground_bounce", 0.7 if data.get("big", false) else 0.85)
+			_play_at(f, &"ground_bounce", 0.7 if data.get("big", false) else 0.85)
 		&"clap":
-			Sfx.play_varied(&"ground_bounce", 0.7)
+			_play_at(f, &"ground_bounce", 0.7)
 		&"leap_target":
-			Sfx.play_varied(&"jump", 0.7)
+			_play_at(f, &"jump", 0.7)
 		&"frenzy_reset":
-			Sfx.play_varied(&"stagger", 1.15)
+			_play_at(f, &"stagger", 1.15)
 		&"feint":
-			Sfx.play_varied(&"swing_light", 1.25)
+			_play_at(f, &"swing_light", 1.25)
 		&"dash_through":
-			Sfx.play_varied(&"dash", 1.1)
+			_play_at(f, &"dash", 1.1)
 		&"ki_torn":
-			Sfx.play_varied(&"ki_guard", 0.8)
+			_play_at(f, &"ki_guard", 0.8)
 		&"ki_reflect":
-			Sfx.play_varied(&"push_off", 1.25)
+			_play_at(f, &"push_off", 1.25)
 		&"shield_crack":
-			Sfx.play_varied(&"guard_break", 1.2)
+			_play_at(f, &"guard_break", 1.2)
 		&"shield_broken":
-			Sfx.play_varied(&"guard_break", 0.7)
+			_play_at(f, &"guard_break", 0.7)
 		&"shield_throw":
-			Sfx.play_varied(&"swing_heavy", 1.3)
+			_play_at(f, &"swing_heavy", 1.3)
 		&"shield_caught":
-			Sfx.play_varied(&"hit_block", 1.2)
+			_play_at(f, &"hit_block", 1.2)
 		&"shield_dropped", &"shield_planted":
-			Sfx.play_varied(&"ground_bounce", 1.2)
+			_play_at(f, &"ground_bounce", 1.2)
 		&"ward_absorb":
-			Sfx.play_varied(&"ki_guard", 1.3)
+			_play_at(f, &"ki_guard", 1.3)
 		&"judgement":
-			Sfx.play_varied(&"counter_guard", 0.7)
+			_play_at(f, &"counter_guard", 0.7)
 		&"frozen":
-			Sfx.play_varied(&"stagger", 1.5)
+			_play_at(f, &"stagger", 1.5)
 		&"thaw", &"ice_shatter":
-			Sfx.play_varied(&"guard_break", 1.6)
+			_play_at(f, &"guard_break", 1.6)
 		&"veil", &"blink", &"cloak_drag":
-			Sfx.play_varied(&"vanish", 0.8)
+			_play_at(f, &"vanish", 0.8)
 		&"illusion_pop":
-			Sfx.play_varied(&"stagger", 1.4)
+			_play_at(f, &"stagger", 1.4)
 		&"blade_stuck":
-			Sfx.play_varied(&"ground_bounce", 0.8)
+			_play_at(f, &"ground_bounce", 0.8)
 		&"slip":
-			Sfx.play_varied(&"vanish", 1.5)
+			_play_at(f, &"vanish", 1.5)
 		&"winded", &"kneel":
-			Sfx.play_varied(&"guard_break", 0.8)
+			_play_at(f, &"guard_break", 0.8)
 		&"hoard_burst":
-			Sfx.play_varied(&"ground_bounce", 0.6)
+			_play_at(f, &"ground_bounce", 0.6)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":
-			Sfx.play_varied(&"throw", 0.85)
+			_play_at(f, &"throw", 0.85)
 		&"hold_tick":
-			Sfx.play_varied(&"hit_light", 0.85)
+			_play_at(f, &"hit_light", 0.85)
 		&"hold_slam":
-			Sfx.play_varied(&"ground_bounce", 0.9)
+			_play_at(f, &"ground_bounce", 0.9)
 		&"lasso_reel":
-			Sfx.play_varied(&"swing_heavy", 0.8)
+			_play_at(f, &"swing_heavy", 0.8)
 		&"ki_swallow", &"ki_clash":
-			Sfx.play_varied(&"ki_guard")  # energy fizzling out
+			_play_at(f, &"ki_guard")  # energy fizzling out
 		&"entry":
-			Sfx.play_varied(&"enemy_entry")
+			_play_at(f, &"enemy_entry")
 		&"gold_dropped":
-			Sfx.play_varied(&"coin_drop")
+			_play_at(f, &"coin_drop")
 		&"pickup_collected":
-			Sfx.play_varied(&"heal_orb" if int(data.get("kind", -1)) == Pickup.Kind.HEALTH else &"coin")
+			_play_at(f, &"heal_orb" if int(data.get("kind", -1)) == Pickup.Kind.HEALTH else &"coin")
 		&"downed", &"revive_start", &"revived", &"out", &"lock_broken":
-			Sfx.play_varied(kind)
+			_play_at(f, kind)
 		&"perfect_dodge", &"dodge", &"guard_break", &"stagger", &"teleport", \
 				&"vanish", &"reappear", &"ki_blast", &"not_enough_ki", \
-				&"knockdown", &"ko", &"vanish_battle_end", &"push_off", \
+				&"knockdown", &"vanish_battle_end", &"push_off", \
 				&"counter_guard", &"throw", &"throw_break", &"taunt", \
 				&"taunt_done", &"ground_bounce":
+			_play_at(f, kind)
+		&"ko":
 			Sfx.play_varied(kind)
 
 
@@ -354,8 +418,8 @@ func _on_state_changed(f: Fighter, state_name: StringName) -> void:
 			var m := f.current_move()
 			# Charge strikes whoosh on release (charge_release), not on windup.
 			if m != null and m.spawn_kind == &"" and not m.is_charge_strike():
-				Sfx.play_varied(&"swing_heavy" if m.is_heavy else &"swing_light")
+				_play_at(f, &"swing_heavy" if m.is_heavy else &"swing_light")
 		&"dash":
-			Sfx.play_varied(&"dash")
+			_play_at(f, &"dash")
 		&"jump":
-			Sfx.play_varied(&"jump")
+			_play_at(f, &"jump")

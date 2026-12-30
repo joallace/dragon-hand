@@ -6,6 +6,10 @@ extends Node
 ## rest on Tuning.sfx.bus (player volumes per bus: Settings.audio). Missing
 ## sounds are silently skipped.
 ##
+## Panned sounds (play_panned, start_loop with `panned`) have voices of their
+## own, AudioStreamPlayer2D: the only way to pan that web samples keep (they
+## skip bus effects). Those would start a physics tick late: _start().
+##
 ## Menus get a focus-move blip automatically; buttons/back call play().
 ## Regenerate sounds with: godot --headless --script res://tools/generate_sfx.gd
 
@@ -13,12 +17,17 @@ const DIR := "res://assets/sfx/"
 ## Sounds whose stream is set to loop on load.
 const LOOPED: Array[StringName] = [&"ki_charge_loop"]
 const SILENT_DB := -80.0
+## AudioStreamPlayer2D splits a sound over the ears as 0.5 -+ offset, so one
+## in the centre plays at half: gain that brings it level with a plain voice.
+const PANNED_GAIN := 2.0
 
 var _streams: Dictionary = {}  # StringName -> AudioStream
 var _pool: Array[AudioStreamPlayer] = []
 var _next_voice := 0
+var _panned_pool: Array[AudioStreamPlayer2D] = []
+var _next_panned := 0
 var _last_take: Dictionary[StringName, int] = {}
-var _loops: Dictionary = {}  # Variant key -> AudioStreamPlayer
+var _loops: Dictionary = {}  # Variant key -> AudioStreamPlayer / AudioStreamPlayer2D
 var _last_focus: Control
 
 
@@ -31,6 +40,9 @@ func _ready() -> void:
 		p.bus = Tuning.sfx.bus
 		add_child(p)
 		_pool.append(p)
+		var p2 := _new_panned("Panned%d" % i)
+		p2.bus = Tuning.sfx.bus
+		_panned_pool.append(p2)
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 
 
@@ -92,8 +104,28 @@ func play(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> AudioSt
 
 ## play() with a small random pitch variation (Tuning.sfx.pitch_jitter).
 func play_varied(id: StringName, pitch: float = 1.0, volume_db: float = 0.0) -> AudioStreamPlayer:
+	return play(id, pitch * jitter(), volume_db)
+
+
+## A random pitch factor for one gameplay sound (Tuning.sfx.pitch_jitter).
+func jitter() -> float:
 	var j := Tuning.sfx.pitch_jitter
-	return play(id, pitch * randf_range(1.0 - j, 1.0 + j), volume_db)
+	return randf_range(1.0 - j, 1.0 + j)
+
+
+## play() heard from `pan`: -1 = left ear only, 0 = centre, 1 = right.
+func play_panned(id: StringName, pan: float, pitch: float = 1.0, volume_db: float = 0.0) -> AudioStreamPlayer2D:
+	var s: AudioStream = _streams.get(id)
+	if s == null or not Tuning.sfx.enabled:
+		return null
+	var p := _free_panned()
+	p.stream = s
+	p.bus = bus_for(id)
+	p.pitch_scale = maxf(pitch, 0.01)
+	_place(p, pan, volume_for(id) + volume_db)
+	_start(p)
+	p.set_physics_process_internal(false)  # it stays put: no work per tick
+	return p
 
 
 ## play_varied() one of the takes of `id` (files <id>_1, <id>_2...; mixed as
@@ -119,10 +151,21 @@ func takes(id: StringName) -> int:
 
 
 ## Start a looping sound under `key` (no-op if that key is already playing).
-## Loop voices pause with the scene tree, unlike one-shots.
-func start_loop(key: Variant, id: StringName) -> void:
+## Loop voices pause with the scene tree, unlike one-shots. A `panned` one
+## can be moved with place_loop().
+func start_loop(key: Variant, id: StringName, panned: bool = false) -> void:
 	var s: AudioStream = _streams.get(id)
 	if _loops.has(key) or s == null or not Tuning.sfx.enabled:
+		return
+	if panned:
+		var p2 := _new_panned("Loop")
+		p2.process_mode = Node.PROCESS_MODE_PAUSABLE
+		p2.bus = bus_for(id)
+		p2.stream = s
+		p2.set_meta(&"mix_db", volume_for(id))
+		_place(p2, 0.0, volume_for(id))
+		_start(p2)
+		_loops[key] = p2
 		return
 	var p := AudioStreamPlayer.new()
 	p.name = "Loop"
@@ -135,13 +178,20 @@ func start_loop(key: Variant, id: StringName) -> void:
 	_loops[key] = p
 
 
+## Move the panned loop under `key` to `pan`, `volume_db` over its mix volume.
+func place_loop(key: Variant, pan: float, volume_db: float = 0.0) -> void:
+	var p := _loops.get(key) as AudioStreamPlayer2D
+	if p != null:
+		_place(p, pan, p.get_meta(&"mix_db") + volume_db)
+
+
 func is_looping(key: Variant) -> bool:
 	return _loops.has(key)
 
 
 ## Fade out and free the loop under `key`.
 func stop_loop(key: Variant) -> void:
-	var p: AudioStreamPlayer = _loops.get(key)
+	var p: Node = _loops.get(key)
 	if p == null:
 		return
 	_loops.erase(key)
@@ -162,6 +212,44 @@ func _free_voice() -> AudioStreamPlayer:
 			return p
 	_next_voice = (_next_voice + 1) % _pool.size()
 	return _pool[_next_voice]
+
+
+func _free_panned() -> AudioStreamPlayer2D:
+	for p in _panned_pool:
+		if not p.playing:
+			return p
+	_next_panned = (_next_panned + 1) % _panned_pool.size()
+	return _panned_pool[_next_panned]
+
+
+## A 2D voice whose volume ignores distance and whose pan is its offset from
+## the screen centre in screen widths (see _place).
+func _new_panned(p_name: String) -> AudioStreamPlayer2D:
+	var p := AudioStreamPlayer2D.new()
+	p.name = p_name
+	p.attenuation = 0.0
+	p.max_distance = 1e6
+	p.area_mask = 0
+	p.panning_strength = 1.0 / float(ProjectSettings.get_setting("audio/general/2d_panning_strength"))
+	add_child(p)
+	return p
+
+
+## play() now: a 2D voice waits for its next physics step to start, which
+## after a sim tick is the one of the tick after (~16 ms late on every hit).
+func _start(p: AudioStreamPlayer2D) -> void:
+	p.play()
+	p.notification(NOTIFICATION_INTERNAL_PHYSICS_PROCESS)
+
+
+## Pan (it plays 1 - pan left, 1 + pan right) and volume, evened out
+## so a sound is as loud at the side as in the centre.
+func _place(p: AudioStreamPlayer2D, pan: float, volume_db: float) -> void:
+	pan = clampf(pan, -1.0, 1.0)
+	var screen := p.get_viewport_rect().size
+	var centre := p.get_canvas_transform().affine_inverse() * (screen * 0.5)
+	p.global_position = centre + Vector2(pan * screen.x, 0.0)
+	p.volume_db = volume_db + linear_to_db(PANNED_GAIN / sqrt(1.0 + pan * pan))
 
 
 ## Blip when focus moves between controls (not on a screen's initial focus).

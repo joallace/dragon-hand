@@ -64,7 +64,8 @@ extends Resource
 	&"crowd_cough": -18.0,
 	&"crowd_clap": -16.0,
 }
-## Simultaneous one-shot voices; the oldest is cut when all are busy.
+## Simultaneous one-shot voices, centred and panned (Sfx.play_panned) each;
+## the oldest is cut when all are busy.
 @export var voices: int = 16
 
 @export_group("Player volume")
@@ -78,6 +79,18 @@ extends Resource
 ## Hit pitch rises this much per combo hit, up to combo_pitch_max.
 @export var combo_pitch_step: float = 0.015
 @export var combo_pitch_max: float = 0.25
+
+@export_group("Position")
+## Fighters' sounds come from where they stand, for a screen with a single
+## view (split screen hears everything centred). Pan of a sound straight to
+## the camera's side, 0 = always centred .. 1 = one ear only.
+@export_range(0.0, 1.0) var pan_max: float = 0.6
+## Meters from the camera: full volume up to pos_near_distance (past where
+## the camera ever sits from its own fighter), pos_far_db from
+## pos_far_distance on.
+@export var pos_near_distance: float = 10.0
+@export var pos_far_distance: float = 30.0
+@export var pos_far_db: float = -6.0
 
 @export_group("Footsteps")
 ## The floor each stage (ArenaCatalog id) sounds like: walk footsteps play

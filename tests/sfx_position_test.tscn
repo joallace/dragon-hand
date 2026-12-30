@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/sfx_position_test.gd" id="1"]
+
+[node name="SfxPositionTest" type="Node"]
+script = ExtResource("1")

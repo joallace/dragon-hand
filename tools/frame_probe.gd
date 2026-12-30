@@ -269,6 +269,10 @@ func _bench() -> void:
 	for i in BENCH_BATCH:
 		Sfx.play(&"hit_heavy")
 	_bench_line("Sfx.play", t)
+	t = Time.get_ticks_usec()
+	for i in BENCH_BATCH:
+		Sfx.play_panned(&"hit_heavy", 0.3)
+	_bench_line("Sfx.play_panned", t)
 	p.stream = load("res://assets/sfx/hit_light.wav")
 	t = Time.get_ticks_usec()
 	for i in BENCH_BATCH:

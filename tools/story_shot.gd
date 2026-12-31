@@ -151,7 +151,7 @@ func _run() -> void:
 				f._set_health(0.0)
 				await _ticks(1)
 				if "kneel" in only:  # straight to his knee
-					await _ticks(Tuning.boss.golden_transition_frames + 10)
+					await _ticks(Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames + 10)
 				else:
 					await _change_shots(f, "golden_turn", 12)
 					for i in 8:

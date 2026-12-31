@@ -452,7 +452,8 @@ from the start, so tuning or changing the rule only touches one function.
   a time).
 - Bosses drop health orbs (§5.3): generals mid-fight and when beaten, the
   final boss at each phase change (the orb pops at the start of the
-  transition, so the player can grab it while the boss can't act).
+  transition; once the scene is over he stands `change_grace_frames` more, so
+  the player can grab it while the boss can't act).
 - Each boss gets a `CpuBrain` profile (`data/tuning/cpu.tres` gains boss
   profiles), not character-specific code.
 - As built (step 5): `Fighter.boss` = `CoopRun.is_boss_slot` in

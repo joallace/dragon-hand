@@ -1349,6 +1349,10 @@ func _target_pose() -> Dictionary:
 		_anim_serial = -1
 		_tracked = true
 		return BossChange.pose(change, _change_frame(), BossChange.gold_yaw(home_transform(), change_spot()), stance_pose())
+	if f.in_change_grace():
+		_state_key = &""
+		_anim_serial = -1
+		return stance_pose()
 	var m0 := f.current_move()
 	var pose_key := f.current_pose() if m0 != null else &""
 	if not _has_tail:

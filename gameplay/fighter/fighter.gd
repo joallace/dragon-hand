@@ -1185,6 +1185,7 @@ func _check_boss_phase() -> void:
 	_phase_frames = Tuning.boss.boss_phase_transition_frames
 	if _changes_form():
 		_phase_frames = Tuning.boss.golden_transition_frames if fresh else Tuning.boss.blade_change_frames
+		_phase_frames += Tuning.boss.change_grace_frames
 	hitstop = 0
 	if has_skill(&"plates"):
 		_shed_plates()
@@ -1368,7 +1369,13 @@ func _changes_form() -> bool:
 
 ## Taking his next form right now: MatchDirector.in_scene holds everyone else.
 func in_form_change() -> bool:
-	return state == State.PHASE_TURN and _changes_form()
+	return state == State.PHASE_TURN and _changes_form() and _phase_frames > Tuning.boss.change_grace_frames
+
+
+## The scene is over but he stands a moment longer, still untouchable: time to
+## fetch the health orb he dropped.
+func in_change_grace() -> bool:
+	return state == State.PHASE_TURN and _changes_form() and not in_form_change()
 
 
 ## Sword to Dragon Hand: the sword goes into the floor, he walks past it.
@@ -2529,7 +2536,8 @@ func _dive_velocity(m: MoveData) -> Vector3:
 func _tick_hold_gate(m: MoveData) -> bool:
 	if not m.hold_gate or m.charge_move == &"" or _move_btn == 0 or _state_frame != m.startup:
 		return false
-	if not _input.is_held(_move_btn):
+	var scene := director != null and director.in_scene()  # (no input then: not a release)
+	if not _input.is_held(_move_btn) and not scene:
 		return false
 	_state_frame = m.startup - 1
 	if _held[_bit(_move_btn)] >= tuning.charge_hold_frames:
@@ -2592,6 +2600,9 @@ func _tick_charge_hold(m: MoveData) -> bool:
 	_set_ground_velocity(Vector3.ZERO)
 	_hang_if_airborne(m)
 	if _try_dodge():
+		return true
+	if director != null and director.in_scene():  # (no input then: it waits, not a release)
+		_state_frame = m.charge_frame
 		return true
 	if _input.is_held(_charge_btn) and _charge < m.charge_max_frames:
 		_charge += charge_rate()

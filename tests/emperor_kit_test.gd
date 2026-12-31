@@ -22,7 +22,7 @@ func _ready() -> void:
 		_test_defs, _test_form_change, _test_round_reset, _test_reach_and_blind_spot, _test_pommel,
 		_test_level_cut_all_round, _test_blade_stuck, _test_slip, _test_slip_limits, _test_winded,
 		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
-		_test_golden_change, _test_scene_holds_everyone, _test_scene_save_load,
+		_test_golden_change, _test_scene_holds_everyone, _test_scene_keeps_charge, _test_scene_save_load,
 		_test_scene_drawing, _test_gilded, _test_gilded_loopholes, _test_bite, _test_hugging,
 	]
 	for t in tests:
@@ -93,7 +93,7 @@ func _run(d: MatchDirector, frames: int) -> void:
 func _to_second_form(d: MatchDirector) -> Fighter:
 	var f := d.fighter_for_slot(0)
 	f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
-	_run(d, Tuning.boss.blade_change_frames + 5)
+	_run(d, Tuning.boss.blade_change_frames + Tuning.boss.change_grace_frames + 5)
 	return f
 
 
@@ -143,6 +143,8 @@ func _test_form_change() -> void:
 	_check(f.get_hurtbox().is_empty() and _count(&"boss_phase_changed") == 1, "untouchable while he changes, announced once")
 	_check(Vector2(f.planted_blade_position().x, f.planted_blade_position().z).length() <= d.arena_radius, "the sword stands in the ring")
 	_run(d, Tuning.boss.blade_change_frames + 5)
+	_check(f.in_change_grace() and not d.in_scene() and f.get_hurtbox().is_empty(), "the scene over, he stands a moment")
+	_run(d, Tuning.boss.change_grace_frames)
 	_check(f.current_state_name() == &"idle", "then he fights on")
 	f.health = f.tuning.max_health * 0.05
 	_run(d, 3)
@@ -373,12 +375,12 @@ func _test_stage_orbs() -> void:
 	_check(orbs.call() == 1 and boss.def.id == HAND, "his change drops one big orb")
 	_run(d, 30)
 	_check(orbs.call() == 1, "only one")
-	_run(d, Tuning.boss.blade_change_frames)
+	_run(d, Tuning.boss.blade_change_frames + Tuning.boss.change_grace_frames)
 	boss._set_health(0.0)
 	_run(d, 5)
 	_check(orbs.call() == 2 and boss.def.id == GOLD and d.phase == MatchDirector.Phase.FIGHT and not d.coop.is_ended() and not d.coop.is_clearing(),
 			"beaten there, he drops another and the stage goes on")
-	_run(d, Tuning.boss.golden_transition_frames)
+	_run(d, Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames)
 	boss._set_health(0.0)
 	_run(d, 5)
 	_check(boss.is_ko() and orbs.call() == 2, "the Golden Emperor beaten is beaten, and drops none")
@@ -388,7 +390,7 @@ func _test_stage_orbs() -> void:
 func _to_gold(d: MatchDirector) -> Fighter:
 	var f := _to_second_form(d)
 	f._set_health(0.0)
-	_run(d, Tuning.boss.golden_transition_frames + 5)
+	_run(d, Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames + 5)
 	return f
 
 
@@ -411,7 +413,7 @@ func _test_golden_change() -> void:
 			"no KO: a full health bar of his own")
 	_check(f.def.display_name == "Golden Emperor" and f.tuning.body_height > 3.8, "named so, and about 4 m tall")
 	_check(f.get_hurtbox().is_empty(), "untouchable on his way through the hoard")
-	_run(d, Tuning.boss.golden_transition_frames + 25)  # (the blow's hitstop too)
+	_run(d, Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames + 25)  # (the blow's hitstop too)
 	_check(f.current_state_name() == &"idle" and _count(&"hoard_burst") == 1, "out of it, he fights on (%s, %d)" % [f.current_state_name(), _count(&"hoard_burst")])
 	# One monstrous blow in the first form still goes through the second.
 	d = _match()
@@ -472,7 +474,29 @@ func _test_scene_holds_everyone() -> void:
 		_run(d, 6)
 		_check(not d.in_scene() and d.round_frames_left == clock - 6 and foe.current_move() != null,
 				"%s: then clock and players go on" % what)
-		_run(d, 60)
+		_run(d, Tuning.boss.change_grace_frames + 60)
+
+
+## A smash being charged as the scene starts waits: the held input isn't a
+## release. (Out of the sword's shove, which would end it.)
+func _test_scene_keeps_charge() -> void:
+	for charged: bool in [false, true]:  # held just a moment; charging
+		var d := _match(8.0)
+		var f := d.fighter_for_slot(0)
+		var foe := d.fighter_for_slot(1)
+		var hold := foe.tuning.charge_hold_frames
+		var m := foe.def.move(foe.def.move(foe.def.heavy).charge_move)
+		_press(d, 1, B.HEAVY, Vector2.ZERO, 900)
+		_run(d, hold + m.charge_frame + 6 if charged else hold - 2)
+		_check(foe.is_charging_strike() == charged and foe.current_move() != null, "a smash on the way (charged: %s)" % charged)
+		f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+		_run(d, 5)
+		var ratio := foe.charge_ratio()
+		_run(d, Tuning.boss.blade_change_frames - 10)
+		_check(d.in_scene() and _count(&"charge_release", 1) == 0 and foe.current_move() != null
+				and is_equal_approx(foe.charge_ratio(), ratio), "it waits the scene out")
+		_run(d, 40)
+		_check(not d.in_scene() and (foe.charge_ratio() > ratio or _count(&"charge_release", 1) == 1), "and goes on after it")
 
 
 ## A rollback into the middle of either scene plays on the same, and a restart

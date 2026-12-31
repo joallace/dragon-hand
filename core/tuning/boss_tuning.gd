@@ -42,6 +42,9 @@ extends Resource
 @export var blade_shove_reach: float = 5.0
 @export var blade_shove_speed: float = 13.0
 @export var scene_shove_frames: int = 34
+## After either scene he stands, still untouchable, this long (frames): the
+## players have control back and time to fetch the health orb he dropped.
+@export_range(0, 300) var change_grace_frames: int = 75
 
 @export_group("Last change (Emperor to Golden Emperor)")
 ## The scene, in frames of the phase turn: on one knee, a look at the mountain

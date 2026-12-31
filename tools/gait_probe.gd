@@ -20,6 +20,7 @@ extends Node
 ##   godot --headless res://tools/gait_probe.tscn -- [char=brawler] [only=steady]
 ##       [by=case] (each case's measures, not each group's worst)
 ##       [anim.<AnimTuning prop>=<n>] (try a tuning value)
+##       [rate=720] (the turning walks at that many deg/s)
 ##       [trace="steady d=45 s=1.00"] (that case frame by frame)
 
 const DT := 1.0 / 60.0
@@ -45,6 +46,8 @@ var _worst := {}
 var _group := ""
 var _trace := ""
 var _by_case := false
+## Yaw rates (deg/s) of the turning walks.
+var _turn_rates: Array[int] = [-240, -90, 90, 240]
 
 
 func _ready() -> void:
@@ -55,6 +58,8 @@ func _ready() -> void:
 	for key: String in args:
 		if key.begins_with("anim."):
 			Tuning.anim.set(key.trim_prefix("anim."), float(args[key]))
+	if args.has("rate"):
+		_turn_rates = [-int(args["rate"]), int(args["rate"])]
 	_trace = args.get("trace", "")
 	_by_case = args.get("by", "") == "case"
 	var only: String = args.get("only", "")
@@ -135,7 +140,7 @@ func _taps() -> void:
 ## target (the strafe's own yaw).
 func _turning() -> void:
 	for d in range(0, 360, 45):
-		for r in [-240, -90, 90, 240]:
+		for r: int in _turn_rates:
 			for s: float in [1.0, 0.5, 0.2]:
 				_group = "turn %d s=%.1f" % [absi(r), s]
 				_run_case("turn d=%d r=%d s=%.1f" % [d, r, s],

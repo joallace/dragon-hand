@@ -13,6 +13,10 @@ extends Node
 ##   godot --headless res://tests/walk_gait_test.tscn
 
 const DT := 1.0 / 60.0
+## A screen drawing over twice per tick, and how far (share) the pace the
+## steps are sized for may be from the walk's speed on it.
+const FAST_SCREEN_HZ := 144
+const PACE_TOLERANCE := 0.15
 ## A planted foot may drift this much (m) per frame on the ground.
 const PLANTED_DRIFT := 1e-4
 ## A jump: a frame where a foot travels more than POP_RATIO times as far as
@@ -131,6 +135,8 @@ func _ready() -> void:
 		_test_settle(id, def)
 		_test_turn_in_place(id, def)
 		_test_dash(id, def)
+		_test_both_up(id, def)
+		_test_pace_between_ticks(id, def)
 		_test_body(id, def)
 		_test_legs(id, def)
 	print("WALK GAIT TEST %s" % ("PASS" if _ok else "FAIL"))
@@ -146,6 +152,78 @@ func _new_gait(def: CharacterDef) -> WalkGait:
 
 func _walk_speed(def: CharacterDef) -> float:
 	return def.build_tuning(Tuning.fighter).walk_speed
+
+
+## A walk with both feet up, the right one further along its swing.
+func _both_up(def: CharacterDef) -> WalkGait:
+	var g := _new_gait(def)
+	var v := Vector2(0, _walk_speed(def))
+	for f in roundi(WARMUP / DT):
+		g.advance(v * DT, 0.0, DT, true, true, 0.0, _rest(def, 0), _rest(def, 1))
+	for i in 2:
+		g._swinging[i] = true
+		g._progress[i] = 0.3 if i == WalkGait.LEFT else 0.8
+		g._spot[i] = _rest(def, i) + Vector3(0, 0, g._full_cycle)
+		g._aim[i] = _rest(def, i)
+	return g
+
+
+## Both feet in the air as a walk, dash or attack ends: a foot whose landing
+## was held (a tap cut short) aims at the stance again; a skid's steps take
+## as long as their way needs; out of an attack the foot further along its
+## step comes down first.
+func _test_both_up(id: StringName, def: CharacterDef) -> void:
+	var fwd := Vector2(0, 1)
+	var g := _both_up(def)
+	g._start(fwd)
+	_check(g._held[WalkGait.RIGHT], "%s both up: the foot further along is set down first" % id)
+	g._begin_settle()
+	_check(not g._held[0] and not g._held[1], "%s stop after a tap: the feet aim at the stance" % id)
+	g = _both_up(def)
+	g._start(fwd)
+	g._begin_strike(Vector2.ZERO, 0.0, [_rest(def, 0), _rest(def, 1)] as Array[Vector3])
+	_check(not g._held[0] and not g._held[1], "%s attack after a tap: no landing stays held" % id)
+	g = _both_up(def)
+	g._aim[WalkGait.RIGHT] = g._spot[WalkGait.RIGHT]  # still a stride from the braking stance
+	g._begin_settle(WalkGait.Mode.SKID)
+	for i in 2:
+		_check(is_equal_approx(g._swing_rate[i], g._settle_rate(i)),
+			"%s skid with both feet up: foot %d steps at its way's pace (%.1f, not %.1f a second)" % [
+				id, i, g._settle_rate(i), g._swing_rate[i]])
+	g = _both_up(def)
+	g._begin_strike(Vector2.ZERO, 0.0, [_rest(def, 0), _rest(def, 1)] as Array[Vector3])
+	for i in 2:
+		g._swinging[i] = true
+		g._progress[i] = 0.1 if i == WalkGait.LEFT else 0.9
+	g._end_strike()
+	_check(g._first_down() == WalkGait.RIGHT, "%s out of an attack: the foot nearly down lands first" % id)
+	g._start(fwd)
+	_check(g._held[WalkGait.RIGHT] and not g._held[WalkGait.LEFT],
+		"%s attack into a walk: the foot nearly down lands first" % id)
+
+
+## Motion smoothing off on a fast screen: the body moves only on the frames
+## with a tick, and the steps are still sized for the speed it walks at.
+func _test_pace_between_ticks(id: StringName, def: CharacterDef) -> void:
+	var v := 0.5 * _walk_speed(def)
+	var g := _new_gait(def)
+	var frame := 1.0 / FAST_SCREEN_HZ
+	var due := 0.0
+	var sum := 0.0
+	var n := 0
+	for f in roundi(2.0 * WARMUP * FAST_SCREEN_HZ):
+		due += frame
+		var moved := Vector2.ZERO
+		if due >= DT:
+			due -= DT
+			moved = Vector2(0, v * DT)
+		g.advance(moved, 0.0, frame, true, true, 0.0, _rest(def, 0), _rest(def, 1))
+		if f > WARMUP * FAST_SCREEN_HZ:
+			sum += g.pace
+			n += 1
+	var off := sum / n / v
+	_check(absf(off - 1.0) <= PACE_TOLERANCE, "%s at %d Hz, unsmoothed: steps sized for its speed (%.2f of it)" % [
+		id, FAST_SCREEN_HZ, off])
 
 
 ## The stance's feet (ground space) for `def`'s body.

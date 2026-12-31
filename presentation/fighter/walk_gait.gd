@@ -167,8 +167,12 @@ var weight := 0.0
 var speed := 0.0
 ## The speed the steps are sized for (m/s): follows a walk speeding up almost
 ## at once (the sim starts at full speed: a first step sized for the smoothed
-## speed is a rushed shuffle), slowing down as `speed` does.
+## speed is a rushed shuffle), slowing down as `speed` does. The larger of
+## `speed` and a quicker average, `_quick`: one filter rising faster than it
+## falls reads high when the body moves only on some frames (motion smoothing
+## off on a fast screen).
 var pace := 0.0
+var _quick := 0.0
 ## Smoothed forward and right shares of the travel (-1..1), and the
 ## backpedal blend (0..1).
 var fwd := 0.0
@@ -260,6 +264,9 @@ var _aim: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _aim_yaw := PackedFloat32Array([0.0, 0.0])
 ## Per foot in the air: its aim holds (a step cut short, set down on the way).
 var _held: Array[bool] = [false, false]
+## Per foot in the air: how far through its strike step it was as the attack
+## ended (_end_strike starts its swing over), until its next swing starts.
+var _through := PackedFloat32Array([0.0, 0.0])
 var _spot_yaw := PackedFloat32Array([0.0, 0.0])
 var _spot_h := PackedFloat32Array([0.0, 0.0])
 var _spot_pitch := PackedFloat32Array([0.0, 0.0])
@@ -403,7 +410,8 @@ func advance(moved: Vector2, turned: float, delta: float, walking: bool, settle:
 	var v := travel / delta if delta > 0.0 else 0.0
 	var k_speed := 1.0 - exp(-a.walk_speed_smoothing * delta)
 	speed = lerpf(speed, v, k_speed)
-	pace = lerpf(pace, v, k_speed if v < pace else 1.0 - exp(-a.walk_pace_rate * delta))
+	_quick = lerpf(_quick, v, 1.0 - exp(-a.walk_pace_rate * delta))
+	pace = maxf(speed, _quick)
 	if delta > 0.0:
 		_vel = _vel.lerp(moved / delta, k_speed)
 		_turn_rate = lerpf(_turn_rate, turned / delta, 1.0 - exp(-a.turn_rate_smoothing * delta))
@@ -567,11 +575,8 @@ func _start(dir: Vector2) -> void:
 		_cross_behind = false
 		_cross_side = _crossing(dir)
 		back = 1.0 if dir.y < -MIN_BACK_SHARE else 0.0
-	# Both feet in the air (a step cut short twice): the one further along
-	# its swing comes down first, soon.
-	var first := -1
-	if _swinging[LEFT] and _swinging[RIGHT]:
-		first = LEFT if _progress[LEFT] >= _progress[RIGHT] else RIGHT
+	# Both feet in the air (a step cut short twice): one comes down soon.
+	var first := _first_down()
 	for i in 2:
 		if _swinging[i]:
 			_rebase(i)
@@ -608,6 +613,14 @@ func _start(dir: Vector2) -> void:
 		# No time for a full step: set down on the way to it.
 		_aim[first] = _spot[first].lerp(_aim[first], 0.5)
 		_held[first] = true
+
+
+## With both feet in the air, the one further along its swing (it comes down
+## first); else -1.
+func _first_down() -> int:
+	if not (_swinging[LEFT] and _swinging[RIGHT]):
+		return -1
+	return LEFT if maxf(_progress[LEFT], _through[LEFT]) >= maxf(_progress[RIGHT], _through[RIGHT]) else RIGHT
 
 
 ## Which foot passes ahead going `dir` (_cross_side's target). Stepping along
@@ -752,10 +765,9 @@ func _mirror() -> void:
 func _begin_settle(mode := Mode.SETTLE) -> void:
 	if _mode == Mode.OFF:
 		_plant_at_rest()  # a skid with no run before it (a snap mid-dash)
-	# Both in the air: the one further along sets down first, quickly.
-	var first := -1
-	if _swinging[LEFT] and _swinging[RIGHT]:
-		first = LEFT if _progress[LEFT] >= _progress[RIGHT] else RIGHT
+	# Both in the air: one sets down first, quickly. Not braking from a run,
+	# whose strides have both up: its feet may have far to go.
+	var first := _first_down() if mode == Mode.SETTLE else -1
 	for i in 2:
 		_settled[i] = false
 		if _swinging[i]:
@@ -854,6 +866,7 @@ func _begin_strike(moved: Vector2, turned: float, was_rest: Array[Vector3]) -> v
 		_s_drop[i] = false
 		_s_drag[i] = false
 		_settled[i] = false
+		_held[i] = false
 		_progress[i] = 0.0
 		if _swinging[i]:
 			_strike_aim(i)
@@ -903,6 +916,7 @@ func _end_strike() -> void:
 		var up := _swinging[i] or (_s_free[i] and (lifted or _s_sweep[i]))
 		# (Dragged on its toes, the pitch about them already lifts the ankle.)
 		_spot_h[i] = maxf(strike_height(i), 0.0) if _swinging[i] and not _s_drag[i] else 0.0
+		_through[i] = _progress[i] if _swinging[i] else 0.0
 		_swinging[i] = up
 		_progress[i] = 0.0
 		_swing_rate[i] = 1.0 / maxf(_swing_time, 1e-3)
@@ -1330,6 +1344,7 @@ func _lift_off(i: int) -> void:
 	_aim_yaw[i] = _target_yaw(i)
 	_swinging[i] = true
 	_progress[i] = 0.0
+	_through[i] = 0.0
 
 
 ## Foot `i` down: on its aim once past the middle of its swing, else (a
@@ -1393,6 +1408,8 @@ func _rebase(i: int) -> void:
 	_spot_h[i] = h
 	_spot_pitch[i] = pitch
 	_progress[i] = 0.0
+	_through[i] = 0.0
+	_held[i] = false
 
 
 ## Ground spots ride with the ground: back by the body's travel, turned
@@ -1430,6 +1447,8 @@ func _derive() -> void:
 	var stance_turn := absf(_yaw_bend) * _duty * 2.0 * step
 	var most := deg_to_rad(Tuning.anim.walk_stance_turn_max_deg)
 	if stance_turn > most:
+		# (Down to two-frame swings at the lock-on's fastest turn. Longer steps
+		# there wring the knees far worse: gait_probe only=turn rate=720.)
 		step = maxf(step * most / stance_turn, full_step * st.min_step_ratio)
 	_cycle = maxf(2.0 * step, MIN_CYCLE)
 	_swing_time = (1.0 - full_duty) * 2.0 * full_step / maxf(walk_speed, 0.01)

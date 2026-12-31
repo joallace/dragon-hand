@@ -24,6 +24,7 @@ func _ready() -> void:
 		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
 		_test_golden_change, _test_scene_holds_everyone, _test_scene_keeps_charge, _test_scene_save_load,
 		_test_scene_drawing, _test_gilded, _test_gilded_loopholes, _test_bite, _test_hugging,
+		_test_sword_hand,
 	]
 	for t in tests:
 		t.call()
@@ -727,3 +728,36 @@ func _test_hugging() -> void:
 				if foe.health == before:
 					missed.append("%s at %.2f m" % [c, gap])
 		_check(missed.is_empty(), "%s cuts all along the blade %s" % [id, missed])
+
+
+## Degrees the drawn right hand is turned from its wrist joint.
+func _hand_turn(v: FighterVisual) -> float:
+	var bone := v._skeleton.find_bone(&"wr_r")
+	return rad_to_deg(v._skeleton.get_bone_pose_rotation(bone).angle_to((v._joints[&"wr_r"] as Node3D).quaternion))
+
+
+## The drawn hand turns round the greatsword's grip while he holds it, through
+## the change until he lets go of it in the floor, and is a plain claw from
+## then on (round the grip again on a new round).
+func _test_sword_hand() -> void:
+	var d := _match()
+	var f := d.fighter_for_slot(0)
+	var turn := func() -> float:
+		(f.get_node(^"Visual") as FighterVisual)._process(1.0 / 60.0)  # (looked up: a new form replaces it)
+		return _hand_turn(f.get_node(^"Visual"))
+	if not f.has_node(^"Visual"):
+		var v := FighterVisual.new()
+		v.name = "Visual"
+		f.add_child(v)
+	_check(absf(turn.call() - FighterVisual.WEAPON_HAND_TURN) < 0.1, "the hand is turned round the grip")
+	f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+	d.step()
+	_check(f.boss_phase == 1 and absf(turn.call() - FighterVisual.WEAPON_HAND_TURN) < 0.1, "still on it as the change starts")
+	_run(d, Tuning.boss.blade_release_frame - 2 - f.state_frame())
+	_check(absf(turn.call() - FighterVisual.WEAPON_HAND_TURN) < 0.1, "and until he lets go")
+	_run(d, 4)
+	_check(turn.call() < 0.1, "let go: a plain hand")
+	_run(d, Tuning.boss.blade_change_frames)
+	_check(f.current_state_name() == &"idle" and turn.call() < 0.1, "and in the Dragon Hand's fight")
+	f.reset_for_round(f.global_transform)
+	_check(absf(turn.call() - FighterVisual.WEAPON_HAND_TURN) < 0.1, "a new round: round the grip again")

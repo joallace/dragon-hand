@@ -122,8 +122,7 @@ func _state_strip(key: StringName, view: String, out: String) -> void:
 		_visual.snap_to_pose(StateTracks.sample(key, frame, tuning, _visual.stance_pose()),
 			StateTracks.flight(key, frame, tuning))
 		_visual.ground_feet(false)
-		if _visual._skeleton != null:
-			FighterModel.sync_pose(_visual._skeleton, _visual._rig)
+		_visual.sync_skeleton()
 		strip.blit_rect(await _shot(), Rect2i(Vector2i.ZERO, CELL), Vector2i(CELL.x * i, 0))
 	var path := "%s/%s_%s.png" % [out, key, view]
 	strip.save_png(path)

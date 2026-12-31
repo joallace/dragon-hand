@@ -124,8 +124,12 @@ const BELT_HAND_AT := Vector3(0.0, -0.08, 0.0)
 ## Eyes in head space, the shield's middle in forearm space (m).
 const EYE_AT := Vector3(0.075, 0.24, -0.2)
 const SHIELD_AT := Vector3(-0.2, -0.12, 0.0)
-## The greatsword's grip in the right hand's space (m), blade out past the thumb.
-const WEAPON_GRIP_AT := Vector3(0.0, -0.13, -0.045)
+## The greatsword's grip in the right wrist's space (m), blade out along -z:
+## in the palm of the hand turned by WEAPON_HAND_TURN.
+const WEAPON_GRIP_AT := Vector3(-0.06, -0.14, 0.0)
+## The drawn hand's turn about the forearm (deg) while it holds the weapon:
+## palm inward, the fingers in a row along the grip and closing over it.
+const WEAPON_HAND_TURN := 90.0
 ## Where its blade starts and ends along it (m from the grip, rig size:
 ## build_fighter.py build_greatsword).
 const BLADE_SPAN := Vector2(0.24, 2.02)
@@ -1326,8 +1330,7 @@ func _process(delta: float) -> void:
 			_gait.weight * (1.0 - _gait.turn_share), _turn_rate, st in GROUNDED_STATES)
 	_ground_tail()
 	_update_hitstop_shake()
-	if _skeleton != null:
-		FighterModel.sync_pose(_skeleton, _rig)
+	sync_skeleton()
 	_update_shadow()
 	_update_flash(delta)
 	_aura.update(delta, _fighter.is_gaining_ki(), _fighter.ki >= _fighter.ki_max(), _body.visible, breath())
@@ -1744,8 +1747,20 @@ func snap_to_pose(pose: Dictionary, flight := Vector3.ZERO) -> void:
 	# Scaled like _process does, so a character's body_scale snaps true.
 	_body.position = (full.get(ROOT, rest[ROOT]) as Vector3) * _body.scale.y
 	_set_flight(flight)
-	if _skeleton != null:
-		FighterModel.sync_pose(_skeleton, _rig)
+	sync_skeleton()
+
+
+## Draw the body as the rig stands. A hand on the weapon turns round its
+## grip; only the drawn hand: the wrist joint, which carries the weapon and
+## the poses, stays.
+func sync_skeleton() -> void:
+	if _skeleton == null:
+		return
+	FighterModel.sync_pose(_skeleton, _rig)
+	if is_weapon_gripped():
+		var wrist := _joints[&"wr_r"] as Node3D
+		_skeleton.set_bone_pose_rotation(_skeleton.find_bone(&"wr_r"),
+			wrist.quaternion * Quaternion(Vector3.UP, deg_to_rad(WEAPON_HAND_TURN)))
 
 
 ## Spring toward `pose` for `delta` seconds and show it, as _process does for
@@ -1769,8 +1784,7 @@ func drive_pose(pose: Dictionary, delta: float, tracked := true, flight := Vecto
 	var tail_authored := pose_uses_tail(pose)
 	_update_tail(delta, tail_authored, tracked, false, false, 0.0, 0.0, false)
 	_ground_tail()
-	if _skeleton != null:
-		FighterModel.sync_pose(_skeleton, _rig)
+	sync_skeleton()
 
 
 ## Tools and tests without a Fighter: one frame of the walk going `velocity`
@@ -1802,8 +1816,7 @@ func drive_walk(velocity: Vector2, delta: float, turn_rate := 0.0, dash_phase :=
 	var walk_share := _gait.weight * (1.0 - _gait.turn_share)
 	_update_tail(delta, false, false, false, dash_phase == 0 or dash_phase == 1, walk_share, turn_rate, false)
 	_ground_tail()
-	if _skeleton != null:
-		FighterModel.sync_pose(_skeleton, _rig)
+	sync_skeleton()
 
 
 ## True when this visual's model has dragon tail geometry.
@@ -3281,8 +3294,7 @@ func _preview_process(delta: float) -> void:
 	var preview_charging := _preview_charging and m == null and _preview_track == &""
 	_update_tail(delta, preview_tail_authored, m != null, preview_charging, false, 0.0, 0.0, false)
 	_ground_tail()
-	if _skeleton != null:
-		FighterModel.sync_pose(_skeleton, _rig)
+	sync_skeleton()
 	_update_shadow()
 	_aura.update(delta, _preview_charging and m == null and _preview_track == &"", true, _body.visible, breath())
 
@@ -3428,6 +3440,16 @@ func _build_weapon(tint: Color, d: CharacterDef) -> void:
 		_blade_trail.setup(_fighter, mat)
 		# (Beside the weapon, not in it: _update_weapon's afterimage flags.)
 		(_joints[&"wr_r"] as Node3D).add_child(_blade_trail)
+
+
+## True while the right hand is closed on the weapon: in the form that wields
+## it, and in the change after it until he lets go of the planted blade.
+func is_weapon_gripped() -> bool:
+	if _weapon == null:
+		return false
+	if _fighter == null or _fighter.boss_phase == 0:
+		return true
+	return _change() == BossChange.Kind.BLADE and _change_frame() < Tuning.boss.blade_release_frame
 
 
 func _hold_weapon() -> void:

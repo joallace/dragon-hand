@@ -104,6 +104,9 @@ extends Resource
 ## at rest that long after it. Neither dodge draws the body ahead of the
 ## sim, so one stopped short (the ring's edge, a body) is drawn short.
 @export var sway_skid_frames: float = 3.0
+## A get-up roll to the side is the same sway; the body rises off its back
+## into the lunge over its first sway_rise_frames.
+@export var sway_rise_frames: float = 6.0
 ## A dodge cut short (a counter off a perfect dodge, a hit, a rollback
 ## moving it) leaves the drawn body off the sim's: it eases onto it at this
 ## rate (1/s) instead of jumping there in one frame.

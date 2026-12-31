@@ -92,7 +92,10 @@ and deeper while charging) drives the idle/charge breathing and the
 the backflip's turn and lift over the hips, and a drawn travel timed apart
 from the sim's one-speed carry, never ahead of it (a dodge stopped at the
 ring's edge is drawn short) and meeting it where the travel ends; one cut
-short (a counter, a hit) eases onto the sim's (`_carry_flight`);
+short (a counter, a hit) eases onto the sim's (`_carry_flight`). A get-up
+roll plays its dodge's track, body and limbs easing out of the lying pose
+first (`DodgeFlight.lean_share`); an air tech `air_flip`, stretched to
+`Fighter.frames_to_land()`;
 `tests/dodge_anim_test`, captures with `tools/dodge_sheet.tscn`.
 `tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs

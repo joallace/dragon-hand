@@ -1059,6 +1059,11 @@ var _flight_own := Vector3.ZERO
 var _flight_carry := Vector3.ZERO
 var _flight_lift := 0.0
 var _flight_from := Vector3.ZERO
+## The body's turn over the hips (deg) and the root's height (m, before body
+## scale) when the track started: a get-up roll rises out of them
+## (DodgeFlight.lean_share).
+var _flight_lean := 0.0
+var _flight_root := 0.0
 ## _state_track_pose started its track over this frame (a new dodge, or the
 ## same one again).
 var _state_track_restarted := false
@@ -1358,8 +1363,28 @@ func _state_track_pose(key: StringName) -> Dictionary:
 	if _state_track_restarted:
 		_state_key = key
 		_anim_frame = at
+		_flight_lean = _springs.value(&"spin").x
+		_flight_root = _springs.value(ROOT).y
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
-	return StateTracks.sample(key, _state_track_frame(), _fighter.tuning, stance_pose())
+	var pose := StateTracks.sample(key, _state_track_frame(), _fighter.tuning, stance_pose())
+	if _is_get_up_roll():
+		_ease_from_lying(pose, DodgeFlight.lean_share(StateTracks.flight_of(key), _anim_frame))
+	return pose
+
+
+func _is_get_up_roll() -> bool:
+	return _fighter.current_state_name() == &"dodge" and _fighter.dodge_kind() == Fighter.DodgeKind.ROLL
+
+
+## A get-up roll's limbs leave the lying pose with the body (`lean`: the
+## share still in it), not in a frame; its turn and height are _apply_flight's.
+func _ease_from_lying(pose: Dictionary, lean: float) -> void:
+	if lean <= 0.0:
+		return
+	var lying := complete_pose(POSES[&"knockdown"])
+	for j in JOINTS:
+		if j != &"spin" and lying.has(j) and pose.has(j):
+			pose[j] = (pose[j] as Vector3).lerp(lying[j], lean)
 
 
 ## Where the state track is drawn, in its own frames: the smoothed state
@@ -2238,8 +2263,7 @@ func ground_feet(plant: bool, tilted := false) -> void:
 ## Whether a get-up dodge is still on the floor: any tilt left is the lying
 ## pose easing off, not a flip.
 func _is_rolling_up() -> bool:
-	return _fighter.current_state_name() == &"dodge" \
-			and _fighter.dodge_kind() == Fighter.DodgeKind.ROLL and _flight_lift <= 0.0
+	return _is_get_up_roll() and _flight_lift <= 0.0
 
 
 ## Lowest point (body space) of leg `i`'s boot with its ankle at `ankle`.
@@ -2382,7 +2406,27 @@ func _apply_flight(kind: StringName) -> void:
 	var travelled := global_position - _flight_from
 	travelled.y = 0.0
 	_flight_own = travelled * (DodgeFlight.drawn_scale(fl.z, sim) - 1.0)
+	var lean := DodgeFlight.lean_share(kind, at) if _is_get_up_roll() else 0.0
+	if lean > 0.0:
+		fl.x += _flight_lean * lean
+		_body.position.y = lerpf(_body.position.y, _flight_root * _body.scale.y, lean)
 	_set_flight(fl)
+	if lean > 0.0:
+		_lift_boots()
+
+
+## Raise the body until its lowest boot is on the floor: rising off its back
+## it is tipped over, and the leg IK alone would fold the legs under it.
+func _lift_boots() -> void:
+	if _skeleton == null:
+		return
+	_ensure_soles()
+	var pelvis := _pelvis()
+	var low := INF
+	for i in 2:
+		low = minf(low, _sole_low(i, _ankle(i, pelvis)))
+	if low < INF:
+		_body.position.y += maxf(_floor_y() - low, 0.0) * _body.scale.y
 
 
 ## Turn the body `flight.x` degrees back over the hips and lift it

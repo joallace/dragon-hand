@@ -66,6 +66,20 @@ static func sim_share(kind: StringName, frame: float, tuning: FighterTuning) -> 
 	return clampf(frame / float(maxi(frames, 1)), 0.0, 1.0)
 
 
+## Share of the lying pose a get-up roll playing `kind` still has in it at
+## `frame`: a backflip rises out of it through the crouch (upright halfway
+## into the push, so the legs drive off the floor), a sway into its lunge.
+static func lean_share(kind: StringName, frame: float) -> float:
+	var a := Tuning.anim
+	match kind:
+		BACKFLIP:
+			var up := maxf(a.backflip_takeoff_frame - a.backflip_push_frames * 0.5, 1.0)
+			return 1.0 - smoothstep(0.0, up, frame)
+		SWAY_L, SWAY_R:
+			return 1.0 - smoothstep(0.0, maxf(a.sway_rise_frames, 1.0), frame)
+	return 0.0
+
+
 ## Where the sim carries the body over `kind`'s whole travel, from a
 ## fighter facing `basis` (world, m; Fighter._tick_dodge: straight back, or
 ## sideways; a sway's orbit round the target is near enough straight).

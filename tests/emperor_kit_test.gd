@@ -2,7 +2,7 @@ extends Node
 ## The final boss, the Dragon Emperor (docs/SPEC_story.md §10.3): one fighter
 ## whose def changes with its phase (CharacterDef.phase_defs). Proves the
 ## swap (moves, skills, stats, health kept), the orb per change in the HQ
-## stage, the greatsword (reach, blind spot, pommel, swings, a missed heavy
+## stage, the greatsword (reach along the whole blade, pommel, swings, a missed heavy
 ## sticking), Slip and its winded opening, the CPU following the form, and
 ## save/load across the change, both ways.
 ##   godot --headless res://tests/emperor_kit_test.tscn
@@ -19,7 +19,7 @@ var _events: Array[Array] = []
 
 func _ready() -> void:
 	var tests: Array[Callable] = [
-		_test_defs, _test_form_change, _test_round_reset, _test_reach_and_blind_spot, _test_pommel,
+		_test_defs, _test_form_change, _test_round_reset, _test_reach, _test_pommel,
 		_test_level_cut_all_round, _test_blade_stuck, _test_slip, _test_slip_limits, _test_winded,
 		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
 		_test_golden_change, _test_scene_holds_everyone, _test_scene_keeps_charge, _test_scene_save_load,
@@ -170,11 +170,11 @@ func _damage_from(move: StringName, dist: float, frames := 90, where := Vector3.
 	return before - foe.health
 
 
-func _test_reach_and_blind_spot() -> void:
+func _test_reach() -> void:
 	var reap := &"dragon_emperor_reap"
 	_check(_damage_from(reap, 4.0) > 0.0, "the reap reaches 4 m")
 	_check(_damage_from(reap, 6.5) == 0.0, "and not 6.5 m")
-	_check(_damage_from(reap, 1.25) == 0.0, "hugging him, it passes behind")
+	_check(_damage_from(reap, 1.25) > 0.0, "and hits someone hugging him")
 
 
 func _test_pommel() -> void:
@@ -704,21 +704,26 @@ func _test_bite() -> void:
 	_check(held[0] >= bite.hold_frames and held[1] < held[0] - 15, "mashing gets out sooner (%s frames)" % [held])
 
 
-## Every cut, with every body pressed against him.
+## The whole blade cuts, from his body to its point: every blade move, every
+## body, held at every distance from touching him to the end of the sword.
 func _test_hugging() -> void:
-	var hit := []
-	for c in CharacterRegistry.ids():
-		for id: StringName in [&"dragon_emperor_cut1", &"dragon_emperor_cut2", &"dragon_emperor_cut3", &"dragon_emperor_cleave",
-				&"dragon_emperor_level", &"dragon_emperor_reap"]:
-			var d := _match(1.6, SWORD, -1, c)
-			var f := d.fighter_for_slot(0)
-			var foe := d.fighter_for_slot(1)
-			var gap := f.tuning.body_radius + foe.tuning.body_radius + 0.02
-			f._start_move_id(id)
-			var before := foe.health
-			for i in f.current_move().total():
-				foe.global_position = f.global_position + f._fwd() * gap
-				d.step()
-			if foe.health < before:
-				hit.append("%s/%s" % [c, id])
-	_check(hit.is_empty(), "nobody hugging him is cut %s" % [hit])
+	const TIP := 4.2
+	for id: StringName in [&"dragon_emperor_cut1", &"dragon_emperor_cut2", &"dragon_emperor_cut3", &"dragon_emperor_cleave",
+			&"dragon_emperor_level", &"dragon_emperor_reap", &"dragon_emperor_shove_cut", &"dragon_emperor_triumph",
+			&"dragon_emperor_triumph_2", &"dragon_emperor_triumph_3"]:
+		var missed := []
+		for c in CharacterRegistry.ids():
+			for share: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				var d := _match(1.6, SWORD, -1, c)
+				var f := d.fighter_for_slot(0)
+				var foe := d.fighter_for_slot(1)
+				var gap := lerpf(f.tuning.body_radius + foe.tuning.body_radius + 0.02, TIP, share)
+				f._start_move_id(id)
+				var m := f.current_move()
+				var before := foe.health
+				for i in m.startup + m.active + 1:
+					foe.global_position = f.global_position + f._fwd() * gap
+					d.step()
+				if foe.health == before:
+					missed.append("%s at %.2f m" % [c, gap])
+		_check(missed.is_empty(), "%s cuts all along the blade %s" % [id, missed])

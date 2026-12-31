@@ -537,8 +537,9 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
 
 1. **Dragon Emperor, greatsword** (`dragon_emperor`, 2.7 m, skill
    `heavy_blade`): swings tested along the blade and its arc
-   (`MoveData.hitbox_length`, `swing_deg`). Pressed against him, the cuts
-   pass behind you (his pommel shoves you back out); a missed heavy sticks
+   (`MoveData.hitbox_length`, `swing_deg`), from his body to the point: no
+   blind spot, hugging him is no answer to a cut (and light up close is
+   the pommel, which shoves you back out); a missed heavy sticks
    in the floor (`blade_stuck_frames`). Breathes fire at range. No guard,
    counter or vanish stops the blade, only the right dodge
    (`MoveData.dodge_answers`; the wrong one is hit through its
@@ -553,7 +554,7 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
    (`MoveData.super_armor`). He can't be beaten on without pause either:
    the fifth plain blow in a row (`stand_ground_hits`) doesn't move him, he
    answers it with the pommel. The pommel shove is the hilt, guardable, and
-   a level cut without a blind spot follows it by itself: whoever swings
+   a level cut follows it by itself: whoever swings
    on or runs back in is hit, a duck or flip is safe. Dodging a cut, or
    a heavy of his stuck in the floor, buys `stand_ground_dodge_bonus` more
    blows.

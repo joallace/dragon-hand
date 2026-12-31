@@ -101,6 +101,9 @@ extends CombatEntity
 ##   &"clap"           {position, radius}             (a radial guard crusher
 ##                                                     goes off, hit or not:
 ##                                                     Bulk's Thunderclap)
+##   &"blade_tell"     {position, sway: bool}         (a move only some dodges
+##                                                     beat is about to land;
+##                                                     sway: a side sway does)
 ##   &"not_enough_ki"  {needed, have}
 ##   &"knockdown"      {position}
 ##   &"wakeup"         {}                             (also on a quick rise
@@ -170,8 +173,9 @@ extends CombatEntity
 ## crashes the guard (FighterTuning.charge_breaks_guard); the matching pose
 ## guards it as usual. Chip can't KO; guard fails from behind. Stick forward +
 ## LIGHT while guarding = counter stance (catches a string's first hit).
-## Ultimates (MoveData.is_unblockable) go through all of it: dodge them. Their
-## user tanks weak ki blasts meanwhile (_try_ultimate_armor).
+## MoveData.is_unblockable (ultimates, the Emperor's blade) goes through all
+## of it: dodge it, some only with the right dodge (MoveData.dodge_answers). An
+## ultimate's user tanks weak ki blasts meanwhile (_try_ultimate_armor).
 ## THROW grabs through any guard; the victim breaks it with a clean GUARD
 ## press within throw_break_frames while facing the thrower. TAUNT gives ki
 ## when finished; hits taken while taunting deal more damage.
@@ -2038,7 +2042,10 @@ func receive_hit(hb: Hitbox) -> Contact:
 			and hb.move.height == MoveData.Height.LOW \
 			and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
 			and _dodge_dir == InputFrame.Dodge.FORWARD
-	if not low_grab_beats_duck and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+	# The wrong dodge for the move (MoveData.dodge_answers) gives neither, too.
+	var dodge_beaten := low_grab_beats_duck or (state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+			and hb.move != null and not hb.move.dodged_by(_dodge_dir))
+	if not dodge_beaten and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
 			and _state_frame < tuning.perfect_dodge_frames:
 		if _perfect_dodged:
 			return Contact.NONE
@@ -2046,7 +2053,7 @@ func receive_hit(hb: Hitbox) -> Contact:
 			_perfect_dodged = true
 			_on_perfect_dodge(hb)
 			return Contact.PERFECT_DODGE
-	if (not low_grab_beats_duck and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
+	if (not dodge_beaten and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
 		return Contact.NONE
 	# Overlapping fire patches burn as one.
 	if hb.source is Hazard and (hb.source as Hazard).shape == Hazard.Shape.PATCH:
@@ -2351,6 +2358,9 @@ func _tick_attack() -> void:
 		var k := f - m.spawn_frame
 		if k > 0 and k % m.spawn_interval == 0 and k / m.spawn_interval < m.spawn_count:
 			_spawn_ring(m, k / m.spawn_interval)
+	if f == m.tell_frame(Tuning.boss.blade_tell_lead_frames):
+		event.emit(&"blade_tell", {"slot": slot, "position": global_position,
+			"sway": m.dodged_by(InputFrame.Dodge.LEFT)})
 	if m.radial and m.heat_gain > 0 and f == m.startup:
 		event.emit(&"flame_burst", {"slot": slot, "position": global_position, "radius": m.hitbox_radius})
 	if m.radial and m.crushes_guard and f == m.startup:

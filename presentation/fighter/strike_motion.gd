@@ -24,8 +24,12 @@ const THROUGH: Array[StringName] = [
 	&"uppercut", &"hammer", &"hammer_fist", &"fortress_fall",
 	&"kick_low", &"duck_kick", &"pounce",
 ]
-## Braced stances, not wind-ups: held still.
-const BRACED: Array[StringName] = [&"absorbing_ward"]
+## Braced stances, not wind-ups: held still. The Emperor's blade too: coiling
+## on swung it through every angle, and its angle says which dodge to use.
+const BRACED: Array[StringName] = [
+	&"absorbing_ward", &"blade_cut_right", &"blade_cut_left", &"blade_chop", &"blade_cleave", &"blade_level",
+	&"blade_reap", &"blade_thrust", &"blade_fall",
+]
 ## No follow-through of their own: a grab, and what only throws ki
 ## or a ring (the strike itself touches nobody: no hit, no whiff).
 const NO_FOLLOW: Array[StringName] = [&"throw", &"ki_blast", &"beam", &"fault_line", &"judgement"]
@@ -41,8 +45,8 @@ const BLOWS := {
 	&"hammer": Vector3(0.0, -1.0, 0.4), &"uppercut": Vector3(0.0, 1.0, 0.4),
 	&"kick_low": Vector3(-1.0, 0.0, 0.3), &"dash_punch": Vector3(-0.4, 0.0, 1.0),
 	&"blade_cut_right": Vector3(-1.0, 0.0, 0.4), &"blade_cut_left": Vector3(1.0, 0.0, 0.4),
-	&"blade_cut_late": Vector3(-1.0, 0.0, 0.5), &"blade_level": Vector3(-1.0, 0.0, 0.3),
-	&"blade_reap": Vector3(-1.0, 0.0, 0.3), &"blade_cleave": Vector3(0.0, -1.0, 0.4),
+	&"blade_chop": Vector3(0.0, -1.0, 0.4), &"blade_level": Vector3(-1.0, 0.0, 0.3),
+	&"blade_reap": Vector3(1.0, 0.0, 0.3), &"blade_cleave": Vector3(0.0, -1.0, 0.4),
 	&"blade_fall": Vector3(0.0, -1.0, 0.4),
 	&"gold_punch_l": Vector3(0.5, -0.4, 1.0), &"gold_punch_r": Vector3(-0.5, -0.4, 1.0),
 	&"gold_straight": Vector3(-0.4, -0.3, 1.0),

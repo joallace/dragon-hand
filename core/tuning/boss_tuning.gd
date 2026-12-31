@@ -18,6 +18,9 @@ extends Resource
 ## right and behind him (m), kept inside the ring by the margin.
 @export var blade_thrown_offset: Vector2 = Vector2(3.5, 3.0)
 @export_range(0.0, 5.0) var blade_ring_margin: float = 1.0
+## The cue to dodge a cut only some dodges beat (MoveData.dodge_answers): the
+## glint and the sound come this many frames before it lands.
+@export_range(4, 40) var blade_tell_lead_frames: int = 14
 ## Swung weapons (MoveData.swing_deg): the most a swing turns between two
 ## places it is tested at (deg), so a fast one leaves no gaps.
 @export_range(1.0, 45.0) var swing_step_deg: float = 12.0

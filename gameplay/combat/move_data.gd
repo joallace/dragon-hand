@@ -31,6 +31,11 @@ enum Height { MID, HIGH, LOW }
 ##   UNBLOCKABLE  goes through that pose as a clean hit
 enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 
+## MoveData.dodge_answers: the front dodge, the back one, either side.
+const DODGE_DUCK := 1
+const DODGE_BACKFLIP := 2
+const DODGE_SWAY := 4
+
 @export var id: StringName = &""
 ## Which button selects this move when it appears in a `cancel_into` list.
 ## An InputFrame.Btn value (0 = never selected by button, e.g. auto-chains).
@@ -71,6 +76,9 @@ enum GuardResult { PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE }
 ## Unblockable in every pose (overrides guard_results); neither a counter
 ## stance nor Aegis (shield, reflect, ward) stops it. Every hit of an ultimate.
 @export var is_unblockable: bool = false
+## The dodges that beat this move (DODGE_* flags): any other one is hit
+## through its invulnerability and is never a perfect dodge. 0 = any dodge.
+@export_flags("Duck:1", "Backflip:2", "Sway:4") var dodge_answers: int = 0
 ## A move its user is in while throwing an ultimate (follow-ups included):
 ## weak ki blasts don't stop it (Fighter._try_ultimate_armor).
 @export var is_ultimate: bool = false
@@ -271,6 +279,28 @@ func total() -> int:
 
 func is_active_frame(frame: int) -> bool:
 	return frame >= startup and frame < startup + active
+
+
+## Whether a dodge toward `dir` (InputFrame.Dodge) beats this move.
+func dodged_by(dir: int) -> bool:
+	if dodge_answers == 0:
+		return true
+	match dir:
+		InputFrame.Dodge.FORWARD:
+			return dodge_answers & DODGE_DUCK != 0
+		InputFrame.Dodge.BACK:
+			return dodge_answers & DODGE_BACKFLIP != 0
+		InputFrame.Dodge.LEFT, InputFrame.Dodge.RIGHT:
+			return dodge_answers & DODGE_SWAY != 0
+	return false
+
+
+## Frame of the cue to dodge it (&"blade_tell"), `lead` frames
+## (BossTuning.blade_tell_lead_frames) before it lands; -1 = it has none.
+func tell_frame(lead: int) -> int:
+	if dodge_answers == 0 or active <= 0:
+		return -1
+	return maxi(startup - lead, 1)
 
 
 func is_charge_strike() -> bool:

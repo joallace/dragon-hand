@@ -126,6 +126,9 @@ const EYE_AT := Vector3(0.075, 0.24, -0.2)
 const SHIELD_AT := Vector3(-0.2, -0.12, 0.0)
 ## The greatsword's grip in the right hand's space (m), blade out past the thumb.
 const WEAPON_GRIP_AT := Vector3(0.0, -0.13, -0.045)
+## Where its blade starts and ends along it (m from the grip, rig size:
+## build_fighter.py build_greatsword).
+const BLADE_SPAN := Vector2(0.24, 2.02)
 ## Ice block: size over the body (width, height share) and how clear it is.
 const ICE_BLOCK_RADIUS := 0.62
 const ICE_BLOCK_HEIGHT := 1.12
@@ -958,6 +961,8 @@ var _belt_lash: BeltLash
 ## CharacterDef.weapon_path (the Emperor's greatsword): in the right hand, or
 ## standing in the floor once thrown (_update_weapon).
 var _weapon: Node3D
+## Its glow, glint and trail (the Emperor's sword form).
+var _blade_trail: BladeTrail
 ## Model this body was built from (_take_form).
 var _built_model := ""
 ## Slip: a ring per slip left (built the first time the form has the skill).
@@ -2534,6 +2539,11 @@ func _update_flash(delta: float) -> void:
 	_update_ice_block()
 	_update_mask()
 	_update_weapon()
+	if _blade_trail != null:
+		if _fighter.boss_phase > 0:
+			_blade_trail.clear()
+		else:
+			_blade_trail.refresh(blade_line(), delta)
 	_update_slip_rings()
 
 
@@ -3183,10 +3193,23 @@ func _build_weapon(tint: Color, d: CharacterDef) -> void:
 		(mi as MeshInstance3D).material_override = mat
 	(_joints[&"wr_r"] as Node3D).add_child(_weapon)
 	_hold_weapon()
+	if _fighter != null:
+		_blade_trail = BladeTrail.new()
+		_blade_trail.setup(_fighter, mat)
+		# (Beside the weapon, not in it: _update_weapon's afterimage flags.)
+		(_joints[&"wr_r"] as Node3D).add_child(_blade_trail)
 
 
 func _hold_weapon() -> void:
 	_weapon.transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)), WEAPON_GRIP_AT)
+
+
+## The drawn blade, guard to point (world), in the hand or not; [] without one.
+func blade_line() -> PackedVector3Array:
+	if _weapon == null:
+		return []
+	var t := _weapon.global_transform
+	return [t * (Vector3.UP * BLADE_SPAN.x), t * (Vector3.UP * BLADE_SPAN.y)]
 
 
 ## The weapon follows the form the sim is in (so a rollback or a restart in

@@ -356,6 +356,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			_play_at(f, &"vanish", 0.8)
 		&"illusion_pop":
 			_play_at(f, &"stagger", 1.4)
+		&"blade_tell":  # the Emperor's cut is about to land: high = sway it, low = duck or flip
+			_play_at(f, &"counter_guard", 1.5 if data.get("sway", false) else 0.85)
 		&"blade_stuck":
 			_play_at(f, &"ground_bounce", 0.8)
 		&"slip":

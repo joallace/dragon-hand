@@ -1,7 +1,7 @@
 class_name NumberStepper
 extends Button
-## Focusable "Label   1600" row for numbers with a "<" / ">" StepArrow at
-## each end (a click / tap steps by `step`), usable from a gamepad.
+## Focusable row for numbers, its label at the left and value at the right
+## (`text` is both: "Label   1600"), with a "<" / ">" StepArrow at each end (a click / tap steps by `step`), usable from a gamepad.
 ## ui_left / ui_right step by `step`; holding (key/stick repeat) switches to
 ## `step_fast` after Tuning.ui.stepper_fast_after_repeats repeats. Keyboard
 ## entry: start typing digits on the focused row, or click it / press
@@ -40,12 +40,14 @@ func _init() -> void:
 			cancel_typing()
 		grab_focus()
 		nudge(dir * step))
+	MenuHelpers.hide_own_text(self)
 
 
 ## The arrows follow the row's enabled state (a redraw follows every change).
 func _draw() -> void:
 	for a in arrows:
 		a.disabled = disabled
+	MenuHelpers.draw_row_text(self, label_text, _shown_value())
 
 
 func _ready() -> void:
@@ -161,11 +163,11 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+func _shown_value() -> String:
+	return _typing + "_" if is_typing() else str(labels.get(value, value))
+
+
 func _refresh() -> void:
-	var v: String
-	if is_typing():
-		v = _typing + "_"
-	else:
-		v = str(labels.get(value, value))
+	var v := _shown_value()
 	text = ("%s   %s" % [label_text, v]) if label_text != "" else v
 	MenuHelpers.fit_row_text(self)

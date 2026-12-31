@@ -7,6 +7,7 @@ extends Node
 ## cancelled at once.
 
 const TEMP_CFG := "user://online_menus_test.cfg"
+const NO_RUN := "user://online_menus_test_none.dat"
 ## Nothing listens here; the attempt is cancelled before it could time out.
 const UNUSED_LOCAL_ADDRESS := "127.0.0.1:1"
 
@@ -23,7 +24,9 @@ func _ready() -> void:
 	PlatformCaps.webrtc = false
 	_remove_temp()
 	Net.settings = OnlineSettings.load_from(TEMP_CFG)
+	StorySave.path = NO_RUN  # a real saved run would change the main menu
 	await _test_main_menu()
+	await _test_continue_story()
 	await _test_pending_message()
 	await _test_settings_screen()
 	await _test_join_screen()
@@ -116,6 +119,39 @@ func _test_main_menu() -> void:
 	var msg := m.get("_message") as Label
 	check(msg != null and not msg.visible, "no pending message -> message label hidden")
 	m.queue_free()
+	await frames(2)
+
+
+## A solo run to go on with: Continue Story first, in Story's place; a run
+## over, left mid-stage or a party's doesn't count.
+func _test_continue_story() -> void:
+	StorySave.path = "user://online_menus_test_run.dat"
+	var run := StoryRun.create(1, [&"titan"] as Array[StringName])
+	run.goto_stage(2)
+	StorySave.save(run)
+	Game.story_run = null
+	var m := spawn(Game.SCENE_MAIN_MENU) as Control
+	await frames(5)
+	var labels: Array = (m.get("_list") as Node).get_children().map(func(b: Node) -> String: return (b as Button).text)
+	check(labels.slice(0, 3) == ["Continue Story: stage 3", "Play", "Join online"] and not "Story" in labels,
+			"a saved run: Continue Story comes first (got %s)" % [labels])
+	check(_focus_text() == labels[0] and (m.get("_list").get_child(0) as Button).icon
+			== CharacterRegistry.portrait(&"titan"), "focused, with the run's fighter")
+	check(not (m.get("_prompt") as PromptLabel).template.contains("{back}"), "no back legend: there is nowhere to go")
+	m.queue_free()
+	var menu := load("res://scenes/menus/main_menu.gd") as GDScript
+	run.in_stage = true
+	StorySave.save(run)
+	check(menu.call("saved_run") == null, "a run left mid-stage isn't offered")
+	run.in_stage = false
+	StorySave.save(run)
+	Game.story_run = StoryRun.create(1, [&"titan", &"bulk"] as Array[StringName])
+	check(menu.call("saved_run") != null and not (menu.call("saved_run") as StoryRun).is_party(),
+			"a party's run in play: the saved solo one is offered")
+	Game.story_run = null
+	StorySave.clear()
+	check(menu.call("saved_run") == null, "no save: nothing to continue")
+	StorySave.path = NO_RUN
 	await frames(2)
 
 

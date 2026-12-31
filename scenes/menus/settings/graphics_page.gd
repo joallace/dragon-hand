@@ -12,8 +12,9 @@ extends SettingsPage
 ##
 ## Window size rows only matter in windowed mode (fullscreen uses the
 ## desktop resolution; Render scale is the lever there), so they are
-## disabled otherwise. Presets larger than the screen are hidden; Width /
-## Height steppers give any custom size, clamped to the screen on apply.
+## disabled otherwise. Presets larger than the screen are hidden; picking
+## Custom shows the Width / Height steppers, which give any size, clamped to
+## the screen on apply.
 ##
 ## Rows the platform can't honour are hidden (PlatformCaps): window mode,
 ## size and VSync on web (the browser owns the window), the upscaler
@@ -52,6 +53,8 @@ var pixel_sel: OptionSelector
 var pending_mode := 0
 var pending_size := Vector2i.ZERO
 var _presets: Array[Vector2i] = []
+## The size row is on Custom: Width / Height show (windowed mode).
+var _custom := false
 var _debounce: Timer
 
 
@@ -186,7 +189,8 @@ func _sync_rows() -> void:
 	fullscreen_sel.index = 1 if Settings.is_fullscreen() else 0
 	mode_sel.index = pending_mode
 	var preset := _presets.find(pending_size)
-	size_sel.index = preset if preset >= 0 else _presets.size()
+	_custom = _custom or preset < 0
+	size_sel.index = _presets.size() if _custom else preset
 	width_step.value = clampi(pending_size.x, width_step.min_value, width_step.max_value)
 	height_step.value = clampi(pending_size.y, height_step.min_value, height_step.max_value)
 	render_sel.index = maxi(t.render_scale_steps.find(v.render_scale), 0)
@@ -202,6 +206,8 @@ func _sync_rows() -> void:
 		c.disabled = not windowed
 		var help := SIZE_HELP if c == size_sel else CUSTOM_HELP
 		c.set_meta(&"help", help if windowed else SIZE_DISABLED_HELP)
+	for c: Control in [width_step, height_step]:
+		c.visible = _custom and windowed and PlatformCaps.window_control()
 	# The pixel look renders at its own fixed fraction (Settings.configure_viewport).
 	var pixel := v.pixel_size > 1
 	render_sel.disabled = pixel
@@ -216,7 +222,10 @@ func _on_fullscreen_changed(on: bool) -> void:
 
 
 func _on_size_preset(i: int) -> void:
-	if i < _presets.size():
+	_custom = i >= _presets.size()
+	if _custom:
+		_sync_rows()  # Width / Height come up at the size as it is
+	else:
 		pending_size = _presets[i]
 		width_step.value = pending_size.x
 		height_step.value = pending_size.y
@@ -225,8 +234,7 @@ func _on_size_preset(i: int) -> void:
 
 func _on_custom_size() -> void:
 	pending_size = Vector2i(width_step.value, height_step.value)
-	var preset := _presets.find(pending_size)
-	size_sel.index = preset if preset >= 0 else _presets.size()
+	_custom = true  # even at a preset's size: the row being edited stays
 	_stage()
 
 
@@ -286,7 +294,12 @@ func apply_pending() -> void:
 			Settings.apply_video()
 			pending_mode = Settings.video.window_mode
 			pending_size = Settings.video.window_size
+			var was_custom := _custom
+			_custom = false
 			_sync_rows()
+			if was_custom and not _custom:
+				# The prompt hands focus back to a row that may have gone.
+				size_sel.grab_focus.call_deferred()
 			status.emit("Display settings reverted.", false))
 
 
@@ -311,6 +324,7 @@ func _reset() -> void:
 	# (and stay put where the browser owns the window).
 	pending_mode = v.window_mode if PlatformCaps.window_control() else mode
 	pending_size = v.window_size if PlatformCaps.window_control() else size
+	_custom = false
 	v.set_window_mode(mode)
 	v.set_window_size(size)
 	Settings.apply_video()

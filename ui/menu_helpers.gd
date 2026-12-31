@@ -216,7 +216,10 @@ static func add_step_arrows(row: Button, on_step: Callable) -> Array[StepArrow]:
 		var u := UiTheme.tuning()
 		var inset := u.step_arrow_inset + u.button_point
 		for a in out:
-			var s := Vector2(a.custom_minimum_size.x, minf(a.custom_minimum_size.y, row.size.y - 2.0 * u.step_arrow_inset))
+			# The minimum shrinks too on a compact row, else it holds the full size.
+			var s := Vector2(u.step_arrow_size.x,
+					clampf(row.size.y - 2.0 * u.step_arrow_inset, 0.0, u.step_arrow_size.y))
+			a.custom_minimum_size = s
 			a.size = s
 			var x := inset if a.dir < 0 else row.size.x - inset - s.x
 			a.position = Vector2(x, (row.size.y - s.y) * 0.5).round()
@@ -246,7 +249,7 @@ static func fit_row_text(row: Button) -> void:
 		if row.has_theme_font_size_override(&"font_size"):
 			row.remove_theme_font_size_override(&"font_size")
 		base = row.get_theme_font_size(&"font_size")
-	var room := row.size.x - 2.0 * (2.0 * u.step_arrow_inset + u.button_point + u.step_arrow_size.x)
+	var room := row.size.x - 2.0 * row_text_inset()
 	var font := row.get_theme_font(&"font")
 	var fs := base
 	while fs > u.step_row_min_font and font.get_string_size(row.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
@@ -257,6 +260,54 @@ static func fit_row_text(row: Button) -> void:
 	elif not row.has_theme_font_size_override(&"font_size") or row.get_theme_font_size(&"font_size") != fs:
 		row.add_theme_font_size_override(&"font_size", fs)
 	row.remove_meta(&"_fitting_row")
+
+
+## Where a value row's text starts and ends, from the row's sides: past the
+## StepArrows.
+static func row_text_inset() -> float:
+	var u := UiTheme.tuning()
+	return 2.0 * u.step_arrow_inset + u.button_point + u.step_arrow_size.x + u.step_row_text_gap
+
+
+## Hide the Button's own (centred) text: draw_row_text draws it instead.
+static func hide_own_text(row: Button) -> void:
+	for c: StringName in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color",
+			&"font_hover_pressed_color", &"font_disabled_color", &"font_outline_color"]:
+		row.add_theme_color_override(c, Color.TRANSPARENT)
+
+
+## A value row's text (from its _draw): the label at the left arrow, the
+## value at the right one, so a column of rows reads down each side. The
+## font size is fit_row_text's (label and value together fit the row).
+static func draw_row_text(row: Button, label_text: String, value: String) -> void:
+	var th := UiTheme.get_theme()
+	var color := &"font_color"
+	if row.disabled:
+		color = &"font_disabled_color"
+	elif row.has_focus() or row.get_draw_mode() in [BaseButton.DRAW_PRESSED, BaseButton.DRAW_HOVER_PRESSED]:
+		color = &"font_focus_color"
+	elif row.is_hovered():
+		color = &"font_hover_color"
+	var c := th.get_color(color, &"Button")
+	var value_c := UiTheme.tuning().color_gold_light if color == &"font_color" else c
+	var font := row.get_theme_font(&"font")
+	var fs := row.get_theme_font_size(&"font_size")
+	var inset := row_text_inset()
+	var room := maxf(row.size.x - 2.0 * inset, 0.0)
+	var y := (row.size.y - font.get_height(fs)) * 0.5 + font.get_ascent(fs)
+	var at := Vector2(inset, y)
+	if label_text == "":
+		row.draw_string(font, at, value, HORIZONTAL_ALIGNMENT_CENTER, room, fs, value_c)
+		return
+	# The smallest font still too wide: the label gives way (ellipsis), the value stays whole.
+	var value_w := font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var label_room := maxf(room - value_w - UiTheme.tuning().step_row_text_gap, 0.0)
+	var line := TextLine.new()
+	line.add_string(label_text, font, fs)
+	line.width = label_room
+	line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.draw(row.get_canvas_item(), Vector2(inset, y - line.get_line_ascent()), c)
+	row.draw_string(font, at, value, HORIZONTAL_ALIGNMENT_RIGHT, room, fs, value_c)
 
 
 ## The rectangle TouchUi's Back button occupies on touch screens.

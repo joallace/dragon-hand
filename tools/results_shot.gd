@@ -64,15 +64,15 @@ func _result(state: String) -> Dictionary:
 	match state:
 		"ffa":
 			var cfg := _versus(4, ids)
-			return {"winner_slot": 2, "wins": PackedInt32Array([1, 0, 2, 1]), "config": cfg}
+			return {"winner_slot": 2, "wins": PackedInt32Array([1, 0, 2, 1]), "config": cfg, "stats": _stats(cfg)}
 		"teams":
 			var cfg := _versus(4, ids)
 			for p in cfg.players:
 				p.team = p.slot % 2
-			return {"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": cfg}
+			return {"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": cfg, "stats": _stats(cfg)}
 		"draw":
 			var cfg := _versus(2, [ids[0], ids[2]])
-			return {"winner_slot": -1, "wins": PackedInt32Array([1, 1]), "config": cfg}
+			return {"winner_slot": -1, "wins": PackedInt32Array([1, 1]), "config": cfg, "stats": _stats(cfg)}
 		"coop", "wipe":
 			var n := 3 if state == "coop" else 2
 			var cfg := _coop(n, ids)
@@ -97,7 +97,7 @@ func _result(state: String) -> Dictionary:
 					"cpu_takeovers": PackedInt32Array([n - 1])}
 	var cfg := _versus(2, [ids[0], ids[3 % ids.size()]])
 	cfg.players[1].input_kind = PlayerSlotConfig.InputKind.CPU
-	return {"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": cfg}
+	return {"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": cfg, "stats": _stats(cfg)}
 
 
 func _versus(n: int, ids: Array) -> MatchConfig:

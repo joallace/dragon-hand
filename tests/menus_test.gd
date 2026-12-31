@@ -627,6 +627,18 @@ func _test_controls_screen() -> void:
 	var c := spawn(Game.SCENE_CONTROLS) as ControlsScreen
 	await frames(3)
 	check(get_viewport().gui_get_focus_owner() == c._player_sel, "controls focuses Player selector")
+	# Rebindable rows first; the fixed ones under them are reached by the pad too.
+	var rows := c._rows_box.get_children()
+	var n := c._row_buttons.size()
+	check(rows.slice(0, n) == c._row_buttons.values() and (rows[n] as Label).text == ControlsScreen.FIXED_TITLE
+			and rows.size() == n + 1 + ControlsScreen.PAD_FIXED_ROWS.size() + ControlsScreen.COMBO_ROWS.size(),
+			"actions to rebind come first, then the fixed ones")
+	check((rows[n - 1] as Control).get_node((rows[n - 1] as Control).focus_neighbor_bottom) == rows[n + 1],
+			"down goes from the last action to the fixed rows")
+	(rows[-1] as Control).grab_focus()
+	await frames(2)
+	check(c._scroll.get_global_rect().grow(1.0).encloses((rows[-1] as Control).get_global_rect()),
+			"the last fixed row scrolls into view")
 	c._device_sel.cycle(1)  # -> Keyboard
 	await frames(2)
 	check(c.kind == Bindings.Kind.KEYBOARD and c._row_buttons.has("MOVE_FORWARD"), "keyboard rows listed")

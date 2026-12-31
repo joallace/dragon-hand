@@ -54,7 +54,7 @@ immediate stream (`fighter_event`, `fighter_state`, `director_event`; keyed
 by tick/sim_id/kind, muted during a rollback resim) drives VFX, SFX, shakes,
 flashes; the confirmed stream (`confirmed_event`; instant offline,
 `rollback_to`/`confirm_through` online) drives match flow, banners, results
-and `RunStats` (co-op per-player stats). Timer, enemies left, bars and the
+and `RunStats` (per-player stats, co-op and versus). Timer, enemies left, bars and the
 ki loop read state; only structural director signals (spawn/remove) are
 connected directly.
 

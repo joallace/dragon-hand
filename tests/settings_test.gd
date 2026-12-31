@@ -558,6 +558,30 @@ func _test_graphics_page() -> void:
 	p.resolve(true)
 	await frames(2)
 
+	# Width / Height only show for a custom size.
+	check(g.size_sel.current() != GraphicsPage.CUSTOM_LABEL and not g.width_step.visible and not g.height_step.visible,
+			"a preset size hides Width / Height")
+	var at := g.size_sel.index
+	g.size_sel.cycle(g.size_sel.options.size() - 1 - at)
+	check(g.size_sel.current() == GraphicsPage.CUSTOM_LABEL and g.width_step.visible and g.height_step.visible
+			and not g.has_pending(), "picking Custom shows them, the size unchanged")
+	check(g.size_sel.get_node(g.size_sel.focus_neighbor_bottom) == g.width_step, "and down reaches Width")
+	g.width_step.nudge(-1)
+	g.width_step.nudge(1)
+	check(g.width_step.visible and g.size_sel.current() == GraphicsPage.CUSTOM_LABEL,
+			"editing through a preset's size keeps the rows")
+	g.size_sel.cycle(at - g.size_sel.index)
+	check(not g.width_step.visible and g.size_sel.index == at and not g.has_pending(), "a preset hides them again")
+	# A custom size nobody confirms: back to the preset, focus on a row that shows.
+	g.width_step.set_value_user(1000)
+	g.width_step.grab_focus()
+	g.apply_pending()
+	await frames(2)
+	prompt_in(s).resolve(false)
+	await frames(3)
+	check(not g.width_step.visible and get_viewport().gui_get_focus_owner() == g.size_sel,
+			"reverting a custom size hides them, focus on Window size")
+
 	# Custom size through the steppers picks "Custom".
 	g.width_step.set_value_user(1000)
 	check(g.size_sel.current() == GraphicsPage.CUSTOM_LABEL and g.pending_size.x == 1000,

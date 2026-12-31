@@ -407,7 +407,7 @@ static func _action(n: StringName) -> InputEventAction:
 
 
 ## The new-run fighter select: the preview, card and strip follow the pick,
-## left / right on the strip step it, Difficulty is a plain button (no Boss
+## left / right on the strip step it, Difficulty is hidden (and no Boss
 ## stats row), accept on the strip starts the run with fighter 1.
 func _test_fighter_select(s: StoryScreen) -> void:
 	var sel := s._select
@@ -418,15 +418,9 @@ func _test_fighter_select(s: StoryScreen) -> void:
 	var diff := s.find_child("Difficulty", true, false) as OptionSelector
 	_check(diff != null and diff.options == UiTheme.tuning().story_difficulties \
 			and diff.index == UiTheme.tuning().story_difficulty_default, "a Difficulty button (default pick)")
-	if diff != null:
-		var u := UiTheme.tuning()
-		var room := diff.size.x - 2.0 * (2.0 * u.step_arrow_inset + u.button_point + u.step_arrow_size.x)
-		var df := diff.get_theme_font(&"font")
-		var dfs := diff.get_theme_font_size(&"font_size")
-		var dw := df.get_string_size(diff.text, HORIZONTAL_ALIGNMENT_LEFT, -1, dfs).x
-		_check(dw <= room + 1.0,
-				"Difficulty text fits between its arrows (w=%.1f room=%.1f size=%.1f fs=%d)" % [
-				dw, room, diff.size.x, dfs])
+	_check(not diff.visible and sel.roster.get_node(sel.roster.focus_neighbor_bottom) == sel.start_button
+			and sel.start_button.get_node(sel.start_button.focus_neighbor_top) == sel.roster,
+			"it is hidden (nothing uses it yet) and the focus loop skips it")
 	_check(sel.pick == 0 and sel.lineup().visual_of(0) != null \
 			and sel.lineup().visual_of(0).preview_def.id == ids[0], "the big preview shows the first fighter")
 	sel._on_roster_input(_action(&"ui_right"))

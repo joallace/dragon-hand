@@ -22,8 +22,8 @@ var curtain: CanvasLayer
 ## Config for the match about to start / in progress.
 var current_config: MatchConfig
 ## Filled when a match ends: {"winner_slot": int, "wins": PackedInt32Array, "config": MatchConfig}
-## plus, after a co-op run, RunStats.result(): "stats" (team-0 slot -> per-
-## player counters) and "run" (cleared, frames, seconds, waves_cleared).
+## plus RunStats.result(): "stats" (slot of config.players -> per-player
+## counters) and "run" (cleared, frames, seconds, waves_cleared).
 var last_result: Dictionary = {}
 ## The offline match behind the results screen, out of the tree (a
 ## MatchScene, untyped like `curtain`: the autoload doesn't pull in the

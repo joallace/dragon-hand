@@ -17,6 +17,8 @@ const PIXEL_SIZES: Array[int] = [1, 3]
 ## A realistic long SDL pad name, to check device labels clip.
 const LONG_PAD_NAME := "PS5 DualSense Wireless Controller (Bluetooth, Extended Report Mode)"
 const TOLERANCE := 1.0
+## The landscape canvas at 150% UI scale (1152x648 / 1.5).
+const BIG_UI_SCALE_SIZE := Vector2i(768, 432)
 ## Online co-op: fake remote peers and a profile name of Tuning.net.name_max_len.
 const REMOTE_PEERS: Array[int] = [7, 8, 9]
 const LONG_PLAYER_NAME := "Supercalifragili"
@@ -49,11 +51,48 @@ func _ready() -> void:
 			await _run_all("%s%s" % [s, " pixel" if pixel > 1 else ""])
 			_vp.queue_free()
 			await frames(2)
+	await _check_big_ui_scale()
 	Settings.video.set_pixel_size(real_pixel)
 	Settings.video_applied.emit()
 	PlatformCaps.webrtc = real_webrtc
 	print("UI_LAYOUT %s (%d failures)" % ["OK" if _fails == 0 else "FAIL", _fails])
 	get_tree().quit(0 if _fails == 0 else 1)
+
+
+## Landscape at 150% UI scale: the versus results' row of buttons still fits
+## across; and the arrows of the Controls' compact rows stay inside them.
+func _check_big_ui_scale() -> void:
+	_vp = SubViewport.new()
+	_vp.size = BIG_UI_SCALE_SIZE
+	_vp.gui_disable_input = true
+	add_child(_vp)
+	var saved := Game.last_result
+	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.LOCAL_VERSUS)
+	for i in 2:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.character_id = MenuHelpers.character_ids()[0]
+		cfg.players.append(p)
+	Game.last_result = {"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": cfg}
+	var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
+	_vp.add_child(r)
+	await frames(4)
+	var span := r._list.get_global_rect()
+	check(r._list.get_child_count() == 3 and span.position.x >= -TOLERANCE and span.end.x <= _vp.size.x + TOLERANCE,
+			"150%% UI scale: the results buttons fit across (%s)" % span)
+	r.queue_free()
+	Game.last_result = saved
+	var c := (load(Game.SCENE_CONTROLS) as PackedScene).instantiate() as ControlsScreen
+	_vp.add_child(c)
+	await frames(4)
+	var inside := true
+	for a in c._player_sel.arrows:
+		inside = inside and c._player_sel.get_global_rect().encloses(a.get_global_rect()) \
+				and absf(a.get_global_rect().get_center().y - c._player_sel.get_global_rect().get_center().y) <= TOLERANCE
+	check(inside and c._player_sel.arrows.size() == 2, "compact rows keep their arrows inside, centred")
+	c.queue_free()
+	_vp.queue_free()
+	await frames(2)
 
 
 func _run_all(tag: String) -> void:
@@ -604,7 +643,7 @@ func _check_results(tag: String) -> void:
 		if i < 2:
 			vs.players.append(p)
 	var stats := {}
-	for i in 3:
+	for i in 4:
 		stats[i] = {RunStats.KOS: 12, RunStats.DAMAGE: 4321.0, RunStats.BEST_COMBO: 23,
 				RunStats.REVIVES: 3, RunStats.PERFECT_DODGES: 17}
 	# Four online players with long names: four plates in a row, 5-round pips.
@@ -618,8 +657,8 @@ func _check_results(tag: String) -> void:
 		p.display_name = LONG_PLAYER_NAME
 		ffa.players.append(p)
 	var results: Array[Dictionary] = [
-		{"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": vs},
-		{"winner_slot": 2, "wins": PackedInt32Array([1, 0, 5, 1]), "config": ffa},
+		{"winner_slot": 0, "wins": PackedInt32Array([2, 1]), "config": vs, "stats": stats},
+		{"winner_slot": 2, "wins": PackedInt32Array([1, 0, 5, 1]), "config": ffa, "stats": stats},
 		{"winner_slot": 0, "wins": PackedInt32Array([1, 0]), "config": coop, "stats": stats,
 				"run": {"cleared": true, "frames": 7380, "seconds": 123.0, "waves_cleared": 3}},
 	]
@@ -627,7 +666,7 @@ func _check_results(tag: String) -> void:
 		Game.last_result = res
 		var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
 		_vp.add_child(r)
-		await _assert_results_fit(r, "results screen (%s) %s" % ["co-op" if res.has("stats") else "versus", tag])
+		await _assert_results_fit(r, "results screen (%s) %s" % ["co-op" if ResultsScreen.is_coop(res) else "versus", tag])
 		if r._plate_list.size() > 1:
 			var overlap := false
 			for i in r._plate_list.size() - 1:

@@ -1,7 +1,8 @@
 class_name ControlsScreen
 extends Control
 ## Controls settings: pick Player (P1/P2) and Device (Gamepad/Keyboard), then
-## select an action row to rebind it. Bindings show as button glyphs
+## select an action row to rebind it; the fixed inputs and combos are listed
+## under them (FIXED_TITLE), focusable only to scroll to. Bindings show as button glyphs
 ## (PromptLabel). Two more rows set the button prompts every menu shows:
 ## which device (Auto = the last one used) and the gamepad glyph style
 ## (Auto = per controller); see the Prompts autoload. "2nd keyboard player"
@@ -69,6 +70,8 @@ const COMBO_ROWS := [
 	["Throw break", "Guard as you're grabbed (facing the thrower)"],
 	["Smash", "Hold Light, release + Fwd / Back / Left / Right"],
 ]
+
+const FIXED_TITLE := "Moves and combos (fixed)"
 
 ## When true, Back emits `closed` and frees this node instead of going to
 ## the main menu.
@@ -291,6 +294,10 @@ func _fit_controls() -> void:
 				_pad_setup_btn, _reset_btn, _back_btn]:
 			if c != null:
 				c.custom_minimum_size.x = ctrl_w
+		# Lower than the buttons: the list keeps the height.
+		for c: Button in [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel, _touch_sel]:
+			c.theme_type_variation = &"CompactButton"
+			c.custom_minimum_size.y = u.compact_button_height
 	_fit_row_padding()
 
 
@@ -340,12 +347,6 @@ func _rebuild_rows() -> void:
 	_row_buttons.clear()
 	_row_values.clear()
 
-	if kind == Bindings.Kind.PAD:
-		for fr in PAD_FIXED_ROWS:
-			_rows_box.add_child(_make_row(fr[0], fr[1] + "   (fixed)", false))
-	for cr in COMBO_ROWS:
-		_rows_box.add_child(_make_row(cr[0], cr[1], false))
-
 	for action in Bindings.actions_for(kind):
 		var row := _make_row(ACTION_NAMES.get(action, String(action).capitalize()), "", true)
 		var btn := row as Button
@@ -353,6 +354,11 @@ func _rebuild_rows() -> void:
 		_row_buttons[action] = btn
 		_row_values[action] = row.get_meta("value_label")
 		_rows_box.add_child(row)
+	var head := MenuHelpers.label(FIXED_TITLE)
+	head.add_theme_color_override("font_color", UiTheme.tuning().color_gold)
+	_rows_box.add_child(head)
+	for fr: Array in (PAD_FIXED_ROWS if kind == Bindings.Kind.PAD else []) + COMBO_ROWS:
+		_rows_box.add_child(_make_row(fr[0], fr[1], false))
 	# The status line's glyphs are this profile's.
 	_status.kind = kind
 	_status.slot = slot
@@ -382,6 +388,11 @@ func _make_row(name_text: String, value_text: String, focusable: bool) -> Contro
 		sb.content_margin_left = u.controls_row_padding_portrait if _portrait else 30.0
 		sb.content_margin_right = u.controls_row_right_padding_portrait if _portrait else 30.0
 		row.add_theme_stylebox_override("panel", sb)
+		# Focusable: a pad scrolls down to it like to any row.
+		sb.border_color = u.color_focus
+		row.focus_mode = Control.FOCUS_ALL
+		row.focus_entered.connect(sb.set_border_width_all.bind(u.controls_info_focus_width))
+		row.focus_exited.connect(sb.set_border_width_all.bind(0))
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hb := HBoxContainer.new()
 	hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -422,6 +433,8 @@ func _relink_focus() -> void:
 	var chain: Array = [_player_sel, _device_sel, _prompt_sel, _style_sel, _kb2_sel, _touch_sel, _pad_setup_btn]
 	for action in _row_buttons:
 		chain.append(_row_buttons[action])
+	chain.append_array(_rows_box.get_children().filter(
+			func(c: Node) -> bool: return not bool(c.get_meta("focusable_row", true))))
 	chain.append(_reset_btn)
 	if not embedded:
 		chain.append(_back_btn)

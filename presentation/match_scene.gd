@@ -13,7 +13,7 @@ extends Node
 ##   │                            (cosmetic) and confirmed (match flow) streams
 ##   ├─ MatchSfx                  sound effects (via the Sfx autoload)
 ##   ├─ MatchMusic                match state for the song (via Music)
-##   ├─ RunStats                  co-op only: results-screen stats from events
+##   ├─ RunStats                  results-screen stats from events
 ##   ├─ ViewLayout (Control)      split screen / single view SubViewports,
 ##   │                            each with a FighterCamera sharing World3D
 ##   │                            (+ a CameraModeBadge per view, and a
@@ -50,7 +50,7 @@ var coop_huds: Dictionary = {}  # view slot -> CoopViewHud (co-op only)
 var mode_badges: Dictionary = {}  # view slot -> CameraModeBadge (every mode)
 var spectators: StorySpectators  # story only: fighters waiting ringside
 var crowd: CrowdSfx  # story only: their sounds
-var run_stats: RunStats  # co-op only
+var run_stats: RunStats
 var driver: RollbackDriver  # online only
 var net_overlay: NetOverlay  # online only
 var recorder: ReplayRecorder
@@ -122,9 +122,8 @@ func _ready() -> void:
 	add_child(music)
 	music.setup(director, hub, pause_menu)
 
-	if config.mode == MatchConfig.Mode.COOP:
-		run_stats = RunStats.new()
-		add_child(run_stats)
+	run_stats = RunStats.new()
+	add_child(run_stats)
 
 	# Structural: views are built for the spawned fighters (the hub watches
 	# fighters joining / leaving by itself).
@@ -133,8 +132,7 @@ func _ready() -> void:
 	# confirmed match_ended, so a rolled-back KO never ends the match.
 	hub.director_event.connect(_on_director_event)
 	hub.confirmed_event.connect(_on_confirmed_event)
-	if run_stats != null:
-		run_stats.setup(director, hub, config)
+	run_stats.setup(director, hub, config)
 	if is_online_match():
 		_start_online()
 	else:
@@ -336,8 +334,7 @@ func restart() -> void:
 	hud.reset()
 	for ch: CoopViewHud in coop_huds.values():
 		ch.reset()
-	if run_stats != null:
-		run_stats.reset()
+	run_stats.reset()
 	director.restart()
 	# After the restart: its load drops blasts / beams, which VfxManager
 	# would otherwise keep fading where they were.
@@ -372,7 +369,7 @@ func _finish(winner_slot: int, generation: int) -> void:
 		return  # restarted since this match ended
 	if driver != null and Net.room != null:
 		Net.room.match_finished()
-	var extra: Dictionary = run_stats.result() if run_stats != null else {}
+	var extra: Dictionary = run_stats.result()
 	extra["replay_path"] = recorder.auto_path
 	extra["end_reason"] = director.end_reason
 	extra["cpu_takeovers"] = cpu_takeover_slots(director)

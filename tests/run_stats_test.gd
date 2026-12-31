@@ -1,5 +1,5 @@
 extends Node
-## RunStats (co-op results counters) and the co-op results screen. Run as a
+## RunStats (results counters, co-op and versus) and the results screen. Run as a
 ## scene:  godot --headless res://tests/run_stats_test.tscn
 ##   1. scripted fighter events on real fighters -> KO attribution, damage,
 ##      best combo, revives given, perfect dodges
@@ -20,6 +20,7 @@ func _ready() -> void:
 	var res := _test_real_run()
 	await _test_results_screen(res)
 	_test_team_text()
+	await _test_versus()
 	print("RUN STATS TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -45,6 +46,47 @@ func _config(players: int, enemies: int) -> MatchConfig:
 		p.cpu_level = Tuning.cpu.level_names.size() - 1
 		cfg.players.append(p)
 	return cfg
+
+
+## Versus: damage to rivals counts for both sides (slot 0's team too), a
+## teammate's or an unlisted slot's (an illusion) doesn't; the plates show it.
+func _test_versus() -> void:
+	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.LOCAL_VERSUS)
+	for i in 4:
+		var p := PlayerSlotConfig.new()
+		p.slot = i
+		p.team = i % 2
+		p.input_kind = PlayerSlotConfig.InputKind.CPU
+		cfg.players.append(p)
+	var parts := _new_run(cfg)
+	var d: MatchDirector = parts[0]
+	var rs: RunStats = parts[1]
+	d.step()
+	var f: Array[Fighter] = []
+	for i in 4:
+		f.append(d.fighter_for_slot(i))
+	_hit(f[1], 0, 10.0, 3, 1)
+	_hit(f[0], 1, 7.0, 2, 2)
+	_hit(f[2], 0, 50.0, 9, 3)  # a teammate
+	_hit(f[3], 0, 1.0, 9, 4, true)  # chip
+	f[1].event.emit(&"perfect_dodge", {"slot": 1, "attacker_slot": 0, "dodge": &"left", "position": Vector3.ZERO})
+	# An illusion of a rival's (the hub stamps the emitter's slot, so sent as confirmed).
+	rs.hub.confirmed_event.emit(d.tick, &"hit", {"slot": MatchDirector.ILLUSION_SLOT_BASE, "team": 1,
+			"attacker_slot": 0, "damage": 40.0, "blocked": false, "combo": 12})
+	var stats: Dictionary = rs.result()["stats"]
+	_check(is_equal_approx(stats[0][RunStats.DAMAGE], 11.0) and stats[0][RunStats.BEST_COMBO] == 3,
+			"versus: rivals only, no teammate or illusion (%s)" % stats[0])
+	_check(is_equal_approx(stats[1][RunStats.DAMAGE], 7.0) and stats[1][RunStats.BEST_COMBO] == 2
+			and stats[1][RunStats.PERFECT_DODGES] == 1, "versus: hits on slot 0's team count (%s)" % stats[1])
+	Game.last_result = {"winner_slot": 0, "wins": PackedInt32Array([1, 0]), "config": cfg, "stats": stats}
+	var r := (load(Game.SCENE_RESULTS) as PackedScene).instantiate() as ResultsScreen
+	add_child(r)
+	await get_tree().process_frame
+	_check(r._plate_list.size() == 4 and r._plate_list[0].stat_values() == ["11", "3", "0"],
+			"versus results: the plate shows damage, best combo, perfect dodges")
+	r.queue_free()
+	Game.last_result = {}
+	await get_tree().process_frame
 
 
 ## Director + hub + RunStats wired like MatchScene does.

@@ -1,6 +1,6 @@
 extends Node
 ## Screenshots menu screens (needs a window, no --headless):
-##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_intro,story_walk,story_fork,story_start,story_fight,story_hq,story_spin,story_shop,story_boon,story_boon_taken,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id> settle=<n>]
+##   godot res://tools/menu_shot.tscn --resolution 1152x648 -- out=<dir> [only=main_menu,settings,controls,join_online,story_select,story,story_continue,story_intro,story_walk,story_fork,story_start,story_fight,story_hq,story_spin,story_shop,story_boon,story_boon_taken,stage_picker,pad_setup_pick,pad_setup_capture,pad_setup_test pixel=3 stage=<n> pick=<id> settle=<n>]
 ## Each screen is saved as <out>/menu_<name>.png; `pixel=<n>` turns the pixel
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1); `pick=<id>` picks that fighter on
@@ -24,6 +24,8 @@ const SCREENS := {
 	"story_select": Game.SCENE_STORY,
 	# A run at stage 3 (Game.story_run, never the suspend file).
 	"story": Game.SCENE_STORY,
+	# The main menu with that run to go on with.
+	"story_continue": Game.SCENE_MAIN_MENU,
 	# A new run's opening partway in, then a walk out of a fork, the fork with the
 	# cursor on its second exit, and the globe spun away.
 	"story_intro": Game.SCENE_STORY,

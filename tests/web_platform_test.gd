@@ -28,6 +28,7 @@ func _ready() -> void:
 	Net.settings = OnlineSettings.load_from(TEMP_CFG)
 	PlatformCaps.web = true
 	PlatformCaps.webrtc = false
+	StorySave.path = "user://web_platform_test_none.dat"  # a real saved run would change the main menu
 	_test_caps()
 	_test_net()
 	_test_viewport()

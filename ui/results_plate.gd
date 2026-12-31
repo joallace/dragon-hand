@@ -3,7 +3,8 @@ extends PanelContainer
 ## A versus results plate, one under each fighter of the results lineup: the
 ## player's tag (slot colour; dim for a CPU) over the character's name, and
 ## a row of win pips (one diamond per round needed to win, filled per round
-## won; past Tuning.ui.results_plate_max_pips the wins as a number). The
+## won; past Tuning.ui.results_plate_max_pips the wins as a number), then
+## the match's stats when there are any (`stats`: [label, value] rows). The
 ## winning team's plates are lit in their slot colour with a glow and a
 ## WINNER tab drawn over the top edge (outside the layout: it takes no
 ## height); with `dimmed` (a loser, not a draw) the plate is tinted down.
@@ -21,11 +22,13 @@ var _tag: Label
 var _name: Label
 var _pips: Pips
 var _count: Label
+## The stats' values, in order.
+var _stats: Array[Label] = []
 var _tab_box: LacquerBox
 
 
 func _init(p_tag: String, p_name: String, p_wins: int, p_rounds: int, p_color: Color,
-		p_winner: bool, p_dimmed: bool, tag_color := Color(0, 0, 0, 0)) -> void:
+		p_winner: bool, p_dimmed: bool, tag_color := Color(0, 0, 0, 0), stats: Array[PackedStringArray] = []) -> void:
 	tag_text = p_tag
 	name_text = p_name
 	wins = p_wins
@@ -53,6 +56,10 @@ func _init(p_tag: String, p_name: String, p_wins: int, p_rounds: int, p_color: C
 	else:
 		_count = _line(str(wins), _tag_font(), u.results_plate_tag_font, u.color_text)
 		lines.add_child(_count)
+	if not stats.is_empty():
+		lines.add_child(MenuHelpers.spacer(u.results_plate_stat_gap))
+	for s in stats:
+		lines.add_child(_stat_row(s[0], s[1]))
 	if winner:
 		_tab_box = LacquerBox.new()
 		_tab_box.bg_color = color
@@ -121,6 +128,21 @@ static func _line(text: String, font: Font, font_size: int, c: Color) -> Label:
 	return l
 
 
+## "Damage ... 432": the label trims first on a narrow plate.
+func _stat_row(label: String, value: String) -> HBoxContainer:
+	var u := UiTheme.tuning()
+	var row := HBoxContainer.new()
+	var l := _line(label, UiTheme.tight_font(), u.results_plate_stat_font, u.color_text_dim)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	var v := _line(value, UiTheme.tight_bold_font(), u.results_plate_stat_font, u.color_text)
+	v.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	row.add_child(v)
+	_stats.append(v)
+	return row
+
+
 ## The WINNER tab, centred on the top edge (half over it), after the plate's
 ## own box; the lines sit below it.
 func _draw() -> void:
@@ -165,6 +187,10 @@ func tag_label() -> Label:
 
 func count_label() -> Label:
 	return _count
+
+
+func stat_values() -> Array:
+	return _stats.map(func(l: Label) -> String: return l.text)
 
 
 ## Diamond pips, drawn (the fonts have no such glyph); a winner's glow past

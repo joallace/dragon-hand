@@ -1,6 +1,7 @@
 class_name OptionSelector
 extends Button
-## Focusable "Label   value" row with a "<" / ">" StepArrow at each end.
+## Focusable row, its label at the left and value at the right, with a "<" /
+## ">" StepArrow at each end (`text` is both: "Label   value").
 ## ui_left / ui_right (d-pad, stick, arrows) cycle values while focused;
 ## ui_accept cycles forward; a click / tap on an arrow steps its way; a tap
 ## elsewhere on the row cycles back on its left third, forward elsewhere, as
@@ -24,6 +25,7 @@ func _init() -> void:
 	arrows = MenuHelpers.add_step_arrows(self, func(dir: int) -> void:
 		grab_focus()
 		cycle(dir))
+	MenuHelpers.hide_own_text(self)
 
 
 func _ready() -> void:
@@ -79,6 +81,7 @@ func _gui_input(event: InputEvent) -> void:
 func _draw() -> void:
 	for a in arrows:
 		a.disabled = disabled
+	MenuHelpers.draw_row_text(self, label_text, current())
 
 
 func _refresh() -> void:

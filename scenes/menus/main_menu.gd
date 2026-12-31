@@ -3,7 +3,8 @@ extends Control
 ## "Join online" needs an online transport and "Quit" a closable window
 ## (Quit is absent on web, PlatformCaps). A web invite link's room code
 ## (Net.boot_join_code) opens the join screen joining it. On web, a
-## fullscreen toggle sits in the top-right corner (FullscreenButton).
+## fullscreen toggle sits in the top-right corner (FullscreenButton). A solo
+## story run to go on with comes first, in Story's place (saved_run).
 
 const TITLE := "DRAGON HAND"
 const TAGLINE := "FORGE THE HAND  ·  WAKE THE DRAGON"
@@ -46,7 +47,15 @@ func _ready() -> void:
 	col.add_child(_tagline)
 	col.add_child(MenuHelpers.spacer(u.main_menu_title_gap))
 
-	var buttons: Array = [MenuHelpers.button("Play", _on_play), MenuHelpers.button("Story", _on_story)]
+	var buttons: Array = [MenuHelpers.button("Play", _on_play)]
+	var run := saved_run()
+	if run != null:
+		var resume := MenuHelpers.button("Continue Story: stage %d" % (run.stage + 1), _on_story)
+		resume.icon = CharacterRegistry.portrait(StringName(run.players[0]["character"]))
+		resume.add_theme_constant_override("icon_max_width", u.main_menu_icon)
+		buttons.push_front(resume)
+	else:
+		buttons.append(MenuHelpers.button("Story", _on_story))
 	if Net.online_available():
 		buttons.append(MenuHelpers.button("Join online", _on_join_online))
 	buttons.append(MenuHelpers.button("How to Play", _on_how_to_play))
@@ -62,7 +71,7 @@ func _ready() -> void:
 	_message.visible = not Net.pending_message.is_empty()
 	Net.pending_message = ""
 	col.add_child(_message)
-	_prompt = MenuHelpers.prompt("{accept} select     {back} back")
+	_prompt = MenuHelpers.prompt("{accept} select")
 	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_prompt)
 	add_child(MenuHelpers.centered(col))
@@ -145,6 +154,15 @@ func _unhandled_input(event: InputEvent) -> void:
 ## has a Back button of its own.
 func touch_back_visible() -> bool:
 	return false
+
+
+## The solo story run Story goes on with (Game.story_run, else the suspend
+## file), or null: none, over, or lost by leaving it mid-stage.
+static func saved_run() -> StoryRun:
+	var run := Game.story_run
+	if run == null or run.is_party():
+		run = StorySave.load_run()["run"]
+	return run if run != null and not run.is_over() and not run.in_stage else null
 
 
 ## The solo run: a party's (saved) is taken up again in the lobby's Story tab.

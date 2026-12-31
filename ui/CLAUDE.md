@@ -1,12 +1,12 @@
 # ui/
 
-Widgets: `OptionSelector`, `NumberStepper` (value rows: "Label   value"
+Widgets: `OptionSelector`, `NumberStepper` (value rows: label left, value right,
 between two `StepArrow` buttons, `MenuHelpers.add_step_arrows`; text too
 long for the room steps its font down, `fit_row_text`), `StepArrow` (a "<"
 / ">" plate with a ScrollArrow chevron; also the lobby's options and card
 rows), `FullscreenButton` (web page fullscreen, corner marks),
 `ConfirmPrompt`, `ResultsPlate`
-(versus results: a fighter's tag, character and win pips), `ScrollArrow` +
+(versus results: a fighter's tag, character, win pips and match stats), `ScrollArrow` +
 `PagePips` ("more this way" chevron and position pips of a scrolling strip,
 the stage picker's; the chevron also on the lobby's `CharacterStrip`;
 pixel-grid aware). Screens live in

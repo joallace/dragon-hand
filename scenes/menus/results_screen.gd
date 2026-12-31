@@ -5,7 +5,8 @@ extends Control
 ##    "config": MatchConfig}
 ## Versus: the headline names the winner (a team of 2+ by every tag, "P1 &
 ## P3 WIN!") in the winner slot's colour; under each fighter of the lineup a
-## ResultsPlate (tag, character, win pips of config.rounds_to_win; the
+## ResultsPlate (tag, character, win pips of config.rounds_to_win, the
+## match's stats: RunStats.VERSUS_ROWS from "stats"; the
 ## winning team's lit with a WINNER tab, the others dimmed unless it's a
 ## draw). tally_text (the teams with their wins on one line) is only shown
 ## when there are no fighters to show (no config).
@@ -21,8 +22,8 @@ extends Control
 ## winning team, a cleared run) or defeat (everyone else, a draw, a wiped
 ## run) once, then hold its last pose (StateTracks.result_key). Versus: a
 ## strip under the headline, a column per fighter in the tally's order.
-## Co-op: inside the stats card, each fighter over its own column; the
-## local buttons go side by side to leave the room.
+## Co-op: inside the stats card, each fighter over its own column. The
+## local buttons go side by side to leave the room (stacked upright).
 ##
 ## Online (the config is_online(); docs/SPEC_online.md §10.6, §13) the buttons
 ## (a two-column grid; the vote / save lines show only when they say something) are
@@ -143,18 +144,15 @@ func _ready() -> void:
 				MenuHelpers.button("Change Setup", _on_change_setup),
 				MenuHelpers.button("Main Menu", _on_main_menu),
 			]
-		if is_coop(res):
-			# Side by side under the stats: the fighters take the height
-			# (stacked upright: _apply_orientation).
-			var row := BoxContainer.new()
-			row.alignment = BoxContainer.ALIGNMENT_CENTER
-			row.add_theme_constant_override("separation", u.list_separation)
-			for b: Button in buttons:
-				b.custom_minimum_size.x = u.results_coop_button_width
-				row.add_child(b)
-			_list = row
-		else:
-			_list = MenuHelpers.vlist(buttons)
+		# Side by side under the stats: the fighters take the height
+		# (stacked upright: _apply_orientation).
+		var row := BoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", u.list_separation)
+		for b: Button in buttons:
+			b.custom_minimum_size.x = u.results_row_button_width
+			row.add_child(b)
+		_list = row
 		col.add_child(_list)
 	add_child(MenuHelpers.centered(col))
 	resized.connect(_relayout)
@@ -363,11 +361,16 @@ func _fit_buttons() -> void:
 		var btn_w := minf(u.button_min_size.x, avail_w)
 		for c in _list.get_children():
 			if c is Button:
+				(c as Button).theme_type_variation = &""
 				(c as Button).custom_minimum_size.x = btn_w
-	elif _list is BoxContainer and is_coop(Game.last_result):
+	elif _list is BoxContainer:
+		# A big UI scale leaves less than their full width: narrower, in the smaller face.
+		var n := _list.get_child_count()
+		var share := (avail_w - (n - 1) * u.list_separation) / maxi(n, 1)
 		for c in _list.get_children():
 			if c is Button:
-				(c as Button).custom_minimum_size.x = u.results_coop_button_width
+				(c as Button).theme_type_variation = &"CompactButton" if share < u.results_row_button_width else &""
+				(c as Button).custom_minimum_size.x = minf(u.results_row_button_width, share)
 	else:
 		for c in _list.get_children():
 			if c is Button:
@@ -380,7 +383,7 @@ func _apply_orientation(portrait: bool) -> void:
 	_portrait = portrait
 	if _list is GridContainer:
 		(_list as GridContainer).columns = 1 if portrait else UiTheme.tuning().results_online_coop_button_columns
-	elif _list is BoxContainer and is_coop(Game.last_result):
+	elif _list is BoxContainer:
 		(_list as BoxContainer).vertical = portrait
 	_relayout()
 
@@ -493,13 +496,17 @@ func _make_plates(entries: Array[Dictionary], res: Dictionary, cfg: MatchConfig)
 	_plates.add_theme_constant_override("separation", 0)
 	_plates.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate_list.clear()
+	var stats: Dictionary = res.get("stats", {})
 	for e in entries:
 		var slot: int = e["slot"]
+		var rows: Array[PackedStringArray] = []
+		for row: Array in RunStats.VERSUS_ROWS if stats.has(slot) else []:
+			rows.append(PackedStringArray([row[1], stat_text(stats, slot, row[0])]))
 		var p := cfg.players[_player_index(cfg, slot)]
 		var team := _team_of(p)
 		var plate := ResultsPlate.new(cfg.player_tag(slot), MenuHelpers.character_name(p.character_id),
 				wins[team] if team < wins.size() else 0, cfg.rounds_to_win, cfg.color_of(slot),
-				e["won"], not draw and not e["won"], _tag_color(cfg, slot, PackedInt32Array()))
+				e["won"], not draw and not e["won"], _tag_color(cfg, slot, PackedInt32Array()), rows)
 		var cell := CenterContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE

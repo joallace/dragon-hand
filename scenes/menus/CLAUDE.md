@@ -20,8 +20,8 @@ CPU under the touch player's card, `ui_cancel` = `touch_back()`;
 cards two to a row keeping to their content, Ready / Leave stacked, the
 lineup taking the height left with its columns ordered to the cards'
 halves (`lineup_columns` / `lineup_column_of`)),
-join-online screen (recent hosts), main menu (web: a fullscreen button in
-its top-right corner), settings hub (`SettingsScreen`: LB/RB
+join-online screen (recent hosts), main menu (a saved solo run puts Continue
+Story first; web: a fullscreen button in its top-right corner), settings hub (`SettingsScreen`: LB/RB
 tabs Graphics / Audio / Controls / Online, pages in
 `scenes/menus/settings/`; display changes are debounced then confirmed with
 a revert countdown; web: Graphics' Fullscreen row instead, live through
@@ -39,12 +39,12 @@ their victory or defeat once and hold it, `StateTracks.result_key`; one
 sting (`results_victory` / `results_defeat`) as they start, and each
 track's "sfx" beat cues via `FighterVisual.preview_cue`, once per frame; versus
 under the headline in tally order, a `ResultsPlate` under each fighter
-(tag, character, win pips; winners lit with a WINNER tab), co-op inside the stats card over each
+(tag, character, win pips, `RunStats.VERSUS_ROWS`; winners lit with a WINNER tab), co-op inside the stats card over each
 player's column, the table taking the room left; online: rematch votes,
 lobby, save replay; `tools/results_shot.tscn` screenshots each outcome),
 story (`StoryScreen`: with no run the `StoryFighterSelect` fills the
-screen: menu column with the Difficulty button (a button only: its pick is
-not used yet), a one-slot `LobbyLineup` as the big preview, the stat card
+screen: menu column (its Difficulty button hidden until a run uses the
+pick: `Tuning.ui.story_difficulty_shown`), a one-slot `LobbyLineup` as the big preview, the stat card
 (`StatBars` with `font_size` / `pip_scale`), a sideways-scrolling portrait
 strip; with a run the world map: `StoryMapView`, a low-poly globe
 (one shader over a map baked from `StoryGlobeLand`:

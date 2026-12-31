@@ -14,8 +14,8 @@ extends VBoxContainer
 ## strip starts the run. A click / tap on a portrait picks it, on a chevron
 ## steps that way. Upright: preview, card, strip and menu stacked.
 ##
-## Difficulty is a button only for now: its pick (`difficulty_index`) is
-## not used by the run yet.
+## Difficulty is hidden (Tuning.ui.story_difficulty_shown) until a run uses
+## its pick (`difficulty_index`).
 
 ## Start Run (the button, or accept on the strip).
 signal start_requested
@@ -71,16 +71,17 @@ static func create(p_ids: Array[StringName], p_pick: int, p_difficulty: int, por
 
 func _ready() -> void:
 	Settings.video_applied.connect(_apply_pixel_look)
-	# One loop, up / down: strip, Difficulty, Start Run, Main Menu, strip
+	# One loop, up / down: strip, Difficulty (if shown), Start Run, Main Menu, strip
 	# (beside the preview, geometry alone would wander). Left / right never
 	# leave the menu (they pick the fighter there).
-	roster.focus_neighbor_bottom = roster.get_path_to(difficulty)
-	difficulty.focus_neighbor_top = difficulty.get_path_to(roster)
+	var top: Control = difficulty if difficulty.visible else start_button
+	roster.focus_neighbor_bottom = roster.get_path_to(top)
+	top.focus_neighbor_top = top.get_path_to(roster)
 	menu_button.focus_neighbor_bottom = menu_button.get_path_to(roster)
 	roster.focus_neighbor_top = roster.get_path_to(menu_button)
 	# Tab follows the same loop.
-	roster.focus_next = roster.get_path_to(difficulty)
-	difficulty.focus_previous = difficulty.get_path_to(roster)
+	roster.focus_next = roster.get_path_to(top)
+	top.focus_previous = top.get_path_to(roster)
 	menu_button.focus_next = menu_button.get_path_to(roster)
 	roster.focus_previous = roster.get_path_to(menu_button)
 	for c: Control in [roster, difficulty, start_button, party_button, menu_button]:
@@ -189,6 +190,7 @@ func _build_menu(p_difficulty: int) -> VBoxContainer:
 	difficulty = MenuHelpers.selector("Difficulty", u.story_difficulties,
 			clampi(p_difficulty, 0, maxi(u.story_difficulties.size() - 1, 0)))
 	difficulty.name = "Difficulty"
+	difficulty.visible = u.story_difficulty_shown  # before vlist links the focus
 	start_button = MenuHelpers.button("Start Run", func() -> void: start_requested.emit(), false, START_SOUND)
 	start_button.name = "StartRun"
 	party_button = MenuHelpers.button("Play Together", func() -> void: party_requested.emit())

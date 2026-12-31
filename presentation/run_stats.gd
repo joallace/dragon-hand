@@ -1,6 +1,7 @@
 class_name RunStats
 extends Node
-## Co-op run statistics for the results screen (docs/SPEC_coop_and_teams.md §10). Presentation
+## Match statistics for the results screen: co-op runs
+## (docs/SPEC_coop_and_teams.md §10) and versus (VERSUS_ROWS). Presentation
 ## side: it only listens to MatchEventHub's CONFIRMED stream (fighter events
 ## and director flow; docs/SPEC_online.md §9), so a rolled-back hit or KO is never
 ## counted, and never touches sim state, so it is not saved with the match.
@@ -14,6 +15,8 @@ extends Node
 ##                   each unblocked &"hit")
 ##   revives         &"revived" events naming this player as reviver
 ##   perfect_dodges  &"perfect_dodge" events this player emitted
+## Versus: every fighter of config.players has a record, over all rounds;
+## hits on a teammate or on an illusion don't count.
 ## Team (result()["run"]): cleared, fight frames / seconds (sim ticks between
 ## the confirmed FIGHT phase and run_ended events), waves cleared
 ## (CoopRun.waves_cleared(); -1 outside Waves runs).
@@ -29,6 +32,12 @@ const ROWS: Array = [
 	[DAMAGE, "Damage dealt"],
 	[BEST_COMBO, "Best combo"],
 	[REVIVES, "Revives given"],
+	[PERFECT_DODGES, "Perfect dodges"],
+]
+## The rows of a versus result (on each ResultsPlate).
+const VERSUS_ROWS: Array = [
+	[DAMAGE, "Damage"],
+	[BEST_COMBO, "Best combo"],
 	[PERFECT_DODGES, "Perfect dodges"],
 ]
 
@@ -61,7 +70,7 @@ func setup(p_director: MatchDirector, p_hub: MatchEventHub, p_config: MatchConfi
 	reset_players(config)
 
 
-## One zeroed record per team-0 slot of `cfg`.
+## One zeroed record per slot of `cfg` (co-op: team 0's, enemies aren't listed).
 func reset_players(cfg: MatchConfig) -> void:
 	players.clear()
 	for p in cfg.players:
@@ -171,6 +180,21 @@ func _on_confirmed_event(tick: int, kind: StringName, data: Dictionary) -> void:
 				players[slot][PERFECT_DODGES] += 1
 
 
+## Whether a hit is damage dealt: on an enemy, in versus on a rival fighter.
+func _counts(attacker: int, victim: int, victim_team: int) -> bool:
+	if config.mode == MatchConfig.Mode.COOP:
+		return victim_team != CoopRun.HUMAN_TEAM
+	return players.has(victim) and victim_team != _team_of(attacker)
+
+
+## A listed slot's team (-1 in the config = its own team, the slot).
+func _team_of(slot: int) -> int:
+	for p in config.players:
+		if p.slot == slot:
+			return p.team if p.team >= 0 else p.slot
+	return slot
+
+
 ## &"hit" is emitted by the victim, after its &"ko" when the hit KO'd.
 func _on_hit(victim: int, victim_team: int, data: Dictionary) -> void:
 	var attacker: int = int(data.get("attacker_slot", -1))
@@ -180,7 +204,7 @@ func _on_hit(victim: int, victim_team: int, data: Dictionary) -> void:
 		_ko_pending.erase(victim)
 		_credit_ko(attacker)
 	_last_attacker[victim] = attacker
-	if not players.has(attacker) or victim_team == CoopRun.HUMAN_TEAM:
+	if not players.has(attacker) or not _counts(attacker, victim, victim_team):
 		return
 	var rec: Dictionary = players[attacker]
 	rec[DAMAGE] += float(data.get("damage", 0.0))

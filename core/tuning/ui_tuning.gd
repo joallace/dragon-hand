@@ -155,6 +155,8 @@ extends Resource
 ## Main menu emblem side (px) and the extra gap between tagline and buttons.
 @export var main_menu_emblem_size: float = 124.0
 @export var main_menu_title_gap: float = 4.0
+## The fighter's portrait on Continue Story (px wide).
+@export var main_menu_icon: int = 32
 ## Space (px) kept free above and below the main menu.
 @export var main_menu_vertical_margin: float = 40.0
 ## When the menu is taller than that leaves (16:9: 1152x648), its buttons turn
@@ -410,7 +412,9 @@ extends Resource
 ## picture's height.
 @export var story_select_initial_ratio: float = 0.5
 ## The difficulty button's choices and the one picked at first (the
-## difficulty system itself is not in yet: the pick is not used).
+## difficulty system itself is not in yet: the button stays hidden until a
+## run uses the pick).
+@export var story_difficulty_shown: bool = false
 @export var story_difficulties: PackedStringArray = ["Easy", "Normal", "Hard"]
 @export var story_difficulty_default: int = 1
 
@@ -472,7 +476,7 @@ extends Resource
 @export var results_lineup_delay: float = 0.35
 ## Local co-op: Retry / Change Setup / Main Menu side by side (one row under
 ## the stats, leaving room for the fighters), each this wide (px).
-@export var results_coop_button_width: float = 300.0
+@export var results_row_button_width: float = 300.0
 ## Versus plates (ResultsPlate), one under each fighter of the lineup: at
 ## most this wide (px), and this much narrower than its lineup column.
 @export var results_plate_width: float = 210.0
@@ -486,6 +490,9 @@ extends Resource
 @export var results_plate_tag_font: int = 28
 @export var results_plate_tag_min_font: int = 16
 @export var results_plate_name_font: int = 16
+## Versus stats under the pips (RunStats.VERSUS_ROWS): font, gap over them.
+@export var results_plate_stat_font: int = 15
+@export var results_plate_stat_gap: float = 4.0
 ## Win pips: one diamond per round needed to win (filled per round won), this
 ## big (px, the diamond's width and height) and this far apart; past
 ## max_pips rounds the plate shows the wins as a number instead.
@@ -825,6 +832,8 @@ extends Resource
 ## Controls screen: gap between the controls of a pair (Player / Device...)
 ## side by side (upright they stack, list_separation apart).
 @export var controls_pair_separation: int = 40
+## Frame of the focused fixed row (px).
+@export var controls_info_focus_width: int = 2
 ## Number steppers: held repeats before the fast step kicks in.
 @export var stepper_fast_after_repeats: int = 6
 ## Host port stepper: fast (held) step.
@@ -843,6 +852,8 @@ extends Resource
 ## A value row's text that doesn't fit between its arrows steps its font
 ## down to this size (then trims with an ellipsis).
 @export var step_row_min_font: int = 16
+## Gap between a value row's arrows and its label / value (px).
+@export var step_row_text_gap: float = 12.0
 ## On a lobby card's rows (fighter, colour, team, level): upright a thumb's
 ## target that keeps the card short; sideways as tall as the row (y 0: four
 ## cards across must keep to the screen; the row itself takes taps too).

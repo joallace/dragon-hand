@@ -273,6 +273,11 @@ func _shake(slot_main: int, amount: float) -> void:
 		(cameras[s] as FighterCamera).add_trauma(amount * k)
 
 
+func _shake_all(amount: float) -> void:
+	for c: FighterCamera in cameras.values():
+		c.add_trauma(amount)
+
+
 func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary, hub: MatchEventHub) -> void:
 	var t := Tuning.camera
 	match kind:
@@ -308,6 +313,15 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary, hub: Matc
 			_shake(f.slot, t.trauma_ground_bounce)
 		&"ko":
 			_shake(f.slot, t.trauma_ko)
+		# The final boss's changes: every camera is on him.
+		&"blade_planted": _shake_all(t.trauma_blade_planted)
+		&"fire_wave":
+			_shake_all(t.trauma_fire_wave)
+			flash(-1, Tuning.vfx.ultimate_tint_color, Tuning.vfx.ultimate_tint_duration)
+		&"hoard_dive": _shake_all(t.trauma_hoard_dive)
+		&"hoard_rumble": _shake_all(t.trauma_hoard_rumble)
+		&"hoard_burst": _shake_all(t.trauma_hoard_burst)
+		&"hoard_land": _shake_all(t.trauma_hoard_land)
 		&"ultimate_start":
 			for s: int in cameras:
 				if not _coop or s == f.slot:

@@ -538,6 +538,18 @@ extends Resource
 @export_range(0.0, 10.0) var general_leap_height: float = 2.6
 @export_range(0.0, 1.0) var general_taunt_end: float = 0.95
 
+@export_group("Final boss's changes")
+## His leap into the mountain of gold and back (BossChange; when: the beats in
+## Tuning.boss): height of each arc (m), and frames he goes on under the gold
+## before nothing of him is left.
+@export_range(0.0, 40.0) var change_leap_height: float = 9.0
+@export_range(0.0, 40.0) var change_return_height: float = 12.0
+@export_range(1.0, 60.0) var change_bury_frames: float = 9.0
+## How far he turns to look at the gold: chest, then head on top (deg).
+@export var change_look_yaw: Vector2 = Vector2(38.0, 62.0)
+## Frames between two slip rings lighting up as he cracks his knuckles.
+@export_range(1, 60) var change_ring_frames: int = 11
+
 @export_group("Ringside crowd")
 ## Pose updates per second of a fighter waiting outside the ring (each one
 ## costs about a fighter's animation; web).

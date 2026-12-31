@@ -56,6 +56,8 @@ class Fx:
 	var pos_to := Vector3.ZERO
 	var pos_trans := Tween.TRANS_LINEAR
 	var pos_ease := Tween.EASE_IN_OUT
+	## Falling on top of that (m/s2).
+	var fall := 0.0
 	## Quad size (m): x = width, y = height (length along fx_dir for AXIS).
 	var size_from := Vector2.ONE
 	var size_to := Vector2.ONE
@@ -378,11 +380,45 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			p.y = 0.0
 			shockwave(p, v.ground_bounce_color, v.ground_bounce_size, v.ground_bounce_duration)
 			dust(p, 6, 0.4, 0.8, 0.7)
-		&"hoard_burst":  # Golden Emperor: out of the hoard, gold flying
+		&"blade_planted":  # Emperor: his greatsword driven into the floor for good
 			var p := hub.event_position(f, data, 0.0)
-			ground_ring(p, v.fire_color, v.ultimate_size * 1.3, v.ultimate_duration)
-			sparks(p + up, v.slip_ring_color, v.spark_count_heavy * 2, v.ultimate_duration)
-			dust(p, 12, 0.7, 1.4, 1.2)
+			p.y = 0.0
+			flash(p, v.fire_hot, v.blade_plant_size * 0.35, 0.16)
+			shockwave(p, v.ground_bounce_color, v.blade_plant_size, v.ground_bounce_duration * 1.6)
+			ground_ring(p, v.hoard_color, v.blade_plant_size * 0.6, v.ground_bounce_duration * 1.2)
+			toss(p, v.blade_chip_color, v.blade_plant_chips, v.hoard_coin_size * 0.6, v.hoard_coin_speed * 0.5)
+			dust(p, 10, 0.6, 1.2, 1.4)
+		&"fire_wave":
+			fire_wave(hub.event_position(f, data, 0.0))
+		&"hoard_leap":
+			var p := hub.event_position(f, data, 0.0)
+			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * 1.8, v.ground_bounce_duration * 1.3)
+			dust(p, 12, 0.7, 1.3, 1.6)
+		&"hoard_dive":
+			var p := _gold_spot(f)
+			flash(p, v.hoard_color, v.hoard_glow_size * 0.5, 0.25)
+			toss(p, v.hoard_color, v.hoard_coins_dive, v.hoard_coin_size, v.hoard_coin_speed * 0.8)
+		&"hoard_rumble":  # a glow under the gold, swelling until it erupts
+			var p := _gold_spot(f)
+			var until := (Tuning.boss.golden_burst_frame - Tuning.boss.golden_rumble_frame) / float(Tuning.match_rules.tick_rate)
+			var glow := burst(_ball, ScaleMode.ROUND, v.fire_hot, p, Vector2.ONE * v.hoard_glow_size * 0.1,
+					Vector2.ONE * v.hoard_glow_size * 1.6, until * 2.0)
+			glow.size_trans = Tween.TRANS_QUAD
+			glow.size_ease = Tween.EASE_IN
+			glow.fade_from = 0.5  # (the eruption's own flash takes over)
+			toss(p, v.hoard_color, v.hoard_coins_rumble, v.hoard_coin_size, v.hoard_coin_speed * 0.7)
+		&"hoard_burst":  # Golden Emperor: out of the gold, coins flying
+			var p := _gold_spot(f)
+			flash(p, v.fire_hot, v.hoard_burst_size * 0.7, 0.2)
+			ring(p + Vector3.UP * 2.0, v.hoard_color, v.hoard_burst_size * 1.4, v.ultimate_duration * 0.7)
+			toss(p, v.hoard_color, v.hoard_coins_burst, v.hoard_coin_size * 1.3, v.hoard_coin_speed * 1.3)
+		&"hoard_land":
+			var p := hub.event_position(f, data, 0.0)
+			flash(p, v.fire_hot, v.hoard_land_size * 0.4, 0.2)
+			shockwave(p, v.hoard_color, v.hoard_land_size, v.ultimate_duration)
+			ground_ring(p, v.fire_color, v.hoard_land_size * 0.65, v.ultimate_duration * 0.8)
+			toss(p, v.hoard_color, v.hoard_coins_dive, v.hoard_coin_size * 0.6, v.hoard_coin_speed * 0.6)
+			dust(p, 14, 0.8, 1.5, 2.2)
 		&"kneel":  # his knee hits the floor
 			var p := hub.event_position(f, data, 0.0)
 			p.y = 0.0
@@ -391,6 +427,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			dust(p, 8, 0.5, 0.9, 0.8)
 		&"winded":
 			dust(hub.event_position(f, data, 0.0) + up, 6, 0.4, 0.8)
+		&"boss_phase_changed" when f.in_form_change():  # the final boss: down on a knee first
+			dust(hub.event_position(f, data, 0.0), 8, 0.5, 0.9, 0.8)
 		&"boss_phase_changed":
 			var p := hub.event_position(f, data, 0.0)
 			var elem := FxMaterials.element(f.def)
@@ -555,6 +593,50 @@ func shockwave(feet: Vector3, color: Color, size: float, duration: float) -> voi
 	dust(feet, v.dust_puff_count, v.dust_puff_size.x, v.dust_puff_size.y, size * v.dust_spread)
 
 
+## Where the final boss goes into the gold and comes out of it: his visual knows.
+func _gold_spot(f: Fighter) -> Vector3:
+	var fv := SmoothedVisual.of(f) as FighterVisual
+	return fv.change_spot() if fv != null else f.global_position
+
+
+## `count` chunks (coins, stone chips) thrown up from `pos` at about `speed`,
+## falling back down.
+func toss(pos: Vector3, color: Color, count: int, size: float, speed: float) -> void:
+	var v := Tuning.vfx
+	for i in count:
+		var out := Vector3(randf_range(-1, 1), 0.0, randf_range(-1, 1)) * 0.6
+		var dir := (out + Vector3.UP * randf_range(0.5, 1.3)).normalized()
+		var secs := v.hoard_coin_life * randf_range(0.6, 1.1)
+		var s := size * randf_range(0.6, 1.2)
+		var fx := burst(_chunk, ScaleMode.CHUNK, color.lightened(randf() * 0.35), pos + out * size * 3.0,
+				Vector2(s, s * 1.2), Vector2(s, s * 1.2) * 0.7, secs, 0.0, dir)
+		FxMaterials.param(fx.mi, &"fx_core", v.spark_core)
+		fx.pos_to = fx.pos_from + dir * speed * randf_range(0.5, 1.15) * secs
+		fx.fall = v.hoard_coin_gravity
+
+
+## The wave of fire that throws everyone back: rings over the whole ring, one
+## after the other, tongues of flame riding the first.
+func fire_wave(feet: Vector3) -> void:
+	var v := Tuning.vfx
+	var d := v.fire_wave_duration
+	flash(feet + Vector3.UP * 0.4, v.fire_hot, v.fire_wave_size * 0.1, d * 0.12)  # (small: he is what to look at)
+	ground_ring(feet, v.fire_hot, v.fire_wave_size, d)
+	ground_ring(feet, v.fire_color, v.fire_wave_size * 0.8, d * 1.2)
+	ring(feet + Vector3.UP * 1.4, v.fire_color, v.fire_wave_size * 0.6, d)
+	for i in v.fire_wave_tongues:
+		var a := TAU * (i + randf_range(-0.3, 0.3)) / v.fire_wave_tongues
+		var dir := Vector3(cos(a), 0.0, sin(a))
+		var s := v.fire_wave_tongue_size * randf_range(0.7, 1.3)
+		var from := feet + dir * 1.5 + Vector3.UP * s * 0.4
+		var fx := sprite(Shape.PUFF, v.fire_color.lerp(v.fire_hot, randf() * 0.6), from, Vector2.ONE * s * 0.5,
+				Vector2(s, s * 1.4), d * randf_range(0.8, 1.2))
+		fx.pos_to = from + dir * v.fire_wave_size * 0.42
+		fx.pos_trans = Tween.TRANS_EXPO
+		fx.pos_ease = Tween.EASE_OUT
+		fx.fade_from = 0.5
+
+
 ## `count` dust puffs at `feet`, sized min..max, drifting out by `spread` m.
 func dust(feet: Vector3, count: int, size_min: float, size_max: float, spread: float = 0.4) -> void:
 	var v := Tuning.vfx
@@ -692,6 +774,7 @@ func _start(fx: Fx, color: Color, pos: Vector3, size_from: Vector2, size_to: Vec
 	fx.pos_from = pos
 	fx.pos_to = pos
 	fx.pos_trans = Tween.TRANS_LINEAR
+	fx.fall = 0.0
 	fx.size_from = size_from
 	fx.size_to = size_to
 	fx.size_trans = Tween.TRANS_LINEAR
@@ -709,6 +792,7 @@ func _apply(fx: Fx) -> void:
 	var k := fx.t / fx.duration
 	mi.position = Tween.interpolate_value(fx.pos_from, fx.pos_to - fx.pos_from, fx.t, fx.duration,
 			fx.pos_trans, fx.pos_ease)
+	mi.position.y -= 0.5 * fx.fall * fx.t * fx.t
 	var s: Vector2 = Tween.interpolate_value(fx.size_from, fx.size_to - fx.size_from, fx.t, fx.duration,
 			fx.size_trans, fx.size_ease)
 	s = Vector2(maxf(s.x, 0.001), maxf(s.y, 0.001))

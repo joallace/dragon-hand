@@ -122,8 +122,13 @@ func _process(delta: float) -> void:
 			_ult_t = -1.0
 
 	var d := _desired(delta)
-	global_position = global_position.lerp(d[0], _damp(t.position_damping, delta))
-	_look = _look.lerp(d[1], _damp(t.look_damping, delta))
+	var scene := _scene_framing(d)
+	if scene.is_empty():
+		global_position = global_position.lerp(d[0], _damp(t.position_damping, delta))
+		_look = _look.lerp(d[1], _damp(t.look_damping, delta))
+	else:  # cut from shot to shot, never a step behind
+		global_position = scene[0]
+		_look = scene[1]
 	_orient()
 
 	# FOV punch recovery.
@@ -248,6 +253,18 @@ func _desired(delta: float) -> Array:
 	if coop != null and coop.in_entrance():
 		return _entrance_framing(coop.entering_boss(), pos, look)
 	return [pos, look]
+
+
+## The final boss taking his next form (BossChange.shot): [position, look],
+## easing back to `usual` at its end; empty outside such a scene.
+func _scene_framing(usual: Array) -> Array:
+	var boss := fighter.director.scene_boss()
+	var s := BossChange.shot_of(boss) if boss != null else []
+	if s.is_empty():
+		return []
+	var w := BossChange.shot_weight(BossChange.kind_of(boss),
+			BossChange.frame_of(boss, Engine.get_physics_interpolation_fraction()))
+	return [(usual[0] as Vector3).lerp(s[0], w), (usual[1] as Vector3).lerp(s[1], w)]
 
 
 ## A story general's entrance: low in front of it, following its leap, a

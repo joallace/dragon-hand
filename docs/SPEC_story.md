@@ -237,8 +237,8 @@ the mountain of gold he merges with in phase 3 (§10.3).
   boss then waits seated there (`StorySpectators`) instead of at the rope,
   gets up for the last minion and leaps into the ring from in front of it.
 - **For phase 3:** `DragonHqArena.hoard_centre` / `hoard_surface` /
-  `hoard_peak` (static, by play radius) say where the gold is, so the dive
-  and the dragon's rise can be placed on it. Presentation only: anything the
+  `hoard_peak` (static, by play radius) say where the gold is, and
+  `boss_dive_spot()` where on its slope he dives in and bursts out. Presentation only: anything the
   sim needs there must come from its own tuning, not from the arena.
 
 ### 6.3 Breathers
@@ -540,11 +540,11 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
    pass behind you (his pommel shoves you back out); a missed heavy sticks
    in the floor (`blade_stuck_frames`). Breathes fire at range.
 2. **Dragon Emperor, Dragon Hand** (`dragon_emperor_hand`, skill `slip`):
-   at 55% health he throws the sword, which stays standing in the ring.
+   at 55% health he plants the sword, which stays standing in the ring.
    Fast fists and claws. He slips light hits, a ring round his waist each;
    out of rings he is winded (`slip_winded_frames`), wide open.
 3. **Golden Emperor** (`dragon_emperor_gold`, 4 m, skill `gilded`): beaten,
-   he sinks into the gold and rises as this with a health bar of his own
+   he leaps into the gold and bursts out as this with a health bar of his own
    (`CharacterDef.fresh_health`: he can't be KO'd before it). After God
    Hand's Demon Elvis: a big body on the shared rig, fought like any other.
    No flinching, freezing or throws on him, but he never guards or dodges;
@@ -558,12 +558,30 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
 Each change drops a big health orb (§5.3); beating him drops none. He is CPU
 only (`CharacterRegistry.BOSS_IDS`).
 
+**The two changes are scenes** (`MatchDirector.in_scene()`): nobody else can
+act or be hurt, the round, bleed-out and orb clocks wait, every view shows the
+same shots under black bands, and there is no skipping. The beats are frames
+in `Tuning.boss`, each an event of his.
+
+- *To the Dragon Hand* (`blade_*`, ~2.8 s): he drops to a knee hanging on the
+  sword, rises, lifts it and drives it into the marble (whoever is close is
+  shoved back, unhurt), walks past it and cracks his knuckles as the slip
+  rings light.
+- *To the Golden Emperor* (`golden_*`, ~6.7 s): on one knee he looks back at
+  the gold; a wave of fire throws everyone back, unhurt; he leaps over the
+  throne into the mountain; coins trickle, it trembles and glows, then he
+  bursts out golden and lands in the ring while his new health bar fills.
+  In the sim he never leaves his spot: the flight is drawn
+  (`presentation/fighter/BossChange`, to `Arena.boss_dive_spot()`), and
+  so are the poses, the sword and the shots. A fighter standing between
+  camera and boss isn't drawn.
+
 Looks: a white dragon in gold plate with crimson enamel, crown,
 ermine-collared cape with the Dragon Hand on its back, pearls, rubies and
 sapphires; the last form is the same body in molten gold, the cuirass and
 cape gone for the maw (`build_fighter.py char=dragon_emperor`,
 `dragon_emperor_gold`). `FighterVisual._take_form` replaces the drawn body
-halfway through the change. The greatsword is a prop of its own
+while he is under the gold. The greatsword is a prop of its own
 (`char=greatsword`, origin in the grip; `CharacterDef.weapon_path`). Jewels
 are a material tag (`GEM` in the builder, `PIECE_GEM` in `toon.gdshader`) in
 their palette slot's colour.

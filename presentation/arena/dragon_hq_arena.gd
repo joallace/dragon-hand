@@ -280,6 +280,13 @@ func throne_rise_step() -> float:
 	return Tuning.arena_dragon_hq.throne_rise_step
 
 
+## On the slope facing the ring, high enough to be seen over the throne.
+func boss_dive_spot() -> Variant:
+	var t := Tuning.arena_dragon_hq
+	var z := hoard_centre(radius).y + t.hoard_radius * t.dive_share
+	return Vector3(0.0, hoard_surface(0.0, z, radius), z)
+
+
 # --- stage ----------------------------------------------------------------------
 
 func _build_ground() -> void:

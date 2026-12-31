@@ -567,6 +567,9 @@ func _on_entity_spawned(e: SimEntity) -> void:
 	var v := SmoothedVisual.of(f) as FighterVisual
 	if index == CoopRun.NO_SEAT or v == null:
 		return
+	var gold: Variant = arena.boss_dive_spot()
+	if index == CoopRun.BOSS_SEAT and gold != null:
+		v.dive_spot = gold
 	var b := _body(index)
 	var from := spot(index)
 	if b != null:

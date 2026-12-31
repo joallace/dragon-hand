@@ -127,3 +127,35 @@ extends Resource
 @export var entrance_orbit_deg: float = 50.0
 @export_range(0.01, 0.5) var entrance_blend_in: float = 0.1
 @export_range(0.01, 0.5) var entrance_blend_out: float = 0.12
+
+@export_group("Final boss's changes")
+## Every camera goes to him while he takes his next form (BossChange.shot; when:
+## the beats in Tuning.boss). Distances in his body heights: whole body, upper
+## body, and the ring with everyone thrown back.
+@export var change_wide: float = 1.9
+@export var change_close: float = 1.5
+@export var change_wave: float = 3.0
+## The wave of fire is seen from this far off his facing (deg).
+@export var change_wave_yaw: float = 52.0
+## Frames it stays on the gold once it erupts; and a fighter this close (m) to
+## the line from the camera to him isn't drawn.
+@export var change_burst_hold: float = 20.0
+@export_range(0.0, 5.0) var change_clear_view: float = 1.5
+## Swings around him (deg off his facing, + = his right), from..to: the sword
+## going in, the Dragon Hand after it, and his landing in gold.
+@export var change_blade_yaw: Vector2 = Vector2(-30.0, -10.0)
+@export var change_hand_yaw: Vector2 = Vector2(-46.0, -26.0)
+@export var change_land_yaw: Vector2 = Vector2(-26.0, 4.0)
+## Where it waits before the mountain of gold (m short of where he went in, m
+## above it), and how far it creeps closer while nothing moves.
+@export var change_gold_back: float = 21.0
+@export var change_gold_up: float = 4.0
+@export var change_gold_creep: float = 3.0
+## Frames of its way back to the fight at the end.
+@export var change_blend_out_frames: float = 26.0
+@export var trauma_blade_planted: float = 0.7
+@export var trauma_fire_wave: float = 0.9
+@export var trauma_hoard_dive: float = 0.4
+@export var trauma_hoard_rumble: float = 0.55
+@export var trauma_hoard_burst: float = 0.9
+@export var trauma_hoard_land: float = 1.0

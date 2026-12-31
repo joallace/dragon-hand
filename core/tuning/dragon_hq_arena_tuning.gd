@@ -75,6 +75,9 @@ extends ArenaTuning
 ## Loose pieces on its slopes: big coins, and treasure of each kind.
 @export var hoard_coins: int = 520
 @export var hoard_treasures: int = 26
+## Where the boss goes in (boss_dive_spot): this share of its radius from its
+## middle, toward the ring.
+@export_range(0.0, 1.0) var dive_share: float = 0.36
 
 @export_group("Island")
 ## Its centre lies this far behind the ring (-Z), its mean radius is the play

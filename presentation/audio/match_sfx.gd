@@ -364,8 +364,33 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			_play_at(f, &"vanish", 1.5)
 		&"winded", &"kneel":
 			_play_at(f, &"guard_break", 0.8)
+		# The final boss's changes, centred: every camera is on him.
+		&"blade_planted":
+			Sfx.play(&"hit_slash", 0.6)
+			Sfx.play(&"ground_bounce", 0.6)
+		&"knuckles":
+			Sfx.play(&"hit_block", 1.5)
+		&"fire_wave":
+			Sfx.play(&"ultimate", 0.8)
+			Sfx.play(&"beam_fire", 0.7)
+		&"hoard_leap":
+			Sfx.play(&"dash", 0.6)
+			Sfx.play(&"swing_heavy", 0.6)
+		&"hoard_dive":
+			Sfx.play(&"coin_drop", 0.7)
+			Sfx.play(&"land_sand", 0.7)
+		&"hoard_rumble":
+			Sfx.play(&"beam_charge", 0.6)
+			Sfx.play(&"coin_drop", 0.9)
 		&"hoard_burst":
-			_play_at(f, &"ground_bounce", 0.6)
+			Sfx.play(&"ultimate")
+			Sfx.play(&"ground_bounce", 0.6)
+			Sfx.play(&"coin_drop", 0.6)
+		&"hoard_land":
+			Sfx.play(&"ground_bounce", 0.5)
+			Sfx.play(&"knockdown", 0.6)
+		&"boss_phase_changed" when f.in_form_change():
+			Sfx.play(&"guard_break", 0.7)
 		&"boss_phase_changed":
 			Sfx.play(&"ultimate")
 		&"throw_reversed", &"throw_chain":

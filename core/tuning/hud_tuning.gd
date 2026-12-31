@@ -275,6 +275,8 @@ extends Resource
 ## The bar comes in as the general lands and fills over this share of its
 ## entrance.
 @export_range(0.01, 1.0) var boss_bar_fill_share: float = 0.25
+## The Golden Emperor's own bar: frames it takes to fill once he lands.
+@export_range(1.0, 200.0) var boss_change_fill_frames: float = 50.0
 ## Its entrance: black bands (share of the screen's height, each) and the
 ## name card (y as a share of the height).
 @export_range(0.0, 0.4) var entrance_band_ratio: float = 0.1

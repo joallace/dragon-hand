@@ -47,7 +47,8 @@ screen: menu column with the Difficulty button (a button only: its pick is
 not used yet), a one-slot `LobbyLineup` as the big preview, the stat card
 (`StatBars` with `font_size` / `pip_scale`), a sideways-scrolling portrait
 strip; with a run the world map: `StoryMapView`, a low-poly globe
-(`StoryGlobeLand` land mask) with the nodes at their real lat / lon and
+(one shader over a map baked from `StoryGlobeLand`:
+`tools/generate_story_globe.tscn`; `dimmed` under the shop) with the nodes at their real lat / lon and
 the miniature walking great-circle arcs (`FighterVisual.own_floor`: its
 floor is the globe, not world y = 0), spun by drag / right stick
 (`spin_by`, `recenter`) and swung in on by a new run (`play_intro`), behind

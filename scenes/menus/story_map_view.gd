@@ -27,6 +27,15 @@ signal arrived(node: int)
 ## play_intro ended (or was skipped).
 signal intro_finished
 
+const GLOBE_SHADER := preload("res://scenes/menus/shaders/story_globe.gdshader")
+const AIR_SHADER := preload("res://scenes/menus/shaders/story_atmosphere.gdshader")
+const STARS_SHADER := preload("res://scenes/menus/shaders/story_stars.gdshader")
+## Coast distance, relief and climate, baked by
+## tools/generate_story_globe.tscn (which loads this script: no preload).
+const GLOBE_MAP := "res://assets/ui/story/globe_map.png"
+## Degrees of arc the baked coast distance reaches.
+const COAST_RANGE := 10.0
+
 var _viewport: SubViewport
 var _camera: Camera3D
 var _world: Node3D
@@ -55,8 +64,13 @@ var _label_rects: Dictionary = {}
 ## A panel over the view: labels keep clear of it while it shows.
 var cover: Control
 var _time := 0.0
-## Vector2i(from, to) -> Array of the dots of that arc.
+## Vector2i(from, to) -> the MultiMeshInstance3D of that arc's dots.
 var _segments: Dictionary = {}
+## node -> the plate behind its label (a quad under the Label3D).
+var _plates: Dictionary = {}
+## Something else has the screen (the shop): the map steps back into the
+## dark, without its labels.
+var dimmed := false
 ## Generals' silhouettes (node -> FighterVisual).
 var _silhouettes: Dictionary = {}
 var _portrait := false
@@ -186,6 +200,7 @@ func setup(run: StoryRun, portrait := false) -> void:
 	_label_spot.clear()
 	_label_rects.clear()
 	_segments.clear()
+	_plates.clear()
 	_silhouettes.clear()
 	_visual = null
 	_anchor = null
@@ -220,9 +235,7 @@ func refresh() -> void:
 			col = u.story_map_path_open
 		elif key.x > _run.node:
 			col = u.story_map_path_open.darkened(0.45)
-		var mat := _flat(col, true)
-		for dot: MeshInstance3D in _segments[key]:
-			dot.material_override = mat
+		(_segments[key] as MultiMeshInstance3D).material_override = _flat(col, true)
 	_refresh_silhouettes()
 	pick(_picked)
 
@@ -351,6 +364,8 @@ func _process(delta: float) -> void:
 		_intro += delta
 		if _intro >= u.story_map_intro_seconds:
 			skip_intro()
+	self_modulate = self_modulate.lerp(u.story_map_dimmed if dimmed else Color.WHITE,
+			1.0 - exp(-u.story_map_dim_speed * delta))
 	_step_spin(delta)
 	_place_camera(false, delta)
 	_place_labels(false, delta)
@@ -575,7 +590,7 @@ func _place_labels(snap: bool, delta := 0.0) -> void:
 		var label := _labels[i] as Label3D
 		var dir := node_dir(i)
 		var placed := false
-		if not _is_behind(dir):
+		if not dimmed and not _is_behind(dir):
 			var at := label.global_position
 			var anchor := _camera.unproject_position(at)
 			var ppm := _px_per_m(at)
@@ -622,6 +637,13 @@ func _place_labels(snap: bool, delta := 0.0) -> void:
 		label.modulate.a = a
 		label.outline_modulate.a = a
 		label.visible = a > 0.01
+		if label.visible:
+			var plate := _plates[i] as MeshInstance3D
+			var centre := Vector3(label.offset.x, label.offset.y, 0.0) * label.pixel_size
+			var quad := plate.mesh as QuadMesh
+			if not quad.center_offset.is_equal_approx(centre):
+				quad.center_offset = centre
+			(plate.material_override as StandardMaterial3D).albedo_color.a = u.story_map_label_plate.a * a
 
 
 # --- building -------------------------------------------------------------------
@@ -648,59 +670,48 @@ func _build_environment() -> void:
 	_camera.add_child(sun)
 
 
-## The globe: lat/lon cells, flat-shaded, land / coast / sea / ice by
-## StoryGlobeLand.
+## The globe (its land, relief and climates are the shader's, off the baked
+## map), the air around it and the night sky.
 func _build_globe() -> void:
 	var u := UiTheme.tuning()
-	var cells := u.story_map_globe_cells
-	var nx := maxi(cells.x, 8)
-	var ny := maxi(cells.y, 4)
-	var land := []
-	for j in ny:
-		var row := []
-		var lat := -90.0 + (j + 0.5) * 180.0 / ny
-		for i in nx:
-			var lon := -180.0 + (i + 0.5) * 360.0 / nx
-			row.append(StoryGlobeLand.is_land(lat, lon))
-		land.append(row)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := _radius()
-	for j in ny:
-		var lat0 := -90.0 + j * 180.0 / ny
-		var lat1 := lat0 + 180.0 / ny
-		var lat_c := (lat0 + lat1) * 0.5
-		for i in nx:
-			var lon0 := -180.0 + i * 360.0 / nx
-			var lon1 := lon0 + 360.0 / nx
-			var col := u.story_map_sea_color
-			if absf(lat_c) > u.story_map_ice_lat:
-				col = u.story_map_ice_color
-			elif land[j][i]:
-				var coast := false
-				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var jj := clampi(j + d.y, 0, ny - 1)
-					if not land[jj][posmod(i + d.x, nx)]:
-						coast = true
-				col = u.story_map_land_dark if coast else u.story_map_land_color
-			var n := lat_lon_dir(Vector2(lat_c, (lon0 + lon1) * 0.5))
-			var a := lat_lon_dir(Vector2(lat0, lon0)) * r
-			var b := lat_lon_dir(Vector2(lat0, lon1)) * r
-			var c := lat_lon_dir(Vector2(lat1, lon1)) * r
-			var d := lat_lon_dir(Vector2(lat1, lon0)) * r
-			for v: Vector3 in [a, c, b, a, d, c]:
-				st.set_color(col)
-				st.set_normal(n)
-				st.add_vertex(v)
+	_add_sphere("Globe", r, u.story_map_globe_cells, GLOBE_SHADER, {
+		&"map": load(GLOBE_MAP), &"coast_range": COAST_RANGE, &"radius": r,
+		&"sea_depth": u.story_map_sea_depth, &"relief": u.story_map_relief, &"ice_lat": u.story_map_ice_lat,
+		&"grass": u.story_map_land_color, &"forest": u.story_map_land_dark, &"desert": u.story_map_desert_color,
+		&"tundra": u.story_map_tundra_color, &"rock": u.story_map_rock_color, &"sand": u.story_map_sand_color,
+		&"ice": u.story_map_ice_color, &"sea": u.story_map_sea_color, &"shallows": u.story_map_shallows_color,
+		&"atmosphere": u.story_map_air_color, &"rim_strength": u.story_map_air_rim, &"shimmer": u.story_map_shimmer,
+	})
+	var outer := r * u.story_map_air_reach
+	# A hair wider than the glow, so the sphere's own facets never show.
+	var air := _add_sphere("Air", outer * 1.02, Vector2i(48, 24), AIR_SHADER, {
+		&"radius": r, &"outer": outer, &"glow": u.story_map_air_color, &"strength": u.story_map_air_glow,
+	})
+	# Before the labels and their plates, or it would light them up.
+	air.render_priority = Material.RENDER_PRIORITY_MIN
+	_add_sphere("Sky", u.story_map_sky_radius, Vector2i(32, 16), STARS_SHADER, {
+		&"sky": u.story_map_sky_color, &"nebula": u.story_map_nebula_color, &"star": u.story_map_star_color,
+	})
+
+
+func _add_sphere(node_name_: String, radius: float, cells: Vector2i, shader: Shader,
+		params: Dictionary) -> ShaderMaterial:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = maxi(cells.x, 8)
+	mesh.rings = maxi(cells.y - 1, 3)
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	for key: StringName in params:
+		m.set_shader_parameter(key, params[key])
 	var mi := MeshInstance3D.new()
-	mi.name = "Globe"
-	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 1.0
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.name = node_name_
+	mi.mesh = mesh
 	mi.material_override = m
 	_world.add_child(mi)
+	return m
 
 
 static func kind_color(kind: StoryMapNode.Kind) -> Color:
@@ -802,10 +813,24 @@ func _build_node(i: int) -> void:
 	label.modulate = kind_color(n.kind).lightened(0.3)
 	label.outline_modulate = u.color_outline
 	label.position.y = u.story_map_label_height
-	label.set_meta(&"extent", label.font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1,
-			label.font_size))
+	var extent := label.font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1,
+			label.font_size) + u.story_map_label_pad * 2.0 * u.story_map_label_font
+	label.set_meta(&"extent", extent)
 	root.add_child(label)
 	_labels[i] = label
+	var plate := MeshInstance3D.new()
+	plate.name = "Plate"
+	var quad := QuadMesh.new()
+	quad.size = extent * label.pixel_size
+	plate.mesh = quad
+	var m := _flat(u.story_map_label_plate, true)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	m.render_priority = label.outline_render_priority - 1
+	plate.material_override = m
+	label.add_child(plate)
+	_plates[i] = plate
 
 
 ## A low-poly landmark per node kind, sized to the plinth.
@@ -879,17 +904,23 @@ func _build_segments() -> void:
 			var b := node_dir(j)
 			var arc := a.angle_to(b) * r
 			var skip := u.story_map_node_radius * 1.3  # off the plinths
-			var dots: Array = []
+			var dots: Array[Transform3D] = []
 			var d := skip
 			while d < arc - skip:
 				var p := a.slerp(b, d / arc).normalized()
-				var mi := MeshInstance3D.new()
-				mi.mesh = dot_mesh
-				mi.transform = Transform3D(surface_basis(p, b - p * p.dot(b)), p * r)
-				_world.add_child(mi)
-				dots.append(mi)
+				dots.append(Transform3D(surface_basis(p, b - p * p.dot(b)), p * r))
 				d += u.story_map_path_spacing
-			_segments[Vector2i(i, j)] = dots
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = dot_mesh
+			mm.instance_count = dots.size()
+			for k in dots.size():
+				mm.set_instance_transform(k, dots[k])
+			var mi := MultiMeshInstance3D.new()
+			mi.name = "Path%d_%d" % [i, j]
+			mi.multimesh = mm
+			_world.add_child(mi)
+			_segments[Vector2i(i, j)] = mi
 
 
 func _build_miniature() -> void:

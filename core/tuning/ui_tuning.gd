@@ -612,7 +612,7 @@ extends Resource
 ## globe's facets (longitude x latitude cells).
 @export var story_map_globe_radius: float = 10.0
 @export var story_map_miniature_scale: float = 0.55
-@export var story_map_globe_cells: Vector2i = Vector2i(144, 72)
+@export var story_map_globe_cells: Vector2i = Vector2i(200, 100)
 ## The camera following the miniature: height above the surface (m), how
 ## far it leans back south (deg, 0 = straight down), field of view, how fast
 ## it catches up (per second).
@@ -648,14 +648,40 @@ extends Resource
 ## (deg/s).
 @export var story_map_walk_speed: float = 3.0
 @export var story_map_turn_speed: float = 540.0
-## Globe colours: land, a darker band on the coasts' land cells, sea, ice
-## (past story_map_ice_lat), sky.
+## Globe colours: land by climate (grass, wet forest, desert, cold tundra),
+## bare rock up the mountains, the sand of the shores, open sea and the
+## shallows by the coast, ice (around story_map_ice_lat).
 @export var story_map_land_color: Color = Color("4f8a4a")
-@export var story_map_land_dark: Color = Color("3c6e3a")
-@export var story_map_sea_color: Color = Color("1f5f86")
+@export var story_map_land_dark: Color = Color("2c6240")
+@export var story_map_desert_color: Color = Color("c2a05e")
+@export var story_map_tundra_color: Color = Color("7d8b72")
+@export var story_map_rock_color: Color = Color("7a6e62")
+@export var story_map_sand_color: Color = Color("d8c48c")
+@export var story_map_sea_color: Color = Color("174a70")
+@export var story_map_shallows_color: Color = Color("2f94a0")
 @export var story_map_ice_color: Color = Color("d8e6ea")
-@export var story_map_ice_lat: float = 66.0
-@export var story_map_sky_color: Color = Color("0b1a24")
+@export var story_map_ice_lat: float = 70.0
+## How far the sea lies under the land and the highest peak stands over it (m).
+@export var story_map_sea_depth: float = 0.1
+@export var story_map_relief: float = 0.6
+## The sea's moving ripples: share of its brightness each of the three waves
+## that cross on it adds or takes.
+@export var story_map_shimmer: float = 0.05
+## The air around the globe: its colour, how far it reaches (ratio of the
+## globe's radius), its glow around the edge and over the globe's own rim.
+@export var story_map_air_color: Color = Color("4fc3c0")
+@export var story_map_air_reach: float = 1.16
+@export var story_map_air_glow: float = 0.5
+@export var story_map_air_rim: float = 0.45
+## The sky behind it: night, a band of dust, the stars; how far off (m).
+@export var story_map_sky_color: Color = Color("060d16")
+@export var story_map_nebula_color: Color = Color("12383f")
+@export var story_map_star_color: Color = Color("f4ead2")
+@export var story_map_sky_radius: float = 200.0
+## The map while the shop is over it (multiplies its colours), and how fast
+## it gets there (per second).
+@export var story_map_dimmed: Color = Color(0.35, 0.38, 0.42)
+@export var story_map_dim_speed: float = 8.0
 ## Path dots along the arcs: walked, open (can be walked), not taken; dot
 ## size and spacing (m).
 @export var story_map_path_walked: Color = Color("e9b949")
@@ -677,6 +703,10 @@ extends Resource
 @export var story_map_label_gap: float = 0.15
 @export var story_map_label_reach: float = 0.65
 @export var story_map_label_ease: float = 10.0
+## The dark plate behind a label: its colour and its margin around the text
+## (share of the font size).
+@export var story_map_label_plate: Color = Color(0.03, 0.07, 0.08, 0.72)
+@export var story_map_label_pad: Vector2 = Vector2(0.3, 0.04)
 ## Room a fighter on the globe takes up (m, at its scale 1): width, height.
 @export var story_map_fighter_room: Vector2 = Vector2(1.1, 2.0)
 @export var story_map_pulse_hz: float = 1.5

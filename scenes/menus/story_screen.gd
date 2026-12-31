@@ -359,6 +359,7 @@ func _build() -> void:
 		return
 	_ensure_map_view(Game.story_run)
 	_map_view.spin_enabled = not (_shopping and Game.story_run.shop_open())
+	_map_view.dimmed = not _map_view.spin_enabled
 	if _shopping and Game.story_run.shop_open():
 		_build_shop(Game.story_run)
 	else:

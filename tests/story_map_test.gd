@@ -311,6 +311,7 @@ func _test_globe() -> void:
 			on_land = false
 			print("  off the land mask: node %d %s %s" % [i, m.node(i).place_name, ll])
 	_check(on_land, "every map node stands on land")
+	_test_globe_map(m)
 	_check(m.node(0).arena_id == ArenaCatalog.BEACH_BAR and m.node(0).place_name == "João Pessoa"
 			and m.node(1).kind == StoryMapNode.Kind.SHOP and m.node(1).place_name == "Shopping Terceirão"
 			and m.node(0).lat_lon.distance_to(m.node(1).lat_lon) < 0.1,
@@ -321,6 +322,35 @@ func _test_globe() -> void:
 	var apart := StoryMapView.lat_lon_dir(m.node(0).map_lat_lon()).angle_to(
 			StoryMapView.lat_lon_dir(m.node(1).map_lat_lon())) * u.story_map_globe_radius
 	_check(apart >= room, "and their plinths don't touch (%.2f m apart, %.2f needed)" % [apart, room])
+
+
+## The baked map the globe is drawn from (tools/generate_story_globe.tscn)
+## still agrees with the outlines and the route: a stale bake would draw a
+## stop at sea or a mountain over the path.
+func _test_globe_map(m: StoryMap) -> void:
+	var img := (load(StoryMapView.GLOBE_MAP) as Texture2D).get_image()
+	var at := func(lat: float, lon: float) -> Color:
+		return img.get_pixel(posmod(int((lon + 180.0) / 360.0 * img.get_width()), img.get_width()),
+				clampi(int((90.0 - lat) / 180.0 * img.get_height()), 0, img.get_height() - 1))
+	var wrong := 0
+	for y in range(0, img.get_height(), 8):
+		for x in range(0, img.get_width(), 8):
+			var lat := 90.0 - (y + 0.5) * 180.0 / img.get_height()
+			var lon := (x + 0.5) * 360.0 / img.get_width() - 180.0
+			var coast := img.get_pixel(x, y).r - 0.5
+			# On the coast itself 8 bits can round to either side.
+			if absf(coast) > 0.01 and (coast > 0.0) != StoryGlobeLand.is_land(lat, lon):
+				wrong += 1
+	_check(wrong == 0, "the baked globe map has the outlines' land and sea (%d texels off)" % wrong)
+	var highest := 0.0
+	for i in m.size():
+		for j in m.next_of(i):
+			for k in 33:
+				var d := StoryMapView.lat_lon_dir(m.node(i).map_lat_lon()).slerp(
+						StoryMapView.lat_lon_dir(m.node(j).map_lat_lon()), k / 32.0)
+				var c: Color = at.call(rad_to_deg(asin(d.y)), rad_to_deg(atan2(d.x, d.z)))
+				highest = maxf(highest, c.g)
+	_check(highest <= 0.01, "no relief under the route (%.3f)" % highest)
 
 
 ## The miniature walks on the globe, not on world y = 0: all along the walk
@@ -630,6 +660,11 @@ func _test_card_and_spin() -> void:
 	_mouse(view, true)
 	_drag(view, Vector2(100, 0))
 	_check(view.spin() == Vector2.ZERO, "no spinning under the shop")
+	await get_tree().process_frame
+	_check(view.dimmed and view.label_rects().is_empty(), "the map steps back under the shop, no labels")
+	s._on_shop_closed()
+	await get_tree().process_frame
+	_check(not view.dimmed and not view.label_rects().is_empty(), "and returns after it")
 	Game.story_run = null
 
 

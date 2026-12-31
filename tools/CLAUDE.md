@@ -217,6 +217,12 @@ drawing and hang at the capture: use `offscreen.sh`);
 `arena_preview` take `pixel=<n>` (the pixel look, UI included, for that run
 only: `user://video.cfg` is shared, so pass `pixel=1` for the smooth look).
 
+`tools/generate_story_globe.tscn` (headless, ~15 s) bakes the story globe's
+map (`assets/ui/story/globe_map.png`: coast distance, relief, climate) from
+`StoryGlobeLand` and its own ridge / climate tables; rerun it, then
+`--import`, after changing those or moving a stop of the world map
+(`story_map_test` fails on a stale one).
+
 `tools/music_render.tscn`: renders a Strudel song offline to a WAV (`-- song=
 res://data/music/demo.strudel seconds=30 out=<file.wav>`, prints peak/RMS/
 voices and the slowest scheduling pass; `solo=2,3` / `mute=1` by `$:`

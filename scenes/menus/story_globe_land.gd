@@ -4,7 +4,9 @@ extends RefCounted
 ## (StoryMapView): each a polygon of (longitude, latitude) points in
 ## degrees, a few dozen points per continent, so the globe reads as Earth at
 ## a glance without detail it couldn't draw anyway. Hand-approximated,
-## presentation only. Past ±StoryMapView's ice latitude is ice.
+## presentation only. Past ±StoryMapView's ice latitude is ice. The globe
+## draws them from a baked map: rerun tools/generate_story_globe.tscn after
+## changing one.
 
 const OUTLINES := [
 	# North America (Alaska to Panama).

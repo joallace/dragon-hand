@@ -400,8 +400,10 @@ before this rule).
   only place gold leaves the economy outside the shop.
 - **The map screen is a globe** (decided 2026-12-21: Crash 1's island map
   fitted onto a "real" Earth): `StoryMapView` inside `StoryScreen`, a
-  low-poly globe (lat / lon facets coloured by a coarse land mask,
-  `StoryGlobeLand`), every node at its real place on a plinth with a
+  low-poly globe under a starry sky (`scenes/menus/shaders/story_*`: raised
+  land by climate, mountains off the route, shallows, a glow of air; from
+  `StoryGlobeLand`'s outlines, baked by `tools/generate_story_globe.tscn`),
+  every node at its real place on a plinth with a
   landmark per kind, the path as dotted great-circle arcs, the miniature
   of the player's fighter walking the arcs with the camera following it
   north-up, the generals at the next fights as dark silhouettes; a panel

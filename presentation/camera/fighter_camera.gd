@@ -25,7 +25,8 @@ extends Camera3D
 
 var fighter: Fighter
 ## True when this camera renders a half-width view (two-player split
-## screen; fov_split). 2x2 grid cells keep the screen's aspect: false.
+## screen; fov_split). The views of a 3-4 player split are half the screen's
+## height, so they keep the full-screen FOV: false.
 var split := false
 
 var trauma := 0.0

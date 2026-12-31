@@ -28,7 +28,7 @@ story's waiting fighters: two arcs at the general's bearing, `ArenaTuning`
 and passes its low props' batches through `_off_ringside`; a stage with a
 `throne_chair()` (`DragonHqArena`, the story's HQ) seats the boss there), split-screen
 `ViewLayout` (2 side
-by side, 3-4 in a 2x2 grid), `FighterCamera`, HUD, VFX, pause menu.
+by side, 3 = one across the top + two below, 4 = 2x2), `FighterCamera`, HUD, VFX, pause menu.
 Touch: `hud/TouchControls` (CanvasLayer over the HUD, built for the first
 local touch player) draws and lays out the "Arc" controls from
 `Tuning.touch` (landscape; portrait Deck = `ViewLayout.set_view_margins`

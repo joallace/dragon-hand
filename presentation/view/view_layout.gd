@@ -4,9 +4,10 @@ extends Control
 ##   SPLIT_SCREEN: one view per local slot (config.local_view_slots(), in
 ##                 slot order, up to Tuning.net.max_fighters), all sharing the
 ##                 main World3D. Two views sit side by side (left = lowest
-##                 slot); 3-4 views fill a 2x2 grid row-major (a 3-view grid
-##                 leaves a plain filler in the 4th cell). Dividers between
-##                 views are the divider colour showing through the gaps.
+##                 slot); 3-4 views fill two rows in slot order (rows_for): three
+##                 = the first across the top half, the others sharing the
+##                 bottom one; four = 2x2. Dividers between views are the
+##                 divider colour showing through the gaps.
 ##   SINGLE_VIEW:  one full-screen view for config.local_view_slots()[0]
 ##                 (VERSUS_CPU, ONLINE and any future mode).
 ## Only the first view listens for 3D audio (one listener per machine).
@@ -26,8 +27,8 @@ extends Control
 ## an ultimate's orbit cinematic plays only on its caster's view (the other
 ## views get CoopViewHud's banner instead); in versus every view orbits.
 
-## Split screen with 3-4 views: a GRID_COLUMNS x GRID_COLUMNS grid.
-const GRID_COLUMNS := 2
+## Most views side by side in one row.
+const MAX_COLUMNS := 2
 
 var cameras: Dictionary = {}  # slot -> FighterCamera
 ## slot -> that view's clip Control (overlays like CoopViewHud go inside).
@@ -62,32 +63,23 @@ func build(config: MatchConfig, fighters: Array[Fighter], world: World3D, hub: M
 	else:
 		slots = slots.slice(0, mini(slots.size(), Tuning.net.max_fighters))
 	# Side by side views are half width / full height: the camera widens its
-	# FOV for that. Grid cells keep the screen's aspect (full-screen FOV).
+	# FOV for that. Quarter views keep the screen's aspect, and the wide one
+	# of three has their height: both use the full-screen FOV.
 	var half_width := slots.size() == 2
 
 	var views := _views_container(slots.size())
-	for i in slots.size():
-		if i > 0 and views is HBoxContainer:
-			var div := ColorRect.new()
-			div.name = "Divider"
-			div.color = Tuning.hud.divider_color
-			div.custom_minimum_size.x = Tuning.hud.divider_width
-			div.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			views.add_child(div)
-		var f := _fighter_for(fighters, slots[i])
-		if f != null:
-			var view := _make_view(f, half_width, i == 0, world)
-			views.add_child(view)
-			panels[f.slot] = view
-	if views is GridContainer:
-		for i in range(slots.size(), GRID_COLUMNS * GRID_COLUMNS):
-			var filler := ColorRect.new()
-			filler.name = "Filler"
-			filler.color = Tuning.hud.split_filler_color
-			filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			filler.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			views.add_child(filler)
+	var i := 0
+	for count in rows_for(slots.size()):
+		var row := _box(HBoxContainer.new(), "Row%d" % (views.get_child_count() + 1))
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		views.add_child(row)
+		for _col in count:
+			var f := _fighter_for(fighters, slots[i])
+			if f != null:
+				var view := _make_view(f, half_width, i == 0, world)
+				row.add_child(view)
+				panels[f.slot] = view
+			i += 1
 
 	_views_box = views
 	_apply_margins()
@@ -127,15 +119,24 @@ func _apply_margins() -> void:
 			box.offset_bottom = -_margin_bottom
 
 
-## A row for one or two views, else a 2x2 grid over a divider-coloured
-## backdrop (its gaps are the dividers).
-func _views_container(count: int) -> Container:
-	var views: Container
-	if count <= 2:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 0)
-		views = row
-	else:
+## How many views each row holds, top to bottom. An odd view out gets the top
+## row to itself, so the views always fill the screen.
+static func rows_for(count: int) -> Array[int]:
+	var rows: Array[int] = []
+	var left := count
+	while left > 0:
+		var n := left % MAX_COLUMNS
+		if n == 0:
+			n = MAX_COLUMNS
+		rows.append(n)
+		left -= n
+	return rows
+
+
+## The column of rows, over a divider-coloured backdrop (the gaps between
+## views are the dividers; a single view has none).
+func _views_container(count: int) -> BoxContainer:
+	if count > 1:
 		var backdrop := ColorRect.new()
 		backdrop.name = "Dividers"
 		backdrop.color = Tuning.hud.divider_color
@@ -143,17 +144,17 @@ func _views_container(count: int) -> Container:
 		add_child(backdrop)
 		backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_dividers_box = backdrop
-		var grid := GridContainer.new()
-		grid.columns = GRID_COLUMNS
-		var gap := roundi(Tuning.hud.divider_width)
-		grid.add_theme_constant_override("h_separation", gap)
-		grid.add_theme_constant_override("v_separation", gap)
-		views = grid
-	views.name = "Views"
-	views.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var views := _box(VBoxContainer.new(), "Views")
 	add_child(views)
 	views.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return views
+
+
+func _box(box: BoxContainer, box_name: String) -> BoxContainer:
+	box.name = box_name
+	box.add_theme_constant_override("separation", roundi(Tuning.hud.divider_width))
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return box
 
 
 func _fighter_for(fighters: Array[Fighter], slot: int) -> Fighter:

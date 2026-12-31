@@ -74,8 +74,6 @@ extends Resource
 @export var announce_color: Color = Color(0.961, 0.847, 0.541)
 @export var ko_color: Color = Color(0.878, 0.392, 0.294)
 @export var divider_color: Color = Color(0, 0, 0)
-## Split screen with 3 views: the empty 4th cell of the 2x2 grid.
-@export var split_filler_color: Color = Color(0.043, 0.078, 0.071)
 @export var pause_dim_color: Color = Color(0.02, 0.039, 0.035, 0.75)
 @export var guard_crash_color: Color = Color(0.878, 0.392, 0.294)
 @export var throw_break_color: Color = Color(0.85, 0.95, 1.0)

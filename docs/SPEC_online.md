@@ -725,7 +725,8 @@ mode, port override, recent hosts, debug overlay.
    full-room join is dropped). Bindings profile per local player
    (`Bindings.profile_for`, `MatchConfig.binding_profile`: P1/P2 keep
    theirs; a third keyboard player can't join). Per-machine split screen:
-   3-4 local views in a 2x2 grid (`ViewLayout`, one audio listener); the
+   3 local views (the first across the top half, two below) or 4 (2x2)
+   (`ViewLayout`, one audio listener); the
    HUD stacks 3-4 panels by team side; team winners are announced and shown
    as "P1 & P3". Drop-out (§17 decided): `RollbackDriver.drop_out_commands`
    — every slot of a leaving / forfeiting peer becomes a CPU, and versus
@@ -735,7 +736,7 @@ mode, port override, recent hosts, debug overlay.
    Tests: `net_teams_test` (host + 2 guests, one with two couch players:
    teams, seat move, lock, 2v2 config and devices, a drop -> takeover, a
    forfeit -> team A wins, equal hashes), `lobby_test` (teams, seats,
-   start rule, wire form, binding profiles), `split4_test` (2x2 views, HUD
+   start rule, wire form, binding profiles), `split4_test` (3-4 views, HUD
    panels, team texts, results), `net_loopback_test` (FFA leave -> CPU,
    1v1 leave -> forfeit).*
 6. **Later**: rendezvous/relay server + room codes + hybrid mesh; replay

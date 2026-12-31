@@ -2,10 +2,10 @@ extends Node
 ## Headless test for 3-4 local views and n-fighter versus presentation:
 ## a MatchScene with a 4-local-player 2v2 (teams) config, then a 3-local FFA
 ## with a slot gap (slots 0, 1, 3), then a 4-local co-op run. Checks the
-## ViewLayout (2x2 grid of non-overlapping views inside the screen, a filler
-## in the 4th cell for 3 views, exactly one 3D audio listener, quarter views
-## at the full-screen FOV), MatchHud versus panels (no overlap, teams on
-## their side, compact stacked rows, team pips), team winner texts, CoopViewHud
+## ViewLayout (4 views in a 2x2 grid; 3 = the first across the top half, the
+## others sharing the bottom one; no overlap and no screen area left unused,
+## exactly one 3D audio listener, all at the full-screen FOV), MatchHud
+## versus panels (no overlap, teams on their side, compact stacked rows, team pips), team winner texts, CoopViewHud
 ## inside a quarter view, and the results headline / tally for teams.
 ##   godot --headless res://tests/split4_test.tscn
 
@@ -88,35 +88,36 @@ func _check_views(m: MatchScene, slots: Array[int], label: String) -> void:
 	var screen := Rect2(Vector2.ZERO, m.views.size)
 	_check(m.views.panels.size() == slots.size() and m.views.cameras.size() == slots.size(),
 			"%s: %d views" % [label, slots.size()])
-	var grid := m.views.get_node_or_null("Views") as GridContainer
-	_check(grid != null and grid.columns == ViewLayout.GRID_COLUMNS, "%s: views in a 2x2 grid" % label)
+	# Each view's cell in screen halves, in slot order.
+	var cells: Array[Rect2] = [Rect2(0, 0, 1, 1), Rect2(1, 0, 1, 1), Rect2(0, 1, 1, 1), Rect2(1, 1, 1, 1)]
+	if slots.size() == 3:
+		cells = [Rect2(0, 0, 2, 1), Rect2(0, 1, 1, 1), Rect2(1, 1, 1, 1)]
+	var gap := Tuning.hud.divider_width
+	var area := 0.0
 	var rects: Array[Rect2] = []
 	for i in slots.size():
 		var panel := m.views.panels.get(slots[i]) as Control
 		_check(panel != null, "%s: view for slot %d" % [label, slots[i]])
 		if panel == null:
 			continue
-		var r := Rect2(panel.position + grid.position, panel.size)
-		_check(r.size.x > screen.size.x * 0.4 and r.size.y > screen.size.y * 0.4,
-				"%s: view %d is a quarter of the screen (%s)" % [label, slots[i], r])
+		var r := Rect2(panel.global_position - m.views.global_position, panel.size)
+		var half := screen.size * 0.5
+		var cell := Rect2(cells[i].position * half, cells[i].size * half)
+		_check(cell.grow(1.0).encloses(r) and r.grow(gap).encloses(cell),
+				"%s: view %d fills its cell %s (%s)" % [label, slots[i], cell, r])
+		area += r.get_area()
 		_check(screen.grow(0.5).encloses(r), "%s: view %d inside the screen" % [label, slots[i]])
 		for o in rects:
 			_check(not o.intersects(r), "%s: views %s and %s don't overlap" % [label, o, r])
 		rects.append(r)
-		# Row-major in slot order.
-		var col := i % ViewLayout.GRID_COLUMNS
-		_check((col == 0) == (r.position.x < screen.size.x * 0.5)
-				and (i < ViewLayout.GRID_COLUMNS) == (r.position.y < screen.size.y * 0.5),
-				"%s: view %d in grid cell %d" % [label, slots[i], i])
 		# The SubViewport renders the cell (canvas -> pixel fit).
 		var c := panel.get_node("Container") as SubViewportContainer
 		var k := m.views.pixel_scale()
 		_check(c.size.is_equal_approx(panel.size * k), "%s: view %d container fitted" % [label, slots[i]])
 		var cam := m.views.cameras[slots[i]] as FighterCamera
-		_check(not cam.split, "%s: quarter view camera keeps the full-screen FOV" % label)
-	var fillers := grid.find_children("Filler", "ColorRect", false, false)
-	_check(fillers.size() == ViewLayout.GRID_COLUMNS * ViewLayout.GRID_COLUMNS - slots.size(),
-			"%s: %d filler cell(s)" % [label, fillers.size()])
+		_check(not cam.split, "%s: view camera keeps the full-screen FOV" % label)
+	_check(area >= screen.get_area() - gap * (screen.size.x + screen.size.y) - 1.0,
+			"%s: the views use the whole screen but the dividers" % label)
 	var listeners := 0
 	for vp in m.views.find_children("*", "SubViewport", true, false):
 		if (vp as SubViewport).audio_listener_enable_3d:

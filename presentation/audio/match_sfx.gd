@@ -334,6 +334,8 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			_play_at(f, &"ki_guard", 0.8)
 		&"ki_reflect":
 			_play_at(f, &"push_off", 1.25)
+		&"ki_deflect":
+			_play_at(f, &"push_off", 1.5)
 		&"shield_crack":
 			_play_at(f, &"guard_break", 1.2)
 		&"shield_broken":

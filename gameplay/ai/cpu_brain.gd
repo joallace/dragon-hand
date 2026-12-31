@@ -108,7 +108,9 @@ const INTERRUPTED: Array[int] = [
 ## Opponent states that leave it open to a punish.
 const OPEN_STATES: Array[int] = [S.GUARD_BREAK, S.HITSTUN, S.RECOIL, S.TAUNT, S.FROZEN]
 ## Opponent states a throw goes through (a guard can't stop it).
-const GUARDING: Array[int] = [S.GUARD, S.GUARD_STUN, S.COUNTER]
+const GUARDING: Array[int] = [S.GUARD, S.GUARD_STUN, S.COUNTER, S.DEFLECT]
+## States it plans a ki deflect from: a dash can't guard, and runs into the shot early.
+const CAN_DEFLECT: Array[int] = [S.IDLE, S.WALK, S.GUARD, S.GUARD_STUN]
 ## How good each MoveData.GuardResult is for the defender (higher = better).
 const GUARD_RESULT_RANK: Array[int] = [2, 1, 3, 4, 0]  # PLAIN, KI_GUARD, PUSH_OFF, PUSH_STOP, UNBLOCKABLE
 ## Variables saved for rollback (see save_state).
@@ -766,6 +768,17 @@ func _defend_blast(m: MoveData, a: Fighter) -> void:
 		if m.spawn_move.burst_ring_scale > 0.0 and a == opp:
 			_dodge_due = _clock + hit_in
 	elif not must_dodge:
+		var t := me.tuning
+		# It touches the body before it reaches the centre.
+		var touch_in := hit_in - ceili((m.spawn_move.hitbox_radius + t.body_radius) / speed)
+		if m.spawn_kind == &"ki_blast" and m.spawn_move.is_deflectable() and not me.shield_up() \
+				and me.state in CAN_DEFLECT \
+				and touch_in >= t.guard_deflect_window_frames and _roll(cfg.guard_deflect_chance):
+			# (Re)press GUARD just before it lands: bat it away.
+			var at := _clock + touch_in - rng.randi_range(1, t.guard_deflect_window_frames / 2)
+			if me.frames_since_guard_press() + (at - _clock) >= t.guard_deflect_rearm_frames:
+				_hold(B.GUARD, at, t.guard_deflect_window_frames + cfg.guard_tail_frames)
+				return
 		_hold(B.GUARD, _clock, maxi(hit_in, 0) + m.spawn_move.guard_stun + cfg.guard_tail_frames,
 				_pose_stick(_guard_pose_for(m.spawn_move)))
 
@@ -1056,7 +1069,7 @@ func _cancels_with(m: MoveData, btn: int) -> bool:
 
 ## Target seen answering the string: guarding, dodging or in a counter stance.
 func _opp_reacting() -> bool:
-	return _seen() and _opp_seen_state in [S.GUARD, S.GUARD_STUN, S.DODGE, S.COUNTER]
+	return _seen() and _opp_seen_state in [S.GUARD, S.GUARD_STUN, S.DODGE, S.COUNTER, S.DEFLECT]
 
 
 ## My melee hit `m` just landed on a target now in the air: end the combo

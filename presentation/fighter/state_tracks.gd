@@ -72,6 +72,17 @@ const TRACKS := {
 		[0.0, &"launched", LIN], [0.25, &"backflip", E_OUT], [0.6, &"backflip", LIN],
 		[1.0, &"backflip_open", E_IN_OUT],
 	]},
+	# Ki deflect, one per arm: the ball is met on the first frame (the
+	# hitstop holds the catch), slapped away at once, the arm left out on the
+	# follow-through, then back behind the guard.
+	&"deflect_l": {"frames": &"guard_deflect_frames", "keys": [
+		[0.0, &"deflect_catch_l", LIN], [0.2, &"deflect_swat_l", E_OUT], [0.5, &"deflect_swat_l", LIN],
+		[1.0, &"guard", E_IN_OUT],
+	]},
+	&"deflect_r": {"frames": &"guard_deflect_frames", "keys": [
+		[0.0, &"deflect_catch_r", LIN], [0.2, &"deflect_swat_r", E_OUT], [0.5, &"deflect_swat_r", LIN],
+		[1.0, &"guard", E_IN_OUT],
+	]},
 	# Ki charge: gather in over the wind-up, then burst into the power-up.
 	&"charge": {"frames": &"charge_windup_frames", "keys": [
 		[0.0, &"charge_gather", E_OUT], [0.6, &"charge_gather", LIN], [1.0, &"charge", E_IN],
@@ -299,6 +310,8 @@ static func key_for(state_name: StringName, pose: StringName,
 		if dodge_kind == Fighter.DodgeKind.AIR_TECH:
 			return AIR_FLIP
 		return pose if TRACKS.has(pose) else &""
+	if state_name == &"deflect":
+		return pose  # deflect_l / deflect_r
 	if character != &"" and state_name in PER_CHARACTER:
 		var own := StringName("%s_%s" % [state_name, character])
 		if TRACKS.has(own):

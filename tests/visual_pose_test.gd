@@ -115,11 +115,13 @@ func _test_states_resolve() -> void:
 		if d != &"none":
 			ids.append(d)
 	for st in Fighter.STATE_NAMES:
-		if st not in [&"attack", &"dodge", &"ko", &"walk", &"throw"]:
+		if st not in [&"attack", &"dodge", &"ko", &"walk", &"throw", &"deflect"]:
 			ids.append(st)
 	for id in ids:
 		_check(FighterVisual.POSES.has(FighterVisual.pose_id_for(id, id, 0, Tuning.fighter)),
 			"state pose %s defined" % id)
+	for side: StringName in [&"deflect_l", &"deflect_r"]:  # always drawn from its tracks
+		_check(StateTracks.TRACKS.has(StateTracks.key_for(&"deflect", side)), "%s has a track" % side)
 	_check(FighterVisual.pose_id_for(&"walk", &"walk", 0, Tuning.fighter) == &"idle", "walk -> idle")
 	# The thrower holds through the break window, then tosses.
 	var hold := FighterVisual.pose_id_for(&"throw", &"throw", 0, Tuning.fighter)

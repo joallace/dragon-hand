@@ -12,6 +12,8 @@ var _vel: Vector3 = Vector3.ZERO
 ## Slot a homing blast turns toward (-1 = none).
 var _home_slot: int = -1
 var _frame: int = 0
+## Batted away by a guard (deflect): flies off, can't hit or clash any more.
+var _spent: bool = false
 var _visual: KiBlastVisual
 
 
@@ -77,6 +79,19 @@ func reflect(by: Fighter) -> void:
 	launch(by, move, global_position, global_position + back)
 
 
+## Batted away (Fighter._try_guard_deflect): off at `vel` for `frames` more,
+## harmless, leaving nothing where it ends.
+func deflect(vel: Vector3, frames: int) -> void:
+	_spent = true
+	_vel = vel
+	_home_slot = -1
+	_frame = move.lifetime_frames - frames
+
+
+func is_spent() -> bool:
+	return _spent
+
+
 ## Flight velocity (m/s), read by the visual.
 func velocity() -> Vector3:
 	return _vel
@@ -97,7 +112,9 @@ func resolve_links(p_director: MatchDirector) -> void:
 func sim_tick(_tick: int) -> void:
 	_frame += 1
 	var rate := float(Tuning.match_rules.tick_rate)
-	if move.projectile_gravity > 0.0:
+	if _spent:
+		pass  # straight off
+	elif move.projectile_gravity > 0.0:
 		_vel.y -= move.projectile_gravity / rate
 	elif move.homing_deg > 0.0:
 		_home(DetMath.deg_to_rad(move.homing_deg) / rate)
@@ -132,7 +149,7 @@ func _home(step: float) -> void:
 
 ## What the shot leaves where it ends, at `at`; `struck`: whom it hit there.
 func _maybe_spawn_hazard(at: Vector3, struck: Fighter = null) -> void:
-	if director == null or move == null or move.spawn_move == null:
+	if _spent or director == null or move == null or move.spawn_move == null:
 		return
 	if move.burst_ring_scale > 0.0:
 		var ring := Hazard.spawn_ring(director, caster, move.spawn_move, at, move.burst_ring_scale)
@@ -148,7 +165,7 @@ func _maybe_spawn_hazard(at: Vector3, struck: Fighter = null) -> void:
 
 func get_active_hitboxes() -> Array[Hitbox]:
 	var out: Array[Hitbox] = []
-	if sim_dead:
+	if sim_dead or _spent:
 		return out
 	var hb := Hitbox.new()
 	hb.source = self
@@ -188,7 +205,7 @@ func on_hitbox_contact(hb: Hitbox, victim: Fighter, outcome: Contact) -> void:
 
 func save_state() -> Dictionary:
 	var s := super.save_state()
-	s.merge({"vel": _vel, "frame": _frame, "dead": sim_dead, "home": _home_slot,
+	s.merge({"vel": _vel, "frame": _frame, "dead": sim_dead, "home": _home_slot, "spent": _spent,
 		"caster": spawn_init["caster"]})
 	save_contacts(s)
 	return s
@@ -199,6 +216,7 @@ func load_state(s: Dictionary) -> void:
 	_vel = s["vel"]
 	_frame = s["frame"]
 	_home_slot = s["home"]
+	_spent = s["spent"]
 	load_contacts(s)
 	sim_dead = s["dead"]
 	if s["caster"] != spawn_init["caster"]:  # reflected since (or not yet)

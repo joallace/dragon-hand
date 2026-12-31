@@ -290,6 +290,12 @@ func cancels_for(short: bool) -> Array[StringName]:
 	return short_cancel_into if short and not short_cancel_into.is_empty() else cancel_into
 
 
+## A plain ki blast's payload: a timed guard can bat it away. Not a heavy
+## (charged) one, an unblockable, or a super's shots (those pay no hit ki).
+func is_deflectable() -> bool:
+	return ki_power > 0 and not is_heavy and not is_unblockable and grants_hit_ki
+
+
 func guard_result(pose: Height, short: bool = false) -> GuardResult:
 	if is_unblockable:
 		return GuardResult.UNBLOCKABLE

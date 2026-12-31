@@ -214,6 +214,10 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			var p := hub.event_position(f, data, 0.0) + up
 			hit_spark(p, v.push_off_color, v.push_off_size * 0.5, v.push_off_duration, v.spark_count_heavy)
 			ring(p, v.push_off_color, v.push_off_size, v.push_off_duration)
+		&"ki_deflect":  # slapped aside: a glint on the hand, sparks
+			var p := hub.event_position(f, data, 0.0)
+			hit_spark(p, v.push_off_color, v.push_off_size * 0.4, v.push_off_duration, v.spark_count_light)
+			glint(p, v.push_off_color, v.counter_size, v.counter_duration)
 		&"counter_guard":
 			var p := hub.event_position(f, data, 0.0) + up
 			glint(p, v.counter_color, v.counter_size, v.counter_duration)

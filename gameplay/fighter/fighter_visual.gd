@@ -94,7 +94,7 @@ const DASH_POSES: Array[StringName] = [&"dash_start", &"dash", &"dash_stop"]
 ## States that step when the body turns (turn_overlay).
 const TURN_STATES: Array[StringName] = [&"idle", &"walk"]
 ## Standing still: ground_feet also pulls a slightly floating boot down.
-const PLANTED_STATES: Array[StringName] = [&"idle", &"guard", &"charge"]
+const PLANTED_STATES: Array[StringName] = [&"idle", &"guard", &"charge", &"deflect"]
 ## States where the head turns toward the aim target (in control; not
 ## reeling, lying, flipping or thrown).
 const LOOK_STATES: Array[StringName] = [&"idle", &"walk", &"guard", &"charge", &"attack", &"dash"]
@@ -366,6 +366,29 @@ const POSES := {
 		&"sh_r": Vector3(60, 0, 30), &"el_r": Vector3(120, 0, 0),
 		&"hip_l": Vector3(35, 0, 0), &"kn_l": Vector3(-40, 0, 0), &"hip_r": Vector3(-20, 0, 0),
 		&"root": Vector3(0, -0.113, 0)},
+	# Ki deflect (StateTracks "deflect_l" / "_r", named for the swatting arm):
+	# the forearm across the chest meeting the ball, then a backhand whipped
+	# up and out, the chest opening after it, the other arm still guarding.
+	&"deflect_catch_l": {&"torso": Vector3(-14, -24, 0), &"head": Vector3(4, 18, 0),
+		&"sh_l": Vector3(70, -55, 10), &"el_l": Vector3(80, 0, 0), &"wr_l": Vector3(0, 0, 0),
+		&"sh_r": Vector3(62, 0, 22), &"el_r": Vector3(125, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
+	&"deflect_swat_l": {&"torso": Vector3(2, 16, 0), &"head": Vector3(4, -6, 0),
+		&"sh_l": Vector3(100, 0, -52), &"el_l": Vector3(14, 0, 0), &"wr_l": Vector3(-20, 0, 0),
+		&"sh_r": Vector3(48, 0, 26), &"el_r": Vector3(125, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
+	&"deflect_catch_r": {&"torso": Vector3(-14, 24, 0), &"head": Vector3(4, -18, 0),
+		&"sh_r": Vector3(70, 55, -10), &"el_r": Vector3(80, 0, 0), &"wr_r": Vector3(0, 0, 0),
+		&"sh_l": Vector3(62, 0, -22), &"el_l": Vector3(125, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
+	&"deflect_swat_r": {&"torso": Vector3(2, -16, 0), &"head": Vector3(4, 6, 0),
+		&"sh_r": Vector3(100, 0, 52), &"el_r": Vector3(14, 0, 0), &"wr_r": Vector3(-20, 0, 0),
+		&"sh_l": Vector3(48, 0, -26), &"el_l": Vector3(125, 0, 0),
+		&"hip_l": Vector3(18, 0, -5), &"kn_l": Vector3(-24, 0, 0),
+		&"hip_r": Vector3(-14, 0, 6), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.055, 0)},
 	# Pushed back off a guard / broken throw: rocked back, arms flung.
 	&"recoil": {&"torso": Vector3(25, 0, 0), &"head": Vector3(12, 0, 0),
 		&"sh_l": Vector3(-10, 0, -50), &"el_l": Vector3(40, 0, 0),

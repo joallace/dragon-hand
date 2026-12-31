@@ -9,6 +9,8 @@ extends "res://tools/dodge_sheet.gd"
 ## smash, aimed once it is charging (frames=76 every=4).
 ## case=lasso: the Grappler's Belt lasso in its Heel turn, both fighters in a
 ## fixed view (gap=4.5 distance=7 frames=66 every=4; miss=1: off its line).
+## case=deflect: the Brawler fires two ki blasts, `char` bats both away with a
+## timed guard (gap=6 distance=5 frames=80 every=3; view=front too).
 
 ## Per case: [[frame, button(, frames held)]...], the stick held forward
 ## until this frame.
@@ -18,8 +20,13 @@ const CASES := {
 	"walk": [[[16, InputFrame.Btn.LIGHT]], 16],
 	"dash": [[[1, InputFrame.Btn.DASH, 6], [10, InputFrame.Btn.LIGHT]], 0],
 	"lasso": [[[1, InputFrame.Btn.BLAST]], 0],
+	"deflect": [[], 0],
 	"smash": [[[1, InputFrame.Btn.LIGHT, SMASH_HOLD]], 0],
 }
+## case=deflect: the foe's shots, and how near (m) one is when GUARD goes down.
+const DEFLECT_SHOTS: Array[int] = [1, 31]
+const DEFLECT_PRESS_AT := 2.4
+const DEFLECT_HOLD := 6
 ## case=smash: LIGHT held this long, the stick pointed `aim` from SMASH_AIM_AT.
 const SMASH_HOLD := 50
 const SMASH_AIM_AT := 26
@@ -41,6 +48,8 @@ func _ready() -> void:
 	if lasso:
 		char_id = &"dragon_grappler"
 		args.merge({"gap": "4.5", "distance": "7", "frames": "66", "every": "4"})
+	if which == "deflect":
+		args.merge({"gap": "6", "distance": "5", "frames": "80", "every": "3"})
 	var aim: String = args.get("aim", "neutral")
 	if which == "smash":
 		args.merge({"frames": "76", "every": "4"})
@@ -70,6 +79,11 @@ func _ready() -> void:
 	var now := _director.tick - src.start_tick
 	for p: Array in CASES[which][0]:
 		src.press(now + (p[0] as int), p[1] as int, p[2] if p.size() > 2 else 1)
+	if which == "deflect":
+		for at_frame in DEFLECT_SHOTS:
+			(_director.sources[1] as ScriptedInput).press(
+				_director.tick - (_director.sources[1] as ScriptedInput).start_tick + at_frame, InputFrame.Btn.BLAST)
+	var guard_until := 0
 	var walk: int = CASES[which][1]
 	if walk > 0:
 		src.stick(now + 1, now + 1 + walk, Vector2(0, 1))
@@ -84,6 +98,12 @@ func _ready() -> void:
 	var shots: Array[Image] = []
 	var floor_y := 0
 	for i in int(args.get("frames", "40")):
+		if which == "deflect" and i > guard_until:
+			for e in _director.entities:
+				if e is KiBlast and not (e as KiBlast).is_spent() \
+						and absf(e.global_position.z - v.global_position.z) < DEFLECT_PRESS_AT:
+					src.press_at_tick(_director.tick + 1, InputFrame.Btn.GUARD, DEFLECT_HOLD)
+					guard_until = i + DEFLECT_HOLD * 2
 		_step(1)
 		var m := _director.fighters[0].current_move()
 		if args.has("miss") and m != null and _director.fighters[0].state_frame() == m.startup - 2:

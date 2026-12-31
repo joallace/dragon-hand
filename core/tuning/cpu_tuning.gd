@@ -50,6 +50,8 @@ extends Resource
 @export var vanish_respond_chance: Vector2 = Vector2(0.05, 0.9)
 ## Chance to guard or sway an incoming ki blast / beam.
 @export var projectile_defend_chance: Vector2 = Vector2(0.1, 0.9)
+## Guarding a plain ki blast: chance to time the press and bat it away.
+@export var guard_deflect_chance: Vector2 = Vector2(0.0, 0.5)
 ## Chance to flip back onto the feet when launched (air tech).
 @export var air_tech_chance: Vector2 = Vector2(0.0, 0.85)
 ## Chance to get up early (quick rise or roll) instead of staying down.

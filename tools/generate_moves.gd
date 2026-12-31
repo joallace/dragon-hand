@@ -41,6 +41,9 @@ const G_KI_LOW := [KI, UNBL, KI]
 const G_PUSH := [PUSH, PUSH, PUSH]
 # Jump attacks are overheads: a low guard doesn't stop them.
 const G_OVERHEAD := [PLAIN, PLAIN, UNBL]
+# `ki_gain` of a move that earns no ki by landing: cancels
+# FighterTuning.ki_gain_on_hit_dealt (ki blasts: they must cost what they cost).
+const NO_HIT_KI := -4.0
 # Ki clash weight (MoveData.ki_power): a bigger ki move swallows a smaller one.
 const KI_POWER_BLAST := 1
 const KI_POWER_CHARGED := 2
@@ -376,7 +379,7 @@ func _brawler() -> Resource:
 		"id": &"brawler_ki_blast_shot", "pose": &"", "active": 1, "damage": 25.0, "hitstun": 16,
 		"knockback": Vector3(0, 0, 2.0), "guard_stun": 8, "guard_ki_cost": 6.0, "hitstop": 3,
 		"hitbox_offset": Vector3(0.2, 1.35, 0.8), "hitbox_radius": 0.3,
-		"travel_speed": 22.0, "lifetime_frames": 70, "ki_gain": -2.0, "ki_power": KI_POWER_BLAST,
+		"travel_speed": 22.0, "lifetime_frames": 70, "ki_gain": NO_HIT_KI, "ki_power": KI_POWER_BLAST,
 	})
 	_save_move(blast_hit)
 	moves.append(_mk({}, {
@@ -393,7 +396,7 @@ func _brawler() -> Resource:
 		"id": &"brawler_ki_blast_charged_shot", "pose": &"", "active": 1, "damage": 60.0, "hitstun": 24,
 		"knockback": Vector3(0, 4.0, 6.0), "knockdown": true, "is_heavy": true, "guard_results": G_KI,
 		"guard_stun": 14, "guard_ki_cost": KI_GUARD_COST, "hitbox_offset": Vector3(0.2, 1.35, 0.8), "hitbox_radius": 0.5,
-		"travel_speed": 18.0, "lifetime_frames": 80, "ki_gain": -2.0, "ki_power": KI_POWER_CHARGED,
+		"travel_speed": 18.0, "lifetime_frames": 80, "ki_gain": NO_HIT_KI, "ki_power": KI_POWER_CHARGED,
 	})
 	_save_move(charged_hit)
 	moves.append(_mk({}, {
@@ -1487,7 +1490,7 @@ func _apply_zoner_kit(d: Resource) -> void:
 		"damage": 56.0, "hitstun": 22, "knockback": Vector3(0, 3.5, 4.5), "knockdown": true,
 		"is_heavy": true, "guard_results": G_KI, "guard_stun": 14, "guard_ki_cost": 28.0,
 		"hitbox_offset": Vector3(0.15, 1.5, 0.7), "hitbox_radius": 0.45,
-		"travel_speed": 14.0, "lifetime_frames": 90, "ki_gain": -2.0,
+		"travel_speed": 14.0, "lifetime_frames": 90, "ki_gain": NO_HIT_KI,
 		"ki_power": KI_POWER_BEAM, "projectile_gravity": 22.0, "spawns_hazard": true,
 		"spawn_move": fire_patch_res, "exclusive": true,
 	})

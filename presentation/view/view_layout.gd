@@ -295,7 +295,7 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary, hub: Matc
 			flash(f.slot, Tuning.vfx.dodge_tint_color, Tuning.vfx.dodge_tint_duration)
 		&"guard_break":
 			_shake(f.slot, t.trauma_guard_break)
-		&"push_off":
+		&"push_off", &"ki_deflect":
 			_shake(f.slot, t.trauma_push_off)
 		&"counter_guard":
 			_shake(f.slot, t.trauma_counter_guard)

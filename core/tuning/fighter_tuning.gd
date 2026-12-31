@@ -27,7 +27,8 @@ extends Resource
 ## Passive ki regen per frame (BT3: ~8 s per bar up to 2 bars). Ours: 1 bar
 ## per 6 s. Runs only below ki_regen_cap_bars, never while charging (that has
 ## its own rate) or while being punished (hitstun, knockdown, thrown, guard
-## crash, KO): it refills between exchanges, not during a combo.
+## crash, KO) or firing ki blasts (or the regen would pay for most of each
+## one): it refills between exchanges, not during a combo or a volley.
 @export var ki_regen_per_frame: float = 100.0 / 360.0
 ## Regen stops at this many bars: enough for a vanish escape or a guard
 ## vanish, so the side that is losing always has a defensive option; more
@@ -175,6 +176,27 @@ extends Resource
 @export var counter_guard_stance_frames: int = 20
 @export var counter_guard_freeze_frames: int = 6
 @export var counter_guard_recoil_frames: int = 24
+## Ki deflect (BT3: 10 frames, 30 of lockout): GUARD pressed at most this many
+## frames before a ki blast lands bats it away: no chip, no guard stun. Heavy
+## (charged) blasts, supers' shots, beams and unblockables can't be deflected.
+@export var guard_deflect_window_frames: int = 10
+## The press only counts if the previous one was this many frames earlier
+## (mashing GUARD never deflects); a deflect re-arms it at once.
+@export var guard_deflect_rearm_frames: int = 30
+## Length of the swat (DEFLECT state, still guarding), and the frame it can be
+## cut into an attack, dash, jump or ki charge from (a dodge: any time).
+@export var guard_deflect_frames: int = 18
+@export var guard_deflect_cancel_frame: int = 10
+## Blasts landing in the swat's first N frames (the rest of a volley) are
+## batted away with it, for no further ki.
+@export var guard_deflect_follow_frames: int = 6
+@export var ki_gain_on_deflect: float = 5.0
+@export var guard_deflect_hitstop: int = 3
+## Where the batted blast goes (x = the swat's side, y = up, z = forward), how
+## fast (m/s) and for how long; it can't hit anyone.
+@export var guard_deflect_dir: Vector3 = Vector3(0.75, 0.55, -0.3)
+@export var guard_deflect_speed: float = 26.0
+@export var guard_deflect_flight_frames: int = 26
 
 @export_group("Throws")
 ## Frames after a grab connects before the throw executes. The victim breaks

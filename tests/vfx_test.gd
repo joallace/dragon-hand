@@ -12,7 +12,7 @@ extends Node
 
 const EVENTS: Array[StringName] = [
 	&"hit", &"perfect_dodge", &"dodge", &"teleport", &"vanish", &"reappear", &"guard_break",
-	&"push_off", &"counter_guard", &"throw", &"throw_break", &"ground_bounce", &"taunt_done",
+	&"push_off", &"ki_deflect", &"counter_guard", &"throw", &"throw_break", &"ground_bounce", &"taunt_done",
 	&"ko", &"ultimate_start", &"ki_blast", &"beam", &"entry", &"downed", &"revived", &"lock_broken",
 ]
 

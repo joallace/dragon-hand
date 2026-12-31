@@ -20,6 +20,7 @@ const ROWS := [
 		"Jump, then Light / Heavy / Special"],
 	["Duck kick", "{rstick_up} + {@HEAVY}", "{@DODGE_FORWARD} + {@HEAVY}", "Swipe up, then Heavy"],
 	["Guard (Fwd: high, Back: low)", "{@GUARD}", "", "Guard (hold)"],
+	["Deflect a ki blast", "{@GUARD} just before it hits", "", "Guard just before it hits"],
 	["Teleport (timed guard)", "{@GUARD} on hit / just before one", "", "Guard on hit / just before one"],
 	["Charge Ki", "{@CHARGE} (hold)", "", "Ki (hold)"],
 	["Special (Fwd: Super 1, Back: Ultimate)", "{@CHARGE} + {@HEAVY}", "",

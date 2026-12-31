@@ -118,6 +118,8 @@ extends CombatEntity
 ##   &"ki_torn"        {victim_slot, position}        (Flay tore ki on a hit)
 ##   &"shield_block"   {attacker_slot, position}      (Aegis: the shield took it)
 ##   &"ki_reflect"     {attacker_slot, position}      (a ki blast sent back)
+##   &"ki_deflect"     {attacker_slot, position, right: bool}
+##                     (a ki blast batted away by a timed guard)
 ##   &"shield_crack"   {cracks, position}
 ##   &"shield_broken"  {position}                     (the turn follows)
 ##   &"shield_throw"   {position, ice: bool}
@@ -188,6 +190,8 @@ extends CombatEntity
 ##     Z-counter on smashes and finishers: vanish instead of blocking; string
 ##     hits are only guarded; a press soon after the previous one never
 ##     vanishes).
+##   - GUARD pressed within guard_deflect_window_frames before a plain ki
+##     blast lands = ki deflect: bats it away (see _try_guard_deflect).
 ##   - Stick back + HEAVY while the aim target is airborne (within
 ##     air_smash_range; from the ground, a jump, or after a hit in an
 ##     attack) = air smash: pay air_smash_cost_bars, vanish and reappear on
@@ -308,7 +312,7 @@ enum State {
 	CHARGE, HITSTUN, KNOCKDOWN, WAKEUP, TELEPORT, VANISH_WAIT, KO,
 	THROW, THROWN, TAUNT, COUNTER, RECOIL,
 	DOWNED, OUT, ENTERING, REVIVE, CHARGE_END,
-	PHASE_TURN, VENT, FROZEN,
+	PHASE_TURN, VENT, FROZEN, DEFLECT,
 }
 ## AIR_SMASH: reappears on top of an airborne anchor into CharacterDef.air_smash.
 ## VEIL: the Phantom vanishing out of a clean hit, around whoever swung.
@@ -322,7 +326,7 @@ const STATE_NAMES: Array[StringName] = [
 	&"wakeup", &"teleport", &"vanish_wait", &"ko",
 	&"throw", &"thrown", &"taunt", &"counter_guard", &"recoil",
 	&"downed", &"out", &"entering", &"revive", &"charge_end",
-	&"phase_turn", &"vent", &"frozen",
+	&"phase_turn", &"vent", &"frozen", &"deflect",
 ]
 const GUARD_POSE_NAMES: Array[StringName] = [&"guard", &"guard_high", &"guard_low"]
 const SMASH_DIR_NAMES: Array[StringName] = [&"forward", &"back", &"left", &"right"]
@@ -451,6 +455,10 @@ var _since_hit_landed: int = NEVER
 ## (the one before it was guard_vanish_rearm_frames earlier) so it may vanish.
 var _since_guard_press: int = NEVER
 var _guard_press_armed: bool = false
+## The same for a ki deflect (guard_deflect_rearm_frames earlier), and the arm
+## of the last one (they alternate).
+var _deflect_press_armed: bool = false
+var _deflect_right: bool = false
 ## The current move doesn't continue a string that connected (Hitbox.opens_string).
 var _move_opens_string: bool = true
 ## Victim side of the anti-loop rule, for the current combo segment: special
@@ -735,6 +743,7 @@ func feed_input(frame: InputFrame) -> void:
 		_heavy_height = _height_for_stick(frame.move().y)
 	if frame.just_pressed(InputFrame.Btn.GUARD):
 		_guard_press_armed = _since_guard_press >= tuning.guard_vanish_rearm_frames
+		_deflect_press_armed = _since_guard_press >= tuning.guard_deflect_rearm_frames
 		_since_guard_press = 0
 	else:
 		_since_guard_press = mini(_since_guard_press + 1, NEVER)
@@ -814,6 +823,7 @@ func sim_tick(_tick: int) -> void:
 		State.PHASE_TURN: _tick_phase_turn()
 		State.VENT: _tick_vent()
 		State.FROZEN: _tick_frozen()
+		State.DEFLECT: _tick_deflect()
 	_apply_motion()
 	_age_buffer()
 
@@ -903,6 +913,8 @@ func reset_for_round(xform: Transform3D) -> void:
 	_since_hit_landed = NEVER
 	_since_guard_press = NEVER
 	_guard_press_armed = false
+	_deflect_press_armed = false
+	_deflect_right = false
 	_move_opens_string = true
 	_clear_combo_segment()
 	_teleports_in_combo = 0
@@ -1711,6 +1723,8 @@ func current_pose() -> StringName:
 			return DODGE_NAMES[_dodge_dir]
 		State.GUARD:
 			return GUARD_POSE_NAMES[_guard_pose]
+		State.DEFLECT:
+			return &"deflect_r" if _deflect_right else &"deflect_l"
 		State.KNOCKDOWN, State.KO, State.DOWNED, State.OUT:
 			return &"knockdown" if _land_frame >= 0 else &"launched"
 	return STATE_NAMES[state]
@@ -1742,8 +1756,8 @@ func is_gaining_ki() -> bool:
 	return state == State.CHARGE and _state_frame > tuning.charge_windup_frames
 
 
-## Passive regen applies this frame: below the cap, not charging, not being
-## punished (FighterTuning.ki_regen_per_frame). Stateless: ki + state decide.
+## Passive regen applies this frame: below the cap, not charging, not firing a
+## ki blast, not being punished (FighterTuning.ki_regen_per_frame). Stateless: ki + state decide.
 func is_regenerating_ki() -> bool:
 	if tuning.ki_regen_per_frame <= 0.0 or is_ko():
 		return false
@@ -1753,6 +1767,8 @@ func is_regenerating_ki() -> bool:
 		State.CHARGE, State.HITSTUN, State.KNOCKDOWN, State.KO, State.OUT, \
 		State.DOWNED, State.THROWN, State.GUARD_BREAK, State.ENTERING, State.FROZEN:
 			return false
+		State.ATTACK:
+			return _move == null or _move.spawn_kind != &"ki_blast"
 	return true
 
 
@@ -2070,6 +2086,8 @@ func receive_hit(hb: Hitbox) -> Contact:
 		return Contact.BLOCKED
 	if _try_shield_ki(hb):
 		return Contact.NONE  # stored by the ward, or on its way back
+	if _try_guard_deflect(hb):
+		return Contact.NONE  # batted away
 	if _try_counter_guard(hb):
 		return Contact.BLOCKED
 	var res := _guard_result_for(hb)
@@ -2803,6 +2821,48 @@ func _tick_guard_stun() -> void:
 			_enter(State.GUARD)  # keeps the pose
 		else:
 			_enter(State.IDLE)
+
+
+## A clean GUARD press just before a ki blast lands (FighterTuning
+## guard_deflect_*) bats it away; the rest of its volley goes with the same
+## swat. A success re-arms the press, so a stream of blasts can be answered
+## one by one.
+func _try_guard_deflect(hb: Hitbox) -> bool:
+	if not hb.source is KiBlast or not hb.move.is_deflectable() or shield_up():
+		return false
+	if state not in [State.GUARD, State.GUARD_STUN, State.DEFLECT] or not _is_facing(hb.origin):
+		return false
+	var fresh := _deflect_press_armed and _since_guard_press < tuning.guard_deflect_window_frames
+	if not fresh and not (state == State.DEFLECT and _state_frame < tuning.guard_deflect_follow_frames):
+		return false
+	if fresh:
+		_since_guard_press = NEVER  # used up: the next press is clean again
+		_deflect_right = not _deflect_right
+		_add_ki(tuning.ki_gain_on_deflect)
+		_enter(State.DEFLECT)
+	var d := tuning.guard_deflect_dir
+	var side := _right() * (d.x if _deflect_right else -d.x)
+	var where := hb.source.global_position
+	(hb.source as KiBlast).deflect((side + Vector3.UP * d.y + _fwd() * d.z).normalized() * tuning.guard_deflect_speed,
+			tuning.guard_deflect_flight_frames)
+	if director:
+		director.request_hitstop([self, hb.source], tuning.guard_deflect_hitstop)
+	event.emit(&"ki_deflect", {"slot": slot, "attacker_slot": hb.attacker.slot if hb.attacker else -1,
+		"position": where, "right": _deflect_right})
+	return true
+
+
+## The swat: still guarding, free to dodge at once and to act from
+## guard_deflect_cancel_frame.
+func _tick_deflect() -> void:
+	_face_target(_turn_step())
+	_update_guard_pose()
+	if _try_dodge():
+		return
+	if _state_frame >= tuning.guard_deflect_cancel_frame and _try_actions(false):
+		return
+	if _state_frame >= tuning.guard_deflect_frames:
+		_enter(State.GUARD if _input.is_held(InputFrame.Btn.GUARD) else State.IDLE)
 
 
 ## Guard crash / stagger: mashing face buttons shortens it.
@@ -4712,7 +4772,7 @@ func _guard_result_for(hb: Hitbox) -> int:
 		return MoveData.GuardResult.PUSH_OFF if hb.is_melee else MoveData.GuardResult.PLAIN
 	if shield_up() and (state == State.GUARD or state == State.GUARD_STUN):
 		return -1  # past the shield's edge: open
-	if not (state == State.GUARD or state == State.GUARD_STUN or state == State.COUNTER):
+	if state not in [State.GUARD, State.GUARD_STUN, State.COUNTER, State.DEFLECT]:
 		return -1
 	if not _is_facing(hb.origin):
 		return -1
@@ -5570,6 +5630,7 @@ func save_state() -> Dictionary:
 		"held": _held.duplicate(), "charging": _charging, "charge_due": _charge_due, "charge": _charge, "momentum": _momentum,
 		"charge_btn": _charge_btn, "move_btn": _move_btn, "heavy_height": _heavy_height,
 		"since_guard_press": _since_guard_press, "guard_press_armed": _guard_press_armed,
+		"deflect_press_armed": _deflect_press_armed, "deflect_right": _deflect_right,
 		"move_opens_string": _move_opens_string, "combo_reactions": _combo_reactions_taken.duplicate(),
 		"combo_relaunches": _combo_relaunches, "combo_last_melee": _combo_last_melee, "armor_left": _armor_left,
 		"combo_hits_taken": _combo_hits_taken,
@@ -5673,6 +5734,8 @@ func load_state(s: Dictionary) -> void:
 	_heavy_height = s["heavy_height"]
 	_since_guard_press = s["since_guard_press"]
 	_guard_press_armed = s["guard_press_armed"]
+	_deflect_press_armed = s["deflect_press_armed"]
+	_deflect_right = s["deflect_right"]
 	_move_opens_string = s["move_opens_string"]
 	_combo_reactions_taken = (s["combo_reactions"] as Array[StringName]).duplicate()
 	_combo_relaunches = s["combo_relaunches"]

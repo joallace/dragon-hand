@@ -5,7 +5,8 @@ extends Node
 ## look (and so the pixel UI) on for this run only; `stage=<n>` focuses
 ## stage picker choice n (default 1); `pick=<id>` picks that fighter on
 ## story_select (e.g. titan, dragon_bulwark: the tall ones) and the beaten
-## general of story_boon / story_boon_taken; `settle=<n>` frames before each
+## general of story_boon / story_boon_taken, and the item under the cursor in
+## story_shop (ki_thief, move...); `settle=<n>` frames before each
 ## shot (a later moment of the power demos). The pad_setup_* shots are the web
 ## controller setup (PadSetupScreen) over the main menu, fed a made-up pad:
 ## picking one of two, a step mid-capture, the test view with a button, a
@@ -148,6 +149,8 @@ func _ready() -> void:
 		if key == "story_shop":
 			await get_tree().process_frame
 			(screen as StoryScreen).open_shop()
+			await get_tree().process_frame
+			_look_at(screen.find_child("Shop", true, false) as StoryShopPanel, pick)
 		if key == "story_ready":
 			await get_tree().process_frame
 			(screen as StoryScreen)._on_fight()
@@ -185,6 +188,15 @@ func _ready() -> void:
 		screen.free()
 		Game.story_run = null
 	get_tree().quit()
+
+
+## The cursor on the shop's first tile of item `id` (&"": where it opens).
+func _look_at(shop: StoryShopPanel, id: StringName) -> void:
+	for i in shop.row_count():
+		if shop.row_item(i)[0] == id:
+			shop._focus_row(i)
+			shop.start_live()
+			return
 
 
 ## The story map in the state shot `key` shows (never through Go / Start Run:

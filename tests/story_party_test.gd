@@ -358,7 +358,7 @@ func _test_turns() -> void:
 	_press(2, JOY_BUTTON_A)
 	_check(s._shop == null, "another player's pad does nothing on the map")
 	_press(1, JOY_BUTTON_A)
-	_check(s._shop != null and s._shop.slot == 1 and s._shop._header.text.begins_with("P2"), "the leader opens the shop, first in")
+	_check(s._shop != null and s._shop.slot == 1 and s._shop._title.text.begins_with("P2"), "the leader opens the shop, first in")
 	_press(2, JOY_BUTTON_B)
 	_check(s._shop != null and s._shop.slot == 1, "nobody else closes it")
 	_press(1, JOY_BUTTON_B)

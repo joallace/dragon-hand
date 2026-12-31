@@ -143,6 +143,10 @@ const DODGE_SWAY := 4
 ## for this many frames; -1 = the whole move (air beams). A lunge started in
 ## the air dives toward the opponent instead (see Fighter._dive_velocity).
 @export var air_hang_frames: int = 0
+## Tanks everything through the active frames (the Emperor's blade): strikes
+## and ki of any weight take their reduced damage (armor_damage_ratio) and
+## don't stop it. Throws, ultimates and a perfect duck's stagger still do.
+@export var super_armor: bool = false
 ## Touching down ends the move (jump attacks).
 @export var land_cancel: bool = false
 ## Low stance: the hurtbox shrinks to FighterTuning.duck_height for the whole

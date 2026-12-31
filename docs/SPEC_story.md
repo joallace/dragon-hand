@@ -545,8 +545,15 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
    Triumph is swing, swing, chop. The held blade shows which (level at his
    side / upright), and `BladeTrail` colours it: orange = duck or flip,
    blue = sway, with a glint and a sound (`blade_tell`)
-   `blade_tell_lead_frames` before it lands. The
-   pommel shove is the hilt: guardable.
+   `blade_tell_lead_frames` before it lands. While he swings he tanks
+   everything but throws and ultimates, for half damage
+   (`MoveData.super_armor`). He can't be beaten on without pause either:
+   the fifth plain blow in a row (`stand_ground_hits`) doesn't move him, he
+   answers it with the pommel. The pommel shove is the hilt, guardable, and
+   a level cut without a blind spot follows it by itself: whoever swings
+   on or runs back in is hit, a duck or flip is safe. Dodging a cut, or
+   a heavy of his stuck in the floor, buys `stand_ground_dodge_bonus` more
+   blows.
 2. **Dragon Emperor, Dragon Hand** (`dragon_emperor_hand`, skill `slip`):
    at 55% health he throws the sword, which stays standing in the ring.
    Fast fists and claws. He slips light hits, a ring round his waist each;

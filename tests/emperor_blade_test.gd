@@ -5,14 +5,14 @@ extends Node
 ## it is (the drawn blade: level and out to the side for a swing, straight up
 ## for a chop); and that the CPU answers each with the right dodge.
 ##   godot --headless res://tests/emperor_blade_test.tscn [-- probe=1 | part=dodges]
-## part= runs one group (data, dodges, guard, string, cpu, wind_up);
+## part= runs one group (data, dodges, guard, string, cpu, armor, ground, wind_up);
 ## probe=1 only prints the drawn blade's pitch / yaw / height, to tune poses.
 
 const EMPEROR := &"dragon_emperor"
 const DT := 1.0 / 60.0
 const D := InputFrame.Dodge
 const SWINGS: Array[StringName] = [&"dragon_emperor_cut1", &"dragon_emperor_cut2", &"dragon_emperor_level",
-	&"dragon_emperor_reap", &"dragon_emperor_triumph", &"dragon_emperor_triumph_2"]
+	&"dragon_emperor_reap", &"dragon_emperor_shove_cut", &"dragon_emperor_triumph", &"dragon_emperor_triumph_2"]
 const CHOPS: Array[StringName] = [&"dragon_emperor_cut3", &"dragon_emperor_cleave", &"dragon_emperor_triumph_3"]
 const THRUST := &"dragon_emperor_thrust"
 const FALL := &"dragon_emperor_heavens_fall"
@@ -21,7 +21,7 @@ const DODGES := {D.FORWARD: "duck", D.BACK: "backflip", D.LEFT: "sway left", D.R
 ## the perfect-dodge frames run out, and well after.)
 const LEADS: Array[int] = [2, 6]
 ## Least time from the start of a blade move to its hit, and from the tell.
-const MIN_STARTUP := 30
+const MIN_STARTUP := 22
 const MIN_TELL := 12
 ## A swing's hold: at most this far off level, at least this far round to a
 ## side (deg, 0 = at you, 180 = hidden behind him). A chop's: at least this steep.
@@ -46,7 +46,7 @@ func _ready() -> void:
 		if a.begins_with("part="):
 			part = a.trim_prefix("part=")
 	var tests := {"data": _test_data, "dodges": _test_dodges, "guard": _test_guard, "string": _test_string,
-		"cpu": _test_cpu_answers, "wind_up": _test_wind_up}
+		"cpu": _test_cpu_answers, "armor": _test_armor, "ground": _test_stands_ground, "wind_up": _test_wind_up}
 	for t: String in tests:
 		if part in ["", t]:
 			(tests[t] as Callable).call()
@@ -249,6 +249,96 @@ func _test_cpu_answers() -> void:
 			guards += int(brain._plan.any(func(p: PackedInt32Array) -> bool: return p[2] == InputFrame.Btn.GUARD))
 		d.fighters[1]._enter(Fighter.State.IDLE)
 	_check(reads > 0 and guards == 0, "nor guards it out of habit (%d reads, %d guards)" % [reads, guards])
+
+
+## Blows of any weight don't stop a swing, and take half their damage.
+func _test_armor() -> void:
+	for id: StringName in SWINGS + CHOPS + ([THRUST] as Array[StringName]):
+		var stopped := []
+		for blow: StringName in [&"brawler_jab1", &"brawler_finisher", &"brawler_sweep"]:
+			var d := _match(1.5)
+			var f := d.fighters[0]
+			f._start_move_id(id)
+			var before := f.health
+			var foe := d.fighters[1]
+			foe._start_move_id(blow)
+			var full := foe.current_move().damage
+			var hit := false
+			for i in _move(id).startup - 1:
+				d.step()
+				if f.health < before and not hit:
+					hit = true
+					if before - f.health > full * f.tuning.armor_damage_ratio + 0.01:
+						stopped.append("%s full damage" % blow)
+			if not hit or f.current_move() == null or f.current_move().id != id:
+				stopped.append(blow)
+		_check(stopped.is_empty(), "%s goes through blows %s" % [id, stopped])
+
+
+## Jab him without pause: he stops flinching, shoves and cuts. The cut hits
+## who keeps swinging or runs back in; every body can duck or flip it.
+func _test_stands_ground() -> void:
+	for foe_id: StringName in CharacterRegistry.ids():
+		for dodge: int in [-1, D.FORWARD, D.BACK]:
+			var d := _match(1.5, foe_id)
+			var f := d.fighters[0]
+			var foe := d.fighters[1]
+			var src := d.sources[1] as ScriptedInput
+			var seen := {"stood": -1, "tell": -1, "hits": 0, "cut": false}
+			f.event.connect(func(kind: StringName, data: Dictionary) -> void:
+				if kind == &"stand_ground":
+					seen["stood"] = seen["hits"]
+				elif kind == &"blade_tell":
+					seen["tell"] = d.tick
+				elif kind == &"hit" and data["attacker_slot"] == 1:
+					seen["hits"] += 1)
+			foe.event.connect(func(kind: StringName, data: Dictionary) -> void:
+				if kind == &"hit" and f.current_move() != null and f.current_move().id == &"dragon_emperor_shove_cut":
+					seen["cut"] = true)
+			for i in 400:
+				var now := d.tick - src.start_tick
+				if seen["stood"] < 0 or dodge < 0:
+					if i % 6 == 0:
+						src.press_at_tick(now + 1, InputFrame.Btn.LIGHT, 2)
+					src.stick_at_tick(now + 1, now + 2, Vector2(0.0, 1.0))
+				elif seen["tell"] >= 0 and d.tick == seen["tell"] + 9:
+					_flick(d, dodge)
+				d.step()
+				if seen["tell"] >= 0 and d.tick > seen["tell"] + 40:
+					break
+			var how: String = "keeps swinging" if dodge < 0 else DODGES[dodge]
+			_check(seen["stood"] >= 0 and seen["tell"] >= 0 and seen["cut"] == (dodge < 0),
+				"%s beats on him, then %s: %s (%s)" % [foe_id, how, "cut" if dodge < 0 else "safe", seen])
+	# A cut dodged buys more blows, a perfect dodge too; one away from it doesn't.
+	for c: Array in [[3.4, 6, true], [3.4, 1, true], [9.0, 6, false]]:
+		var dm := _match(c[0])
+		var em := dm.fighters[0]
+		em._start_move_id(SWINGS[0])
+		for i in 60:
+			if em.state_frame() == _move(SWINGS[0]).startup - int(c[1]):
+				_flick(dm, D.FORWARD)
+			dm.step()
+			if em._beaten_hits < 0 or em.current_state_name() == &"idle":
+				break
+		_check((em._beaten_hits < 0) == c[2], "ducked %d frames ahead at %.1f m: credit %s" % [c[1], c[0], c[2]])
+	# Tanked damage still brings on his next form.
+	var dp := _match(1.5)
+	var ep := dp.fighters[0]
+	ep.health = ep.tuning.max_health * 0.551
+	ep._start_move_id(SWINGS[0])
+	dp.fighters[1]._start_move_id(&"brawler_finisher")
+	_run(dp, 20)
+	_check(ep.boss_phase == 1, "a tanked blow over the threshold changes his form")
+	# Rollback: the count survives a save and load.
+	var d := _match(1.5)
+	var f := d.fighters[0]
+	f._beaten_hits = -3
+	f._beaten_frames = 41
+	var s := f.save_state()
+	f._beaten_hits = 0
+	f._beaten_frames = 0
+	f.load_state(s)
+	_check(f._beaten_hits == -3 and f._beaten_frames == 41, "the count is saved and loaded")
 
 
 func _run(d: MatchDirector, frames: int) -> void:

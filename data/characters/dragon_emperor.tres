@@ -1,30 +1,31 @@
 [gd_resource type="Resource" script_class="CharacterDef" format=3]
 
-[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_lquha"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_jump_kick.tres" id="2_rhmmo"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_dive_kick.tres" id="3_51uxb"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_air_smash.tres" id="4_m656h"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_duck_kick.tres" id="5_algm3"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_getup_kick.tres" id="6_2yy2y"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_throw.tres" id="7_p8pqx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut1.tres" id="8_70d4c"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut2.tres" id="9_1nct6"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut3.tres" id="10_c64vm"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_pommel.tres" id="11_uboc1"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cleave.tres" id="12_4r7c8"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_level.tres" id="13_6bunr"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_reap.tres" id="14_tu4jy"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_thrust.tres" id="15_bbvxe"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_breath.tres" id="16_52n84"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph.tres" id="17_02bfx"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph_2.tres" id="18_orwvr"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph_3.tres" id="19_8pbvl"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_sunfire.tres" id="20_sfpjq"]
-[ext_resource type="Resource" path="res://data/moves/dragon_emperor_heavens_fall.tres" id="21_rplt0"]
-[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="22_rpy6r"]
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_rhmmo"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_jump_kick.tres" id="2_51uxb"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_dive_kick.tres" id="3_m656h"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_air_smash.tres" id="4_algm3"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_duck_kick.tres" id="5_2yy2y"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_getup_kick.tres" id="6_p8pqx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_throw.tres" id="7_70d4c"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut1.tres" id="8_1nct6"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut2.tres" id="9_c64vm"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cut3.tres" id="10_uboc1"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_pommel.tres" id="11_4r7c8"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_shove_cut.tres" id="12_6bunr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_cleave.tres" id="13_tu4jy"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_level.tres" id="14_bbvxe"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_reap.tres" id="15_52n84"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_thrust.tres" id="16_02bfx"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_breath.tres" id="17_orwvr"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph.tres" id="18_8pbvl"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph_2.tres" id="19_sfpjq"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_triumph_3.tres" id="20_rplt0"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_sunfire.tres" id="21_rpy6r"]
+[ext_resource type="Resource" path="res://data/moves/dragon_emperor_heavens_fall.tres" id="22_20vwm"]
+[ext_resource type="Script" path="res://gameplay/characters/character_def.gd" id="23_ipnih"]
 
 [resource]
-script = ExtResource("22_rpy6r")
+script = ExtResource("23_ipnih")
 id = &"dragon_emperor"
 display_name = "Dragon Emperor"
 color = Color(0.95, 0.95, 0.97, 1)
@@ -58,7 +59,7 @@ stance = &"blade_idle"
 tagline = "The greatsword"
 difficulty = 3
 traits = PackedStringArray("No guard stops the blade: duck or flip a swing, sway a chop", "Blind up close; a missed heavy sticks in the floor")
-moves = Array[ExtResource("1_lquha")]([ExtResource("2_rhmmo"), ExtResource("3_51uxb"), ExtResource("4_m656h"), ExtResource("5_algm3"), ExtResource("6_2yy2y"), ExtResource("7_p8pqx"), ExtResource("8_70d4c"), ExtResource("9_1nct6"), ExtResource("10_c64vm"), ExtResource("11_uboc1"), ExtResource("12_4r7c8"), ExtResource("13_6bunr"), ExtResource("14_tu4jy"), ExtResource("15_bbvxe"), ExtResource("16_52n84"), ExtResource("17_02bfx"), ExtResource("18_orwvr"), ExtResource("19_8pbvl"), ExtResource("20_sfpjq"), ExtResource("21_rplt0")])
+moves = Array[ExtResource("1_rhmmo")]([ExtResource("2_51uxb"), ExtResource("3_m656h"), ExtResource("4_algm3"), ExtResource("5_2yy2y"), ExtResource("6_p8pqx"), ExtResource("7_70d4c"), ExtResource("8_1nct6"), ExtResource("9_c64vm"), ExtResource("10_uboc1"), ExtResource("11_4r7c8"), ExtResource("12_6bunr"), ExtResource("13_tu4jy"), ExtResource("14_bbvxe"), ExtResource("15_52n84"), ExtResource("16_02bfx"), ExtResource("17_orwvr"), ExtResource("18_8pbvl"), ExtResource("19_sfpjq"), ExtResource("20_rplt0"), ExtResource("21_rpy6r"), ExtResource("22_20vwm")])
 light_string = Array[StringName]([&"dragon_emperor_cut1", &"dragon_emperor_cut2", &"dragon_emperor_cut3"])
 heavy = &"dragon_emperor_cleave"
 heavy_high = &"dragon_emperor_level"

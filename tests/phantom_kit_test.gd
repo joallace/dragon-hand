@@ -27,6 +27,7 @@ func _ready() -> void:
 		_test_cloak_drag,
 		_test_unmasked_teleport,
 		_test_illusion_copies_and_pops,
+		_test_illusion_air_tech,
 		_test_illusions_count_for_nothing,
 		_test_hall_of_mirrors,
 		_test_wisps,
@@ -442,6 +443,33 @@ func _test_illusion_copies_and_pops() -> void:
 	_press(d, 1, B.BLAST)
 	_run(d, 40)
 	_check(_illusions(d).is_empty() and d.entities.is_empty() and _count(&"hit", 0) == 0, "a blast pops one and dies there")
+
+
+# An illusion's air tech lands with the phantom's, known from its first tick
+# (its flip is drawn to that: a mistimed one would give it away)
+func _test_illusion_air_tech() -> void:
+	var d := _match(PHANTOM, &"brawler", 9.0)
+	var p := d.fighter_for_slot(0)
+	p._queue_illusion(Vector3(3, 0, 3), 0.0, false)
+	_run(d, 2)
+	var ill := _illusions(d)[0]
+	p._enter(Fighter.State.KNOCKDOWN)
+	p._land_frame = -1
+	p.global_position.y = 1.6
+	p._dodge_buf_dir = InputFrame.Dodge.BACK
+	p._dodge_buf_frames = 5
+	p._try_dodge(Fighter.DodgeKind.AIR_TECH)
+	var ends := {}
+	var teched := 0
+	for i in 60:
+		d.step()
+		if p.current_state_name() != &"dodge":
+			break
+		if ill.current_state_name() == &"dodge":
+			teched += 1
+			ends[ill.state_frame() + ill.frames_to_land() - p.state_frame() - p.frames_to_land()] = true
+	_check(teched > 20 and ends.size() == 1 and absi(ends.keys()[0]) <= 1,
+		"it times its air tech's landing as the phantom does (%d frames, off by %s)" % [teched, ends.keys()])
 
 
 # 11. Round ends, waves and round starts ignore illusions

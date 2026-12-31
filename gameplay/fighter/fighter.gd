@@ -1592,6 +1592,10 @@ func is_airborne() -> bool:
 ## Ticks until a fighter falling free (FighterTuning.gravity, as
 ## _apply_motion steps it) lands; 0 on the ground. For the presentation.
 func frames_to_land() -> int:
+	if is_illusion():
+		# It copies its phantom's height, not the speed: it lands when they do.
+		var o := _fighter(illusion_of)
+		return o.frames_to_land() if o != null else 0
 	if not is_airborne():
 		return 0
 	var rate := float(Tuning.match_rules.tick_rate)

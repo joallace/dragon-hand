@@ -7,10 +7,16 @@ extends Node
 ## backpedal steps toes first; walking sideways the feet alternate, the
 ## trailing one crossing over in front without touching; stopping settles the feet into the stance
 ## before the walk fades; and on the drawn body (FighterVisual.drive_walk)
-## the leg IK puts the ankles on the footfalls with no boot in the floor.
+## the leg IK puts the ankles on the footfalls with no boot in the floor, the
+## legs never go through each other, a turning walk keeps its knees ahead and
+## quick taps don't hover.
 ##   godot --headless res://tests/walk_gait_test.tscn
 
 const DT := 1.0 / 60.0
+## A screen drawing over twice per tick, and how far (share) the pace the
+## steps are sized for may be from the walk's speed on it.
+const FAST_SCREEN_HZ := 144
+const PACE_TOLERANCE := 0.15
 ## A planted foot may drift this much (m) per frame on the ground.
 const PLANTED_DRIFT := 1e-4
 ## A jump: a frame where a foot travels more than POP_RATIO times as far as
@@ -89,6 +95,22 @@ const TURN_MIN_STEPS := 4
 const DASH_MIN_STEPS := 2
 const DASH_REACH_LEGS := 1.6
 const DASH_SLIDE_TOLERANCE := 0.01
+## The drawn legs, walking every 15 deg round and turning as they walk (free
+## roam's stick held diagonally: LEG_TURN_DEG a second): the legs' bones stay
+## this far apart (leg lengths; backing away at an angle they went through
+## each other) and no knee points further than this off the facing (deg; it
+## reached 65 walking at half speed).
+const LEG_GAP := 0.05
+const LEG_TURN_DEG := 240.0
+const KNEE_MAX_DEG := 40.0
+## A leg straighter than this (the knee off the hip-ankle line, leg lengths)
+## has no knee direction.
+const KNEE_BENT := 0.03
+## Quick taps (this long, let go this long): both feet off the floor at most
+## this long (s; up to 0.5 before. The slowest bodies' swings take 0.22).
+const TAP_ON := 0.1
+const TAP_OFF := 0.067
+const TAP_AIR_MAX := 0.25
 
 var _ok := true
 
@@ -113,7 +135,10 @@ func _ready() -> void:
 		_test_settle(id, def)
 		_test_turn_in_place(id, def)
 		_test_dash(id, def)
+		_test_both_up(id, def)
+		_test_pace_between_ticks(id, def)
 		_test_body(id, def)
+		_test_legs(id, def)
 	print("WALK GAIT TEST %s" % ("PASS" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
 
@@ -127,6 +152,78 @@ func _new_gait(def: CharacterDef) -> WalkGait:
 
 func _walk_speed(def: CharacterDef) -> float:
 	return def.build_tuning(Tuning.fighter).walk_speed
+
+
+## A walk with both feet up, the right one further along its swing.
+func _both_up(def: CharacterDef) -> WalkGait:
+	var g := _new_gait(def)
+	var v := Vector2(0, _walk_speed(def))
+	for f in roundi(WARMUP / DT):
+		g.advance(v * DT, 0.0, DT, true, true, 0.0, _rest(def, 0), _rest(def, 1))
+	for i in 2:
+		g._swinging[i] = true
+		g._progress[i] = 0.3 if i == WalkGait.LEFT else 0.8
+		g._spot[i] = _rest(def, i) + Vector3(0, 0, g._full_cycle)
+		g._aim[i] = _rest(def, i)
+	return g
+
+
+## Both feet in the air as a walk, dash or attack ends: a foot whose landing
+## was held (a tap cut short) aims at the stance again; a skid's steps take
+## as long as their way needs; out of an attack the foot further along its
+## step comes down first.
+func _test_both_up(id: StringName, def: CharacterDef) -> void:
+	var fwd := Vector2(0, 1)
+	var g := _both_up(def)
+	g._start(fwd)
+	_check(g._held[WalkGait.RIGHT], "%s both up: the foot further along is set down first" % id)
+	g._begin_settle()
+	_check(not g._held[0] and not g._held[1], "%s stop after a tap: the feet aim at the stance" % id)
+	g = _both_up(def)
+	g._start(fwd)
+	g._begin_strike(Vector2.ZERO, 0.0, [_rest(def, 0), _rest(def, 1)] as Array[Vector3])
+	_check(not g._held[0] and not g._held[1], "%s attack after a tap: no landing stays held" % id)
+	g = _both_up(def)
+	g._aim[WalkGait.RIGHT] = g._spot[WalkGait.RIGHT]  # still a stride from the braking stance
+	g._begin_settle(WalkGait.Mode.SKID)
+	for i in 2:
+		_check(is_equal_approx(g._swing_rate[i], g._settle_rate(i)),
+			"%s skid with both feet up: foot %d steps at its way's pace (%.1f, not %.1f a second)" % [
+				id, i, g._settle_rate(i), g._swing_rate[i]])
+	g = _both_up(def)
+	g._begin_strike(Vector2.ZERO, 0.0, [_rest(def, 0), _rest(def, 1)] as Array[Vector3])
+	for i in 2:
+		g._swinging[i] = true
+		g._progress[i] = 0.1 if i == WalkGait.LEFT else 0.9
+	g._end_strike()
+	_check(g._first_down() == WalkGait.RIGHT, "%s out of an attack: the foot nearly down lands first" % id)
+	g._start(fwd)
+	_check(g._held[WalkGait.RIGHT] and not g._held[WalkGait.LEFT],
+		"%s attack into a walk: the foot nearly down lands first" % id)
+
+
+## Motion smoothing off on a fast screen: the body moves only on the frames
+## with a tick, and the steps are still sized for the speed it walks at.
+func _test_pace_between_ticks(id: StringName, def: CharacterDef) -> void:
+	var v := 0.5 * _walk_speed(def)
+	var g := _new_gait(def)
+	var frame := 1.0 / FAST_SCREEN_HZ
+	var due := 0.0
+	var sum := 0.0
+	var n := 0
+	for f in roundi(2.0 * WARMUP * FAST_SCREEN_HZ):
+		due += frame
+		var moved := Vector2.ZERO
+		if due >= DT:
+			due -= DT
+			moved = Vector2(0, v * DT)
+		g.advance(moved, 0.0, frame, true, true, 0.0, _rest(def, 0), _rest(def, 1))
+		if f > WARMUP * FAST_SCREEN_HZ:
+			sum += g.pace
+			n += 1
+	var off := sum / n / v
+	_check(absf(off - 1.0) <= PACE_TOLERANCE, "%s at %d Hz, unsmoothed: steps sized for its speed (%.2f of it)" % [
+		id, FAST_SCREEN_HZ, off])
 
 
 ## The stance's feet (ground space) for `def`'s body.
@@ -724,6 +821,69 @@ func _test_body(id: StringName, def: CharacterDef) -> void:
 			t2 += DT
 		_check(vis.gait().weight == 0.0, "%s: stopped, the walk fades out" % what)
 	vis.queue_free()
+
+
+## The drawn legs keep out of each other's way in every direction, the knees
+## point about ahead while the body turns as it walks, and quick taps don't
+## leave the body hovering with both feet up.
+func _test_legs(id: StringName, def: CharacterDef) -> void:
+	var v := _walk_speed(def)
+	var vis := FighterVisual.new()
+	vis.preview_def = def
+	add_child(vis)
+	for deg in range(0, 360, 15):
+		var dir := Vector2(sin(deg_to_rad(deg)), cos(deg_to_rad(deg)))
+		var r := _legs_run(vis, [[WARMUP + 0.6, dir * v, 0.0]], WARMUP)
+		_check(r["gap"] >= LEG_GAP, "%s walking %d deg: the legs stay apart (%.3f legs)" % [id, deg, r["gap"]])
+	for share: float in [1.0, 0.5]:
+		for fwd: float in [1.0, -1.0]:
+			var r := _legs_run(vis, [[WARMUP + 1.0, Vector2(0, fwd * v * share), deg_to_rad(LEG_TURN_DEG)]], WARMUP)
+			_check(r["knee"] <= KNEE_MAX_DEG, "%s turning while walking (%.1f of its speed): knees ahead (%.0f deg off)" % [
+				id, fwd * share, r["knee"]])
+	for dir: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var tap := [TAP_ON, dir * v, 0.0]
+		var off := [TAP_OFF, Vector2.ZERO, 0.0]
+		var r := _legs_run(vis, [tap, off, tap, off, tap, [0.5, Vector2.ZERO, 0.0]], 0.0)
+		_check(r["air"] <= TAP_AIR_MAX, "%s tapping %s: no hovering (both feet up %.2f s)" % [id, dir, r["air"]])
+	vis.queue_free()
+
+
+## Drives `vis` through `plan` ([seconds, velocity, yaw rate (rad/s)] legs)
+## from standing; from `since` (s) on, "gap": least distance between the
+## legs' bones (leg lengths), "knee": furthest a knee points off the facing
+## (deg), "air": longest with both feet up (s).
+func _legs_run(vis: FighterVisual, plan: Array, since: float) -> Dictionary:
+	var out := {"gap": INF, "knee": 0.0, "air": 0.0}
+	var g := vis.gait()
+	g.reset()
+	var leg := g.leg
+	var t := 0.0
+	var air := 0.0
+	for part: Array in plan:
+		for f in roundi(float(part[0]) / DT):
+			vis.drive_walk(part[1], DT, part[2])
+			t += DT
+			air = air + DT if not g.planted(0) and not g.planted(1) else 0.0
+			if t <= since:
+				continue
+			out["air"] = maxf(out["air"], air)
+			var facing := vis.global_transform.basis.orthonormalized()
+			var at: Array = []
+			for i in 2:
+				var pts: Array[Vector3] = []
+				for j: StringName in FighterVisual.LEG_JOINTS[i]:
+					pts.append(facing.inverse() * (vis._joints[j] as Node3D).global_position)
+				at.append(pts)
+				var line := (pts[2] - pts[0]).normalized()
+				var knee := pts[1] - pts[0]
+				knee -= line * knee.dot(line)
+				if knee.length() > KNEE_BENT * leg:
+					out["knee"] = maxf(out["knee"], absf(rad_to_deg(atan2(knee.x, -knee.z))))
+			for a in 2:
+				for b in 2:
+					var c := Geometry3D.get_closest_points_between_segments(at[0][a], at[0][a + 1], at[1][b], at[1][b + 1])
+					out["gap"] = minf(out["gap"], c[0].distance_to(c[1]) / leg)
+	return out
 
 
 ## Lowest world y of each boot (left, right).

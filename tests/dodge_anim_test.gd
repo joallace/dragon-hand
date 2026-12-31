@@ -48,6 +48,21 @@ const EDGE_TOLERANCE := 0.01
 const AIR_TECH_HEIGHTS: Array[float] = [0.1, 1.0, 3.0]
 ## Most the body may turn in one frame of an air tech (deg).
 const AIR_TECH_MAX_TURN := 40.0
+## Most the body may turn (deg) and the hips move up or down (m, before the
+## body's scale; the backflip's own drop is about 0.19) in one frame of a
+## get-up dodge.
+const GET_UP_MAX_TURN := 50.0
+const GET_UP_MAX_HIP_STEP := 0.25
+## A get-up dodge's first frames, all rising, and the most the hips may sink
+## in one of them (m).
+const RISING_FRAMES := 4
+const MAX_RISE_DIP := 0.03
+## State frame a get-up sway is at when a rollback rewinds it.
+const REWIND_AT := 3
+## Below the floor allowed as it gets up (m; the Bulwark's tail tip dips 3 cm
+## for a frame). Its first frame still lies there: no deeper than it lay (the
+## generals' heads and chests lie in the floor).
+const GET_UP_FLOOR_TOLERANCE := 0.04
 ## Curve sampling step (frames).
 const STEP := 0.25
 
@@ -69,10 +84,13 @@ func _ready() -> void:
 	_test_backflip(&"brawler", true)
 	for id in CharacterRegistry.all_ids():
 		_test_get_up(id, D.BACK)
+		_test_get_up(id, D.LEFT)
 		_test_get_up(id, D.RIGHT)
 		for height: float in AIR_TECH_HEIGHTS:
 			_test_air_tech(id, height)
 	_test_air_tech(&"brawler", 1.0, true)
+	_test_roll_rewound()
+	_test_roll_from_standing()
 	_test_cut_short()
 	_test_edge(D.BACK)
 	_test_edge(D.RIGHT)
@@ -230,10 +248,19 @@ func _test_get_up(id: StringName, dir: InputFrame.Dodge) -> void:
 	var t := f.tuning
 	var a := Tuning.anim
 	var back := dir == D.BACK
-	var name := "%s get-up %s" % [id, "backflip" if back else "sway"]
+	var key: StringName = &"backflip" if back else (&"sway_l" if dir == D.LEFT else &"sway_r")
+	var name := "%s get-up %s" % [id, key]
 	f._enter(Fighter.State.KNOCKDOWN)
 	_tick(d, t.knockdown_min_frames + 4)
 	var start := _drawn(v)
+	var spin := v._joints[&"spin"] as Node3D
+	var spin_was := spin.rotation_degrees.x
+	var hips_was := _hips(v).y
+	var lay := _lowest(v)
+	var first_low := INF
+	var turn := 0.0
+	var hop := 0.0
+	var sank := 0.0
 	_flick(d, dir)
 	var total := t.backflip_total_frames if back else t.sway_total_frames
 	var rolled := false
@@ -248,21 +275,81 @@ func _test_get_up(id: StringName, dir: InputFrame.Dodge) -> void:
 		var sf := f.state_frame()
 		rolled = rolled or f.dodge_kind() == Fighter.DodgeKind.ROLL
 		track = v._state_key
-		if sf <= t.backflip_move_frames:  # the landing is the standing flip's
+		turn = maxf(turn, absf(wrapf(spin.rotation_degrees.x - spin_was, -180.0, 180.0)))
+		spin_was = spin.rotation_degrees.x
+		hop = maxf(hop, absf(_hips(v).y - hips_was))
+		if sf <= RISING_FRAMES:
+			sank = maxf(sank, hips_was - _hips(v).y)
+		hips_was = _hips(v).y
+		if sf == 0:
+			first_low = _lowest(v)
+		elif sf <= t.backflip_move_frames:  # the landing is the standing flip's
 			lowest = minf(lowest, _lowest(v))
 		if sf <= a.backflip_takeoff_frame - a.backflip_push_frames:
 			drift = maxf(drift, _drawn(v).distance_to(start))
 		if sf == int(a.backflip_takeoff_frame):
 			takeoff_spin = absf((v._joints[&"spin"] as Node3D).rotation_degrees.x)
 	_check(rolled, "%s: rolls out of the knockdown" % name)
-	_check(track == (&"backflip" if back else &"sway_r"), "%s: plays the dodge's track (%s)" % [name, track])
+	_check(track == key, "%s: plays the dodge's track (%s)" % [name, track])
+	_check(turn <= GET_UP_MAX_TURN, "%s: no jump in the turn (%.1f deg in a frame)" % [name, turn])
+	_check(hop <= GET_UP_MAX_HIP_STEP * v._body.scale.y, "%s: the hips don't jump (%.2f m in a frame)" % [name, hop])
+	_check(sank <= MAX_RISE_DIP, "%s: rises without bobbing (%.3f m)" % [name, sank])
 	if back:
 		_check(drift <= CROUCH_DRIFT, "%s: holds its ground through the crouch (%.3f m)" % [name, drift])
 	_check(takeoff_spin < 15.0, "%s: off its back by takeoff (%.1f deg)" % [name, takeoff_spin])
-	_check(lowest >= -FLOOR_TOLERANCE, "%s: not through the floor getting up (lowest %.3f)" % [name, lowest])
+	_check(first_low >= minf(lay, -FLOOR_TOLERANCE), "%s: starts no deeper than it lay (%.3f, lay %.3f)" % [name, first_low, lay])
+	_check(lowest >= -GET_UP_FLOOR_TOLERANCE, "%s: not through the floor getting up (lowest %.3f)" % [name, lowest])
 	_check(absf((v._joints[&"spin"] as Node3D).rotation_degrees.x) < 1.0, "%s: ends upright" % name)
 	_check(_drawn(v).distance_to(_flat(v.global_position)) <= MEET_TOLERANCE, "%s: ends on the sim's position" % name)
 	d.queue_free()
+
+
+## A rollback puts a get-up roll back to its first frame while the body is
+## still rising: it rises on from there, no snap upright.
+func _test_roll_rewound() -> void:
+	var d := _new_match(&"brawler", Vector3.ZERO, YAWED_AT)
+	var f := d.fighters[0]
+	var v := _visual(f)
+	var spin := v._joints[&"spin"] as Node3D
+	f._enter(Fighter.State.KNOCKDOWN)
+	_tick(d, f.tuning.knockdown_min_frames + 4)
+	_flick(d, D.RIGHT)
+	while f.current_state_name() != &"dodge" or f.state_frame() < REWIND_AT:
+		_tick(d, 1)
+	var was := spin.rotation_degrees.x
+	var hips := _hips(v).y
+	f._state_frame = 0
+	v._process(DT)
+	var turn := absf(spin.rotation_degrees.x - was)
+	var hop := absf(_hips(v).y - hips)
+	_check(was > 20.0, "roll rewound: it was still rising (%.0f deg)" % was)
+	_check(turn <= 10.0, "roll rewound: no snap in the turn (%.1f deg)" % turn)
+	# (The legs go back to the first frame's, the boots staying on the floor.)
+	_check(hop <= 0.15, "roll rewound: the hips stay (%.2f m)" % hop)
+	d.queue_free()
+
+
+## A get-up roll played by a body that stands (a Phantom's illusion, which
+## doesn't lie down with it) starts from its stance, not with its arms thrown
+## back as if lying.
+func _test_roll_from_standing() -> void:
+	for dir: InputFrame.Dodge in [D.BACK, D.RIGHT]:
+		var most: Array[float] = []
+		for kind: Fighter.DodgeKind in [Fighter.DodgeKind.DODGE, Fighter.DodgeKind.ROLL]:
+			var d := _new_match(&"dragon_phantom", Vector3.ZERO, YAWED_AT)
+			var f := d.fighters[0]
+			var v := _visual(f)
+			_tick(d, WARMUP_TICKS)
+			f._dodge_buf_dir = dir
+			f._dodge_buf_frames = 5
+			f._try_dodge(kind)
+			var arm := 0.0
+			for i in RISING_FRAMES:
+				_tick(d, 1)
+				arm = maxf(arm, absf((v._joints[&"sh_l"] as Node3D).rotation_degrees.x))
+			most.append(arm)
+			d.queue_free()
+		_check(absf(most[1] - most[0]) <= 5.0,"roll from standing: arms as in a plain dodge (%.0f vs %.0f deg)" % [most[1], most[0]])
 
 
 ## A dodge flicked in the air after a knockdown (DodgeKind.AIR_TECH).

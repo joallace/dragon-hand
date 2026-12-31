@@ -62,8 +62,24 @@ before autoloads exist. See `tests/README.md`. Always wrap Godot calls in
   resaves every scene and `.tres`, dropping tuning values equal to the
   script defaults and rewriting generated files.
 - **Report with evidence:** commands run and their result (not just "tests
-  pass"), worktree path, branch, commit hash, and follow-ups noticed but
-  left out of scope.
+  pass"), commit hashes, and follow-ups noticed but left out of scope.
+- **Every session's final report includes this block**, filled in, with
+  exactly these three lines (subagents give it to their caller):
+
+  ```
+  Branch:  worktree-<name>
+  Commits: <n>
+  Run:     godot --path /home/<user>/.../.claude/worktrees/<name>
+  ```
+
+  `Commits` is what the task added to the branch (`git rev-list --count
+  origin/main..HEAD` when it started from `origin/main`). `Run` takes the
+  absolute path (`git rev-parse --show-toplevel`), never a relative one, `~`
+  or a placeholder, so it works pasted from any directory; append the scene
+  and its args if the change is seen in a specific one. Import the worktree
+  before reporting (see above) so the command works right away. No worktree
+  or no commits: still give the block, with the current branch, `0` and the
+  checkout's absolute path.
 - **Plan before cross-cutting changes** (sim + net, save_state shape, a new
   spawnable type, protocol): read the relevant section of
   `docs/SPEC_coop_and_teams.md` / `docs/SPEC_online.md` / `docs/SPEC_story.md`

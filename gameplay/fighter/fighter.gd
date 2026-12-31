@@ -40,6 +40,7 @@ extends CombatEntity
 ##            is_gaining_ki() -> bool, is_regenerating_ki() -> bool,
 ##            charge_lag_left() -> int,
 ##            can_dash() -> bool, can_air_smash() -> bool,
+##            incoming_air_smash() -> Fighter, air_smash_hits_in() -> int,
 ##            dash_cooldown_left() -> int, dash_phase() -> int,
 ##            dash_speed_at(f) -> float, dash_distance(frames) -> float,
 ##            dash_travel_distance() -> float, dash_frames_to_cover(dist) -> int,
@@ -80,7 +81,9 @@ extends CombatEntity
 ##   &"charge_start"   {button}                       (held LIGHT/HEAVY -> charge strike)
 ##   &"charge_release" {ratio, dir}                   (charge strike fires, 0..1;
 ##                     dir &"neutral"|&"forward"|&"back"|&"left"|&"right")
-##   &"teleport"       {target_slot, position}        (offensive vanish start)
+##   &"teleport"       {target_slot, position}        (offensive vanish start;
+##                                                     an air smash hijack
+##                                                     adds hijack: true)
 ##   &"vanish"         {exchange, escape: true, position} (vanish escape/battle)
 ##   &"vanish_battle_end" {exchanges, winner_slot}  (winner -1 = broken off)
 ##   &"lock_broken"    {partner_slot, by_slot, kind: &"throw"|&"vanish_battle"}
@@ -197,6 +200,11 @@ extends CombatEntity
 ##     combo it counts toward teleport_max_per_combo and only one lands per
 ##     combo (no smashing the bounce). A jumper keeps falling. Otherwise
 ##     back + HEAVY is the sweep / ki blast / jump heavy as usual.
+##   - GUARD while an air smash's attacker is over us (BT3's teleport counter
+##     duel) = hijack: a clean press after they reappear and before the hit
+##     pays air_smash_hijack_cost_bars, and we vanish onto their back and air
+##     smash them. They can hijack that back the same way, with no limit but
+##     the ki. (Before they reappear GUARD is the vanish escape.)
 ##   Every other teleport reappears around its anchor (the fighter last hit for an
 ##   offensive teleport, the vanish battle partner for an escape) where the
 ##   left stick points (see FighterTuning.teleport_dir_threshold); neutral =
@@ -451,6 +459,8 @@ var _since_hit_landed: int = NEVER
 ## (the one before it was guard_vanish_rearm_frames earlier) so it may vanish.
 var _since_guard_press: int = NEVER
 var _guard_press_armed: bool = false
+## Frames between the last GUARD press and the one before it.
+var _guard_press_gap: int = NEVER
 ## The current move doesn't continue a string that connected (Hitbox.opens_string).
 var _move_opens_string: bool = true
 ## Victim side of the anti-loop rule, for the current combo segment: special
@@ -482,6 +492,8 @@ var _tp_kind: int = TeleportKind.OFFENSE
 ## gravity, no drift) for the attacker to reappear on top; any new state
 ## clears it.
 var _air_hold_frames: int = 0
+## Height hung at meanwhile (a hijacked smasher drops to it first).
+var _air_hold_y: float = 0.0
 var _vanish_battle: VanishBattle
 ## Targeting: manual lock from a TARGET tap, frames until the next auto
 ## check, and a TARGET tap (with its cycle direction) waiting for a tick that
@@ -735,6 +747,7 @@ func feed_input(frame: InputFrame) -> void:
 		_heavy_height = _height_for_stick(frame.move().y)
 	if frame.just_pressed(InputFrame.Btn.GUARD):
 		_guard_press_armed = _since_guard_press >= tuning.guard_vanish_rearm_frames
+		_guard_press_gap = _since_guard_press
 		_since_guard_press = 0
 	else:
 		_since_guard_press = mini(_since_guard_press + 1, NEVER)
@@ -887,6 +900,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_tp_dir = Vector2i.ZERO
 	_tp_kind = TeleportKind.OFFENSE
 	_air_hold_frames = 0
+	_air_hold_y = 0.0
 	_air_attack_used = false
 	_dodge_dir = InputFrame.Dodge.NONE
 	_dodge_kind = DodgeKind.DODGE
@@ -903,6 +917,7 @@ func reset_for_round(xform: Transform3D) -> void:
 	_since_hit_landed = NEVER
 	_since_guard_press = NEVER
 	_guard_press_armed = false
+	_guard_press_gap = NEVER
 	_move_opens_string = true
 	_clear_combo_segment()
 	_teleports_in_combo = 0
@@ -2275,6 +2290,8 @@ func _start_jump() -> void:
 
 
 func _tick_jump() -> void:
+	if _try_hijack_air_smash():
+		return
 	_face_target(_turn_step())
 	if not _air_attack_used and _try_air_action():
 		_air_attack_used = true
@@ -3288,11 +3305,13 @@ func _tick_charge_end() -> void:
 
 
 func _tick_hitstun() -> void:
-	if _try_vanish_escape():
+	if _try_hijack_air_smash() or _try_vanish_escape():
 		return
 	if _air_hold_frames > 0:
 		_air_hold_frames -= 1
-		_vel = Vector3.ZERO
+		var sink := minf(tuning.air_smash_hijack_drop_speed / Tuning.match_rules.tick_rate,
+			maxf(global_position.y - _air_hold_y, 0.0))
+		_vel = Vector3(0.0, -sink * Tuning.match_rules.tick_rate, 0.0)
 		_driven = true
 		_floating = true
 	if _state_frame >= _state_len and not is_airborne():
@@ -3432,10 +3451,86 @@ func _try_air_smash() -> bool:
 		return false
 	_teleports_in_combo += 1
 	if reeling:
-		var smash := def.move(def.air_smash)
-		victim._hold_in_air(_teleport_len() + smash.startup + smash.active)
+		_hold_for_air_smash(victim)
 	event.emit(&"teleport", {"slot": slot, "target_slot": victim.slot, "position": global_position})
 	_tp_anchor_slot = victim.slot
+	_enter_teleport(TeleportKind.AIR_SMASH)
+	return true
+
+
+## `victim` hangs in the air (at height `at_y` if lower) until our air smash
+## comes down on it.
+func _hold_for_air_smash(victim: Fighter, at_y: float = INF) -> void:
+	var smash := def.move(def.air_smash)
+	victim._hold_in_air(_teleport_len() + smash.startup + smash.active, at_y)
+
+
+## The enemy whose air smash is on its way to us (vanished, or over us and
+## yet to hit), or null; of several, one already over us, the soonest to hit.
+## Read-only (CpuBrain).
+func incoming_air_smash() -> Fighter:
+	if director == null:
+		return null
+	var best: Fighter = null
+	for f in director.fighters:
+		if f.team == team or f._tp_kind != TeleportKind.AIR_SMASH or f._tp_anchor_slot != slot or f.is_illusion():
+			continue
+		if f.state != State.TELEPORT and not f._is_air_smashing():
+			continue
+		if best == null or (f.state == State.ATTACK and best.state == State.TELEPORT) \
+				or (f.state == best.state and f.air_smash_hits_in() < best.air_smash_hits_in()):
+			best = f
+	return best
+
+
+## Frames until our air smash (teleport included) can hit.
+func air_smash_hits_in() -> int:
+	var startup := def.move(def.air_smash).startup
+	return startup - _state_frame + (_teleport_len() if state == State.TELEPORT else 0)
+
+
+## In the air smash itself (over the anchor), before it connects or whiffs.
+func _is_air_smashing() -> bool:
+	return state == State.ATTACK and _move.id == def.air_smash and not _move_connected \
+			and _state_frame < _move.startup + _move.active
+
+
+## GUARD pressed cleanly (not mashed) since the attacker of an air smash on us
+## reappeared, within air_smash_hijack_window of its hit: pay, vanish and
+## air smash them instead. They hang in the air as our victim, so they can
+## hijack it back.
+func _try_hijack_air_smash() -> bool:
+	if not _buffered(InputFrame.Btn.GUARD) or _guard_press_gap < tuning.air_smash_hijack_rearm_frames \
+			or def.move(def.air_smash) == null:
+		return false
+	var by := incoming_air_smash()
+	if by == null or by.state != State.ATTACK:
+		return false
+	# Fighters tick in slot order: count from the smash as it stood before this
+	# tick, so the window is the same whoever goes first.
+	var ticked := int(by.slot < slot)
+	if _since_guard_press > by._state_frame - ticked \
+			or by.air_smash_hits_in() + ticked + _since_guard_press > tuning.air_smash_hijack_window:
+		return false
+	_consume(InputFrame.Btn.GUARD)
+	if not _spend_ki(tuning.air_smash_hijack_cost_bars * tuning.ki_bar_size):
+		return false
+	_since_guard_press = NEVER  # used up: the answer to their hijack is clean again
+	# Both combos are over: theirs on us, and whatever we had going before.
+	if _in_combo_state():
+		_end_attacker_combo()  # (a jumper's last attacker may be busy with someone else)
+	by._drop_combo()
+	_drop_combo()
+	_teleports_in_combo = 1
+	by._combo_hits_taken = 0
+	by._last_attacker_slot = slot
+	if by.is_gilded():
+		by._enter(State.JUMP)  # nothing makes him reel: his smash is off, he just drops
+		by._air_attack_used = true
+	else:
+		_hold_for_air_smash(by, global_position.y)  # drops into our place: a duel doesn't climb
+	event.emit(&"teleport", {"slot": slot, "target_slot": by.slot, "position": global_position, "hijack": true})
+	_tp_anchor_slot = by.slot
 	_enter_teleport(TeleportKind.AIR_SMASH)
 	return true
 
@@ -3477,10 +3572,12 @@ func _air_smash_target() -> Fighter:
 	return at if d.length() <= tuning.air_smash_range else null
 
 
-## Victim side of an air smash: the teleport hold, hanging in the air.
-func _hold_in_air(frames: int) -> void:
+## Victim side of an air smash: the teleport hold, hanging in the air (or
+## dropping to height `at_y` and hanging there).
+func _hold_in_air(frames: int, at_y: float = INF) -> void:
 	_hold_for_teleport(frames)
 	_air_hold_frames = frames
+	_air_hold_y = minf(at_y, global_position.y)
 
 
 ## Defensive vanish (from hitstun): starts a vanish battle.
@@ -5174,11 +5271,15 @@ func _emit_hit(hb: Hitbox, dmg: float, blocked: bool, guard_result: int = -1) ->
 ## Victim left hitstun/knockdown: the attacker's combo is over.
 func _end_attacker_combo() -> void:
 	var attacker := _fighter(_last_attacker_slot)
-	if attacker == null:
-		return
-	attacker._set_combo(0)
-	attacker._teleports_in_combo = 0
-	attacker._air_smashed_in_combo = false
+	if attacker != null:
+		attacker._drop_combo()
+
+
+## The combo we were landing is over: the next hit starts afresh.
+func _drop_combo() -> void:
+	_set_combo(0)
+	_teleports_in_combo = 0
+	_air_smashed_in_combo = false
 
 
 # =============================================================================
@@ -5563,13 +5664,14 @@ func save_state() -> Dictionary:
 		"invuln_frames": _invuln_frames, "land_frame": _land_frame,
 		"since_hit_landed": _since_hit_landed, "teleports": _teleports_in_combo,
 		"air_smashed": _air_smashed_in_combo,
-		"tp_kind": _tp_kind, "air_hold": _air_hold_frames,
+		"tp_kind": _tp_kind, "air_hold": _air_hold_frames, "air_hold_y": _air_hold_y,
 		"vanish": _vanish_battle.to_dict() if _vanish_battle else {},
 		"buffer": _buffer.duplicate(), "dodge_buf_dir": _dodge_buf_dir,
 		"dodge_buf_frames": _dodge_buf_frames, "input": _input.to_array(),
 		"held": _held.duplicate(), "charging": _charging, "charge_due": _charge_due, "charge": _charge, "momentum": _momentum,
 		"charge_btn": _charge_btn, "move_btn": _move_btn, "heavy_height": _heavy_height,
 		"since_guard_press": _since_guard_press, "guard_press_armed": _guard_press_armed,
+		"guard_press_gap": _guard_press_gap,
 		"move_opens_string": _move_opens_string, "combo_reactions": _combo_reactions_taken.duplicate(),
 		"combo_relaunches": _combo_relaunches, "combo_last_melee": _combo_last_melee, "armor_left": _armor_left,
 		"combo_hits_taken": _combo_hits_taken,
@@ -5647,6 +5749,7 @@ func load_state(s: Dictionary) -> void:
 	_air_smashed_in_combo = s["air_smashed"]
 	_tp_kind = s["tp_kind"]
 	_air_hold_frames = s["air_hold"]
+	_air_hold_y = s["air_hold_y"]
 	load_contacts(s)
 	var vb: Dictionary = s["vanish"]
 	_vanish_battle = null
@@ -5673,6 +5776,7 @@ func load_state(s: Dictionary) -> void:
 	_heavy_height = s["heavy_height"]
 	_since_guard_press = s["since_guard_press"]
 	_guard_press_armed = s["guard_press_armed"]
+	_guard_press_gap = s["guard_press_gap"]
 	_move_opens_string = s["move_opens_string"]
 	_combo_reactions_taken = (s["combo_reactions"] as Array[StringName]).duplicate()
 	_combo_relaunches = s["combo_relaunches"]

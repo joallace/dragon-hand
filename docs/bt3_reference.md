@@ -301,6 +301,7 @@ smashes). These need PCSX2 measurements (see
 | 5-bar ki gauge, hold to charge | ✅ (faster: 1.2 s/bar) |
 | Z-counter: guard-press window, HP-tightened, anti-mash, first hit only, 1 bar | ✅ (guard vanish) |
 | Vanish duel ping-pong | ✅ vanish battle (shrinking window, escalating cost) |
+| Teleport counter duel (paid Z-counter into an attack, unlimited) | ✅ on the air smash: GUARD once the attacker is overhead vanishes onto their back and smashes them, 1 bar each time, and can be hijacked back |
 | Combo scaling 4 free hits, −3%, floor 50% | ✅ |
 | Anti-loop push-back | ✅ by reaction since 2026-11-23 (same special reaction twice per segment, or relaunch cap → push-out; plain hits exempt) |
 | Early get-up + directional rolls | ✅ (+ God Hand air tech) |

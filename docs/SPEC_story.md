@@ -594,6 +594,13 @@ in `Tuning.boss`, each an event of his.
   so are the poses, the sword and the shots. A fighter standing between
   camera and boss isn't drawn.
 
+Taunts (`StateTracks` `taunt_<form id>`; the first also on his entrance):
+greatsword, he admires the rings on his hand, flicks you away with the back
+of it and lowers the blade on you one-handed; Dragon Hand, he sets his crown
+straight, puts one hand behind his back and beckons with the other; Golden
+Emperor, arms spread, a belly laugh, then he looms over you and scoops you to
+the maw.
+
 Looks: a white dragon in gold plate with crimson enamel, crown,
 ermine-collared cape with the Dragon Hand on its back, pearls, rubies and
 sapphires; the last form is the same body in molten gold, the cuirass and

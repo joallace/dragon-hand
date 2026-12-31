@@ -194,6 +194,38 @@ const TRACKS := {
 		[0.89, &"taunt_bulwark_helm_load", E_OUT], [0.95, &"taunt_bulwark_helm", E_IN],
 		[1.0, &"taunt_bulwark_helm", LIN],
 	]},
+	# The final boss, a taunt per form. Greatsword: in no hurry. The rings on
+	# his hand admired, turned to the light, you waved off with the back of it;
+	# the greatsword lowered on you in one hand.
+	&"taunt_dragon_emperor": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.13, &"taunt_emperor_rings", E_IN_OUT], [0.2, &"taunt_emperor_rings", LIN],
+		[0.29, &"taunt_emperor_rings_turn", E_IN_OUT], [0.36, &"taunt_emperor_rings_turn", LIN],
+		[0.43, &"taunt_emperor_flick_load", E_IN_OUT],
+		[0.49, &"taunt_emperor_flick", E_IN], [0.6, &"taunt_emperor_flick", LIN],
+		[0.7, &"taunt_emperor_level_load", E_IN_OUT], [0.74, &"taunt_emperor_level_load", LIN],
+		[0.84, &"taunt_emperor_level", E_IN], [1.0, &"taunt_emperor_level", LIN],
+	]},
+	# Dragon Hand: his crown set straight, a hand put behind his back, two
+	# beckons with the other.
+	&"taunt_dragon_emperor_hand": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.13, &"taunt_emperor_crown", E_IN_OUT], [0.19, &"taunt_emperor_crown", LIN],
+		[0.26, &"taunt_emperor_crown_set", E_IN_OUT], [0.36, &"taunt_emperor_crown_set", LIN],
+		[0.51, &"taunt_emperor_offer", E_IN_OUT], [0.6, &"taunt_emperor_offer", LIN],
+		[0.67, &"taunt_emperor_beckon", E_IN_OUT], [0.71, &"taunt_emperor_beckon", LIN],
+		[0.78, &"taunt_emperor_offer", E_IN_OUT], [0.81, &"taunt_emperor_offer", LIN],
+		[0.88, &"taunt_emperor_beckon", E_IN_OUT], [1.0, &"taunt_emperor_beckon", LIN],
+	]},
+	# Golden Emperor: huge. Arms spread, a belly laugh in three heaves, then
+	# down over you, scooping you to the maw in his chest.
+	&"taunt_dragon_emperor_gold": {"frames": &"taunt_frames", "keys": [
+		[0.0, &"idle", LIN], [0.13, &"taunt_golden_laugh", E_OUT], [0.18, &"taunt_golden_laugh", LIN],
+		[0.24, &"taunt_golden_laugh_dip", E_IN_OUT], [0.3, &"taunt_golden_laugh", E_OUT],
+		[0.36, &"taunt_golden_laugh_dip", E_IN_OUT], [0.42, &"taunt_golden_laugh", E_OUT],
+		[0.48, &"taunt_golden_laugh_dip", E_IN_OUT], [0.54, &"taunt_golden_laugh", E_OUT],
+		[0.6, &"taunt_golden_laugh", LIN],
+		[0.71, &"taunt_golden_loom", E_IN], [0.79, &"taunt_golden_loom", LIN],
+		[0.89, &"taunt_golden_scoop", E_IN_OUT], [1.0, &"taunt_golden_scoop", LIN],
+	]},
 	# Results screen (not fighter states: preview visuals play them once,
 	# then hold the last key, breathing). Victory, one per character like the
 	# taunts; each ends on a pose it can hold. Brawler, and any character

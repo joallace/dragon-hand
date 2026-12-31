@@ -5,7 +5,7 @@ extends Node
 ## it is (the drawn blade: level and out to the side for a swing, straight up
 ## for a chop); and that the CPU answers each with the right dodge.
 ##   godot --headless res://tests/emperor_blade_test.tscn [-- probe=1 | part=dodges]
-## part= runs one group (data, dodges, guard, string, cpu, armor, ground, wind_up);
+## part= runs one group (data, dodges, guard, string, cpu, armor, ground, wind_up, taunt);
 ## probe=1 only prints the drawn blade's pitch / yaw / height, to tune poses.
 
 const EMPEROR := &"dragon_emperor"
@@ -30,6 +30,10 @@ const SIDE_YAW := Vector2(55.0, 125.0)
 const UPRIGHT_PITCH := 62.0
 ## The drawn blade as it crosses in front: within this of the hitbox's height (m).
 const CROSS_HEIGHT := 0.4
+## His taunt ends with the blade on you: its point at most this far off his
+## middle, between these heights (m).
+const TAUNT_ASIDE := 0.25
+const TAUNT_POINT_HEIGHT := Vector2(0.9, 1.6)
 
 var _failures := 0
 
@@ -46,7 +50,8 @@ func _ready() -> void:
 		if a.begins_with("part="):
 			part = a.trim_prefix("part=")
 	var tests := {"data": _test_data, "dodges": _test_dodges, "guard": _test_guard, "string": _test_string,
-		"cpu": _test_cpu_answers, "armor": _test_armor, "ground": _test_stands_ground, "wind_up": _test_wind_up}
+		"cpu": _test_cpu_answers, "armor": _test_armor, "ground": _test_stands_ground, "wind_up": _test_wind_up,
+		"taunt": _test_taunt}
 	for t: String in tests:
 		if part in ["", t]:
 			(tests[t] as Callable).call()
@@ -404,3 +409,36 @@ func _test_wind_up() -> void:
 				if absf(b[i].y) < 60.0:
 					off = minf(off, absf(b[i].z - m.hitbox_offset.y))
 			_check(off <= CROSS_HEIGHT, "%s: drawn where it hits (%.2f m off)" % [id, off])
+
+
+## Each form taunts its own way; the greatsword leaves his shoulder from where
+## he carries it, never goes through the floor and ends pointing at you.
+func _test_taunt() -> void:
+	var keys := {}
+	for id: StringName in CharacterRegistry.BOSS_IDS:
+		keys[StateTracks.key_for(&"taunt", &"", Fighter.DodgeKind.DODGE, id)] = true
+	_check(keys.size() == CharacterRegistry.BOSS_IDS.size() and not keys.has(&"taunt"),
+		"a taunt of its own per form (%s)" % [keys.keys()])
+	var v := FighterVisual.new()
+	v.preview_def = CharacterRegistry.load_def(EMPEROR)
+	add_child(v)
+	var tuning := v.preview_def.build_tuning(Tuning.fighter)
+	var key := StateTracks.key_for(&"taunt", &"", Fighter.DodgeKind.DODGE, EMPEROR)
+	v.snap_to_pose(v.stance_pose())
+	var carried := v.blade_line()[1]
+	v._reset_springs(FighterVisual.complete_pose(v.stance_pose()))
+	v.preview_play_track(key)
+	v._preview_process(DT)
+	_check(v.blade_line()[1].distance_to(carried) < 0.1, "it starts from his own stance (%.2f m off)"
+		% v.blade_line()[1].distance_to(carried))
+	var low := INF
+	for frame in StateTracks.frames_of(key, tuning) + 1:
+		v.snap_to_pose(StateTracks.sample(key, frame, tuning, v.stance_pose()))
+		for p in v.blade_line():
+			low = minf(low, p.y)
+	_check(low > 0.5, "the blade stays clear of the floor (lowest %.2f m)" % low)
+	var line := v.blade_line()
+	_check(absf(line[1].x) < TAUNT_ASIDE and line[1].z < line[0].z - 2.0
+		and line[1].y > TAUNT_POINT_HEIGHT.x and line[1].y < TAUNT_POINT_HEIGHT.y,
+		"it ends with the point on you (%s)" % line[1])
+	v.queue_free()

@@ -792,6 +792,85 @@ const POSES := {
 		&"sh_r": Vector3(115, 0, 45), &"el_r": Vector3(130, 0, 0),
 		&"hip_l": Vector3(14, 0, -14), &"kn_l": Vector3(-38, 0, 0),
 		&"hip_r": Vector3(14, 0, 14), &"kn_r": Vector3(-38, 0, 0), &"root": Vector3(0, -0.078, 0)},
+	# Dragon Emperor, greatsword: the blade idle on his shoulder, he admires
+	# the rings on his raised hand (turned to catch the light), flicks you
+	# away with the back of it, chin up...
+	&"taunt_emperor_rings": {&"torso": Vector3(6, -14, 0), &"head": Vector3(-6, 34, 8),
+		&"sh_l": Vector3(62, 0, -34), &"el_l": Vector3(92, 0, 0), &"wr_l": Vector3(20, 0, 0),
+		&"sh_r": Vector3(38, 0, 16), &"el_r": Vector3(112, 0, 0), &"wr_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_emperor_rings_turn": {&"torso": Vector3(8, -10, 0), &"head": Vector3(-2, 30, -8),
+		&"sh_l": Vector3(66, 0, -30), &"el_l": Vector3(98, 0, 0), &"wr_l": Vector3(0, -150, 0),
+		&"sh_r": Vector3(38, 0, 16), &"el_r": Vector3(112, 0, 0), &"wr_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_emperor_flick_load": {&"torso": Vector3(6, -22, 0), &"head": Vector3(4, 14, 0),
+		&"sh_l": Vector3(66, -40, -10), &"el_l": Vector3(112, 0, 0), &"wr_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(38, 0, 16), &"el_r": Vector3(112, 0, 0), &"wr_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_emperor_flick": {&"torso": Vector3(10, -4, 0), &"head": Vector3(12, -26, 6),
+		&"sh_l": Vector3(64, 0, -48), &"el_l": Vector3(22, 0, 0), &"wr_l": Vector3(-30, 0, 0),
+		&"sh_r": Vector3(38, 0, 16), &"el_r": Vector3(112, 0, 0), &"wr_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	# ...then lifts the greatsword off the shoulder in one hand and lets it
+	# down until the point is on you, the other hand behind his back.
+	&"taunt_emperor_level_load": {&"torso": Vector3(8, -24, 0), &"head": Vector3(2, 22, 0),
+		&"sh_l": Vector3(-30, 24, -10), &"el_l": Vector3(20, 0, 0),
+		&"sh_r": Vector3(76, 0, 14), &"el_r": Vector3(66, 0, 0), &"wr_r": Vector3(-36, 0, 0),
+		&"hip_l": Vector3(15, 0, -7), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 7), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"taunt_emperor_level": {&"torso": Vector3(4, 30, 0), &"head": Vector3(8, -28, 0),
+		&"sh_l": Vector3(-42, 30, -8), &"el_l": Vector3(15, 0, 0),
+		&"sh_r": Vector3(80, -46, -30), &"el_r": Vector3(6, 0, 0), &"wr_r": Vector3(-108, 32, 0),
+		&"hip_l": Vector3(15, 0, -7), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 7), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	# Dragon Hand: straightens his crown, puts one hand behind his back and
+	# beckons with the other: it is all he needs.
+	&"taunt_emperor_crown": {&"torso": Vector3(4, -8, 0), &"head": Vector3(-10, 8, -8),
+		&"sh_l": Vector3(8, 0, -22), &"el_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(144, -101, -49), &"el_r": Vector3(82, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_emperor_crown_set": {&"torso": Vector3(8, -8, 0), &"head": Vector3(8, 8, 6),
+		&"sh_l": Vector3(8, 0, -22), &"el_l": Vector3(40, 0, 0),
+		&"sh_r": Vector3(147, -61, -31), &"el_r": Vector3(66, 0, 0),
+		&"hip_l": Vector3(4, 0, -6), &"kn_l": Vector3(-4, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-4, 0, 0), &"root": Vector3(0, -0.024, 0)},
+	&"taunt_emperor_offer": {&"torso": Vector3(6, 34, 0), &"head": Vector3(6, -32, 0),
+		&"sh_l": Vector3(-42, 30, -8), &"el_l": Vector3(15, 0, 0),
+		&"sh_r": Vector3(72, 0, 8), &"el_r": Vector3(16, 0, 0), &"wr_r": Vector3(-10, 0, 0),
+		&"hip_l": Vector3(15, 0, -7), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 7), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"taunt_emperor_beckon": {&"torso": Vector3(9, 34, 0), &"head": Vector3(12, -32, 5),
+		&"sh_l": Vector3(-42, 30, -8), &"el_l": Vector3(15, 0, 0),
+		&"sh_r": Vector3(66, 0, 8), &"el_r": Vector3(46, 0, 0), &"wr_r": Vector3(60, 0, 0),
+		&"hip_l": Vector3(15, 0, -7), &"kn_l": Vector3(-20, 0, 0),
+		&"hip_r": Vector3(-12, 0, 7), &"kn_r": Vector3(-15, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	# Golden Emperor: arms spread to show himself off, a laugh rolling through
+	# all of him; then he looms over you, and both arms scoop you to the maw.
+	&"taunt_golden_laugh": {&"torso": Vector3(18, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(24, 0, -66), &"el_l": Vector3(34, 0, 0),
+		&"sh_r": Vector3(24, 0, 66), &"el_r": Vector3(34, 0, 0),
+		&"hip_l": Vector3(5, 0, -18), &"kn_l": Vector3(-25, 0, 0),
+		&"hip_r": Vector3(5, 0, 18), &"kn_r": Vector3(-25, 0, 0), &"root": Vector3(0, -0.07, 0.04)},
+	&"taunt_golden_laugh_dip": {&"torso": Vector3(4, 0, 0), &"head": Vector3(12, 0, 0),
+		&"sh_l": Vector3(18, 0, -52), &"el_l": Vector3(52, 0, 0),
+		&"sh_r": Vector3(18, 0, 52), &"el_r": Vector3(52, 0, 0),
+		&"hip_l": Vector3(12, 0, -18), &"kn_l": Vector3(-38, 0, 0),
+		&"hip_r": Vector3(12, 0, 18), &"kn_r": Vector3(-38, 0, 0), &"root": Vector3(0, -0.1, 0.04)},
+	&"taunt_golden_loom": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(58, 0, -62), &"el_l": Vector3(30, 0, 0),
+		&"sh_r": Vector3(58, 0, 62), &"el_r": Vector3(30, 0, 0),
+		&"hip_l": Vector3(45, 0, -14), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-18, 0, 14), &"kn_r": Vector3(-28, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
+	&"taunt_golden_scoop": {&"torso": Vector3(-26, 0, 0), &"head": Vector3(22, 0, 10),
+		&"sh_l": Vector3(38, -30, -36), &"el_l": Vector3(74, 0, 0),
+		&"sh_r": Vector3(38, 30, 36), &"el_r": Vector3(74, 0, 0),
+		&"hip_l": Vector3(45, 0, -14), &"kn_l": Vector3(-50, 0, 0),
+		&"hip_r": Vector3(-18, 0, 14), &"kn_r": Vector3(-28, 0, 0), &"root": Vector3(0, -0.16, -0.06)},
 	# --- results screen (StateTracks victory / defeat; preview only) ----------
 	# Victory (Brawler, and any character without its own): head down,
 	# gathering, then a fist thrust at the sky, pumped twice, held up.
@@ -1336,7 +1415,7 @@ func _entry_pose() -> Dictionary:
 	if u >= 1.0:
 		return {}
 	_tracked = true
-	return StateTracks.sample(key, u * StateTracks.frames_of(key, f.tuning), f.tuning, POSES[&"idle"])
+	return StateTracks.sample(key, u * StateTracks.frames_of(key, f.tuning), f.tuning, stance_pose())
 
 
 func _entry_land() -> void:
@@ -3144,7 +3223,7 @@ func preview_step(delta: float) -> void:
 func _preview_process(delta: float) -> void:
 	_time += delta
 	var a := Tuning.anim
-	var idle: Dictionary = POSES[&"idle"]
+	var idle := stance_pose()
 	var m := _preview_move
 	_advance_breath(delta, _preview_charging and m == null and _preview_track == &"")
 	# Frames of move / track this frame: real time, but no more than the

@@ -119,7 +119,7 @@ func _state_strip(key: StringName, view: String, out: String) -> void:
 	for i in STATE_CELLS:
 		var frame := float(i) / (STATE_CELLS - 1) * frames
 		# A dodge track's turn and hop (DodgeFlight) on top, in place.
-		_visual.snap_to_pose(StateTracks.sample(key, frame, tuning, FighterVisual.POSES[&"idle"]),
+		_visual.snap_to_pose(StateTracks.sample(key, frame, tuning, _visual.stance_pose()),
 			StateTracks.flight(key, frame, tuning))
 		_visual.ground_feet(false)
 		if _visual._skeleton != null:

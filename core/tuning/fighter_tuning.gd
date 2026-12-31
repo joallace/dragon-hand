@@ -204,6 +204,16 @@ extends Resource
 ## window or up to the same many frames before the grab, while facing the
 ## thrower; throws from behind can't be broken.
 @export var throw_break_frames: int = 10
+## A victim caught off the hold's spot is drawn in over this many frames.
+@export_range(1, 10) var throw_catch_frames: int = 7
+## Past the break window the thrower heaves the victim along its ThrowPath
+## (overhead and forward / over its head and down behind it) for this many
+## frames; the throw's hit lands as it ends.
+@export_range(1, 40) var throw_heave_frames: int = 14
+@export_range(1, 40) var throw_back_heave_frames: int = 18
+## Holds with no set end (Mountain carry, Giant swing, the arm-lock) bring it
+## into place over this many frames.
+@export_range(1, 40) var throw_lift_frames: int = 10
 ## The victim is held this far in front of the thrower.
 @export var throw_hold_distance: float = 0.9
 ## Stick Y below -this at the press = throw behind you.

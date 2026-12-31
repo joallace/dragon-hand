@@ -797,7 +797,8 @@ func _test_cpu_personality() -> void:
 	var g_aa := d_aa.fighter_for_slot(0)
 	var s1_aa := d_aa.sources[1] as ScriptedInput
 	var saw_bull := false
-	for i in 200:
+	for i in 1200:  # (one in ~10 jumps; it often opens with a throw)
+		d_aa.fighter_for_slot(1).health = d_aa.fighter_for_slot(1).tuning.max_health
 		if i % 35 == 5:
 			s1_aa.press_at_tick(d_aa.tick + 1, B.JUMP, 2)
 		d_aa.step()
@@ -812,7 +813,7 @@ func _test_cpu_personality() -> void:
 	var cpu_in := d_tn.sources[0] as CpuInput
 	g_tn.event.emit(&"big_throw_landed", {"slot": 0, "target_slot": 1, "position": g_tn.global_position})
 	var taunted := false
-	for i in 45:
+	for i in 90:  # past the throw it may be in
 		d_tn.step()
 		if g_tn.current_state_name() == &"taunt":
 			taunted = true

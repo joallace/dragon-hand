@@ -369,6 +369,10 @@ const MASH_BUTTONS: Array[int] = [InputFrame.Btn.LIGHT, InputFrame.Btn.HEAVY, In
 const LASSO_MOVE := &"dragon_grappler_belt_lasso"
 ## Holds that start once the throw break window has passed (MoveData.hold_kind).
 const LATE_HOLDS: Array[StringName] = [&"cloak", &"lasso"]
+## Holds a stick held back at the press still sends behind the thrower.
+const BACK_THROW_HOLDS: Array[StringName] = [&"", &"cloak"]
+## The Title match's stages: suplex, slam, piledriver.
+const TITLE_MATCH_PATHS: Array[StringName] = [ThrowPath.SUPLEX, ThrowPath.WHIP, ThrowPath.PILEDRIVER]
 const DODGE_NAMES: Array[StringName] = [&"none", &"duck", &"backflip", &"sway_l", &"sway_r"]
 const DODGE_KIND_NAMES: Array[StringName] = [&"dodge", &"air_tech", &"roll"]
 ## God Hand ducks into one of three low poses (G3 footage: wide-legged drop,
@@ -3166,6 +3170,10 @@ func _try_grabbed(hb: Hitbox) -> bool:
 
 func _on_grab(victim: Fighter) -> void:
 	_enter(State.THROW)
+	# The stick was read for the plain throw only (_start_throw): a hold, or
+	# another grab after a back throw, lets go in front.
+	if _move == null or def == null or _move.id != def.throw or _move.hold_kind not in BACK_THROW_HOLDS:
+		_throw_back = false
 	_grab_partner_slot = victim.slot
 	_throw_chain_count = 0
 	_hold_tick = 0
@@ -3198,32 +3206,20 @@ func _tick_thrown() -> void:
 		return
 	var kind := thrower.hold_kind()
 	match kind:
-		&"swing":
-			global_position = thrower.global_position + thrower._fwd() * Tuning.boss.giant_swing_hold_radius \
-					+ Vector3.UP * 0.55
 		&"lasso":
 			global_position = thrower._lasso_held_at(self)
-		&"powerbomb":
-			global_position = thrower.global_position + thrower._fwd() * 0.45 \
-					+ Vector3.UP * (thrower.tuning.body_height * 0.85)
-		&"carry":
-			global_position = thrower.global_position + thrower._fwd() * 0.65 \
-					+ Vector3.UP * (thrower.tuning.body_height * 0.55)
-		&"title_match":
-			var lift := 0.72 if thrower._hold_stage == 0 else (0.45 if thrower._hold_stage == 1 else 0.82)
-			global_position = thrower.global_position + thrower._fwd() * 0.55 \
-					+ Vector3.UP * (thrower.tuning.body_height * lift)
 		&"bite":  # up in the maw in his chest
 			var at := Tuning.boss.bite_hold_at
-			global_position = thrower.global_position + thrower._fwd() * at.x + Vector3.UP * at.y
+			global_position = thrower._caught_at(self,
+					thrower.global_position + thrower._fwd() * at.x + Vector3.UP * at.y)
 		&"cloak":
 			global_position = thrower._cloak_held_at(self)
 		_:
-			global_position = thrower.global_position + thrower._fwd() * thrower._throw_hold_distance(self)
+			global_position = thrower._caught_at(self, thrower._held_at(self))
 	_vel = Vector3.ZERO
 	_driven = true
 	_floating = true
-	_face_toward(thrower, PI)
+	_set_yaw(thrower._yaw + PI)  # (not toward it: carried over its head, that would flip)
 	if thrower.is_holding():
 		for btn in MASH_BUTTONS:
 			if _consume(btn):
@@ -3244,6 +3240,8 @@ func _break_throw() -> void:
 	_since_guard_press = NEVER  # used up
 	global_position.y = 0.0
 	event.emit(&"throw_break", {"slot": slot, "attacker_slot": thrower.slot, "position": global_position})
+	# Apart, wherever the hold had it (a Title match suplex ends behind).
+	_face_toward(thrower, PI)
 	var away := _fwd() * -tuning.throw_break_push_speed
 	_recoil(tuning.throw_break_recoil_frames, away)
 	thrower._recoil(tuning.throw_break_recoil_frames, -away)
@@ -3322,7 +3320,7 @@ func _tick_throw() -> void:
 					if victim.is_ko() or victim.state != State.THROWN:
 						_grab_partner_slot = -1
 						_hold_remaining = 0
-						_state_frame = tuning.throw_break_frames
+						_state_frame = _throw_release_frame()
 					elif _hold_struggles >= Tuning.boss.title_match_mash_escape:
 						victim._break_throw()
 					else:
@@ -3334,7 +3332,7 @@ func _tick_throw() -> void:
 						victim._break_throw()
 					else:
 						_execute_throw()
-						_state_frame = tuning.throw_break_frames
+						_state_frame = _throw_release_frame()
 			return
 		if kind == &"lasso":
 			_set_ground_velocity(Vector3.ZERO)
@@ -3351,7 +3349,10 @@ func _tick_throw() -> void:
 					_hold_remaining = 0
 		elif kind == &"swing":
 			_set_ground_velocity(Vector3.ZERO)
-			_set_yaw(_yaw + DetMath.deg_to_rad(Tuning.boss.giant_swing_deg_per_frame))
+			var turn := DetMath.deg_to_rad(Tuning.boss.giant_swing_deg_per_frame)
+			_set_yaw(_yaw + turn)
+			# Round with it, so _caught_at only has the distance left to close.
+			victim.global_position = global_position + DetMath.rotate_y(victim.global_position - global_position, turn)
 		elif kind == &"cloak":
 			_set_ground_velocity(Vector3.ZERO)
 			if _hold_tick == _cloak_hidden_frames():
@@ -3367,15 +3368,16 @@ func _tick_throw() -> void:
 			if victim.is_ko() or victim.state != State.THROWN:
 				_grab_partner_slot = -1
 				_hold_remaining = 0
-				_state_frame = tuning.throw_break_frames
+				_state_frame = _throw_release_frame()
 				return
 		if _hold_remaining <= 0:
 			_execute_throw()
-			_state_frame = tuning.throw_break_frames
+			_state_frame = _throw_release_frame()
 		return
 	_set_ground_velocity(Vector3.ZERO)
 	var f := _state_frame
-	if f < tuning.throw_break_frames and _grabbed_victim() == null:
+	var release := _throw_release_frame()
+	if f < release and _grabbed_victim() == null:
 		_grab_partner_slot = -1
 		_enter(State.IDLE)  # victim was knocked out of the grab
 		return
@@ -3387,8 +3389,9 @@ func _tick_throw() -> void:
 			_hold_remaining = _move.hold_frames
 			event.emit(&"lasso_reel", {"slot": slot, "target_slot": _grab_partner_slot, "position": global_position})
 			return
+	if f == release:
 		_execute_throw()
-	if f >= tuning.throw_break_frames + tuning.throw_recovery_frames:
+	if f >= release + tuning.throw_recovery_frames:
 		_enter(State.IDLE)
 
 
@@ -3423,8 +3426,10 @@ func _execute_throw() -> void:
 	var victim := _grabbed_victim()
 	if victim == null:
 		return
-	if has_skill(&"iron_grip") and boss_phase >= 1 and _move != null and _move.can_chain_throw \
-			and _throw_chain_count < Tuning.boss.heel_turn_max_chains:
+	# Where the heave (or the hold) ends, whichever of the two ticked first.
+	if throw_path() != &"":
+		victim.global_position = _held_at(victim)
+	if _will_chain_throw():
 		var first_dmg := _move.damage * Tuning.boss.heel_turn_chain_first_damage_ratio
 		_apply_hold_damage(victim, first_dmg, &"hold_slam")
 		if victim.is_ko() or victim.state != State.THROWN:
@@ -3441,8 +3446,6 @@ func _execute_throw() -> void:
 			"chain": _throw_chain_count, "position": global_position})
 		return
 	var dir := -_fwd() if _throw_back else _fwd()
-	if _throw_back:
-		victim.global_position = global_position + dir * _throw_hold_distance(victim)
 	var hb := Hitbox.new()
 	hb.source = self
 	hb.attacker = self
@@ -3462,6 +3465,103 @@ func _execute_throw() -> void:
 		event.emit(&"big_throw_landed", {"slot": slot, "target_slot": victim.slot, "position": global_position})
 
 
+## State frame a throw lets go on: the break window, then the heave.
+func _throw_release_frame() -> int:
+	return tuning.throw_break_frames + _heave_frames()
+
+
+func _heave_frames() -> int:
+	return tuning.throw_back_heave_frames if _throw_back else tuning.throw_heave_frames
+
+
+## Heel turn (phase 1+): this grab goes into a second one when it lands.
+func _will_chain_throw() -> bool:
+	return has_skill(&"iron_grip") and boss_phase >= 1 and _move != null and _move.can_chain_throw \
+			and _throw_chain_count < Tuning.boss.heel_turn_max_chains
+
+
+## Whether this fighter and `other` are a thrower and the victim it is
+## carrying along a ThrowPath.
+func in_heave_with(other: Fighter) -> bool:
+	if other == null:
+		return false
+	if state == State.THROWN:
+		return other._grabbed_victim() == self and other.throw_path() != &""
+	return _grabbed_victim() == other and throw_path() != &""
+
+
+## The ThrowPath a thrower's victim is on (&"" = held at arm's length, or a
+## hold that places it itself). Kept through the recovery: its pose holds.
+func throw_path() -> StringName:
+	if state != State.THROW or _move == null:
+		return &""
+	match _move.hold_kind:
+		&"":
+			if _state_frame < tuning.throw_break_frames:
+				return &""
+			if _throw_back and not _will_chain_throw():
+				return ThrowPath.SUPLEX
+			# The Grappler's plain grabs end on the floor (and a chain picks it up).
+			return ThrowPath.SLAM if has_skill(&"iron_grip") else ThrowPath.HURL
+		&"powerbomb":
+			return ThrowPath.POWERBOMB
+		&"carry":
+			return ThrowPath.CARRY
+		&"armlock":
+			return ThrowPath.ARMLOCK
+		&"swing":
+			return ThrowPath.SWING
+		&"title_match":
+			return TITLE_MATCH_PATHS[clampi(_hold_stage, 0, TITLE_MATCH_PATHS.size() - 1)]
+	return &""
+
+
+## How far along throw_path() it is, 0..1 (1 from the release on).
+func throw_progress() -> float:
+	if throw_path() == &"" or _grabbed_victim() == null:
+		return 1.0
+	match _move.hold_kind:
+		&"":
+			return clampf(float(_state_frame - tuning.throw_break_frames) / _heave_frames(), 0.0, 1.0)
+		&"title_match":
+			return clampf(1.0 - float(_hold_remaining) / Tuning.boss.title_match_stage_frames, 0.0, 1.0)
+		&"carry", &"swing", &"armlock":
+			return clampf(float(_hold_tick) / tuning.throw_lift_frames, 0.0, 1.0)
+	return clampf(float(_hold_tick) / maxi(_move.hold_frames, 1), 0.0, 1.0)
+
+
+## The throw's pose time (ThrowTracks): throw_progress() while it holds the
+## victim, then 1..2 over the recovery.
+func throw_pose_u() -> float:
+	if _grabbed_victim() != null:
+		return throw_progress()
+	return 1.0 + clampf(float(_state_frame - _throw_release_frame()) / maxi(tuning.throw_recovery_frames, 1), 0.0, 1.0)
+
+
+## This THROWN fighter's place on its thrower's ThrowPath (ThrowPath.sample);
+## standing at arm's length when it is on none.
+func thrown_sample() -> Vector3:
+	var thrower := _fighter(_grab_partner_slot) if state == State.THROWN else null
+	return ThrowPath.sample(thrower.throw_path() if thrower != null else &"",
+			thrower.throw_progress() if thrower != null else 0.0)
+
+
+## Where throw_path() has `victim` now.
+func _held_at(victim: Fighter) -> Vector3:
+	var path := throw_path()
+	var at := ThrowPath.sample(path, throw_progress())
+	var reach := Tuning.boss.giant_swing_hold_radius if path == ThrowPath.SWING else _throw_hold_distance(victim)
+	var tall := Tuning.fighter.body_height * (def.body_scale.y if def != null else 1.0)
+	return global_position + _fwd() * (at.x * reach) + Vector3.UP * (maxf(at.y, 0.0) * tall)
+
+
+## `at`, or on the way there from where `victim` was caught (it arrives
+## throw_catch_frames into the grab).
+func _caught_at(victim: Fighter, at: Vector3) -> Vector3:
+	var left := tuning.throw_catch_frames - _state_frame
+	return victim.global_position.lerp(at, 1.0 / left) if left > 1 else at
+
+
 ## Where a Belt lasso holds `victim`: where it was caught while the belt is
 ## taut (the break window), then along the line to arm's length, slow at first
 ## and yanked at the end.
@@ -3478,7 +3578,7 @@ func _finish_lasso(victim: Fighter) -> void:
 		# KO, a phase turn or a Second Wind took it off the belt.
 		_grab_partner_slot = -1
 		_hold_remaining = 0
-		_state_frame = tuning.throw_break_frames
+		_state_frame = _throw_release_frame()
 		return
 	victim._grab_partner_slot = -1
 	_grab_partner_slot = -1

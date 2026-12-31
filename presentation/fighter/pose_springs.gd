@@ -24,6 +24,12 @@ func velocity(channel: StringName) -> Vector3:
 	return _v[channel]
 
 
+## Moves `channel` by `d` at once, its velocity kept (an angle taken a full
+## turn over, so it goes on to its target the short way).
+func shift(channel: StringName, d: Vector3) -> void:
+	_x[channel] = (_x[channel] as Vector3) + d
+
+
 ## Adds to `channel`'s velocity (an impulse; units per second).
 func kick(channel: StringName, dv: Vector3) -> void:
 	_v[channel] = (_v[channel] as Vector3) + dv

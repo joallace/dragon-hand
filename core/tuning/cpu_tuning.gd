@@ -45,6 +45,10 @@ extends Resource
 @export var guard_vanish_chance: Vector2 = Vector2(0.0, 0.35)
 ## Chance to vanish out of hitstun when it has the ki.
 @export var vanish_escape_chance: Vector2 = Vector2(0.0, 0.45)
+## Chance to hijack an air smash coming down on it (GUARD once the attacker is
+## overhead, Fighter.incoming_air_smash; it needs the ki, and the reaction
+## time to fit before the hit). Negative = never.
+@export var air_smash_hijack_chance: Vector2 = Vector2(-0.1, 0.5)
 ## Chance to answer each vanish-battle exchange (it still needs the reaction
 ## time to fit in the shrinking window).
 @export var vanish_respond_chance: Vector2 = Vector2(0.05, 0.9)

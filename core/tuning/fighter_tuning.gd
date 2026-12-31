@@ -336,6 +336,22 @@ extends Resource
 ## ...and this far behind their back (facing them, so the hammer comes down
 ## on the back of their head).
 @export var air_smash_back: float = 0.3
+## Air smash hijack: its victim presses GUARD (cleanly, see
+## air_smash_hijack_rearm_frames) once the attacker is over them, and air smashes
+## the attacker instead, for this many bars. It can be hijacked back.
+@export var air_smash_hijack_cost_bars: float = 1.0
+## Frames before the hit in which that press counts, never earlier than the
+## attacker's reappearance (13 = the slowest smash's whole wind-up; lower =
+## stricter timing).
+@export var air_smash_hijack_window: int = 13
+## Speed (m/s) at which the hijacked attacker drops into the place its victim
+## vanished from (about a body height, within teleport_frames).
+@export var air_smash_hijack_drop_speed: float = 16.0
+## The GUARD press before it must be at least this old: longer than a smash
+## takes to arrive, so mashing fails, but much shorter than
+## guard_vanish_rearm_frames: a guard tried just before being launched
+## doesn't lock the hijack out.
+@export var air_smash_hijack_rearm_frames: int = 24
 ## GUARD pressed at most this many frames before the first hit of a melee
 ## string lands vanishes (starts a vanish battle) instead of blocking, if ki
 ## allows. The window tightens as health drops (BT3: 4/3/2 frames at 30 Hz).

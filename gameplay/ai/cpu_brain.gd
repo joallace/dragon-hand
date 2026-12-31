@@ -126,7 +126,7 @@ const SAVED: Array[StringName] = [
 	&"_recovered_at", &"_wary_until", &"_habit_move", &"_habit_heat", &"_habit_serial",
 	&"_opp_attack_end", &"_habit_delay", &"_read_hit_at", &"_read_until",
 	&"_contest_key", &"_contest_on", &"_floor_charge", &"_opp_lying", &"_opp_lying_at",
-	&"_opp_seen_lying", &"_smash_decided", &"_smash_at",
+	&"_opp_seen_lying", &"_smash_decided", &"_smash_at", &"_hijack_decided",
 	&"_opp_duck_heat", &"_opp_duck_clock", &"_want_taunt", &"_lasso_ready_at",
 	&"_circle_dir", &"_leg", &"_leg_until", &"_behind_since", &"_turn_until", &"_rest_until",
 	&"_token_used", &"_detour_until", &"_no_charge_until",
@@ -189,6 +189,8 @@ var _my_serial: int = -1
 var _my_state: int = S.IDLE
 var _my_frame: int = 0
 var _reflex_done: bool = false
+## Whether to hijack the air smash now coming at us was already decided.
+var _hijack_decided: bool = false
 ## Get-up choice already made for the current knockdown (after landing).
 var _rise_done: bool = false
 ## LIGHT presses left before the finisher in the current string.
@@ -455,6 +457,8 @@ func _on_opp_event(kind: StringName, data: Dictionary) -> void:
 # =============================================================================
 
 func _decide() -> void:
+	if _hijack_reflex():
+		return
 	match me.state:
 		S.HITSTUN:
 			_hitstun_reflex()
@@ -514,6 +518,36 @@ func _decide() -> void:
 
 # --- 1. Reflexes --------------------------------------------------------------
 
+## An air smash is coming down on us in the air: press GUARD once its attacker
+## is overhead to smash them instead, if fast enough. Decided once per smash;
+## true = going for it.
+func _hijack_reflex() -> bool:
+	if me.state != S.HITSTUN and me.state != S.JUMP:
+		_hijack_decided = false
+		return false
+	var by := me.incoming_air_smash()
+	if by == null:
+		_hijack_decided = false
+		return false
+	if _hijack_decided:
+		return false
+	_hijack_decided = true
+	_release(B.GUARD)  # one planned earlier would hijack if it came once they're overhead
+	var t := me.tuning
+	if me.ki < t.air_smash_hijack_cost_bars * t.ki_bar_size or not _roll(cfg.air_smash_hijack_chance):
+		return false
+	var hits_in := by.air_smash_hits_in()
+	var opens_in := hits_in - mini(by.def.move(by.def.air_smash).startup, t.air_smash_hijack_window)
+	# (+1: the first frame both see the attacker overhead, whoever ticks first.)
+	var wait := maxi(opens_in + 1, _reaction())
+	if wait >= hits_in or me.frames_since_guard_press() + wait < t.air_smash_hijack_rearm_frames:
+		return false  # too slow, or it would be a mash
+	_clear_plan()
+	_reflex_done = true  # no vanish escape on top
+	_tap(B.GUARD, _clock + wait)
+	return true
+
+
 ## Vanish out of a combo (GUARD in hitstun), once per hitstun.
 func _hitstun_reflex() -> void:
 	if _reflex_done:
@@ -522,7 +556,11 @@ func _hitstun_reflex() -> void:
 	if me.ki < VanishBattle.cost_for(me.tuning, 0) or opp.combo_hits < 1:
 		return
 	if _roll(cfg.vanish_escape_chance):
-		_tap(B.GUARD, _clock + _reaction())
+		var wait := _reaction()
+		var by := me.incoming_air_smash()
+		if by != null and wait >= by.air_smash_hits_in() - by.def.move(by.def.air_smash).startup:
+			return  # they'd be overhead by then: GUARD is the hijack, decided apart
+		_tap(B.GUARD, _clock + wait)
 
 
 ## Knocked down: flip out in the air, or pick a get-up once on the floor

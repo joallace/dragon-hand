@@ -27,6 +27,8 @@ const RANGED: Array[StringName] = [&"blast", &"beam", &"ultimate", &"rush"]
 const DRIFT := 1.0
 
 var _failures := 0
+var _charges := 0  # by every general
+var _short := 0
 
 
 func _ready() -> void:
@@ -37,6 +39,8 @@ func _ready() -> void:
 	_test_new_token()
 	for id in CharacterRegistry.GENERAL_IDS:
 		_test_general(id)
+	# Over every general: one fight has only 1 or 2 charges, too few for a share.
+	_check(_short <= _charges * MAX_SHORT_SHARE, "%d of %d ki charges short by choice" % [_short, _charges])
 	print("CPU RANGE CHARGE TESTS: %s (%d failures)" % ["PASS" if _failures == 0 else "FAIL", _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
@@ -182,7 +186,9 @@ func _test_general(id: StringName) -> void:
 					farthest[m.id] = maxf(farthest.get(m.id, -INF), brain._dist() - limit)
 	_check((shots >= 1 or id in [&"dragon_grappler", &"dragon_clawer"]) and farthest.values().all(func(over: float) -> bool: return over <= DRIFT),
 			"%s: %d ranged moves, all started in useful range (farthest past it: %s)" % [id, shots, farthest])
-	_check(charges >= 1 and short <= charges * MAX_SHORT_SHARE and rushed == 0,
+	_charges += charges
+	_short += short
+	_check(charges >= 1 and rushed == 0,
 			"%s: %d ki charges, %d short by its own choice, %d retried right after being cut short"
 			% [id, charges, short, rushed])
 

@@ -204,7 +204,7 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 		&"teleport", &"vanish", &"reappear":
 			var p := hub.event_position(f, data, 0.0) + Vector3.UP
 			zip(p, v.teleport_color, v.teleport_flash_size, v.teleport_duration)
-			if kind == &"vanish":
+			if kind == &"vanish" or data.get("hijack", false):
 				ring(p, v.teleport_color, v.vanish_ring_size, v.teleport_duration * 1.5)
 		&"guard_break":
 			var p := f.global_position + up

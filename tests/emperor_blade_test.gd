@@ -20,6 +20,8 @@ const DODGES := {D.FORWARD: "duck", D.BACK: "backflip", D.LEFT: "sway left", D.R
 ## A dodge pressed this many frames before the blade lands beats it. (Before
 ## the perfect-dodge frames run out, and well after.)
 const LEADS: Array[int] = [2, 6]
+## Nearer than two bodies can stand (m): they are pushed apart to touching.
+const HUG := 1.2
 ## Least time from the start of a blade move to its hit, and from the tell.
 const MIN_STARTUP := 22
 const MIN_TELL := 12
@@ -108,7 +110,8 @@ func _move(id: StringName) -> MoveData:
 
 ## Damage a `foe` standing `dist` off takes from `id`, doing `dodge` `lead`
 ## frames before it lands (its follow-ups are kept from starting).
-func _hurt_by(id: StringName, dodge: int, lead: int, dist := 3.4, foe_id: StringName = &"brawler") -> float:
+## `lands`: the frame it hits on, when known (_contact_frame).
+func _hurt_by(id: StringName, dodge: int, lead: int, dist := 3.4, foe_id: StringName = &"brawler", lands := -1) -> float:
 	var d := _match(dist, foe_id)
 	var f := d.fighters[0]
 	var foe := d.fighters[1]
@@ -116,9 +119,10 @@ func _hurt_by(id: StringName, dodge: int, lead: int, dist := 3.4, foe_id: String
 	var m := f.current_move()
 	var before := foe.health
 	# The frame a swing passes straight ahead, else its first active one.
-	var lands := m.startup
-	if m.swing_deg != Vector2.ZERO:
-		lands += int(m.swing_deg.x / (m.swing_deg.x - m.swing_deg.y) * m.active)
+	if lands < 0:
+		lands = m.startup
+		if m.swing_deg != Vector2.ZERO:
+			lands += int(m.swing_deg.x / (m.swing_deg.x - m.swing_deg.y) * m.active)
 	for i in m.total() + 20:
 		if f.current_move() != m:
 			break
@@ -126,6 +130,20 @@ func _hurt_by(id: StringName, dodge: int, lead: int, dist := 3.4, foe_id: String
 			_flick(d, dodge)
 		d.step()
 	return before - foe.health
+
+
+## The frame of `id` that hits a `foe` who does nothing. (Up close the blade's
+## breadth meets a body well before it points at them.)
+func _contact_frame(id: StringName, dist: float, foe_id: StringName) -> int:
+	var d := _match(dist, foe_id)
+	var f := d.fighters[0]
+	var before := d.fighters[1].health
+	f._start_move_id(id)
+	for i in f.current_move().total():
+		d.step()
+		if d.fighters[1].health < before:
+			return f.state_frame()
+	return -1
 
 
 func _test_data() -> void:
@@ -152,6 +170,19 @@ func _test_dodges() -> void:
 				var hurt := _hurt_by(id, dodge, lead)
 				_check((hurt == 0.0) == right, "%s, %s %d frames before: %s (%.0f)" % [id, DODGES[dodge], lead,
 						"clear" if right else "caught", hurt])
+	# Pressed against him too: the right dodge is the way out, for every body.
+	for foe: StringName in CharacterRegistry.ids():
+		var bad := []
+		for id: StringName in SWINGS + CHOPS + ([THRUST] as Array[StringName]):
+			var lands := _contact_frame(id, HUG, foe)
+			if not _check(lands >= 0, "%s hits %s hugging him" % [id, foe]):
+				continue
+			for dodge: int in DODGES:
+				var right := (dodge == D.FORWARD or dodge == D.BACK) == (id in SWINGS)
+				for lead in LEADS:
+					if (_hurt_by(id, dodge, lead, HUG, foe, lands) == 0.0) != right:
+						bad.append("%s/%s/%d" % [id, DODGES[dodge], lead])
+		_check(bad.is_empty(), "%s hugging him: only the right dodge clears the blade %s" % [foe, bad])
 	# The wrong dodge is no way out for any body (Sprite ducks lowest).
 	for foe: StringName in CharacterRegistry.ids():
 		var out := []

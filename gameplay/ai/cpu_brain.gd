@@ -1595,7 +1595,7 @@ func _close_attack() -> void:
 	if not _may_attack(K.MELEE):
 		_tokenless(_dist())
 		return
-	if _inside_blade():  # only its close_light reaches here
+	if _inside_blade():  # its close_light makes room first
 		if _roll(cfg.throw_chance):
 			_throw()
 		else:
@@ -2671,7 +2671,7 @@ func _jab() -> MoveData:
 	return me.def.move(me.def.light_string[0])
 
 
-## The target stands too close for my weapon: inside the range of my
+## The target stands too close to swing my weapon freely: inside the range of my
 ## close_light (CharacterDef: the Emperor's pommel).
 func _inside_blade() -> bool:
 	var close := me.def.move(me.def.close_light)

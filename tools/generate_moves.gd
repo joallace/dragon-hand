@@ -936,8 +936,8 @@ func _add_exclusive(d: Resource, moves: Array) -> void:
 
 
 ## Dragon Emperor, form 1: the greatsword (docs/SPEC_story.md §10.3). Every
-## cut starts past arm's length (hitbox_offset.z), so hugging him is safe but
-## for the pommel. Heavies miss into the floor (whiff_punish, the
+## cut hits all along the blade, from his body to its point: hugging him is
+## no way out. Heavies miss into the floor (whiff_punish, the
 ## `heavy_blade` skill). No guard, counter or vanish stops the blade; only the
 ## right dodge does (dodge_answers), and its line says which: a level swing is
 ## ducked or flipped away from, one coming straight down or straight at you is
@@ -949,14 +949,14 @@ func _apply_emperor_kit(d: Resource) -> void:
 	for m: Resource in d.moves:
 		m.exclusive = true
 		_save_move(m)
-	# (offset.z - radius must stay past the widest player's back at touching
-	# distance, Bulk's: 1.95; emperor_kit_test hugs him with every body.)
-	var blade := {"hitbox_radius": 0.4, "hitbox_length": 1.75, "exclusive": true, "is_heavy": true,
+	# The whole blade cuts, from his body (hitbox_offset.z) to its point, 4.2 m
+	# out: no blind spot (emperor_kit_test holds every body all along it).
+	var blade := {"hitbox_radius": 0.4, "hitbox_length": 3.6, "exclusive": true, "is_heavy": true,
 		"is_unblockable": true, "guard_results": [UNBL, UNBL, UNBL], "super_armor": true}
 	# Level swings pass over the tallest duck (Bulk's 1.2 m), not over Sprite (1.45 m).
 	var swing := {"dodge_answers": MoveData.DODGE_DUCK | MoveData.DODGE_BACKFLIP, "height": HIGH,
-		"hitbox_offset": Vector3(0, 1.6, 2.45), "hitbox_radius": 0.35}
-	var straight := {"dodge_answers": MoveData.DODGE_SWAY, "hitbox_offset": Vector3(0, 1.0, 2.5)}
+		"hitbox_offset": Vector3(0, 1.6, 0.6), "hitbox_radius": 0.35}
+	var straight := {"dodge_answers": MoveData.DODGE_SWAY, "hitbox_offset": Vector3(0, 1.0, 0.65)}
 	# Light string: two wide cuts, then a chop straight down that comes late.
 	var cut := _over(blade, {"button": LIGHT, "is_heavy": false, "active": 5, "hitstun": 22, "lunge_speed": 3.5,
 		"lunge_frames": 10, "loop_group": &"blade", "shake": 0.25})
@@ -971,10 +971,9 @@ func _apply_emperor_kit(d: Resource) -> void:
 		"knockdown": true, "loop_group": &"blow_away", "shake": 0.45})
 	# Up close: the pommel. Little damage, a shove back out to where it cuts
 	# (the hilt, not the blade, and quick: it can be guarded), then a cut
-	# follows by itself. That one has no blind spot: back in under it is no answer.
+	# follows by itself.
 	var shove_cut := _mk(_over(cut, swing), {"id": &"dragon_emperor_shove_cut", "pose": &"blade_cut_right", "startup": 26,
-		"recovery": 30, "damage": 90.0, "knockback": Vector3(-1.5, 0, 6.0), "swing_deg": Vector2(75, -70), "track_frames": 12,
-		"hitbox_offset": Vector3(0, 1.6, 0.6), "hitbox_length": 3.6})
+		"recovery": 30, "damage": 90.0, "knockback": Vector3(-1.5, 0, 6.0), "swing_deg": Vector2(75, -70), "track_frames": 12})
 	var pommel := _mk({}, {"id": &"dragon_emperor_pommel", "button": LIGHT, "pose": &"blade_pommel", "is_heavy": true, "super_armor": true,
 		"startup": 11, "active": 4, "recovery": 12, "chain_next": &"dragon_emperor_shove_cut", "damage": 35.0, "hitstun": 24, "stagger_frames": 26,
 		"loop_group": &"push_back", "knockback": Vector3(0, 0, 15.0), "guard_results": G_FIN_MID, "guard_stun": 14,

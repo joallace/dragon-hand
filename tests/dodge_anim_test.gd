@@ -57,6 +57,8 @@ const GET_UP_MAX_HIP_STEP := 0.25
 ## in one of them (m).
 const RISING_FRAMES := 4
 const MAX_RISE_DIP := 0.03
+## State frame a get-up sway is at when a rollback rewinds it.
+const REWIND_AT := 3
 ## Below the floor allowed as it gets up (m; the Bulwark's tail tip dips 3 cm
 ## for a frame). Its first frame still lies there: no deeper than it lay (the
 ## generals' heads and chests lie in the floor).
@@ -87,6 +89,8 @@ func _ready() -> void:
 		for height: float in AIR_TECH_HEIGHTS:
 			_test_air_tech(id, height)
 	_test_air_tech(&"brawler", 1.0, true)
+	_test_roll_rewound()
+	_test_roll_from_standing()
 	_test_cut_short()
 	_test_edge(D.BACK)
 	_test_edge(D.RIGHT)
@@ -298,6 +302,54 @@ func _test_get_up(id: StringName, dir: InputFrame.Dodge) -> void:
 	_check(absf((v._joints[&"spin"] as Node3D).rotation_degrees.x) < 1.0, "%s: ends upright" % name)
 	_check(_drawn(v).distance_to(_flat(v.global_position)) <= MEET_TOLERANCE, "%s: ends on the sim's position" % name)
 	d.queue_free()
+
+
+## A rollback puts a get-up roll back to its first frame while the body is
+## still rising: it rises on from there, no snap upright.
+func _test_roll_rewound() -> void:
+	var d := _new_match(&"brawler", Vector3.ZERO, YAWED_AT)
+	var f := d.fighters[0]
+	var v := _visual(f)
+	var spin := v._joints[&"spin"] as Node3D
+	f._enter(Fighter.State.KNOCKDOWN)
+	_tick(d, f.tuning.knockdown_min_frames + 4)
+	_flick(d, D.RIGHT)
+	while f.current_state_name() != &"dodge" or f.state_frame() < REWIND_AT:
+		_tick(d, 1)
+	var was := spin.rotation_degrees.x
+	var hips := _hips(v).y
+	f._state_frame = 0
+	v._process(DT)
+	var turn := absf(spin.rotation_degrees.x - was)
+	var hop := absf(_hips(v).y - hips)
+	_check(was > 20.0, "roll rewound: it was still rising (%.0f deg)" % was)
+	_check(turn <= 10.0, "roll rewound: no snap in the turn (%.1f deg)" % turn)
+	# (The legs go back to the first frame's, the boots staying on the floor.)
+	_check(hop <= 0.15, "roll rewound: the hips stay (%.2f m)" % hop)
+	d.queue_free()
+
+
+## A get-up roll played by a body that stands (a Phantom's illusion, which
+## doesn't lie down with it) starts from its stance, not with its arms thrown
+## back as if lying.
+func _test_roll_from_standing() -> void:
+	for dir: InputFrame.Dodge in [D.BACK, D.RIGHT]:
+		var most: Array[float] = []
+		for kind: Fighter.DodgeKind in [Fighter.DodgeKind.DODGE, Fighter.DodgeKind.ROLL]:
+			var d := _new_match(&"dragon_phantom", Vector3.ZERO, YAWED_AT)
+			var f := d.fighters[0]
+			var v := _visual(f)
+			_tick(d, WARMUP_TICKS)
+			f._dodge_buf_dir = dir
+			f._dodge_buf_frames = 5
+			f._try_dodge(kind)
+			var arm := 0.0
+			for i in RISING_FRAMES:
+				_tick(d, 1)
+				arm = maxf(arm, absf((v._joints[&"sh_l"] as Node3D).rotation_degrees.x))
+			most.append(arm)
+			d.queue_free()
+		_check(absf(most[1] - most[0]) <= 5.0,"roll from standing: arms as in a plain dodge (%.0f vs %.0f deg)" % [most[1], most[0]])
 
 
 ## A dodge flicked in the air after a knockdown (DodgeKind.AIR_TECH).

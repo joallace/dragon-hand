@@ -1363,8 +1363,10 @@ func _state_track_pose(key: StringName) -> Dictionary:
 	if _state_track_restarted:
 		_state_key = key
 		_anim_frame = at
-		_flight_lean = _springs.value(&"spin").x
-		_flight_root = _springs.value(ROOT).y
+		# As drawn last frame, not the springs': a roll rewound by a rollback
+		# has them upright already while the body still rises.
+		_flight_lean = (_joints[&"spin"] as Node3D).rotation_degrees.x
+		_flight_root = (_body.position.y - _flight_lift) / _body.scale.y
 	_anim_frame = clampf(maxf(_anim_frame, at), f - 1.0, f)
 	var pose := StateTracks.sample(key, _state_track_frame(), _fighter.tuning, stance_pose())
 	if _is_get_up_roll():
@@ -1382,6 +1384,8 @@ func _ease_from_lying(pose: Dictionary, lean: float) -> void:
 	if lean <= 0.0:
 		return
 	var lying := complete_pose(POSES[&"knockdown"])
+	# As far as it lay: a Phantom's illusion rolls from standing.
+	lean *= clampf(_flight_lean / (lying[&"spin"] as Vector3).x, 0.0, 1.0)
 	for j in JOINTS:
 		if j != &"spin" and lying.has(j) and pose.has(j):
 			pose[j] = (pose[j] as Vector3).lerp(lying[j], lean)

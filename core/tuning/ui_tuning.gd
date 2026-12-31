@@ -525,13 +525,61 @@ extends Resource
 @export var online_recent_max_height: int = 260
 @export var online_recent_row_height: int = 46
 @export var online_delete_button_size: Vector2 = Vector2(56, 46)
-## Story shop item list (it scrolls past this size), landscape / upright
-## and its shortest height when squeezed by a scaled screen.
-@export var story_shop_list_size: Vector2 = Vector2(820, 420)
-@export var story_shop_list_size_portrait: Vector2 = Vector2(600, 640)
-@export var story_shop_min_height: float = 160.0
-## Shop rows: room kept at the right end for the price (coin + number).
-@export var story_shop_price_width: float = 84.0
+## Width of the story screen's notices and prompts, at most (px).
+@export var story_text_width: float = 820.0
+## Story shop (StoryShopPanel): the picture tiles and the preview beside them
+## (landscape) or over them (upright), at most this big together (px); the
+## preview's share of the width / the height, and the gap between things.
+@export var shop_body_size: Vector2 = Vector2(1040, 470)
+@export var shop_body_size_portrait: Vector2 = Vector2(620, 960)
+@export var shop_body_min_height: float = 260.0
+@export var shop_preview_share: float = 0.49
+@export var shop_preview_share_portrait: float = 0.48
+@export var shop_gap: int = 14
+## Room kept for the button legend under it.
+@export var shop_prompt_height: float = 34.0
+## A tile: size, room round its picture, its price's font and coin, the
+## fighter badge in its corner, how opaque one that can't be bought is, and
+## the count pips (px).
+@export var shop_tile_size: Vector2 = Vector2(104, 92)
+@export var shop_tile_gap: int = 8
+@export var shop_tile_padding: float = 7.0
+@export var shop_price_font: int = 19
+@export var shop_price_height: float = 24.0
+## The role over a move's portrait ("Super 1").
+@export var shop_role_font: int = 13
+@export var shop_badge_size: float = 26.0
+@export var shop_blocked_alpha: float = 0.42
+@export var shop_pip_size: float = 8.0
+@export var shop_pip_gap: float = 4.0
+## The header's portrait, health gauge and purse font.
+@export var shop_portrait_size: float = 52.0
+@export var shop_health_size: Vector2 = Vector2(180, 16)
+@export var shop_purse_font: int = 28
+## The preview: its picture's share of the stage's height, the picture in the
+## corner while the live preview plays, fonts, and how long the cursor rests
+## on a tile before the live preview starts (s; building one costs a hitch).
+@export var shop_picture_share: float = 0.72
+@export var shop_corner_size: float = 60.0
+@export var shop_name_font: int = 26
+@export var shop_name_min_font: int = 15
+@export var shop_text_font: int = 18
+@export var shop_live_delay: float = 0.22
+## Before / after gauge: height, slant (of its height), gap between parts,
+## empty part's opacity, pulse of what a purchase adds.
+@export var shop_gauge_height: float = 18.0
+@export var shop_gauge_skew: float = 0.45
+@export var shop_gauge_gap: float = 5.0
+@export var shop_gauge_empty_alpha: float = 0.75
+@export var shop_gauge_pulse_hz: float = 1.1
+## The passives' demos (PassiveDemo): health before Second Wind's
+## blow (share of its damage),
+## where Gold Sense's coin lands (0 = the usual magnet's edge, 1 = the
+## passive's) and from how high, frames between Ki Thief's presses.
+@export var shop_demo_low_health: float = 0.6
+@export var shop_demo_coin_reach: float = 0.7
+@export var shop_demo_coin_height: float = 1.6
+@export var shop_demo_press_frames: int = 14
 ## A beaten general's powers (StoryBoonPanel): cards side by side, stacked
 ## upright (px); the gap between them, the general's portrait over them and
 ## the fonts of a power's name (at most / at least) and its input.

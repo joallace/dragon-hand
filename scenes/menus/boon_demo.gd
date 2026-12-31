@@ -8,6 +8,7 @@ extends SubViewportContainer
 ##
 ## The set-up comes from the move's own data: how far away it starts (its
 ## leap or lunge), and for a counter the partner throws the first punch.
+## PassiveDemo sets up the shop's passives the same way.
 
 ## The partner's and the fighter's slots.
 const ME := 0
@@ -15,15 +16,19 @@ const PARTNER := 1
 const PARTNER_CHARACTER := &"brawler"
 
 
-## Nobody at the controls, except that `held` buttons stay down.
+## Nobody at the controls, except that `held` buttons stay down and `dodge`
+## is flicked once.
 class Hands:
 	extends InputSource
 
 	var held := 0
+	var dodge := InputFrame.Dodge.NONE
 
 	func _sample(_tick: int) -> InputFrame:
 		var f := InputFrame.new()
 		f.held = held
+		f.dodge = dodge
+		dodge = InputFrame.Dodge.NONE
 		return f
 
 
@@ -154,18 +159,6 @@ func _build_world() -> void:
 
 
 func _build_fight() -> void:
-	var cfg := MatchConfig.from_defaults(MatchConfig.Mode.LOCAL_VERSUS)
-	cfg.round_time_seconds = 0
-	var ps := PlayerSlotConfig.new()
-	ps.slot = ME
-	ps.character_id = _character
-	ps.color_index = _color
-	cfg.players.append(ps)
-	cfg.story = StoryStageConfig.new()
-	var b := StoryBuild.empty()
-	b["loadout"] = {String(role): ref}
-	cfg.story.builds.append({"slot": ME, "health_permille": StoryRun.FULL_PERMILLE,
-			"build": StoryBuild.normalized(b), "purse_slot": ME})
 	_hub = MatchEventHub.new()
 	add_child(_hub)
 	director = MatchDirector.new()
@@ -176,20 +169,54 @@ func _build_fight() -> void:
 	_vfx = VfxManager.new()
 	_viewport.add_child(_vfx)
 	_vfx.setup(_hub)
-	director.setup(cfg)
-	# Not in the config, so it wears the clan's colour; nobody plays it.
-	director.spawn_fighter(PARTNER, PARTNER_CHARACTER, 0, 1)
-	director.sources[director.fighters.find(partner())] = InputSource.new()
-	while director.phase != MatchDirector.Phase.FIGHT:
-		director.step()
-	var gap := gap_for(move)
-	fighter().reset_for_round(Transform3D(Basis.IDENTITY, Vector3(0, 0, gap * 0.5)))
-	partner().reset_for_round(Transform3D(DetMath.looking_at(Vector3.BACK), Vector3(0, 0, -gap * 0.5)))
-	fighter().ki = fighter().ki_max()
+	director.setup(_config())
+	_bring_partner()
+	_stand()
 	director.step()
 	_start = director.save_state().duplicate(true)
 	_vfx.clear()
 	_place_camera(1.0)
+
+
+## The fight's set-up: the player's fighter with what is on show.
+func _config() -> MatchConfig:
+	var b := StoryBuild.empty()
+	b["loadout"] = {String(role): ref}
+	return _config_with(MatchConfig.Mode.LOCAL_VERSUS, b)
+
+
+func _config_with(mode: MatchConfig.Mode, build: Dictionary) -> MatchConfig:
+	var cfg := MatchConfig.from_defaults(mode)
+	cfg.round_time_seconds = 0
+	var ps := PlayerSlotConfig.new()
+	ps.slot = ME
+	ps.character_id = _character
+	ps.color_index = _color
+	cfg.players.append(ps)
+	cfg.story = StoryStageConfig.new()
+	cfg.story.builds.append({"slot": ME, "health_permille": StoryRun.FULL_PERMILLE,
+			"build": StoryBuild.normalized(build), "purse_slot": ME})
+	return cfg
+
+
+## The sparring partner in, nobody playing it, and the fight on.
+func _bring_partner() -> void:
+	# Not in the config, so it wears the clan's colour.
+	director.spawn_fighter(PARTNER, PARTNER_CHARACTER, 0, 1)
+	director.sources[director.fighters.find(partner())] = InputSource.new()
+	while director.phase != MatchDirector.Phase.FIGHT:
+		director.step()
+
+
+## Everyone in place for the loop's first frame.
+func _stand() -> void:
+	_stand_apart(gap_for(move))
+	fighter().ki = fighter().ki_max()
+
+
+func _stand_apart(gap: float) -> void:
+	fighter().reset_for_round(Transform3D(Basis.IDENTITY, Vector3(0, 0, gap * 0.5)))
+	partner().reset_for_round(Transform3D(DetMath.looking_at(Vector3.BACK), Vector3(0, 0, -gap * 0.5)))
 
 
 ## Back to the loop's first frame.
@@ -216,14 +243,9 @@ func step() -> void:
 		return
 	var u := UiTheme.tuning()
 	_act(u.boon_demo_wait_frames)
-	var me := fighter()
-	if me.current_move() != null and me.current_move().id == move.id:
-		_ran = true
-		performed = true
-	if partner().health < partner().tuning.max_health or partner().current_state_name() == &"thrown":
-		connected = true
+	_watch()
 	if _over < 0 and _ran and _frame > u.boon_demo_wait_frames + 1 \
-			and me.state == Fighter.State.IDLE and director.entities.is_empty():
+			and fighter().state == Fighter.State.IDLE and director.entities.is_empty():
 		_over = _frame
 	var last := (_over + u.boon_demo_hold_frames) if _over >= 0 else u.boon_demo_max_frames
 	last = mini(last, u.boon_demo_max_frames)
@@ -233,6 +255,16 @@ func step() -> void:
 	if _frame >= last:
 		loops += 1
 		_rewind()
+
+
+## Did what is on show happen (`_ran`, `performed`), did it touch the partner.
+func _watch() -> void:
+	var me := fighter()
+	if me.current_move() != null and me.current_move().id == move.id:
+		_ran = true
+		performed = true
+	if partner().health < partner().tuning.max_health or partner().current_state_name() == &"thrown":
+		connected = true
 
 
 ## Who does what at frame `at`: the move, or the punch it answers.

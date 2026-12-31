@@ -359,6 +359,7 @@ func _build() -> void:
 		return
 	_ensure_map_view(Game.story_run)
 	_map_view.spin_enabled = not (_shopping and Game.story_run.shop_open())
+	_map_view.visible = _map_view.spin_enabled  # the shop has the screen to itself
 	if _shopping and Game.story_run.shop_open():
 		_build_shop(Game.story_run)
 	else:
@@ -370,7 +371,10 @@ func _build() -> void:
 
 ## The centred column's prompt, and the column on screen.
 func _finish_column() -> void:
-	_prompt_label = MenuHelpers.prompt("{accept} select     {back} back")
+	_prompt_label = MenuHelpers.prompt("{accept} select     {back} back" if _shop == null
+			else "{accept} buy     {back} done")
+	if _shop != null:
+		_prompt_label.touch_template = "Tap to look, tap again to buy"
 	_prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_col.add_child(_prompt_label)
 	_root = MenuHelpers.centered(_col)
@@ -413,16 +417,17 @@ func _fit() -> void:
 			u.main_menu_title_min_font)
 	_title.custom_minimum_size.y = 0.0
 	if _notice_label != null:
-		_notice_label.custom_minimum_size.x = minf(avail_w, float(u.story_shop_list_size.x))
+		_notice_label.custom_minimum_size.x = minf(avail_w, u.story_text_width)
 	if _prompt_label != null:
-		_prompt_label.custom_minimum_size.x = minf(avail_w, float(u.story_shop_list_size.x))
+		_prompt_label.custom_minimum_size.x = minf(avail_w, u.story_text_width)
 	if _list != null:
 		var btn_w := minf(u.button_min_size.x, avail_w)
 		for c in _list.get_children():
 			if c is Control:
 				(c as Control).custom_minimum_size.x = btn_w
 	if _shop != null:
-		var avail_h := maxf(size.y - top_clearance - m.y, 0.0)
+		var avail_h := maxf(size.y - top_clearance - m.y - u.shop_prompt_height
+				- _col.get_theme_constant("separation"), 0.0)
 		_shop.fit_to(avail_w, avail_h)
 
 
@@ -463,6 +468,7 @@ func _build_shop(run: StoryRun) -> void:
 	_shop = StoryShopPanel.create(run, int(run.players[_turn_at if is_party() else 0]["slot"]), _portrait)
 	_shop.closed.connect(_on_shop_closed)
 	_list = null
+	_title.visible = false  # its room goes to the previews
 	_col.add_child(_shop)
 
 

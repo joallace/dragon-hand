@@ -54,7 +54,13 @@ floor is the globe, not world y = 0), spun by drag / right stick
 the `MapPanel` (`StoryCard`: picture of the stage under the cursor,
 portrait, health bar, coin; Fight / Shop / Give / Go per exit; the panel
 waits while the miniature walks);
-or the shop; a general just beaten: `StoryBoonPanel` first, a card per
+or the shop (`StoryShopPanel`: a grid of picture tiles, item icons in
+`assets/ui/shop/<item id>.svg`, portraits for moves and the ally; beside it
+one live preview of the tile under the cursor: `BoonDemo` for a move,
+`PassiveDemo` for a passive, `LobbyLineup` for the ally, `UpgradeGauge` for
+an upgrade; by touch the first tap looks, the second buys; a new item needs
+its icon, a new passive its `PassiveDemo` scene: `story_shop_demo_test`;
+`menu_shot only=story_shop pick=<item id>`); a general just beaten: `StoryBoonPanel` first, a card per
 power with a `BoonDemo` (a private `MatchDirector` in a SubViewport looping
 that move on a sparring partner), then its choir celebration;
 `menu_shot only=story_select,story_boon,story_boon_taken`; a party (2-4

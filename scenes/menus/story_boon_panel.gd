@@ -24,6 +24,13 @@ const INPUTS := {
 		"Dash, then Heavy"],
 	&"counter": ["{@GUARD} + {lstick_up} + {@LIGHT}", "{@GUARD} + {@MOVE_FORWARD} + {@LIGHT}",
 		"Guard, then forward + Light"],
+	&"super1": ["{@CHARGE} + {lstick_up} + {@HEAVY}", "{@CHARGE} + {@MOVE_FORWARD} + {@HEAVY}", "Forward + Special"],
+	&"super2": ["{@CHARGE} + {@HEAVY}", "", "Special"],
+	&"ultimate": ["{@CHARGE} + {lstick_down} + {@HEAVY}", "{@CHARGE} + {@MOVE_BACK} + {@HEAVY}", "Back + Special"],
+	&"throw": ["{@THROW}", "", "Throw"],
+	&"getup_attack": ["{@LIGHT} while down", "", "Light while down"],
+	&"air_smash": ["{lstick_down} + {@HEAVY} on an airborne foe", "{@MOVE_BACK} + {@HEAVY} on an airborne foe",
+		"Back + Heavy on an airborne foe"],
 }
 
 
@@ -153,16 +160,7 @@ func _build_card(i: int, general: StringName) -> Button:
 	var b := Button.new()
 	b.name = "Card%d" % i
 	b.clip_contents = false
-	b.add_theme_stylebox_override("normal", UiTheme.panel_box(Color(u.color_gold, 0.35), u))
-	b.add_theme_stylebox_override("hover", UiTheme.panel_box(u.color_gold, u))
-	b.add_theme_stylebox_override("pressed", UiTheme.panel_box(u.color_gold_light, u))
-	var rim := UiTheme.panel_box(u.color_gold_light, u)
-	rim.bg_color = u.color_panel  # drawn under the content: hides the glow's middle
-	rim.inner_line_color = Color.TRANSPARENT
-	rim.border_width = u.focus_border_width * u.boon_focus_border
-	rim.glow_color = Color(u.color_gold, u.focus_glow_alpha)
-	rim.glow_size = u.focus_glow_size * u.boon_focus_glow
-	b.add_theme_stylebox_override("focus", rim)
+	skin_card(b)
 	var body := Control.new()
 	body.name = "Body"
 	body.clip_contents = true
@@ -170,14 +168,7 @@ func _build_card(i: int, general: StringName) -> Button:
 	body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(u.boon_card_padding))
 	b.add_child(body)
 	# The general's colour glowing behind the fight.
-	var g := Gradient.new()
-	g.colors = PackedColorArray([Color(tint, u.boon_glow_alpha), Color(tint, 0.0)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.45)
-	gt.fill_to = Vector2(0.5, 1.0)
-	var glow := StoryCard._image(gt, TextureRect.STRETCH_SCALE)
+	var glow := StoryCard._image(glow_texture(tint), TextureRect.STRETCH_SCALE)
 	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	body.add_child(glow)
 	var col := VBoxContainer.new()
@@ -216,6 +207,35 @@ func _build_card(i: int, general: StringName) -> Button:
 	cards.append(b)
 	b.modulate.a = 0.0
 	return b
+
+
+## A card's frames: a dim gold rim, brighter under the cursor, thick and
+## glowing with the focus.
+static func skin_card(b: Button) -> void:
+	var u := UiTheme.tuning()
+	b.add_theme_stylebox_override("normal", UiTheme.panel_box(Color(u.color_gold, 0.35), u))
+	b.add_theme_stylebox_override("hover", UiTheme.panel_box(u.color_gold, u))
+	b.add_theme_stylebox_override("pressed", UiTheme.panel_box(u.color_gold_light, u))
+	var rim := UiTheme.panel_box(u.color_gold_light, u)
+	rim.bg_color = u.color_panel  # drawn under the content: hides the glow's middle
+	rim.inner_line_color = Color.TRANSPARENT
+	rim.border_width = u.focus_border_width * u.boon_focus_border
+	rim.glow_color = Color(u.color_gold, u.focus_glow_alpha)
+	rim.glow_size = u.focus_glow_size * u.boon_focus_glow
+	b.add_theme_stylebox_override("focus", rim)
+
+
+## `tint` glowing behind a card's fight.
+static func glow_texture(tint: Color) -> GradientTexture2D:
+	var u := UiTheme.tuning()
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(tint, u.boon_glow_alpha), Color(tint, 0.0)])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.45)
+	gt.fill_to = Vector2(0.5, 1.0)
+	return gt
 
 
 ## `id`'s portrait in a thin gold frame.

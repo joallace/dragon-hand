@@ -389,6 +389,11 @@ func _on_fighter_event(f: Fighter, kind: StringName, data: Dictionary) -> void:
 			shockwave(p, v.ground_bounce_color, v.ground_bounce_size * 1.4, v.ground_bounce_duration)
 			sparks(p + up, v.slip_ring_color, v.spark_count_heavy, v.guard_break_duration * 1.5)
 			dust(p, 8, 0.5, 0.9, 0.8)
+		&"stand_ground":  # the Emperor has had enough
+			var p := hub.event_position(f, data, 0.0)
+			p.y = 0.0
+			shockwave(p, v.slip_ring_color, v.ground_bounce_size, v.ground_bounce_duration)
+			ring(p + up, v.slip_ring_color, v.ground_bounce_size, v.heavy_duration)
 		&"winded":
 			dust(hub.event_position(f, data, 0.0) + up, 6, 0.4, 0.8)
 		&"boss_phase_changed":

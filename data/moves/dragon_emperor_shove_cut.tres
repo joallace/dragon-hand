@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="MoveData" format=3]
+
+[ext_resource type="Script" path="res://gameplay/combat/move_data.gd" id="1_i45dc"]
+
+[resource]
+script = ExtResource("1_i45dc")
+id = &"dragon_emperor_shove_cut"
+button = 1
+pose = &"blade_cut_right"
+height = 1
+startup = 26
+active = 5
+recovery = 30
+damage = 22.5
+hitstun = 22
+knockback = Vector3(-1.5, 0, 6)
+loop_group = &"blade"
+guard_results = Array[int]([4, 4, 4])
+is_unblockable = true
+dodge_answers = 3
+shake = 0.25
+hitbox_offset = Vector3(0, 1.6, 0.6)
+hitbox_radius = 0.35
+hitbox_length = 3.6
+swing_deg = Vector2(75, -70)
+lunge_speed = 3.5
+lunge_frames = 10
+track_frames = 12
+super_armor = true
+exclusive = true

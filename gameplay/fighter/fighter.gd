@@ -104,6 +104,11 @@ extends CombatEntity
 ##   &"clap"           {position, radius}             (a radial guard crusher
 ##                                                     goes off, hit or not:
 ##                                                     Bulk's Thunderclap)
+##   &"blade_tell"     {position, sway: bool}         (a move only some dodges
+##                                                     beat is about to land;
+##                                                     sway: a side sway does)
+##   &"stand_ground"   {position}                     (one hit too many: he
+##                                                     answers it, unmoved)
 ##   &"not_enough_ki"  {needed, have}
 ##   &"knockdown"      {position}
 ##   &"wakeup"         {}                             (also on a quick rise
@@ -175,8 +180,9 @@ extends CombatEntity
 ## crashes the guard (FighterTuning.charge_breaks_guard); the matching pose
 ## guards it as usual. Chip can't KO; guard fails from behind. Stick forward +
 ## LIGHT while guarding = counter stance (catches a string's first hit).
-## Ultimates (MoveData.is_unblockable) go through all of it: dodge them. Their
-## user tanks weak ki blasts meanwhile (_try_ultimate_armor).
+## MoveData.is_unblockable (ultimates, the Emperor's blade) goes through all
+## of it: dodge it, some only with the right dodge (MoveData.dodge_answers). An
+## ultimate's user tanks weak ki blasts meanwhile (_try_ultimate_armor).
 ## THROW grabs through any guard; the victim breaks it with a clean GUARD
 ## press within throw_break_frames while facing the thrower. TAUNT gives ki
 ## when finished; hits taken while taunting deal more damage.
@@ -589,6 +595,10 @@ var _throw_chain_count: int = 0
 ## Stripped's attack-speed carry, and Fortress fall's latched leap ends.
 var _plates: PackedInt32Array = PackedInt32Array([0, 0, 0])
 var _shrug_frames: int = 0
+## Stands his ground (Emperor, `heavy_blade`): clean hits taken in this
+## beating (below 0 = credit for a dodged cut) and frames until it is forgotten.
+var _beaten_hits: int = 0
+var _beaten_frames: int = 0
 var _speed_carry: float = 0.0
 var _leap_from: Vector3 = Vector3.ZERO
 var _leap_to: Vector3 = Vector3.ZERO
@@ -887,6 +897,8 @@ func reset_for_round(xform: Transform3D) -> void:
 	_frost_tick = 0
 	_frost_immune = 0
 	_shrug_frames = 0
+	_beaten_hits = 0
+	_beaten_frames = 0
 	_speed_carry = 0.0
 	_frenzy = 0
 	_frenzy_idle = 0
@@ -1293,6 +1305,39 @@ func _get_winded() -> void:
 	_vel.z = 0.0
 	_stagger(Tuning.boss.slip_winded_frames)
 	event.emit(&"winded", {"slot": slot, "position": global_position})
+
+
+## His target is dodging this cut the right way, where it would have hit.
+func _blade_dodged(m: MoveData) -> bool:
+	if not has_skill(&"heavy_blade") or m.dodge_answers == 0 or _move_connected or target == null \
+			or target.state != State.DODGE or target._dodge_kind != DodgeKind.DODGE \
+			or not m.dodged_by(target._dodge_dir):
+		return false
+	var near := m.hitbox_offset.z - m.hitbox_radius
+	return _flat_dist(target) >= near and _flat_dist(target) <= near + m.hitbox_length + 2.0 * m.hitbox_radius \
+			+ target.tuning.body_radius + Tuning.boss.stand_ground_dodge_margin
+
+
+## He missed and must pay for it: the count starts below zero, kept for
+## `frames` more than usual.
+func _give_ground(frames: int) -> void:
+	_beaten_hits = -Tuning.boss.stand_ground_dodge_bonus
+	_beaten_frames = Tuning.boss.stand_ground_forget_frames + frames
+
+
+## Counts a clean plain blow on him (`heavy_blade`; not ki, not a super); true when it is one too many
+## (BossTuning.stand_ground_hits) and he is on his feet to answer it.
+func _stands_ground(hb: Hitbox) -> bool:
+	if not has_skill(&"heavy_blade") or def.close_light == &"" or not hb.is_melee or not hb.move.grants_hit_ki:
+		return false
+	_beaten_hits += 1
+	_beaten_frames = Tuning.boss.stand_ground_forget_frames
+	if _beaten_hits < Tuning.boss.stand_ground_hits or is_airborne() or state == State.KNOCKDOWN \
+			or state == State.THROWN:
+		return false
+	_beaten_hits = 0
+	_beaten_frames = 0
+	return true
 
 
 ## Gilded (the Golden Emperor): nothing makes him flinch, he never guards or
@@ -2069,7 +2114,10 @@ func receive_hit(hb: Hitbox) -> Contact:
 			and hb.move.height == MoveData.Height.LOW \
 			and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
 			and _dodge_dir == InputFrame.Dodge.FORWARD
-	if not low_grab_beats_duck and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+	# The wrong dodge for the move (MoveData.dodge_answers) gives neither, too.
+	var dodge_beaten := low_grab_beats_duck or (state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
+			and hb.move != null and not hb.move.dodged_by(_dodge_dir))
+	if not dodge_beaten and state == State.DODGE and _dodge_kind == DodgeKind.DODGE \
 			and _state_frame < tuning.perfect_dodge_frames:
 		if _perfect_dodged:
 			return Contact.NONE
@@ -2077,7 +2125,7 @@ func receive_hit(hb: Hitbox) -> Contact:
 			_perfect_dodged = true
 			_on_perfect_dodge(hb)
 			return Contact.PERFECT_DODGE
-	if (not low_grab_beats_duck and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
+	if (not dodge_beaten and is_invulnerable()) or _invuln_frames > 0 or get_hurtbox().is_empty():
 		return Contact.NONE
 	# Overlapping fire patches burn as one.
 	if hb.source is Hazard and (hb.source as Hazard).shape == Hazard.Shape.PATCH:
@@ -2371,11 +2419,14 @@ func _tick_attack() -> void:
 		return
 	if _try_charge_strike(m):
 		return
+	if f >= m.startup and f < m.startup + m.active and _blade_dodged(m):
+		_give_ground(m.total() - f + (Tuning.boss.blade_stuck_frames if m.whiff_punish else 0))
 	if f == m.startup + m.active and m.whiff_punish and not _move_connected:
 		if is_feral():
 			_recovery_extra = roundi(m.recovery * (Tuning.boss.feral_whiff_recovery_mult - 1.0))
 		elif has_skill(&"heavy_blade"):
 			_recovery_extra = Tuning.boss.blade_stuck_frames
+			_give_ground(m.recovery + _recovery_extra)  # (open to anything)
 			event.emit(&"blade_stuck", {"slot": slot,
 				"position": global_position + _fwd() * (m.hitbox_offset.z + m.hitbox_length)})
 	if m.spawn_kind != &"" and not _spawned and f >= m.spawn_frame:
@@ -2386,6 +2437,9 @@ func _tick_attack() -> void:
 		var k := f - m.spawn_frame
 		if k > 0 and k % m.spawn_interval == 0 and k / m.spawn_interval < m.spawn_count:
 			_spawn_ring(m, k / m.spawn_interval)
+	if f == m.tell_frame(Tuning.boss.blade_tell_lead_frames):
+		event.emit(&"blade_tell", {"slot": slot, "position": global_position,
+			"sway": m.dodged_by(InputFrame.Dodge.LEFT)})
 	if m.radial and m.heat_gain > 0 and f == m.startup:
 		event.emit(&"flame_burst", {"slot": slot, "position": global_position, "radius": m.hitbox_radius})
 	if m.radial and m.crushes_guard and f == m.startup:
@@ -4916,16 +4970,22 @@ func _try_counter_guard(hb: Hitbox) -> bool:
 ## MoveData.armor_hits: a light hit during the startup or active frames takes
 ## reduced damage and doesn't interrupt the move (reported like a block: the
 ## attacker gets no combo). Heavies, supers, stuns, guard breaks and throws go
-## through.
+## through. MoveData.super_armor: only ultimates and throws do.
 func _try_armor(hb: Hitbox) -> bool:
-	if state != State.ATTACK or _armor_left <= 0 or _state_frame >= _move.startup + _move.active:
+	if state != State.ATTACK or _state_frame >= _move.startup + _move.active:
 		return false
-	if hb.move.is_heavy or not hb.move.grants_hit_ki or hb.stun_frames > 0:
+	if _move.super_armor:
+		if hb.move.is_ultimate or hb.move.is_unblockable:
+			return false
+	elif _armor_left <= 0 or hb.move.is_heavy or not hb.move.grants_hit_ki or hb.stun_frames > 0:
 		return false
-	_armor_left -= 1
+	else:
+		_armor_left -= 1
 	var dmg := hb.move.damage * hb.damage_mult * tuning.armor_damage_ratio * damage_taken_mult
 	_set_health(maxf(health - dmg, minf(health, tuning.chip_min_health)))  # armor can't KO
 	_emit_hit(hb, dmg, true, MoveData.GuardResult.PLAIN)
+	if _move.super_armor:
+		_check_boss_phase()  # (he tanks on past the threshold otherwise)
 	return true
 
 
@@ -5035,10 +5095,19 @@ func _take_hit(hb: Hitbox) -> void:
 	var kb := hb.world_knockback(global_position) * tuning.knockback_taken_mult
 	var was_juggle := state == State.KNOCKDOWN
 	var loop := _is_loop_hit(hb, was_juggle)
+	var stood := false
 	if health <= 0.0:
 		_enter_ko(kb)
 	elif is_gilded():
 		_take_gilded(dmg)
+	elif _stands_ground(hb):
+		_vel = Vector3.ZERO
+		event.emit(&"stand_ground", {"slot": slot, "position": global_position})
+		if attacker != null:
+			target = attacker  # whoever it is that won't stop
+		_face_target(TAU)
+		_start_move_id(def.close_light)
+		stood = true
 	elif loop:
 		_push_out(hb)
 	elif m.knockdown and hb.knockdown_ok and not was_juggle and has_passive(&"iron_skin") \
@@ -5067,6 +5136,8 @@ func _take_hit(hb: Hitbox) -> void:
 		_state_len = m.hitstun
 		_vel = Vector3(kb.x, kb.y if is_airborne() else 0.0, kb.z)
 	_emit_hit(hb, dmg, false)
+	if stood:
+		_end_attacker_combo()
 	if health > 0.0:
 		_check_boss_phase()
 
@@ -5357,6 +5428,10 @@ func _tick_timers() -> void:
 		_invuln_frames -= 1
 	if _shrug_frames > 0:
 		_shrug_frames -= 1
+	if _beaten_frames > 0:
+		_beaten_frames -= 1
+		if _beaten_frames == 0:
+			_beaten_hits = 0
 	if _shield_crack_wait > 0:
 		_shield_crack_wait -= 1
 	if _burn_wait > 0:
@@ -5763,7 +5838,8 @@ func save_state() -> Dictionary:
 		"hold_remaining": _hold_remaining, "hold_tick": _hold_tick,
 		"hold_stage": _hold_stage, "hold_struggles": _hold_struggles,
 		"throw_chain_count": _throw_chain_count,
-		"plates": _plates.duplicate(), "shrug_frames": _shrug_frames, "speed_carry": _speed_carry,
+		"plates": _plates.duplicate(), "shrug_frames": _shrug_frames,
+		"beaten_hits": _beaten_hits, "beaten_frames": _beaten_frames, "speed_carry": _speed_carry,
 		"leap_from": _leap_from, "leap_to": _leap_to,
 		"frenzy": _frenzy, "frenzy_idle": _frenzy_idle, "frenzy_cool_tick": _frenzy_cool_tick,
 		"recovery_extra": _recovery_extra,
@@ -5902,6 +5978,8 @@ func load_state(s: Dictionary) -> void:
 	_throw_chain_count = s["throw_chain_count"]
 	_plates = (s["plates"] as PackedInt32Array).duplicate()
 	_shrug_frames = s["shrug_frames"]
+	_beaten_hits = s["beaten_hits"]
+	_beaten_frames = s["beaten_frames"]
 	_speed_carry = s["speed_carry"]
 	_leap_from = s["leap_from"]
 	_leap_to = s["leap_to"]

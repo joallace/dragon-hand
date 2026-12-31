@@ -149,7 +149,8 @@ window): the same grid for an attack with its lunge, camera alongside, to
 see the legs step (`-- case=jabs|heavy|walk|dash char= gap= out=<dir>`;
 `case=smash aim=neutral|forward|back|left|right view=side|front`: a held smash;
 `case=lasso [miss=1]`: the Grappler's Belt lasso; `case=deflect`: two ki
-blasts batted away by a timed guard).
+blasts batted away by a timed guard; `case=move move=<id> view=foe`: any
+move, bosses' too, seen over the victim's shoulder).
 
 `tools/vfx_preview.tscn`: effects side by side (needs a window: `-- out=<dir>
 cam=side only=aura,blast,beam,charge2,fx,fall [p1=<character id>]`; `p1=dragon_zoner`

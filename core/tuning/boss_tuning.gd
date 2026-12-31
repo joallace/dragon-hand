@@ -14,10 +14,23 @@ extends Resource
 ## A whiffed MoveData.whiff_punish swing buries the greatsword in the floor:
 ## this many more frames of recovery, open to anything.
 @export_range(0, 180) var blade_stuck_frames: int = 45
+## Stands his ground: the clean plain blow that makes this many in one beating
+## doesn't move him, he answers it with his close_light (the pommel, and the
+## cut that follows it). A cut dodged (or a
+## heavy stuck in the floor) buys stand_ground_dodge_bonus hits more; stand_ground_forget_frames
+## without a hit start the count over.
+@export_range(1, 30) var stand_ground_hits: int = 5
+@export_range(0, 30) var stand_ground_dodge_bonus: int = 4
+## (Dodged: the right way, within this much of the blade's reach, m.)
+@export_range(0.0, 3.0) var stand_ground_dodge_margin: float = 0.6
+@export_range(1, 600) var stand_ground_forget_frames: int = 90
 ## Where the thrown greatsword ends up when he drops it: this far to his
 ## right and behind him (m), kept inside the ring by the margin.
 @export var blade_thrown_offset: Vector2 = Vector2(3.5, 3.0)
 @export_range(0.0, 5.0) var blade_ring_margin: float = 1.0
+## The cue to dodge a cut only some dodges beat (MoveData.dodge_answers): the
+## glint and the sound come this many frames before it lands.
+@export_range(4, 40) var blade_tell_lead_frames: int = 14
 ## Swung weapons (MoveData.swing_deg): the most a swing turns between two
 ## places it is tested at (deg), so a fast one leaves no gaps.
 @export_range(1.0, 45.0) var swing_step_deg: float = 12.0

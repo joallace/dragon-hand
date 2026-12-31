@@ -237,6 +237,24 @@ extends Resource
 @export var blade_throw_frames: int = 26
 @export var blade_throw_height: float = 2.2
 @export var blade_throw_turns: float = 2.0
+## The greatsword's tells (BladeTrail): the blade glows in the colour of the
+## dodge that beats the cut, up to blade_glow at the cue to dodge, when a glint
+## (size m, frames, turns; at this share of the blade) flares on it.
+@export var blade_swing_color: Color = Color(1.0, 0.32, 0.12)
+@export var blade_sway_color: Color = Color(0.3, 0.75, 1.0)
+@export_range(0.0, 3.0) var blade_glow: float = 0.9
+@export var blade_glint_size: float = 1.7
+@export var blade_glint_frames: int = 12
+@export var blade_glint_spin: float = 2.0
+@export_range(0.0, 1.0) var blade_glint_at: float = 0.25
+## The arc a cut leaves: seconds it hangs, frames before the hit it starts,
+## where along the blade it begins, the height it turns round (share of his),
+## and points drawn between two frames.
+@export var blade_trail_seconds: float = 0.2
+@export var blade_trail_lead_frames: int = 4
+@export_range(0.0, 1.0) var blade_trail_from: float = 0.15
+@export_range(0.0, 1.0) var blade_trail_hub: float = 0.6
+@export_range(1, 16) var blade_trail_steps: int = 6
 ## Into the hoard and out of it (his last change): how deep he is drawn, in
 ## body heights (the horns go under too).
 @export var hoard_depth_heights: float = 1.5

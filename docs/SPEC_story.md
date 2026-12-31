@@ -538,7 +538,24 @@ right one. The changes are at `Tuning.story.final_boss_phase_at`. Moves:
    `heavy_blade`): swings tested along the blade and its arc
    (`MoveData.hitbox_length`, `swing_deg`). Pressed against him, the cuts
    pass behind you (his pommel shoves you back out); a missed heavy sticks
-   in the floor (`blade_stuck_frames`). Breathes fire at range.
+   in the floor (`blade_stuck_frames`). Breathes fire at range. No guard,
+   counter or vanish stops the blade, only the right dodge
+   (`MoveData.dodge_answers`; the wrong one is hit through its
+   invulnerability): a level swing (cuts 1-2, level, reap) takes the front
+   dodge or the backflip, what comes straight down or straight in (the
+   string's chop, cleave and its crack, thrust, Heaven's fall) a side sway.
+   Triumph is swing, swing, chop. The held blade shows which (level at his
+   side / upright), and `BladeTrail` colours it: orange = duck or flip,
+   blue = sway, with a glint and a sound (`blade_tell`)
+   `blade_tell_lead_frames` before it lands. While he swings he tanks
+   everything but throws and ultimates, for half damage
+   (`MoveData.super_armor`). He can't be beaten on without pause either:
+   the fifth plain blow in a row (`stand_ground_hits`) doesn't move him, he
+   answers it with the pommel. The pommel shove is the hilt, guardable, and
+   a level cut without a blind spot follows it by itself: whoever swings
+   on or runs back in is hit, a duck or flip is safe. Dodging a cut, or
+   a heavy of his stuck in the floor, buys `stand_ground_dodge_bonus` more
+   blows.
 2. **Dragon Emperor, Dragon Hand** (`dragon_emperor_hand`, skill `slip`):
    at 55% health he throws the sword, which stays standing in the ring.
    Fast fists and claws. He slips light hits, a ring round his waist each;
@@ -569,7 +586,8 @@ are a material tag (`GEM` in the builder, `PIECE_GEM` in `toon.gdshader`) in
 their palette slot's colour.
 
 Sim state: `boss_phase`, `phase_frames`, the slips left, `gild_damage`.
-Test: `tests/emperor_kit_test`.
+Tests: `tests/emperor_kit_test`, `tests/emperor_blade_test` (every blade
+move against every dodge and guard, and the drawn wind-ups).
 
 ## 11. Saves (user://, never sim state)
 

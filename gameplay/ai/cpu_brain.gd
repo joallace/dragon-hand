@@ -975,10 +975,17 @@ func _pose_stick(pose: int) -> float:
 	return 0.0
 
 
-## Duck what passes over a crouch (perfect ducks stagger), sway the rest.
+## What the move asks for (MoveData.dodge_answers), else duck what passes over
+## a crouch (perfect ducks stagger) and sway the rest.
 func _dodge_for(m: MoveData) -> int:
 	if not _roll(cfg.smart_dodge_chance):
 		return [D.FORWARD, D.BACK, D.LEFT, D.RIGHT][rng.randi_range(0, 3)]
+	if m.dodge_answers != 0:
+		if m.dodge_answers & MoveData.DODGE_DUCK:
+			return D.FORWARD
+		if m.dodge_answers & MoveData.DODGE_BACKFLIP:
+			return D.BACK
+		return D.LEFT if rng.randf() < 0.5 else D.RIGHT
 	if m.hitbox_offset.y - m.hitbox_radius > me.tuning.duck_height:
 		return D.FORWARD
 	return D.LEFT if rng.randf() < 0.5 else D.RIGHT
@@ -1901,9 +1908,10 @@ func _read_habit() -> bool:
 	if not _roll(cfg.habit_read_chance):
 		return false
 	var lead := hit_at - _clock
-	var options := {&"dodge": cfg.habit_dodge_weight, &"guard": cfg.habit_guard_weight,
-		&"backoff": cfg.habit_backoff_weight}
-	if lead >= 2:
+	var options := {&"dodge": cfg.habit_dodge_weight, &"backoff": cfg.habit_backoff_weight}
+	if not m.is_unblockable:
+		options[&"guard"] = cfg.habit_guard_weight
+	if lead >= 2 and not m.is_unblockable:
 		options[&"counter"] = cfg.habit_counter_guard_weight
 	var pick := _pick(options)
 	_clear_plan()
@@ -1925,7 +1933,7 @@ func _read_habit() -> bool:
 				_walk = Vector2(0.0, -1.0)
 				_walk_until = end
 			else:
-				_dodge(D.BACK, hit_at)
+				_dodge(D.BACK if m.dodged_by(D.BACK) else _dodge_for(m), hit_at)
 		_:
 			end += m.guard_stun + cfg.guard_tail_frames
 			_hold(B.GUARD, _clock, end - _clock)

@@ -97,6 +97,15 @@ roll plays its dodge's track, body and limbs easing out of the lying pose
 first (`DodgeFlight.lean_share`); an air tech `air_flip`, stretched to
 `Fighter.frames_to_land()`;
 `tests/dodge_anim_test`, captures with `tools/dodge_sheet.tscn`.
+Throws: past the break window (and in the holds) the sim carries the victim
+along a `ThrowPath` (`gameplay/fighter/throw_path.gd`: hurl, suplex for a
+back throw, slam, the Title match's three stages...) for
+`throw_heave_frames`, and the hit lands as it ends, so nothing jumps; the
+visual turns the body by the same sample, `ThrowTracks` poses the thrower
+over it and `_grip_victim` puts its hands on the body (IK; the left alone
+with a sword in hand). A new `hold_kind` needs a path or a placement of its
+own in `_tick_thrown`; `tests/throw_path_test`, captures with
+`tools/strike_sheet.tscn` `case=throw`.
 `tests/walk_gait_test` holds planted feet,
 cadence, heel/toe, the side walk's crossover (alternating feet, legs
 crossing, boots passing), the pivot steps, reach, legs clear of each other

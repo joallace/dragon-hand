@@ -616,3 +616,12 @@ extends Resource
 ## One this close (m) to the line from a camera to what it frames isn't
 ## drawn in that view.
 @export_range(0.0, 5.0) var spectator_clear_view: float = 1.1
+
+@export_group("Throws")
+## A thrower's hands go to the victim's body over this long (s) and trail
+## after it this long once it is let go.
+@export_range(0.01, 1.0) var grip_in_time: float = 0.07
+@export_range(0.01, 1.0) var grip_out_time: float = 0.13
+## Where they hold it, in its own body (m from the waist, before body_scale):
+## to either side, and up its back.
+@export var grip_at: Vector2 = Vector2(0.2, 0.12)

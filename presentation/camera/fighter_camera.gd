@@ -193,7 +193,11 @@ func _desired(delta: float) -> Array:
 		opp = me - flat * t.free_roam_look_ahead
 
 	# Yaw of the "behind me" direction (target -> me, or the facing).
-	if free or sep > 0.05:
+	# Carried over its thrower's head, the target passes from one side to the
+	# other: the view holds still and turns once it is let go.
+	if _have_yaw and not free and fighter.in_heave_with(fighter.target):
+		pass
+	elif free or sep > 0.05:
 		var target_yaw := atan2(flat.x, flat.z)
 		if not _have_yaw or delta <= 0.0:
 			_yaw = target_yaw

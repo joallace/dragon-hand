@@ -185,7 +185,8 @@ func _test_throw_partner() -> void:
 			grabbed = true
 			break
 	_check(grabbed and f[0].current_state_name() == &"throw", "throw grabs a victim that targets someone else")
-	d.step()
+	for i in f[0].tuning.throw_catch_frames:
+		d.step()
 	var hold := f[2].global_position.distance_to(f[0].global_position)
 	_check(f[2].current_state_name() == &"thrown" and absf(hold - f[2].tuning.throw_hold_distance) < 0.05,
 		"thrown victim is held by its thrower, not its target (%.2f m)" % hold)

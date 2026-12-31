@@ -75,6 +75,13 @@ var _lunge_stopped := false
 var _lunge_tick := -1
 ## Leg joints per leg ([0] = left): hip, knee, ankle.
 const LEG_JOINTS: Array[Array] = [[&"hip_l", &"kn_l", &"an_l"], [&"hip_r", &"kn_r", &"an_r"]]
+## Arm joints per arm ([0] = left): shoulder, elbow, wrist; the wrist to the
+## palm (m), the sword arm while the other throws (_keep_sword_clear), and the
+## holds with no hands on the victim (_grip_victim).
+const ARM_JOINTS: Array[Array] = [[&"sh_l", &"el_l", &"wr_l"], [&"sh_r", &"el_r", &"wr_r"]]
+const HAND_REACH := 0.06
+const SWORD_ARM_CLEAR := {&"sh_r": Vector3(48, 0, 62), &"el_r": Vector3(24, 0, 0)}
+const HANDLESS_HOLDS: Array[StringName] = [&"lasso", &"bite", &"cloak"]
 ## Spring channel of the body offset (POSES' "root").
 const ROOT := &"root"
 ## States lying on / rising off the floor: no spring overshoot through it.
@@ -94,7 +101,7 @@ const DASH_POSES: Array[StringName] = [&"dash_start", &"dash", &"dash_stop"]
 ## States that step when the body turns (turn_overlay).
 const TURN_STATES: Array[StringName] = [&"idle", &"walk"]
 ## Standing still: ground_feet also pulls a slightly floating boot down.
-const PLANTED_STATES: Array[StringName] = [&"idle", &"guard", &"charge", &"deflect"]
+const PLANTED_STATES: Array[StringName] = [&"idle", &"guard", &"charge", &"deflect", &"throw"]
 ## States where the head turns toward the aim target (in control; not
 ## reeling, lying, flipping or thrown).
 const LOOK_STATES: Array[StringName] = [&"idle", &"walk", &"guard", &"charge", &"attack", &"dash"]
@@ -439,7 +446,42 @@ const POSES := {
 	&"throw_toss": {&"torso": Vector3(25, -40, 0), &"head": Vector3(10, -10, 0),
 		&"sh_l": Vector3(160, 0, -20), &"el_l": Vector3(10, 0, 0),
 		&"sh_r": Vector3(160, 0, 20), &"el_r": Vector3(10, 0, 0),
-		&"hip_l": Vector3(-20, 0, 0), &"hip_r": Vector3(25, 0, 0), &"root": Vector3(0, 0.05, 0)},
+		&"hip_l": Vector3(-20, 0, 0), &"hip_r": Vector3(25, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	# Along a ThrowPath (ThrowTracks): sunk under the load, pressed overhead,
+	# flung forward, arched back over the bridge, folded over a slam, the
+	# victim held upended off a hop and driven down, and hauled overhead.
+	&"throw_dip": {&"torso": Vector3(-24, 0, 0), &"head": Vector3(16, 0, 0),
+		&"sh_l": Vector3(58, 0, 8), &"el_l": Vector3(40, 0, 0), &"sh_r": Vector3(58, 0, -8), &"el_r": Vector3(40, 0, 0),
+		&"hip_l": Vector3(52, 0, -12), &"kn_l": Vector3(-74, 0, 0),
+		&"hip_r": Vector3(14, 0, 12), &"kn_r": Vector3(-62, 0, 0), &"root": Vector3(0, -0.2, 0)},
+	&"throw_press": {&"torso": Vector3(14, 0, 0), &"head": Vector3(18, 0, 0),
+		&"sh_l": Vector3(168, 0, -8), &"el_l": Vector3(14, 0, 0), &"sh_r": Vector3(168, 0, 8), &"el_r": Vector3(14, 0, 0),
+		&"hip_l": Vector3(20, 0, -14), &"kn_l": Vector3(-22, 0, 0),
+		&"hip_r": Vector3(-12, 0, 14), &"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"throw_fling": {&"torso": Vector3(-42, 10, 0), &"head": Vector3(32, 0, 0),
+		&"sh_l": Vector3(108, 0, -10), &"el_l": Vector3(6, 0, 0), &"sh_r": Vector3(108, 0, 10), &"el_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(54, 0, -8), &"kn_l": Vector3(-58, 0, 0),
+		&"hip_r": Vector3(-30, 0, 8), &"kn_r": Vector3(-24, 0, 0), &"root": Vector3(0, -0.17, -0.06)},
+	&"throw_bridge": {&"torso": Vector3(54, 0, 0), &"head": Vector3(38, 0, 0),
+		&"sh_l": Vector3(184, 0, -10), &"el_l": Vector3(10, 0, 0), &"sh_r": Vector3(184, 0, 10), &"el_r": Vector3(10, 0, 0),
+		&"hip_l": Vector3(26, 0, -16), &"kn_l": Vector3(-68, 0, 0),
+		&"hip_r": Vector3(18, 0, 16), &"kn_r": Vector3(-60, 0, 0), &"root": Vector3(0, -0.16, -0.12)},
+	&"throw_slam": {&"torso": Vector3(-66, 0, 0), &"head": Vector3(40, 0, 0),
+		&"sh_l": Vector3(74, 0, 4), &"el_l": Vector3(8, 0, 0), &"sh_r": Vector3(74, 0, -4), &"el_r": Vector3(8, 0, 0),
+		&"hip_l": Vector3(66, 0, -14), &"kn_l": Vector3(-84, 0, 0),
+		&"hip_r": Vector3(-6, 0, 14), &"kn_r": Vector3(-62, 0, 0), &"root": Vector3(0, -0.28, 0)},
+	&"throw_upend": {&"torso": Vector3(8, 0, 0), &"head": Vector3(12, 0, 0),
+		&"sh_l": Vector3(74, 0, 14), &"el_l": Vector3(62, 0, 0), &"sh_r": Vector3(74, 0, -14), &"el_r": Vector3(62, 0, 0),
+		&"hip_l": Vector3(44, 0, -14), &"kn_l": Vector3(-70, 0, 0),
+		&"hip_r": Vector3(30, 0, 14), &"kn_r": Vector3(-76, 0, 0), &"root": Vector3(0, 0.3, 0)},
+	&"throw_drop": {&"torso": Vector3(-14, 0, 0), &"head": Vector3(14, 0, 0),
+		&"sh_l": Vector3(56, 0, 14), &"el_l": Vector3(70, 0, 0), &"sh_r": Vector3(56, 0, -14), &"el_r": Vector3(70, 0, 0),
+		&"hip_l": Vector3(78, 0, -30), &"kn_l": Vector3(-112, 0, 0),
+		&"hip_r": Vector3(78, 0, 30), &"kn_r": Vector3(-112, 0, 0), &"root": Vector3(0, -0.42, 0.05)},
+	&"throw_haul": {&"torso": Vector3(-8, 0, 0), &"head": Vector3(8, 0, 0),
+		&"sh_l": Vector3(166, 0, -8), &"el_l": Vector3(16, 0, 0), &"sh_r": Vector3(166, 0, 8), &"el_r": Vector3(16, 0, 0),
+		&"hip_l": Vector3(26, 0, -8), &"kn_l": Vector3(-34, 0, 0),
+		&"hip_r": Vector3(-18, 0, 8), &"kn_r": Vector3(-24, 0, 0), &"root": Vector3(0, -0.075, 0)},
 	# Belt lasso: braced on the taut belt, then hauling it in hand to chest.
 	&"throw_lasso_taut": {&"torso": Vector3(6, 14, 0), &"head": Vector3(2, -10, 0),
 		&"sh_l": Vector3(72, 0, 26), &"el_l": Vector3(38, 0, 0),
@@ -1156,6 +1198,9 @@ var _fade: float = 0.0
 ## The walk cycle, and the drawn transform it measured last frame (the
 ## body's travel and turn since then drive it; _walk_seen = there is one).
 var _gait := WalkGait.new()
+## A thrower's hands on the victim (0..1), and whose body they are on.
+var _grip := 0.0
+var _grip_on: FighterVisual
 ## The character's walk and its dash run (GaitStyle.as_dash), and the
 ## speeds each is at full stride (m/s; _setup_gait).
 var _walk_style := GaitStyle.new()
@@ -1308,6 +1353,10 @@ func _process(delta: float) -> void:
 	elif _fighter.attack_phase() == 1 or st == &"dodge":
 		hz = a.strike_spring_hz
 		zeta = a.strike_spring_damping
+	# Let go head down over a thrower's back: on round to lying, not back the
+	# way it came.
+	if st != &"thrown" and _springs.value(&"spin").x < -180.0:
+		_springs.shift(&"spin", Vector3(360.0, 0.0, 0.0))
 	_springs.step(pose, _rest, delta, hz, zeta, a.max_substep, a.max_substeps)
 	for j in JOINTS:
 		(_joints[j] as Node3D).rotation_degrees = _springs.value(j)
@@ -1322,6 +1371,7 @@ func _process(delta: float) -> void:
 	if st not in GROUNDED_STATES:
 		ground_feet(st in PLANTED_STATES and _gait.weight <= 0.0 and _turn_amount <= 0.0,
 				_is_rolling_up())
+	_grip_victim(delta)
 	var tail_authored := (st == &"attack" and ((_tracked and MoveTracks.uses_tail(_move_track)) \
 			or (not _tracked and pose_uses_tail(pose)))) or st in GROUNDED_STATES
 	var dash_p := _fighter.dash_phase()
@@ -1457,6 +1507,15 @@ func _target_pose() -> Dictionary:
 	if f.is_kneeling():
 		_state_key = &""
 		return POSES[&"gilded_kneel"]
+	var path := f.throw_path()
+	if ThrowTracks.has(path):
+		_state_key = &""
+		_tracked = true
+		return _keep_sword_clear(ThrowTracks.sample(path, f.throw_pose_u(), stance_pose()), f.throw_pose_u())
+	if f.current_state_name() == &"thrown":
+		_state_key = &""
+		_tracked = true
+		return _carried_pose(f.thrown_sample())
 	var id := f.current_pose()
 	var skey := StateTracks.key_for(f.current_state_name(), id, f.dodge_kind(),
 		f.def.id if f.def != null else &"")
@@ -1485,7 +1544,35 @@ func _target_pose() -> Dictionary:
 		pose_id = &"guard_shield"
 	if pose_id == &"idle":
 		return stance_pose()
+	if pose_id == &"throw_hold":
+		return _keep_sword_clear((POSES[pose_id] as Dictionary).duplicate(), 0.0)
 	return POSES.get(pose_id, POSES[&"idle"])
+
+
+## Sword in hand (the final boss), a throw is the free hand's: the sword arm
+## is held out to the side, clear of the victim and the floor, until it eases
+## back in the recovery (`u` 1..2).
+func _keep_sword_clear(pose: Dictionary, u: float) -> Dictionary:
+	if not _sword_in_hand():
+		return pose
+	var w := 1.0 - smoothstep(1.4, 2.0, u)
+	for j: StringName in SWORD_ARM_CLEAR:
+		pose[j] = (pose.get(j, Vector3.ZERO) as Vector3).lerp(SWORD_ARM_CLEAR[j], w)
+	return pose
+
+
+func _sword_in_hand() -> bool:
+	return _weapon != null and _weapon.get_parent() != self and _weapon.visible
+
+
+## Limp in a thrower's hands, the body turned over the hips as its ThrowPath
+## has it (`at`: ThrowPath.sample), down to lying on the floor.
+func _carried_pose(at: Vector3) -> Dictionary:
+	var pose := (POSES[&"thrown"] as Dictionary).duplicate()
+	pose[&"spin"] = Vector3(at.z, 0.0, 0.0)
+	var upright := 1.0 - minf(absf(at.z) / 90.0, 1.0)
+	pose[&"root"] = (pose[&"root"] as Vector3) * upright + Vector3(0.0, minf(at.y, 0.0), 0.0)
+	return pose
 
 
 ## The character's own standing pose (CharacterDef.stance), else idle.
@@ -2123,7 +2210,9 @@ func _update_walk(delta: float) -> void:
 	var st := _fighter.current_state_name()
 	# Dashing, the gait runs (startup and travel) and skids (end lag).
 	var dash := _fighter.dash_phase()
-	_run(dash >= 0)
+	# So does a thrower running with its victim (Mountain carry).
+	var hauling := _fighter.is_holding() and _fighter.throw_path() == ThrowPath.CARRY
+	_run(dash >= 0 or hauling)
 	# A grounded attack holds the track's feet on the ground (WalkGait
 	# STRIKE), told how long its lunge still carries the body. Not for a move
 	# that turns the whole body on the spin joint (spinning kicks).
@@ -2173,6 +2262,7 @@ func _update_walk(delta: float) -> void:
 	# (The final boss walks away from his sword as he changes.)
 	var stepping := ((st == &"guard" and _fighter.shield_up()) or st == &"phase_turn") \
 			and moved.length() > SHIELD_STEP_MIN * delta
+	stepping = stepping or hauling
 	_drive_gait(moved, turned, delta, st == &"walk" or stepping or dash == 0 or dash == 1, st == &"idle", dash == 2,
 		dash >= 0, strike, lunge_ahead)
 
@@ -2516,6 +2606,55 @@ func _reach_leg(i: int, pelvis: Transform3D, target: Vector3, boot: Basis, knee_
 ## and ankle are `d` apart (PI = straight).
 static func knee_angle(l1: float, l2: float, d: float) -> float:
 	return acos(clampf((l1 * l1 + l2 * l2 - d * d) / (2.0 * l1 * l2), -1.0, 1.0))
+
+
+## A thrower's hands on its victim: two-bone IK on both arms after every
+## other overlay, onto the victim's waist (its ankles in a Giant swing), eased
+## in at the grab and trailing after it once it is let go. The belt, the maw
+## and a cloaked drag hold it without hands.
+func _grip_victim(delta: float) -> void:
+	var a := Tuning.anim
+	var f := _fighter
+	var victim: Fighter = null
+	if f.director != null and f.hold_kind() not in HANDLESS_HOLDS:
+		var slot := f.grabbed_victim_slot()
+		victim = f.director.fighter_for_slot(slot) if slot >= 0 else null
+	if victim != null:
+		_grip_on = SmoothedVisual.of(victim) as FighterVisual
+	_grip = move_toward(_grip, 1.0 if victim != null else 0.0,
+			delta / (a.grip_in_time if victim != null else a.grip_out_time))
+	if f.current_state_name() != &"throw":
+		_grip = 0.0
+	if _grip <= 0.0 or not is_instance_valid(_grip_on):
+		return
+	var ankles := f.throw_path() == ThrowPath.SWING
+	var side := global_basis.x.normalized()  # each hand keeps its side, whichever way up it is
+	for i in 1 if _sword_in_hand() else 2:  # the left hand alone
+		var at: Vector3
+		if ankles:  # (it faces the thrower: its right is on the left hand's side)
+			at = (_grip_on._joints[LEG_JOINTS[1 - i][2]] as Node3D).global_position
+		else:
+			at = (_grip_on._joints[&"torso"] as Node3D).to_global(Vector3(0.0, a.grip_at.y, 0.0)) \
+					+ side * ((-1.0 if i == 0 else 1.0) * a.grip_at.x * _grip_on._body.scale.x)
+		_reach_arm(ARM_JOINTS[i], at, _grip)
+
+
+## Two-bone IK: arm `arm` (shoulder, elbow, wrist) turned and bent by `w`
+## (0..1) so the hand reaches `at` (world), as far as it goes.
+func _reach_arm(arm: Array, at: Vector3, w: float) -> void:
+	var sh: Node3D = _joints[arm[0]]
+	var el: Node3D = _joints[arm[1]]
+	var wr: Node3D = _joints[arm[2]]
+	var to := (sh.get_parent() as Node3D).to_local(at) - sh.position
+	if to.length_squared() < 1e-6:
+		return
+	var l1 := el.position.length()
+	var l2 := wr.position.length() + HAND_REACH
+	var d := clampf(to.length(), absf(l1 - l2) + 1e-3, l1 + l2 - 1e-3)
+	el.rotation = el.rotation.lerp(Vector3(PI - knee_angle(l1, l2, d), 0.0, 0.0), w)
+	var hand := sh.basis * (el.position + el.basis * (wr.position.normalized() * l2))
+	var turn := Quaternion(hand.normalized(), to.normalized())
+	sh.basis = (Basis(Quaternion.IDENTITY.slerp(turn, w)) * sh.basis).orthonormalized()
 
 
 ## Overlays that aren't static poses: a dodge's flight (backflip spin/arc,

@@ -11,6 +11,9 @@ extends "res://tools/dodge_sheet.gd"
 ## fixed view (gap=4.5 distance=7 frames=66 every=4; miss=1: off its line).
 ## case=deflect: the Brawler fires two ki blasts, `char` bats both away with a
 ## timed guard (gap=6 distance=5 frames=80 every=3; view=front too).
+## case=throw [move=<id> back=1 phase=1 jump=1]: `char`'s throw (or any grab) on the
+## foe next to it, both drawn from a fixed view; back=1 = the stick held back;
+## phase=1 = a general in its turn; jump=1 = the foe jumps into it (anti-air).
 ## case=move move=<id>: any move of any fighter, bosses included, started as
 ## is (char=dragon_emperor move=dragon_emperor_cleave gap=3.5 frames=90
 ## every=4); view=foe looks over the victim's shoulder, as its player does.
@@ -26,6 +29,7 @@ const CASES := {
 	"deflect": [[], 0],
 	"smash": [[[1, InputFrame.Btn.LIGHT, SMASH_HOLD]], 0],
 	"move": [[], 0],
+	"throw": [[], 0],
 }
 ## case=deflect: the foe's shots, and how near (m) one is when GUARD goes down.
 const DEFLECT_SHOTS: Array[int] = [1, 31]
@@ -54,6 +58,9 @@ func _ready() -> void:
 	if lasso:
 		char_id = &"dragon_grappler"
 		args.merge({"gap": "4.5", "distance": "7", "frames": "66", "every": "4"})
+	var grab := which == "throw"
+	if grab:
+		args.merge({"gap": "1.2", "distance": "7.5", "frames": "76", "every": "3"})
 	if which == "deflect":
 		args.merge({"gap": "6", "distance": "5", "frames": "80", "every": "3"})
 	var aim: String = args.get("aim", "neutral")
@@ -92,6 +99,18 @@ func _ready() -> void:
 	var guard_until := 0
 	if which == "move":
 		_director.fighters[0]._start_move_id(StringName(args.get("move", "")))
+	if grab:
+		var thrower := _director.fighters[0]
+		thrower.boss_phase = int(args.get("phase", "0"))
+		if args.has("move"):
+			thrower._start_move_id(StringName(args["move"]))
+			thrower._throw_back = args.has("back")
+			if args.has("jump"):
+				(_director.sources[1] as ScriptedInput).press_at_tick(_director.tick + 1, InputFrame.Btn.JUMP, 2)
+		else:
+			src.press(now + 1, InputFrame.Btn.THROW)
+			if args.has("back"):
+				src.stick(now + 1, now + 2, Vector2(0, -1))
 	var walk: int = CASES[which][1]
 	if walk > 0:
 		src.stick(now + 1, now + 1 + walk, Vector2(0, 1))
@@ -118,7 +137,7 @@ func _ready() -> void:
 			foe.global_position.x = -1.5  # off its line as it is thrown, too late to re-aim
 		if i % every != 0:
 			continue
-		var centre := at * 0.5 if lasso else Vector3(0, 0, v.global_position.z)
+		var centre := at * 0.5 if lasso else Vector3.ZERO if grab else Vector3(0, 0, v.global_position.z)
 		_cam.position = centre + from * distance + Vector3.UP * CAMERA_HEIGHT
 		if args.get("view", "") == "foe":
 			_cam.position = at + Vector3(-FOE_VIEW.x, FOE_VIEW.y, -FOE_VIEW.z)
@@ -131,6 +150,8 @@ func _ready() -> void:
 	var stem := "smash_%s_%s" % [aim, args.get("view", "side")] if which == "smash" else which
 	if which == "move":
 		stem = "%s_%s" % [args.get("move", ""), args.get("view", "side")]
+	if grab:
+		stem = "%s%s" % [args.get("move", "throw"), "_back" if args.has("back") else ""]
 	var path := "%s/%s_%s_strike.png" % [out, char_id, stem]
 	_grid(shots, floor_y).save_png(path)
 	print("STRIKE_SHEET_OUT ", ProjectSettings.globalize_path(path))

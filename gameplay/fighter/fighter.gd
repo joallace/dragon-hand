@@ -149,6 +149,13 @@ extends CombatEntity
 ##   &"illusion_pop"   {attacker_slot, position}      (an illusion was hit;
 ##                                                     emitted by the illusion)
 ##   &"illusion_fade"  {position}                     (an illusion ran out)
+##   &"blade_planted" | &"knuckles"  {position}       (the final boss's first
+##                                                     change, Tuning.boss)
+##   &"fire_wave" | &"hoard_leap" | &"hoard_dive" | &"hoard_rumble" |
+##   &"hoard_burst" | &"hoard_land"  {position}       (his last change; the
+##                                                     position is his spot in
+##                                                     the ring, BossChange
+##                                                     knows where he is drawn)
 ##
 ## Strikes (BT3 X / Y): LIGHT chains the rush string (CharacterDef.light_string,
 ## jab .. ender). HEAVY mid-string is the finisher of that string position
@@ -571,7 +578,7 @@ var boss_phase: int = 0
 ## The def it was built with (forms: CharacterDef.phase_defs swap `def`).
 var _base_def: CharacterDef
 ## Slip (Emperor, Dragon Hand): rings left, frames toward the next one; and
-## where his thrown greatsword stands (for the visual).
+## where his planted greatsword stands (for the visual).
 var _slips: int = 0
 var _slip_refill: int = 0
 var _blade_at: Vector3 = Vector3.ZERO
@@ -1017,7 +1024,7 @@ func current_state_name() -> StringName:
 
 
 func is_invulnerable() -> bool:
-	if _invuln_frames > 0 or is_vanished():
+	if _invuln_frames > 0 or is_vanished() or (director != null and director.in_scene()):
 		return true
 	match state:
 		State.TELEPORT, State.KO, State.DOWNED, State.OUT, State.ENTERING, State.PHASE_TURN:
@@ -1184,10 +1191,13 @@ func _check_boss_phase() -> void:
 	if left > at and not spent and not _shield_broken():
 		return
 	if boss_phase == 0 and _base_def != null and not _base_def.phase_defs.is_empty():
-		_throw_blade()
+		_place_blade()
 	boss_phase += 1
 	var fresh := _form_at(boss_phase) != null and _form_at(boss_phase).fresh_health
-	_phase_frames = Tuning.boss.golden_transition_frames if fresh else Tuning.boss.boss_phase_transition_frames
+	_phase_frames = Tuning.boss.boss_phase_transition_frames
+	if _changes_form():
+		_phase_frames = Tuning.boss.golden_transition_frames if fresh else Tuning.boss.blade_change_frames
+		_phase_frames += Tuning.boss.change_grace_frames
 	hitstop = 0
 	if has_skill(&"plates"):
 		_shed_plates()
@@ -1228,16 +1238,21 @@ func _next_phase_at() -> int:
 # --- Emperor (docs/SPEC_story.md §10.3) ---------------------------------------
 
 ## The greatsword leaves his hand: latch where it will stand.
-func _throw_blade() -> void:
-	var o := Tuning.boss.blade_thrown_offset
-	var p := global_position + _right() * o.x - _fwd() * o.y
+func _place_blade() -> void:
+	var o := Tuning.boss.blade_plant_offset
+	var fwd := _fwd()
+	if target != null:  # he turns to it before he drives the sword in
+		var to := Vector3(target.global_position.x - global_position.x, 0.0, target.global_position.z - global_position.z)
+		if to.length_squared() > 0.01:
+			fwd = to.normalized()
+	var p := global_position + fwd.cross(Vector3.UP) * o.x + fwd * o.y
 	p.y = 0.0
 	var rim := maxf((director.arena_radius if director != null else INF) - Tuning.boss.blade_ring_margin, 0.0)
 	_blade_at = p.normalized() * rim if p.length() > rim else p
 
 
-## Where the thrown greatsword stands (phase 1 on), for the visual.
-func thrown_blade_position() -> Vector3:
+## Where the planted greatsword stands (phase 1 on), for the visual.
+func planted_blade_position() -> Vector3:
 	return _blade_at
 
 
@@ -1382,11 +1397,91 @@ func _tick_phase_turn() -> void:
 	_set_ground_velocity(Vector3.ZERO)
 	_face_target(_turn_step())
 	_phase_frames = maxi(_phase_frames - 1, 0)
-	if def.fresh_health and _phase_frames == Tuning.boss.golden_transition_frames / 2:
-		event.emit(&"hoard_burst", {"slot": slot, "position": global_position})
+	if in_form_change():
+		if def.fresh_health:
+			_tick_golden_change()
+		else:
+			_tick_blade_change()
 	if _phase_frames <= 0:
 		_clear_buffer()
 		_enter(State.IDLE)
+
+
+## Has later forms (the final boss): his turns are scenes (SPEC_story §10.3).
+func _changes_form() -> bool:
+	return _base_def != null and not _base_def.phase_defs.is_empty()
+
+
+## Taking his next form right now: MatchDirector.in_scene holds everyone else.
+func in_form_change() -> bool:
+	return state == State.PHASE_TURN and _changes_form() and _phase_frames > Tuning.boss.change_grace_frames
+
+
+## The scene is over but he stands a moment longer, still untouchable: time to
+## fetch the health orb he dropped.
+func in_change_grace() -> bool:
+	return state == State.PHASE_TURN and _changes_form() and not in_form_change()
+
+
+## Sword to Dragon Hand: the sword goes into the floor, he walks past it.
+func _tick_blade_change() -> void:
+	var b := Tuning.boss
+	if _state_frame == b.blade_plant_frame:
+		event.emit(&"blade_planted", {"slot": slot, "position": _blade_at})
+		_shove_everyone(b.blade_shove_speed, b.blade_shove_reach)
+	elif _state_frame == b.blade_knuckle_frame:
+		event.emit(&"knuckles", {"slot": slot, "position": global_position})
+	var walked := _state_frame - b.blade_release_frame
+	if walked >= 0 and walked < b.blade_walk_frames and not _lunge_room_taken():
+		_set_ground_velocity(_fwd() * b.blade_walk_speed)
+
+
+## Someone stands right in front of him: he stops short.
+func _lunge_room_taken() -> bool:
+	return target != null and Vector2(target.global_position.x - global_position.x,
+			target.global_position.z - global_position.z).length() < Tuning.boss.blade_plant_offset.length() + 1.0
+
+
+## Dragon Hand to Golden Emperor. Here he never leaves his spot: the leap into
+## the mountain of gold and out of it is drawn (BossChange), like an entry leap.
+func _tick_golden_change() -> void:
+	var b := Tuning.boss
+	var beat := &""
+	match _state_frame:
+		b.golden_wave_frame:
+			beat = &"fire_wave"
+			_shove_everyone(b.golden_wave_speed, INF)
+		b.golden_leap_frame: beat = &"hoard_leap"
+		b.golden_dive_frame: beat = &"hoard_dive"
+		b.golden_rumble_frame: beat = &"hoard_rumble"
+		b.golden_burst_frame: beat = &"hoard_burst"
+		b.golden_land_frame: beat = &"hoard_land"
+	if beat != &"":
+		event.emit(beat, {"slot": slot, "position": global_position})
+
+
+## Everyone else within `reach` m slides away from him at `speed`, unhurt.
+func _shove_everyone(speed: float, reach: float) -> void:
+	if director == null:
+		return
+	for f in director.fighters:
+		if f == self or f._is_down() or f.is_entering():
+			continue
+		var away := Vector3(f.global_position.x - global_position.x, 0.0, f.global_position.z - global_position.z)
+		if away.length() > reach:
+			continue
+		away = away.normalized() if away.length_squared() > 0.0001 else _fwd()
+		f._be_shoved(away * speed)
+
+
+func _be_shoved(push: Vector3) -> void:
+	if state == State.KNOCKDOWN or state == State.WAKEUP or is_airborne():
+		_vel.x = push.x
+		_vel.z = push.z
+		return
+	if state == State.THROWN or state == State.THROW:
+		return
+	_recoil(Tuning.boss.scene_shove_frames, push)
 
 
 func _add_heat(amount: int) -> void:
@@ -2495,7 +2590,8 @@ func _dive_velocity(m: MoveData) -> Vector3:
 func _tick_hold_gate(m: MoveData) -> bool:
 	if not m.hold_gate or m.charge_move == &"" or _move_btn == 0 or _state_frame != m.startup:
 		return false
-	if not _input.is_held(_move_btn):
+	var scene := director != null and director.in_scene()  # (no input then: not a release)
+	if not _input.is_held(_move_btn) and not scene:
 		return false
 	_state_frame = m.startup - 1
 	if _held[_bit(_move_btn)] >= tuning.charge_hold_frames:
@@ -2558,6 +2654,9 @@ func _tick_charge_hold(m: MoveData) -> bool:
 	_set_ground_velocity(Vector3.ZERO)
 	_hang_if_airborne(m)
 	if _try_dodge():
+		return true
+	if director != null and director.in_scene():  # (no input then: it waits, not a release)
+		_state_frame = m.charge_frame
 		return true
 	if _input.is_held(_charge_btn) and _charge < m.charge_max_frames:
 		_charge += charge_rate()
@@ -5237,7 +5336,7 @@ func _tick_downed() -> void:
 	_tick_knockdown()
 	if _land_frame < 0 or _reviver_slot >= 0:
 		return
-	if director != null and director.coop != null and director.coop.in_entrance():
+	if director != null and (director.in_scene() or (director.coop != null and director.coop.in_entrance())):
 		return  # nobody can come to help
 	_down_frames += 1
 	if _down_frames >= bleed_out_limit():
@@ -5666,6 +5765,8 @@ func _to_world3(v: Vector3) -> Vector3:
 func _set_health(v: float) -> void:
 	if v < 1.0 and health > 0.0 and _has_fresh_form():
 		v = 1.0
+	if v < health and director != null and director.in_scene() and not in_form_change():
+		return  # (what is_invulnerable doesn't stop: a throw under way)
 	health = clampf(v, 0.0, tuning.max_health)
 	health_changed.emit(health, tuning.max_health)
 

@@ -5,11 +5,12 @@ extends Node
 ## only=bench (alone): the waiting crowd from its own camera, before and
 ## while the seated wave gets up (steps=9 shots of that, half a second apart);
 ## react=cheer,roar,groan,welcome,wave_lost: first three shots through each.
+## arena=dragon_hq stage=4 only=blade,golden[,kneel] [at=middle]: the final boss's changes.
 ## Minions are downed as they come in; the players stand idle.
 
 const Util := preload("res://tests/story_stage_util.gd")
 
-var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0", "steps": "9", "react": "",
+var _args := {"out": "user://shots", "arena": "beach_bar", "players": "1", "general": "", "seed": "21", "stage": "0", "steps": "9", "react": "", "at": "",
 		"only": "crowd,wave,entrance,fight"}
 var _scene: MatchScene
 var _down := false
@@ -115,7 +116,9 @@ func _run() -> void:
 		await _ticks(10)
 	_down = true
 	_skip(func() -> bool: return d.coop.in_entrance())
-	for i in 10:
+	if ("golden" in only or "blade" in only) and not ("entrance" in only or "fight" in only):
+		_skip(func() -> bool: return not d.coop.in_entrance())  # straight to his changes
+	for i in 10 if d.coop.in_entrance() else 0:
 		if "entrance" in only:
 			await _shot("entrance_%d" % i)
 		await _ticks(20)
@@ -129,20 +132,28 @@ func _run() -> void:
 		await _shot("fight_1")
 		await _ticks(Tuning.boss.boss_phase_transition_frames)  # the boss's turn played out
 		await _shot("fight_2")
-	if "golden" in only:  # the final boss's last change, then his fight
+	if "golden" in only or "blade" in only:  # the final boss's changes, then his last form's fight
 		for f in d.fighters:
 			if f.boss and not f.base_def().phase_defs.is_empty():
+				if _args["at"] == "middle":  # not where the entrance left them, by the rope
+					d.fighters[0].global_position = Vector3(1.0, 0.0, 2.0)
+					f.global_position = Vector3(0.0, 0.0, -0.5)
+					await _ticks(30)
 				while f.boss_phase < 1:
 					f._set_health(f.tuning.max_health * 0.3)
 					await _ticks(1)
-				await _ticks(Tuning.boss.boss_phase_transition_frames + 5)
+				if "blade" in only:
+					await _change_shots(f, "blade_turn", 8)
+				_skip(func() -> bool: return not f.in_form_change())
+				await _ticks(5)
+				if "golden" not in only:
+					break
 				f._set_health(0.0)
+				await _ticks(1)
 				if "kneel" in only:  # straight to his knee
-					await _ticks(Tuning.boss.golden_transition_frames + 10)
+					await _ticks(Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames + 10)
 				else:
-					for i in 8:
-						await _ticks(Tuning.boss.golden_transition_frames / 8)
-						await _shot("golden_turn_%d" % i)
+					await _change_shots(f, "golden_turn", 12)
 					for i in 8:
 						await _ticks(35)
 						await _shot("golden_fight_%d" % i)
@@ -151,6 +162,16 @@ func _run() -> void:
 				await _shot("golden_kneel")
 				break
 	get_tree().quit()
+
+
+## `f`'s change (BossChange), a shot every `every` frames of it, named by frame.
+func _change_shots(f: Fighter, shot_name: String, every: int) -> void:
+	var next := 0
+	while f.in_form_change():
+		if f.state_frame() >= next:
+			next = f.state_frame() + every
+			await _shot("%s_%03d" % [shot_name, f.state_frame()])
+		await _ticks(1)
 
 
 ## Step the sim at once until `until` says stop.

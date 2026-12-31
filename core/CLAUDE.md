@@ -130,7 +130,9 @@
   in `StoryStage` (carrier slot 4 = the mid-fight orb), beaten ones in
   `StoryUnlocks.generals()`. The final boss (§10.3, `BOSS_IDS`) is one
   fighter whose def follows `boss_phase` (`CharacterDef.phase_defs`): read
-  `fighter.def` when needed, don't cache it; `base_def()` is the first form. Beating one owes each player a pick of its
+  `fighter.def` when needed, don't cache it; `base_def()` is the first form;
+  his changes are scenes (`MatchDirector.in_scene()`: the others held and
+  unhurt, clocks waiting; drawn by `BossChange`). Beating one owes each player a pick of its
   powers (§7.5: `boon` in the player dict, `boon_offers` / `take_boon`,
   `StoryBuild.taught_moves`); the shop never sells them. World map
   (§8): `StoryMap` / `StoryMapNode` (`data/story/maps`, in `ContentHash`

@@ -196,7 +196,9 @@ of the victory / defeat animations (needs a window): `-- out=<dir>
 leaping in, the general's entrance and its fixed bar (needs a window):
 `-- out=<dir> [arena=beach_bar players=2 general=dragon_warden seed=21
 stage=0 only=crowd,wave,entrance,fight]`; `arena=dragon_hq stage=4
-only=golden[,kneel]` = the final boss's last change and form; `only=bench` = the waiting crowd
+only=blade,golden[,kneel] [at=middle]` = the final boss's changes, shots
+named by frame, and his last form (on a CPU renderer: `offscreen.sh -c -s
+640x360` with `ENGINE_ARGS="--fixed-fps 10"`, one change per run); `only=bench` = the waiting crowd
 from its own cameras, through its reactions (`react=cheer,roar,groan,welcome,wave_lost`),
 and the seated wave getting up (`steps=9` shots, 0 = none);
 `tools/touch_shot.tscn` the touch screen controls and menus by touch, in a

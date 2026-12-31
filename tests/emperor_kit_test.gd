@@ -22,7 +22,8 @@ func _ready() -> void:
 		_test_defs, _test_form_change, _test_round_reset, _test_reach_and_blind_spot, _test_pommel,
 		_test_level_cut_all_round, _test_blade_stuck, _test_slip, _test_slip_limits, _test_winded,
 		_test_specials_start, _test_cpu_follows_form, _test_save_load, _test_stage_orbs,
-		_test_golden_change, _test_gilded, _test_gilded_loopholes, _test_bite, _test_hugging,
+		_test_golden_change, _test_scene_holds_everyone, _test_scene_keeps_charge, _test_scene_save_load,
+		_test_scene_drawing, _test_gilded, _test_gilded_loopholes, _test_bite, _test_hugging,
 	]
 	for t in tests:
 		t.call()
@@ -92,7 +93,7 @@ func _run(d: MatchDirector, frames: int) -> void:
 func _to_second_form(d: MatchDirector) -> Fighter:
 	var f := d.fighter_for_slot(0)
 	f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
-	_run(d, Tuning.boss.boss_phase_transition_frames + 5)
+	_run(d, Tuning.boss.blade_change_frames + Tuning.boss.change_grace_frames + 5)
 	return f
 
 
@@ -140,8 +141,10 @@ func _test_form_change() -> void:
 			and is_equal_approx(f.tuning.walk_speed, CharacterRegistry.load_def(HAND).stat_overrides["walk_speed"]),
 			"the form's skills and stats")
 	_check(f.get_hurtbox().is_empty() and _count(&"boss_phase_changed") == 1, "untouchable while he changes, announced once")
-	_check(Vector2(f.thrown_blade_position().x, f.thrown_blade_position().z).length() <= d.arena_radius, "the sword stands in the ring")
-	_run(d, Tuning.boss.boss_phase_transition_frames + 5)
+	_check(Vector2(f.planted_blade_position().x, f.planted_blade_position().z).length() <= d.arena_radius, "the sword stands in the ring")
+	_run(d, Tuning.boss.blade_change_frames + 5)
+	_check(f.in_change_grace() and not d.in_scene() and f.get_hurtbox().is_empty(), "the scene over, he stands a moment")
+	_run(d, Tuning.boss.change_grace_frames)
 	_check(f.current_state_name() == &"idle", "then he fights on")
 	f.health = f.tuning.max_health * 0.05
 	_run(d, 3)
@@ -372,12 +375,12 @@ func _test_stage_orbs() -> void:
 	_check(orbs.call() == 1 and boss.def.id == HAND, "his change drops one big orb")
 	_run(d, 30)
 	_check(orbs.call() == 1, "only one")
-	_run(d, Tuning.boss.boss_phase_transition_frames)
+	_run(d, Tuning.boss.blade_change_frames + Tuning.boss.change_grace_frames)
 	boss._set_health(0.0)
 	_run(d, 5)
 	_check(orbs.call() == 2 and boss.def.id == GOLD and d.phase == MatchDirector.Phase.FIGHT and not d.coop.is_ended() and not d.coop.is_clearing(),
 			"beaten there, he drops another and the stage goes on")
-	_run(d, Tuning.boss.golden_transition_frames)
+	_run(d, Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames)
 	boss._set_health(0.0)
 	_run(d, 5)
 	_check(boss.is_ko() and orbs.call() == 2, "the Golden Emperor beaten is beaten, and drops none")
@@ -387,7 +390,7 @@ func _test_stage_orbs() -> void:
 func _to_gold(d: MatchDirector) -> Fighter:
 	var f := _to_second_form(d)
 	f._set_health(0.0)
-	_run(d, Tuning.boss.golden_transition_frames + 5)
+	_run(d, Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames + 5)
 	return f
 
 
@@ -410,7 +413,7 @@ func _test_golden_change() -> void:
 			"no KO: a full health bar of his own")
 	_check(f.def.display_name == "Golden Emperor" and f.tuning.body_height > 3.8, "named so, and about 4 m tall")
 	_check(f.get_hurtbox().is_empty(), "untouchable on his way through the hoard")
-	_run(d, Tuning.boss.golden_transition_frames + 25)  # (the blow's hitstop too)
+	_run(d, Tuning.boss.golden_transition_frames + Tuning.boss.change_grace_frames + 25)  # (the blow's hitstop too)
 	_check(f.current_state_name() == &"idle" and _count(&"hoard_burst") == 1, "out of it, he fights on (%s, %d)" % [f.current_state_name(), _count(&"hoard_burst")])
 	# One monstrous blow in the first form still goes through the second.
 	d = _match()
@@ -418,6 +421,156 @@ func _test_golden_change() -> void:
 	f._set_health(-500.0)
 	_run(d, 3)
 	_check(f.boss_phase == 1 and f.def.id == HAND, "one form at a time, however hard the blow")
+
+
+## Both changes are scenes: the beats in order, everyone else held, thrown back
+## and unhurt, the clock stopped.
+func _test_scene_holds_everyone() -> void:
+	var d := _match(2.0)
+	d.config.round_time_seconds = 99
+	d.round_frames_left = 5000
+	var f := d.fighter_for_slot(0)
+	var foe := d.fighter_for_slot(1)
+	for golden: bool in [false, true]:
+		var what := "last change" if golden else "first change"
+		foe.global_position = f.global_position + f._fwd() * 2.0
+		_events.clear()
+		if golden:
+			f._set_health(0.0)
+		else:
+			f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+		while not f.in_form_change():
+			d.step()
+		var length := Tuning.boss.golden_transition_frames if golden else Tuning.boss.blade_change_frames
+		var clock := d.round_frames_left
+		var health := foe.health
+		var spot := f.global_position
+		var acted := false
+		var furthest := 0.0
+		for i in length - 3:
+			if i % 20 == 0:
+				_press(d, 1, B.LIGHT, Vector2(0.0, 1.0), 6)
+			if i == 30:
+				foe._set_health(foe.health - 20.0)
+			d.step()
+			acted = acted or foe.current_move() != null
+			furthest = maxf(furthest, Vector2(foe.global_position.x - spot.x, foe.global_position.z - spot.z).length())
+		_check(f.in_form_change() and d.in_scene(), "%s: a scene to its end" % what)
+		_check(not acted, "%s: nobody else can act" % what)
+		_check(is_equal_approx(foe.health, health), "%s: nor be hurt" % what)
+		_check(furthest > 4.0, "%s: but is thrown back (%.1f m)" % [what, furthest])
+		_check(absi(d.round_frames_left - clock) <= 1, "%s: the clock waits (%d)" % [what, clock - d.round_frames_left])
+		var beats: Array[StringName] = [&"fire_wave", &"hoard_leap", &"hoard_dive", &"hoard_rumble", &"hoard_burst", &"hoard_land"]
+		if not golden:
+			beats = [&"blade_planted", &"knuckles"]
+		var heard: Array = _events.map(func(e: Array) -> StringName: return e[0]).filter(
+				func(k: StringName) -> bool: return k in beats)
+		_check(heard == Array(beats), "%s: its beats once each, in order %s" % [what, heard])
+		if golden:
+			_check(f.global_position.is_equal_approx(spot), "in the sim he never left his spot")
+		_run(d, 12)
+		clock = d.round_frames_left
+		_press(d, 1, B.LIGHT, Vector2.ZERO, 4)
+		_run(d, 6)
+		_check(not d.in_scene() and d.round_frames_left == clock - 6 and foe.current_move() != null,
+				"%s: then clock and players go on" % what)
+		_run(d, Tuning.boss.change_grace_frames + 60)
+
+
+## A smash being charged as the scene starts waits: the held input isn't a
+## release. (Out of the sword's shove, which would end it.)
+func _test_scene_keeps_charge() -> void:
+	for charged: bool in [false, true]:  # held just a moment; charging
+		var d := _match(8.0)
+		var f := d.fighter_for_slot(0)
+		var foe := d.fighter_for_slot(1)
+		var hold := foe.tuning.charge_hold_frames
+		var m := foe.def.move(foe.def.move(foe.def.heavy).charge_move)
+		_press(d, 1, B.HEAVY, Vector2.ZERO, 900)
+		_run(d, hold + m.charge_frame + 6 if charged else hold - 2)
+		_check(foe.is_charging_strike() == charged and foe.current_move() != null, "a smash on the way (charged: %s)" % charged)
+		f.health = f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0
+		_run(d, 5)
+		var ratio := foe.charge_ratio()
+		_run(d, Tuning.boss.blade_change_frames - 10)
+		_check(d.in_scene() and _count(&"charge_release", 1) == 0 and foe.current_move() != null
+				and is_equal_approx(foe.charge_ratio(), ratio), "it waits the scene out")
+		_run(d, 40)
+		_check(not d.in_scene() and (foe.charge_ratio() > ratio or _count(&"charge_release", 1) == 1), "and goes on after it")
+
+
+## A rollback into the middle of either scene plays on the same, and a restart
+## out of one leaves nothing behind.
+func _test_scene_save_load() -> void:
+	var d := _match(1.8)
+	var f := d.fighter_for_slot(0)
+	for golden: bool in [false, true]:
+		f._set_health(0.0 if golden else f.tuning.max_health * Tuning.story.final_boss_phase_at[0] / 1000.0)
+		_run(d, 100 if golden else 50)
+		_check(f.in_form_change(), "in the middle of it")
+		var mid := d.save_state()
+		_run(d, 400)
+		var a := var_to_bytes(d.save_state())
+		d.load_state(mid)
+		_check(var_to_bytes(d.save_state()) == var_to_bytes(mid), "a scene saves and loads bit for bit")
+		_run(d, 400)
+		_check(var_to_bytes(d.save_state()) == a, "and plays on the same")
+		if golden:
+			d.load_state(mid)
+	_check(f.in_form_change(), "restarting from inside a scene")
+	d.step()
+	d.restart()
+	_check(not d.in_scene() and d.scene_boss() == null and d.fighter_for_slot(0).def.id == SWORD, "no scene left")
+
+
+## What is drawn (BossChange) meets the sim where it must, and cuts where meant.
+func _test_scene_drawing() -> void:
+	var b := Tuning.boss
+	var gold := BossChange.Kind.GOLD
+	var home := Transform3D(Basis(Vector3.UP, 2.0), Vector3(3.0, 0.0, 1.0))
+	var arena := Arena.create(&"dragon_hq")
+	var spot: Vector3 = arena.boss_dive_spot()
+	arena.free()
+	_check(spot.y > 2.0 and Vector2(spot.x, spot.z).length() > Tuning.match_rules.arena_radius, "he dives outside the ring, up the slope %s" % spot)
+	for frame: float in [0.0, b.golden_leap_frame, b.golden_land_frame, b.golden_transition_frames]:
+		_check(BossChange.body_transform(home, spot, frame, 3.0).origin.is_equal_approx(home.origin), "on his spot at %d" % int(frame))
+	_check(BossChange.body_transform(home, spot, b.golden_dive_frame, 3.0).origin.distance_to(spot) < 3.0, "at the gold when he dives")
+	var top := 0.0
+	var jump := 0.0
+	var last := home.origin
+	for i in range(1, b.golden_transition_frames):
+		var p := BossChange.body_transform(home, spot, i, 3.0).origin
+		if not BossChange.is_buried(gold, i) and i != b.golden_burst_frame:
+			jump = maxf(jump, p.distance_to(last))
+		last = p
+		top = maxf(top, p.y)
+	_check(top > spot.y + 3.0 and jump < 2.5, "a leap without a skip (top %.1f, step %.2f)" % [top, jump])
+	_check(BossChange.is_buried(gold, b.golden_burst_frame - 1.0) and not BossChange.is_buried(gold, b.golden_burst_frame), "out of it as it erupts")
+	for kind: BossChange.Kind in [BossChange.Kind.BLADE, gold]:
+		var length := BossChange.length_of(kind)
+		var keys := BossChange.keys_of(kind)
+		var ordered := true
+		for i in range(1, keys.size()):
+			ordered = ordered and float(keys[i][0]) > float(keys[i - 1][0])
+		_check(ordered and float(keys[-1][0]) == length, "his key poses are in order")
+		_check(BossChange.shot_weight(kind, 0.0) == 1.0 and is_zero_approx(BossChange.shot_weight(kind, length))
+				and is_zero_approx(BossChange.band_weight(kind, 0.0)) and is_zero_approx(BossChange.band_weight(kind, length)),
+				"the camera cuts in and eases back")
+		var cuts := 0
+		var s: Array = []
+		for i in length:
+			var at := BossChange.body_transform(home, spot, i, 3.0).origin if kind == gold else home.origin
+			var now := BossChange.shot(kind, i, home, at, spot, 3.0, home.origin + Vector3.RIGHT)
+			if not s.is_empty() and now[2] != s[2]:
+				cuts += 1
+			_check_quiet((now[0] as Vector3).distance_to(now[1]) > 1.0 and (now[0] as Vector3).is_finite(), "camera clear of its look point at %d" % i)
+			s = now
+		_check(cuts == (4 if kind == gold else 1), "as many cuts as shots (%d)" % cuts)
+
+
+func _check_quiet(cond: bool, label: String) -> void:
+	if not cond:
+		_check(false, label)
 
 
 func _test_gilded() -> void:

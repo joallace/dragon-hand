@@ -481,6 +481,58 @@ const POSES := {
 		&"hip_l": Vector3(84, 0, -8), &"kn_l": Vector3(-88, 0, 0),
 		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-88, 0, 0), &"an_r": Vector3(-60, 0, 0),
 		&"root": Vector3(0, -0.38, 0)},
+	# The final boss's changes (BossChange). Sword to Dragon Hand: on one knee,
+	# hanging on the sword; it over his head, point down; driven in; each fist
+	# cracked in the other hand.
+	&"change_blade_kneel": {&"torso": Vector3(-30, 10, 0), &"head": Vector3(-24, 0, 0),
+		&"sh_l": Vector3(48, 0, -8), &"el_l": Vector3(48, 0, 0),
+		&"sh_r": Vector3(118, 0, 4), &"el_r": Vector3(22, 0, 0),
+		&"hip_l": Vector3(84, 0, -8), &"kn_l": Vector3(-88, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-88, 0, 0), &"an_r": Vector3(-60, 0, 0),
+		&"root": Vector3(0, -0.38, 0)},
+	&"change_blade_raise": {&"torso": Vector3(14, 0, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(158, 0, 24), &"el_l": Vector3(34, 0, 0), &"sh_r": Vector3(158, 0, -14), &"el_r": Vector3(26, 0, 0),
+		&"hip_l": Vector3(16, 0, -10), &"kn_l": Vector3(-14, 0, 0), &"hip_r": Vector3(-16, 0, 10),
+		&"kn_r": Vector3(-10, 0, 0), &"root": Vector3(0, -0.03, 0)},
+	&"change_blade_drive": {&"torso": Vector3(-30, 0, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(112, 0, 30), &"el_l": Vector3(20, 0, 0), &"sh_r": Vector3(118, 0, -8), &"el_r": Vector3(12, 0, 0),
+		&"hip_l": Vector3(52, 0, -12), &"kn_l": Vector3(-62, 0, 0), &"hip_r": Vector3(-24, 0, 12),
+		&"kn_r": Vector3(-26, 0, 0), &"root": Vector3(0, -0.17, -0.05)},
+	&"change_knuckles_l": {&"torso": Vector3(-8, 14, 0), &"head": Vector3(-6, -6, 12),
+		&"sh_l": Vector3(36, -48, -26), &"el_l": Vector3(82, 0, 0), &"sh_r": Vector3(30, 40, 24), &"el_r": Vector3(92, 0, 0),
+		&"hip_l": Vector3(14, 0, -12), &"kn_l": Vector3(-18, 0, 0), &"hip_r": Vector3(-12, 0, 12),
+		&"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	&"change_knuckles_r": {&"torso": Vector3(-8, -14, 0), &"head": Vector3(-6, 6, -12),
+		&"sh_l": Vector3(30, -40, -24), &"el_l": Vector3(92, 0, 0), &"sh_r": Vector3(36, 48, 26), &"el_r": Vector3(82, 0, 0),
+		&"hip_l": Vector3(14, 0, -12), &"kn_l": Vector3(-18, 0, 0), &"hip_r": Vector3(-12, 0, 12),
+		&"kn_r": Vector3(-14, 0, 0), &"root": Vector3(0, -0.04, 0)},
+	# To the Golden Emperor: still kneeling, up a little to look at the gold;
+	# fists crossed over the chest before the wave of fire; the crouch, the
+	# leap, stretched head first; down on a knee and a fist.
+	&"change_look": {&"torso": Vector3(-18, 0, 0), &"head": Vector3(10, 0, 0),
+		&"sh_l": Vector3(64, 0, -10), &"el_l": Vector3(56, 0, 0), &"sh_r": Vector3(18, 0, 14), &"el_r": Vector3(16, 0, 0),
+		&"hip_l": Vector3(84, 0, -8), &"kn_l": Vector3(-88, 0, 0),
+		&"hip_r": Vector3(-4, 0, 6), &"kn_r": Vector3(-88, 0, 0), &"an_r": Vector3(-60, 0, 0),
+		&"root": Vector3(0, -0.38, 0)},
+	&"change_wave_load": {&"torso": Vector3(-34, 0, 0), &"head": Vector3(-22, 0, 0),
+		&"sh_l": Vector3(66, 0, 34), &"el_l": Vector3(104, 0, 0), &"sh_r": Vector3(66, 0, -34), &"el_r": Vector3(104, 0, 0),
+		&"hip_l": Vector3(48, 0, -16), &"kn_l": Vector3(-72, 0, 0), &"hip_r": Vector3(36, 0, 16),
+		&"kn_r": Vector3(-72, 0, 0), &"root": Vector3(0, -0.2, 0)},
+	&"change_leap_load": {&"torso": Vector3(-42, 0, 0), &"head": Vector3(36, 0, 0),
+		&"sh_l": Vector3(-52, 0, -16), &"el_l": Vector3(16, 0, 0), &"sh_r": Vector3(-52, 0, 16), &"el_r": Vector3(16, 0, 0),
+		&"hip_l": Vector3(78, 0, -10), &"kn_l": Vector3(-104, 0, 0), &"hip_r": Vector3(48, 0, 10),
+		&"kn_r": Vector3(-104, 0, 0), &"root": Vector3(0, -0.33, 0)},
+	&"change_leap": {&"torso": Vector3(8, 0, 0), &"head": Vector3(12, 0, 0),
+		&"sh_l": Vector3(146, 0, -20), &"el_l": Vector3(18, 0, 0), &"sh_r": Vector3(146, 0, 20), &"el_r": Vector3(18, 0, 0),
+		&"hip_l": Vector3(46, 0, -4), &"kn_l": Vector3(-70, 0, 0), &"hip_r": Vector3(-16, 0, 4), &"kn_r": Vector3(-24, 0, 0)},
+	&"change_dive": {&"torso": Vector3(4, 0, 0), &"head": Vector3(18, 0, 0),
+		&"sh_l": Vector3(172, 0, 6), &"el_l": Vector3(6, 0, 0), &"sh_r": Vector3(172, 0, -6), &"el_r": Vector3(6, 0, 0),
+		&"hip_l": Vector3(-6, 0, -3), &"kn_l": Vector3(-14, 0, 0), &"hip_r": Vector3(-12, 0, 3), &"kn_r": Vector3(-22, 0, 0)},
+	&"change_land": {&"torso": Vector3(-46, 10, 0), &"head": Vector3(26, 0, 0),
+		&"sh_l": Vector3(-28, 0, -44), &"el_l": Vector3(24, 0, 0), &"sh_r": Vector3(62, 0, 6), &"el_r": Vector3(4, 0, 0),
+		&"hip_l": Vector3(88, 0, -14), &"kn_l": Vector3(-92, 0, 0),
+		&"hip_r": Vector3(-4, 0, 12), &"kn_r": Vector3(-90, 0, 0), &"an_r": Vector3(-60, 0, 0),
+		&"root": Vector3(0, -0.39, 0)},
 	# Held by a thrower: lifted, limp.
 	&"thrown": {&"torso": Vector3(15, 0, 10), &"head": Vector3(30, 0, 0),
 		&"sh_l": Vector3(10, 0, -25), &"el_l": Vector3(10, 0, 0),
@@ -918,6 +970,9 @@ var preview_look := 0.0
 ## pose held before it and whether the body has been in the air
 ## (begin_entry_leap).
 var _entry_from := Vector3.INF
+## Where the final boss goes into the stage's gold (world; INF = the stage has
+## none): StorySpectators sets it, BossChange draws the way there and back.
+var dive_spot := Vector3.INF
 var _entry_stance := &""
 var _entry_aloft := false
 ## Head turn it had there (preview_look), eased out by the takeoff; and
@@ -1096,14 +1151,15 @@ func _ready() -> void:
 
 
 ## The fighter took a form with another body (the final boss's last): a new
-## visual in this one's place. While he goes down into the hoard the old one
-## is still drawn. A rollback or a restart in place swaps back the same way.
+## visual in this one's place. Until he is under the gold the old one is still
+## drawn. A rollback or a restart in place swaps back the same way.
 func _take_form() -> bool:
-	if model_path_for(_fighter.def, _fighter.henchman) == _built_model or (_fighter.def.fresh_health \
-			and _fighter.current_state_name() == &"phase_turn" and _hoard_u() < 0.5):
+	if model_path_for(_fighter.def, _fighter.henchman) == _built_model or (_change() == BossChange.Kind.GOLD \
+			and _fighter.state_frame() < BossChange.bury_frame()):
 		return false
 	var f := _fighter
 	var v := FighterVisual.new()
+	v.dive_spot = dive_spot
 	f.remove_child(self)
 	queue_free()
 	v.name = "Visual"
@@ -1113,18 +1169,23 @@ func _take_form() -> bool:
 	return true
 
 
-## The last form's change, 0..1.
-func _hoard_u() -> float:
-	return clampf(_fighter.state_frame() / float(maxi(Tuning.boss.golden_transition_frames, 1)), 0.0, 1.0)
+## The final boss's change being drawn (BossChange).
+func _change() -> BossChange.Kind:
+	return BossChange.kind_of(_fighter)
 
 
-## How far under the floor he is drawn (m): into the hoard, and out of it.
-func _hoard_depth() -> float:
-	if not _fighter.def.fresh_health or _fighter.current_state_name() != &"phase_turn":
-		return 0.0
-	var u := _hoard_u()
-	var down := smoothstep(0.2, 0.48, u) if u < 0.5 else 1.0 - smoothstep(0.52, 0.85, u)
-	return down * _fighter.tuning.body_height * Tuning.vfx.hoard_depth_heights
+func _change_frame() -> float:
+	return BossChange.frame_of(_fighter, Engine.get_physics_interpolation_fraction())
+
+
+## Where he goes into the gold (BossChange): under his own feet without any.
+func change_spot() -> Vector3:
+	return dive_spot if dive_spot.is_finite() else home_transform().origin + Vector3.DOWN
+
+
+## Where the sim has this fighter, smoothed (not where a leap draws it).
+func home_transform() -> Transform3D:
+	return super.transform_at(Engine.get_physics_interpolation_fraction())
 
 
 func _process(delta: float) -> void:
@@ -1136,8 +1197,9 @@ func _process(delta: float) -> void:
 	if _take_form():
 		return
 	_time += delta
-	_body.visible = not _fighter.is_vanished()
-	_hurt = HudHealthBar.fighter_low_health(_fighter)
+	_body.visible = not _fighter.is_vanished() and not BossChange.is_buried(_change(), _change_frame()) \
+			and not BossChange.hides(_fighter)
+	_hurt =HudHealthBar.fighter_low_health(_fighter)
 	_advance_breath(delta, _fighter.current_state_name() == &"charge" or _fighter.is_gaining_ki(),
 			_hurt and _fighter.current_state_name() in HURT_STATES)
 	_track_fall()
@@ -1186,7 +1248,6 @@ func _process(delta: float) -> void:
 	_update_flash(delta)
 	_aura.update(delta, _fighter.is_gaining_ki(), _fighter.ki >= _fighter.ki_max(), _body.visible, breath())
 	_update_ko_fade(delta)
-	global_position.y -= _hoard_depth()
 
 
 ## This fighter comes in from `from` (world, outside the ring) while it is
@@ -1228,6 +1289,9 @@ func transform_at(fraction: float) -> Transform3D:
 	var t := super(fraction)
 	if is_entry_leaping():
 		t.origin = EntryLeap.position_at(_entry_from, t.origin, _entry_progress(fraction), _fighter.boss)
+	elif _change() == BossChange.Kind.GOLD:
+		t = BossChange.body_transform(t, change_spot(), BossChange.frame_of(_fighter, fraction),
+				BossChange.drawn_height(_fighter))
 	return t
 
 
@@ -1284,6 +1348,16 @@ func _target_pose() -> Dictionary:
 		_state_key = &""
 		_anim_serial = -1
 		return entry
+	var change := _change()
+	if change != BossChange.Kind.NONE:
+		_state_key = &""
+		_anim_serial = -1
+		_tracked = true
+		return BossChange.pose(change, _change_frame(), BossChange.gold_yaw(home_transform(), change_spot()), stance_pose())
+	if f.in_change_grace():
+		_state_key = &""
+		_anim_serial = -1
+		return stance_pose()
 	var m0 := f.current_move()
 	var pose_key := f.current_pose() if m0 != null else &""
 	if not _has_tail:
@@ -1922,7 +1996,7 @@ func _update_walk(delta: float) -> void:
 			turned = 0.0
 	_walk_from = g
 	_walk_seen = true
-	if is_entry_leaping():
+	if is_entry_leaping() or _change() == BossChange.Kind.GOLD:
 		_gait.reset()  # carried by the leap, no steps
 		return
 	var st := _fighter.current_state_name()
@@ -1975,7 +2049,9 @@ func _update_walk(delta: float) -> void:
 			if frames > 0.0:
 				lunge_ahead = minf(lunge_ahead, _lunge_room(m))
 	# (Behind its shield the Warden walks while guarding.)
-	var stepping := st == &"guard" and _fighter.shield_up() and moved.length() > SHIELD_STEP_MIN * delta
+	# (The final boss walks away from his sword as he changes.)
+	var stepping := ((st == &"guard" and _fighter.shield_up()) or st == &"phase_turn") \
+			and moved.length() > SHIELD_STEP_MIN * delta
 	_drive_gait(moved, turned, delta, st == &"walk" or stepping or dash == 0 or dash == 1, st == &"idle", dash == 2,
 		dash >= 0, strike, lunge_ahead)
 
@@ -2521,7 +2597,8 @@ func _update_flash(delta: float) -> void:
 		# Not on an illusion: a glow while it forms would tell it from the real one.
 		var invuln := _fighter.is_invulnerable() and _fighter.current_state_name() != &"ko" \
 				and not _fighter.is_illusion() \
-				and not (_fighter.is_entering() and (_fighter.boss or _entry_from.is_finite()))  # own colours for the show
+				and not (_fighter.is_entering() and (_fighter.boss or _entry_from.is_finite())) \
+				and not (_fighter.director != null and _fighter.director.scene_boss() != null)  # own colours for the show
 		if invuln:
 			_set_glow(Color(0.6, 0.8, 1.0), 0.4)
 		elif _fighter.is_frozen():
@@ -3196,8 +3273,11 @@ func _update_slip_rings() -> void:
 			FxMaterials.param(g, &"fx_progress", 0.35)
 			(_joints[&"torso"] as Node3D).add_child(g)
 			_slip_rings.append(g)
+	var lit := _fighter.slips_left()
+	if _change() == BossChange.Kind.BLADE:  # one after the other as he cracks his knuckles
+		lit = mini(lit, ceili((_change_frame() - Tuning.boss.blade_knuckle_frame) / Tuning.anim.change_ring_frames))
 	for i in _slip_rings.size():
-		_slip_rings[i].visible = on and _body.visible and not _fighter.is_ko() and i < _fighter.slips_left()
+		_slip_rings[i].visible = on and _body.visible and not _fighter.is_ko() and i < lit
 
 
 ## The character's weapon in its right hand (none without a weapon_path).
@@ -3237,33 +3317,31 @@ func blade_line() -> PackedVector3Array:
 
 ## The weapon follows the form the sim is in (so a rollback or a restart in
 ## place puts it back in the hand): held in the first, then standing where he
-## threw it, point down.
+## drove it into the floor, point down.
 func _update_weapon() -> void:
 	if _weapon == null:
 		return
 	var hand := _joints[&"wr_r"] as Node3D
-	var thrown := _fighter.boss_phase > 0
-	var home: Node = self if thrown else hand
+	var left := _fighter.boss_phase > 0
+	var home: Node = self if left else hand
 	if _weapon.get_parent() != home:
 		_weapon.reparent(home, false)
-		_weapon.top_level = thrown
+		_weapon.top_level = left
 		for mi: Node in _weapon.find_children("*", "MeshInstance3D", true, false):
-			if thrown:  # a teleport leaves no ghost of it
+			if left:  # a teleport leaves no ghost of it
 				mi.set_meta(NO_AFTERIMAGE, true)
 			else:
 				mi.remove_meta(NO_AFTERIMAGE)
-		if not thrown:
+		if not left:
 			_hold_weapon()
-	if thrown:
+	if left:
 		var v := Tuning.vfx
-		var lean := Basis.from_euler(Vector3(PI + deg_to_rad(v.blade_stand_lean_deg), 0.0, 0.0))
-		var at := _fighter.thrown_blade_position() + Vector3.UP * v.blade_stand_height
-		if _fighter.current_state_name() == &"phase_turn" and _fighter.boss_phase == 1:
-			# Thrown over the shoulder, end over end.
-			var u := clampf(float(_fighter.state_frame()) / float(maxi(v.blade_throw_frames, 1)), 0.0, 1.0)
-			at = (hand.global_transform * WEAPON_GRIP_AT).lerp(at, u) + Vector3.UP * sin(u * PI) * v.blade_throw_height
-			lean = lean * Basis.from_euler(Vector3((1.0 - u) * v.blade_throw_turns * TAU, 0.0, 0.0))
-		_weapon.global_transform = Transform3D(lean.scaled(_fighter.base_def().body_scale), at)
+		var stood := Transform3D(Basis.from_euler(Vector3(PI + deg_to_rad(v.blade_stand_lean_deg), 0.0, 0.0)),
+				_fighter.planted_blade_position() + Vector3.UP * v.blade_stand_height)
+		if _change() == BossChange.Kind.BLADE:
+			var held := hand.global_transform * Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)), WEAPON_GRIP_AT)
+			stood = BossChange.sword_transform(held, stood, global_basis, v.blade_length, _change_frame())
+		_weapon.global_transform = Transform3D(stood.basis.scaled(_fighter.base_def().body_scale), stood.origin)
 
 
 ## A hidden icy flare on `joint` (the Warden's tells).

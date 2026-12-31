@@ -229,14 +229,6 @@ extends Resource
 ## glow on the shield, empty and full.
 @export var judgement_eye_size: float = 0.3
 @export var ward_glow_size: Vector2 = Vector2(0.9, 1.9)
-## The Emperor's thrown greatsword, standing point down in the floor: its
-## grip's height (m) and how far it leans (deg). Its way there from his hand:
-## frames of the phase turn, height of the arc (m) and turns end over end.
-@export var blade_stand_height: float = 2.5
-@export var blade_stand_lean_deg: float = 14.0
-@export var blade_throw_frames: int = 26
-@export var blade_throw_height: float = 2.2
-@export var blade_throw_turns: float = 2.0
 ## The greatsword's tells (BladeTrail): the blade glows in the colour of the
 ## dodge that beats the cut, up to blade_glow at the cue to dodge, when a glint
 ## (size m, frames, turns; at this share of the blade) flares on it.
@@ -255,9 +247,36 @@ extends Resource
 @export_range(0.0, 1.0) var blade_trail_from: float = 0.15
 @export_range(0.0, 1.0) var blade_trail_hub: float = 0.6
 @export_range(1, 16) var blade_trail_steps: int = 6
-## Into the hoard and out of it (his last change): how deep he is drawn, in
-## body heights (the horns go under too).
-@export var hoard_depth_heights: float = 1.5
+## The Emperor's greatsword, standing point down in the floor: its grip's
+## height (m), how far it leans (deg), and grip to point (m, its model times
+## his size).
+@export var blade_stand_height: float = 2.3
+@export var blade_stand_lean_deg: float = 7.0
+@export var blade_length: float = 3.03
+## The sword going in: ring size (m) and stone chips.
+@export var blade_plant_size: float = 7.0
+@export var blade_plant_chips: int = 16
+@export var blade_chip_color: Color = Color(0.86, 0.83, 0.78)
+## The wave of fire that throws everyone back: its rings' size (m), how long
+## they take (s), and the tongues of flame riding the first.
+@export var fire_wave_size: float = 34.0
+@export var fire_wave_duration: float = 0.75
+@export var fire_wave_tongues: int = 26
+@export var fire_wave_tongue_size: float = 2.4
+## Coins thrown up where he goes into the gold and comes out of it: how many,
+## size (m), speed (m/s), gravity (m/s2) and life (s).
+@export var hoard_coins_dive: int = 34
+@export var hoard_coins_rumble: int = 14
+@export var hoard_coins_burst: int = 70
+@export var hoard_coin_size: float = 0.42
+@export var hoard_coin_speed: float = 15.0
+@export var hoard_coin_gravity: float = 22.0
+@export var hoard_coin_life: float = 1.5
+@export var hoard_color: Color = Color(1.0, 0.78, 0.22)
+## The glow under the gold before it erupts, and the eruption's flash (m).
+@export var hoard_glow_size: float = 9.0
+@export var hoard_burst_size: float = 15.0
+@export var hoard_land_size: float = 13.0
 ## Slip (the Emperor's Dragon Hand): one gold ring round the front of his
 ## waist per slip left; size, arc radius and height over the waist (m, body
 ## scale on top), and the angle between two (deg).

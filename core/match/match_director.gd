@@ -144,6 +144,9 @@ var _commands_by_tick: Dictionary = {}  # tick -> Array[Dictionary], log order
 ## save_state()), for restart(). Like the command log, not part of
 ## save_state: it never changes after setup.
 var _restart_point: Dictionary = {}
+## in_scene(): worked out from the fighters at the start of every step, so
+## not in save_state.
+var _in_scene := false
 
 
 func setup(p_config: MatchConfig) -> void:
@@ -216,13 +219,14 @@ func step() -> void:
 	slots.resize(fighters.size())
 	var frames: Array[InputFrame] = []
 	frames.resize(fighters.size())
+	_in_scene = scene_boss() != null
 	for i in fighters.size():
 		var frame := sources[i].poll(tick)
 		slots[i] = fighters[i].slot
 		frames[i] = frame
 		if frame.just_pressed(InputFrame.Btn.PAUSE) and phase == Phase.FIGHT:
 			pause_requested.emit(fighters[i].slot)
-		fighters[i].feed_input(_strip_pause(frame) if phase == Phase.FIGHT else neutral)
+		fighters[i].feed_input(_strip_pause(frame) if phase == Phase.FIGHT and not _in_scene else neutral)
 	inputs_polled.emit(tick, slots, frames)
 
 	if world_freeze > 0:
@@ -275,7 +279,8 @@ func _tick_entity(e: SimEntity) -> void:
 
 
 func _tick_fight() -> void:
-	if not config.is_infinite_time() and world_freeze == 0 and not (coop != null and coop.in_entrance()):
+	if not config.is_infinite_time() and world_freeze == 0 and not _in_scene \
+			and not (coop != null and coop.in_entrance()):
 		round_frames_left -= 1
 		_emit_timer()
 	if coop != null:
@@ -385,6 +390,21 @@ func request_hitstop(participants: Array, frames: int) -> void:
 	for e: SimEntity in participants:
 		if e != null:
 			e.hitstop = maxi(e.hitstop, frames)
+
+
+## The final boss while he takes his next form (Fighter.in_form_change), or
+## null: a scene, every camera on him (BossChange).
+func scene_boss() -> Fighter:
+	for f in fighters:
+		if f.in_form_change():
+			return f
+	return null
+
+
+## This tick is part of such a scene: nobody else can act or be hurt, and the
+## round timer and bleed-out clocks wait.
+func in_scene() -> bool:
+	return _in_scene
 
 
 ## Freeze the whole simulation (and the round timer) for `frames` ticks.
@@ -961,6 +981,7 @@ func save_state() -> Dictionary:
 ## Restore a save_state() snapshot. The sim command log is kept (it isn't
 ## state): stepping on re-applies commands for the ticks ahead.
 func load_state(s: Dictionary) -> void:
+	_in_scene = false  # the next step works it out (a restart from inside a scene)
 	var old_controller := slot_controller
 	var old_level := takeover_level
 	slot_controller = (s["slot_controller"] as PackedInt32Array).duplicate()

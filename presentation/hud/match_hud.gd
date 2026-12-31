@@ -186,7 +186,14 @@ func _sync_boss() -> void:
 	var entrance := coop.in_entrance()
 	var p := boss.entry_progress() if entrance else 1.0
 	var landed := EntryLeap.touchdown(true)
-	boss_bar.follow(boss if p >= landed else null, inverse_lerp(landed, landed + t.boss_bar_fill_share, p))
+	var change := BossChange.kind_of(boss)
+	var frame := BossChange.frame_of(boss, Engine.get_physics_interpolation_fraction()) if change != BossChange.Kind.NONE else 0.0
+	if change == BossChange.Kind.GOLD:
+		# Beaten: no bar until he lands in gold, then his new one fills up.
+		var land := float(Tuning.boss.golden_land_frame)
+		boss_bar.follow(boss if frame >= land else null, (frame - land) / t.boss_change_fill_frames)
+	else:
+		boss_bar.follow(boss if p >= landed else null, inverse_lerp(landed, landed + t.boss_bar_fill_share, p))
 	var area := views.view_rect() if views != null else Rect2(Vector2.ZERO, root.size)
 	var rows := _view_rows()
 	if boss_bar.visible:
@@ -206,6 +213,12 @@ func _sync_boss() -> void:
 			y = area.get_center().y + boss_bar.name_label.size.y + t.boss_bar_gap
 		boss_bar.position = Vector2(area.get_center().x - w * 0.5, y)
 	var k := smoothstep(0.0, 0.08, p) * (1.0 - smoothstep(0.92, 1.0, p)) if entrance else 0.0
+	if change != BossChange.Kind.NONE:
+		k = BossChange.band_weight(change, frame)
+	for l: Label in [enemies_label, wave_label, timer_label]:
+		if l != null:  # they stand where his face is
+			l.modulate.a = 1.0 - k if change != BossChange.Kind.NONE else 1.0
+	timer_disc.modulate.a = timer_label.modulate.a
 	var band_h := area.size.y * t.entrance_band_ratio * k
 	for i in entrance_bands.size():
 		entrance_bands[i].visible = k > 0.0

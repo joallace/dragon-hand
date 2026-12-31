@@ -24,9 +24,10 @@ extends Resource
 ## (Dodged: the right way, within this much of the blade's reach, m.)
 @export_range(0.0, 3.0) var stand_ground_dodge_margin: float = 0.6
 @export_range(1, 600) var stand_ground_forget_frames: int = 90
-## Where the thrown greatsword ends up when he drops it: this far to his
-## right and behind him (m), kept inside the ring by the margin.
-@export var blade_thrown_offset: Vector2 = Vector2(3.5, 3.0)
+## Where he drives the greatsword into the floor for good (his first change):
+## this far to his right and ahead of him (m), kept inside the ring by the
+## margin.
+@export var blade_plant_offset: Vector2 = Vector2(0.75, 1.25)
 @export_range(0.0, 5.0) var blade_ring_margin: float = 1.0
 ## The cue to dodge a cut only some dodges beat (MoveData.dodge_answers): the
 ## glint and the sound come this many frames before it lands.
@@ -35,6 +36,46 @@ extends Resource
 ## places it is tested at (deg), so a fast one leaves no gaps.
 @export_range(1.0, 45.0) var swing_step_deg: float = 12.0
 
+@export_group("First change (Emperor, sword to Dragon Hand)")
+## The scene, in frames of the phase turn: down on one knee over the sword, up
+## and the sword over his head, driven into the floor (_plant_frame: the
+## shockwave), let go; past it at blade_walk_speed (m/s) for blade_walk_frames;
+## knuckles cracked while the slip rings light up. Everyone else is held and
+## can't be hurt meanwhile (MatchDirector.in_scene). (The generals' own turn is
+## boss_phase_transition_frames.)
+@export_range(1, 600) var blade_change_frames: int = 168
+@export var blade_rise_frame: int = 30
+@export var blade_raise_frame: int = 54
+@export var blade_plant_frame: int = 64
+@export var blade_release_frame: int = 90
+@export var blade_walk_frames: int = 34
+@export var blade_walk_speed: float = 2.9
+@export var blade_knuckle_frame: int = 126
+## Who stands within reach (m) of the planted sword slides back at this speed.
+@export var blade_shove_reach: float = 5.0
+@export var blade_shove_speed: float = 13.0
+@export var scene_shove_frames: int = 34
+## After either scene he stands, still untouchable, this long (frames): the
+## players have control back and time to fetch the health orb he dropped.
+@export_range(0, 300) var change_grace_frames: int = 75
+
+@export_group("Last change (Emperor to Golden Emperor)")
+## The scene, in frames of the phase turn: on one knee, a look at the mountain
+## of gold (_look), up (_rise), the wave of fire that throws everyone back
+## (_wave), the leap (_leap) into the gold (_dive), its tremor (_rumble), the
+## eruption (_burst), his landing in the ring (_land) and the roar.
+@export_range(1, 600) var golden_transition_frames: int = 400
+@export var golden_look_frame: int = 34
+@export var golden_rise_frame: int = 84
+@export var golden_wave_frame: int = 104
+@export var golden_leap_frame: int = 158
+@export var golden_dive_frame: int = 206
+@export var golden_rumble_frame: int = 236
+@export var golden_burst_frame: int = 270
+@export var golden_land_frame: int = 318
+## Everyone in the ring slides back at this speed (m/s), unhurt.
+@export var golden_wave_speed: float = 22.0
+
 @export_group("Slip (Emperor, Dragon Hand)")
 ## Rings on his knuckles: each light hit he sways out of spends one; at 0 he
 ## is winded (open) for slip_winded_frames and gets them all back.
@@ -42,10 +83,8 @@ extends Resource
 @export_range(1, 300) var slip_winded_frames: int = 90
 ## Frames without slipping before one ring comes back.
 @export_range(1, 1200) var slip_refill_frames: int = 240
-## The Golden Emperor: frames of his last change (into the hoard and out of
-## it, unhittable); then Gilded: damage that drops him to one knee, frames he
+## The Golden Emperor, Gilded: damage that drops him to one knee, frames he
 ## stays there, and what he takes there.
-@export_range(1, 600) var golden_transition_frames: int = 150
 @export_range(1.0, 2000.0) var gilded_stagger_damage: float = 260.0
 ## Added to that stagger by each blow of his ducked perfectly.
 @export_range(0.0, 2000.0) var gilded_duck_stagger: float = 65.0

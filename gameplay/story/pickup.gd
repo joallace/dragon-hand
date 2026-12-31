@@ -79,8 +79,8 @@ func sim_tick(_tick: int) -> void:
 	if homing:
 		_fly_home(st, dt)
 		return
-	if not director.coop.in_entrance():
-		age += 1  # the players can't fetch it during a general's entrance
+	if not director.coop.in_entrance() and not director.in_scene():
+		age += 1  # the players can't fetch it during a boss's entrance or change
 	_vel.y -= t.pickup_gravity * dt
 	var p := global_position + _vel * dt
 	if p.y <= t.pickup_rest_height:

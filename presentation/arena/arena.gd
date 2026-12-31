@@ -448,6 +448,12 @@ func throne_rise_step() -> float:
 	return Tuning.anim.spectator_rise_step
 
 
+## Where the final boss leaps into the stage's gold for his last change and
+## bursts out of it (world, on its surface; BossChange), or null without any.
+func boss_dive_spot() -> Variant:
+	return null
+
+
 func _build_ringside() -> void:
 	var mesh := _ringside_seat_mesh()
 	if mesh == null:

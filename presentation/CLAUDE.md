@@ -36,6 +36,11 @@ band over a controls panel, or Overlay) and feeds `TouchGestures` (the
 rules, node-free) which writes `TouchPad`; `docs/touch_controls.md`,
 `tests/touch_input_test`.
 
+The final boss's changes of form (docs/SPEC_story.md §10.3) are drawn by
+`fighter/BossChange`: pure functions of the sim's state frame for his poses,
+leap, sword and camera shots, read by `FighterVisual`, `FighterCamera` and
+`MatchHud`; captures: `story_shot only=blade,golden`.
+
 A match can restart in place (offline Restart / Rematch / Retry,
 `MatchScene.restart`): the scene, stage, fighters and their visuals are
 kept, the round start replays. A new piece that keeps match state beyond
